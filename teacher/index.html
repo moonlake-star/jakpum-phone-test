@@ -3837,15 +3837,15 @@ function paintPrefs() {
   const rl = $("tpReload"); if (rl) rl.onclick = () => tpRefresh("");
 }
 
-// ── 열린 화면 레슨 알림 (#34): 30분 전 브리핑 · 시작 · 4회차 10분 전 결제 확인 — 앱이 열려 있고 화면이 보일 때만 띄운다 ──
+// ── 열린 화면 레슨 알림 (#34): 2분 전 브리핑(11/29, 예전 30분) · 시작 · 4회차 10분 전 결제 확인 — 앱이 열려 있고 화면이 보일 때만 띄운다 ──
 // 정책은 백엔드 lesson_alert_policy.py(#93)를 그대로 옮긴 것이다. 레슨 시각 정본은 앱에 없다: 앱은 구글 캘린더 권한이 없고 Drive만 쓴다.
 // 그래서 백엔드가 만들어 둘 _시스템/db_backup/레슨일정.json({schema:1, teacher_id, lessons:[{event_id,student_id,start(오프셋 포함 ISO),status,session_no?,cycle_size?,paid_status?}]})을
 // 읽기만 한다. 이 파일이 없으면 알림은 0건이다(백엔드가 파일을 만드는 연결은 별도 PR). 기본 꺼짐 — 강사별로 이 기기에서 켠다.
 // 한계: 닫힌 앱·백그라운드 푸시·진동·소리 없음. 브라우저가 탭을 쉬게 하면 늦게 뜨고, 늦으면 만료 규칙대로 건너뛴다. 정각을 보장하지 않는다.
 //#la-begin
-const LA_FILE = "레슨일정.json", LA_MIN = 60000, LA_START_GRACE = 5 * LA_MIN, LA_PAY_LEAD = 10 * LA_MIN, LA_PAY_GRACE = 3 * LA_MIN, LA_BRIEF_LEAD = 30 * LA_MIN;
+const LA_FILE = "레슨일정.json", LA_MIN = 60000, LA_START_GRACE = 5 * LA_MIN, LA_PAY_LEAD = 10 * LA_MIN, LA_PAY_GRACE = 3 * LA_MIN, LA_BRIEF_LEAD = 2 * LA_MIN;   /* (11/29 사용자 '레슨 시작 2분 전으로') 예전 30분 */
 const LA_INACTIVE = ["cancelled", "canceled", "postponed", "completed", "done"], LA_LOOKAHEAD = 40 * LA_MIN, LA_LOOKBEHIND = 10 * LA_MIN;
-const LA_LABEL = { briefing: "레슨 30분 전 브리핑", start: "레슨 시작", payment: "재결제 확인" };
+const LA_LABEL = { briefing: "레슨 2분 전 브리핑", start: "레슨 시작", payment: "재결제 확인" };
 const laDayStr = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 const laAt = (day, hhmm) => Date.parse(`${day}T${hhmm}:00+09:00`);
 function laWindow(p, day) { const s = laAt(day, p.active_start); let e = laAt(day, p.active_end); if (p.active_end <= p.active_start) e += 864e5; return [s, e]; }
@@ -3901,7 +3901,7 @@ function laPlan(lessons, cfg, p, now, sent) {
       const key = `${kind}:${l.student_id}:${iso}`;
       if (keys.has(key) || sent.has(key)) continue; keys.add(key);
       const d = laDecide(kind, l, fire, p, now); if (d.at == null || d.at > now) continue;
-      const text = kind === "briefing" ? "30분 뒤 레슨이에요. 지난 기록과 브리핑을 확인해 보세요." : kind === "start" ? "레슨 시작 시각이에요."
+      const text = kind === "briefing" ? "2분 뒤 레슨이에요. 지난 기록과 브리핑을 확인해 보세요." : kind === "start" ? "레슨 시작 시각이에요."
         : `${l.session_no}회차 레슨이에요 — ${l.cycle_size}회 묶음의 마지막이라 재결제 확인 시점이에요(납부 여부는 앱이 몰라요).`;
       out.push({ key, kind, sid: l.student_id, name: st.name || l.student_id, start: l.start, late: d.late, title: LA_LABEL[kind], text });
     }
@@ -3949,7 +3949,7 @@ function paintLaBox() {
   const on = laIsOn(), L = laSt.loaded;
   const stat = !on ? "꺼짐" : !L ? "확인 중…" : L.state === "ok" ? `켜짐 · 레슨 ${L.lessons.length}건 확인` : L.state === "none" ? "켜짐 · 레슨 일정 파일 없음(알림 0건)" : "켜짐 · 쓸 수 없음";
   box.innerHTML = `<details class="card"><summary><b>🔔 열린 화면 레슨 알림</b> <span class="chip">${esc(stat)}</span></summary>
-    <p class="muted" style="margin:6px 0">이 앱이 <b>열려 있고 화면이 보일 때만</b> 뜹니다. 30분 전 브리핑, 시작, 4회차 10분 전 결제 확인이에요. 앱을 닫으면 알리지 않고, 정각을 보장하지 않아요(늦으면 건너뜀). 위의 활동창·알림 끄기·잠깐 쉬기·쉬는 날 설정을 그대로 따라요.</p>
+    <p class="muted" style="margin:6px 0">이 앱이 <b>열려 있고 화면이 보일 때만</b> 뜹니다. 2분 전 브리핑, 시작, 4회차 10분 전 결제 확인이에요. 앱을 닫으면 알리지 않고, 정각을 보장하지 않아요(늦으면 건너뜀). 위의 활동창·알림 끄기·잠깐 쉬기·쉬는 날 설정을 그대로 따라요.</p>
     <label style="display:block;margin:6px 0"><input type="checkbox" id="laOn" ${on ? "checked" : ""}> <b>이 기기에서 레슨 알림 받기</b> (기본 꺼짐)</label>
     ${on && L && L.state !== "ok" ? `<p class="muted">${esc(L.state === "none" ? "레슨 일정 파일(_시스템/db_backup/레슨일정.json)이 아직 없어요. 백엔드 연결 전에는 알림이 뜨지 않아요." : L.msg)}</p>` : ""}
     <p class="muted" style="margin:4px 0">결제 확인은 회차·결제 기록이 분명한 수강생에게만, 금액이나 미납 단정 없이 나와요. 연습용 수강생은 제외돼요.</p></details>`;
@@ -10992,7 +10992,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261129-0230";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261129-0950";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
