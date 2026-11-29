@@ -3,7 +3,9 @@
 const fs = require("fs"), assert = require("assert");
 const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
 const code = src.match(/\/\/#la-begin\n([\s\S]*?)\/\/#la-end/)[1];
-const L = new Function(code + "return {laParse,laPlan,laLoad,laGate,laSeenPrune};")();
+// (11/29 사용자 '레슨 시작 2분 전으로') 기본값은 2분 전 · 아래 장면들은 30분 앞 기준으로 짜인 규칙 시험이라 그 값으로 돌림
+assert.ok(/LA_BRIEF_LEAD = 2 \* LA_MIN/.test(code), "브리핑은 2분 전");
+const L = new Function(code.replace(/LA_BRIEF_LEAD = 2 \* LA_MIN/, "LA_BRIEF_LEAD = 30 * LA_MIN") + "return {laParse,laPlan,laLoad,laGate,laSeenPrune};")();
 const P = (o = {}) => ({ active_start: "10:00", active_end: "22:00", tz: "Asia/Seoul", notify: true, snooze_until: null, off_days: [], ...o });
 const kst = (s) => Date.parse(s + "+09:00");
 const CFG = { students: { S1: { name: "가", status: "active", payments: [{ date: "2026-10-01", sessions: 4 }] }, S2: { name: "나", status: "active", payments: [] },
