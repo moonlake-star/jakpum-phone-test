@@ -2280,11 +2280,16 @@ function rangeAt(t, rng, starts, segOnly) {   // (10/29 11:00 사용자) 글 속
 }
 const FULL_MAX = 38000;
 function fullForNote() {
-  const f = (cur?.files || []).find(x => x.name === "듣기용.mp3"); if (!f || !(cur.segs || []).length) return null;
+  // (11/29 사용자 '레슨과 관련없는 사적인 내용은 니가 알아서 잘라내 · 몸 컨디션은 두고 · 검수거리 늘리지 마') 서버가 고른 사적인 대화 구간은
+  //   수강생에게 가는 녹음(그 구간만 무음인 듣기용_수강생.mp3)과 전사본에서 빼고 '생략' 한 줄만 남김 · 수강생용 녹음이 아직 없으면 전체 기록을 싣지 않음(원본이 새지 않게)
+  const priv = (cur?.ai?.private_spans || []).filter(x => Array.isArray(x) && x[1] > x[0]);
+  const f = (cur?.files || []).find(x => x.name === (priv.length ? "듣기용_수강생.mp3" : "듣기용.mp3")); if (!f || !(cur.segs || []).length) return null;
   const roles = cur.review?.speakers || {}, who = (sp) => ({ teacher: "t", student: "s", singing: "g" })[roles[sp]] || "x";
-  const out = []; let n = 0, cut = false;
+  const out = []; let n = 0, cut = false; const told = new Set();
   for (const g of cur.segs) {
     const tx = String(g?.text || "").trim(); if (!tx) continue;
+    const pi = priv.findIndex(([a, b]) => +g.start >= a - 0.5 && +g.start < b);
+    if (pi >= 0) { if (!told.has(pi)) { told.add(pi); out.push([Math.round(priv[pi][0]), "x", `(레슨과 무관한 대화라 생략했어요 · ${Math.max(1, Math.round((priv[pi][1] - priv[pi][0]) / 60))}분쯤)`]); } continue; }
     const w = who(g.speaker), t = Math.max(0, Math.round(+g.start || 0)), last = out[out.length - 1];
     if (last && last[1] === w && t - last[0] < 60 && last[2].length < 300) { last[2] += " " + tx; n += tx.length + 1; }
     else { out.push([t, w, tx]); n += tx.length + 14; }
@@ -10992,7 +10997,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261129-1005";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261129-1820";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
