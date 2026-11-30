@@ -2914,7 +2914,7 @@ function pvWireCards(me) {
     const ok = await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (ok && el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(`[data-pvsave="${id}"]`, ok); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
-  q("[data-pvmore]").forEach(b => b.onclick = () => { if (me._smWait) return toast("새 추천을 받는 중이에요 · 1~3분 걸려요"); const x = songCands(me)[0]; if (x) songSwitch(me, x, save); else songMoreRequest(me); });
+  q("[data-pvmore]").forEach(b => b.onclick = () => { if (me._smWait) return toast("새 추천을 받는 중이에요 · 20초쯤 걸려요"); const x = songCands(me)[0]; if (x) songSwitch(me, x, save); else songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
   q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); el.blur?.(); pvSetH(el, false); btnDone(b, "back"); toast("고친 내용을 취소했어요 · 원래 문구로 돌아갔어요"); });
   q("[data-pvopen]").forEach(b => b.onclick = () => { const el = $(b.dataset.pvopen); if (!el) return; el.focus(); if (el.id !== "previewFeedback") pvSetH(el, true); });
@@ -9224,6 +9224,8 @@ async function openLessonInner(sid, i, backTo) {
   cur = { sid, st, folder: l, files, summary, segs, cands, clips, samples, sampleFiles, review, reviewId: reviewF?.id, clipUrls: {}, ai, rowIndex: i, back: goBack, spkSaved, teacherPts, ana: d.ana, voice, best: d.best, note: d.note, trial: d.trial, growth: d.growth };
   if (cur.review && cur.review.cheer == null && typeof lessonCheer === "function") { try { const f = cheerFacts(cur), c0 = lessonCheer(2, "", f) || lessonCheer(0, "", f); if (c0) cur.review.cheer = c0; } catch {} }   // (10/29 11:06 사용자) 응원이 비면 그날 레슨으로 기본 문장(선생님이 고침·지움)
   if (cur.note) cur.kakao = kakaoText(st, cur.note, LS.get("vn_tpl_" + sid) ?? 0);
+  // (11/30 사용자 '주사위 눌러도 다른 곡으로 안 넘어가고 3분 기다리래') 예전 레슨(추천 후보 3개 이하)을 열면 넘길 후보를 뒤에서 미리 받아 둠(공개 전 레슨만)
+  setTimeout(() => { try { if (cur?.ana && !fbSentOrPub(cur.review) && !(cur.ana.song_more || []).length && typeof songCands === "function" && songCands(cur).length < 3) songMoreRequest(cur, true); } catch {} }, 2500);
   { // (11/30 사용자 '김미영 지난 레슨도 사담 제거') 서버가 사적인 대화를 뺀 수강생용 녹음을 새로 만들었는데 이미 공개된 노트가 원본을 쓰고 있으면, 레슨을 열 때 뒤에서 한 번 다시 공개(선생님 할 일 없음)
     const me = cur, stu = (files || []).find(f => f.name === "듣기용_수강생.mp3");
     if ((me.ai?.private_spans || []).length && stu && me.note?.full?.file_id && me.note.full.file_id !== stu.id && typeof autoRepublish === "function")
@@ -10010,7 +10012,7 @@ function songSwitch(me, x, save) {
 }
 async function songMoreRequest(me, quietly) {
   if (me._smWait) return; const db = cfg?.system?.db_backup; if (!db) return toast("서버 설정을 못 찾아 새 추천을 못 받았어요");
-  me._smWait = Date.now(); if (!quietly) toast("새 추천 곡을 받는 중이에요 · 1~3분 뒤 이 자리에 나와요"); try { paintDeliver(); } catch {}
+  me._smWait = Date.now(); if (!quietly) toast("새 추천 곡을 받는 중이에요 · 20초쯤 뒤 이 자리에 나와요"); try { paintDeliver(); } catch {}
   const n0 = (me.ana?.song_more || []).length;
   try {
     await bgWrite(async () => { const f = (await list(db)).find(x => x.name === "추천곡요청.json"), q0 = f ? await readJSON(f.id).catch(() => ({ items: [] })) : { items: [] };
@@ -10020,13 +10022,13 @@ async function songMoreRequest(me, quietly) {
     try { kick(); } catch {}
   } catch (e) { me._smWait = 0; try { paintDeliver(); } catch {} return toast("새 추천 요청 실패: " + errMsg(e)); }
   const af = (me.files || []).find(x => x.name === "레슨분석.json"); let k = 0;
-  const tick = async () => { if (cur !== me || ++k > 16) { me._smWait = 0; if (cur === me) { try { paintDeliver(); } catch {} toast("새 추천이 아직 안 왔어요 · 서버가 꺼져 있을 수 있어요"); } return; }
+  const tick = async () => { if (cur !== me || ++k > 30) { me._smWait = 0; if (cur === me) { try { paintDeliver(); } catch {} toast("새 추천이 아직 안 왔어요 · 서버가 꺼져 있을 수 있어요"); } return; }
     try { const id = af?.id || ((await list(me.folder.id)).find(x => x.name === "레슨분석.json") || {}).id; const a = id ? await readJSON(id) : null;
       if (a && (a.song_more || []).length > n0) { me.ana = { ...(me.ana || {}), song_more: a.song_more }; me._smWait = 0; const got = a.song_more.length - n0;
         if (!quietly && songCands(me)[0]) songSwitch(me, songCands(me)[0], async (m) => { try { await saveReview(true); } catch {} });
-        try { paintDeliver(); } catch {} return toast(`새 추천 ${got}곡이 왔어요`); } } catch {}
-    setTimeout(tick, 30000); };
-  setTimeout(tick, 30000);
+        try { paintDeliver(); } catch {} return quietly ? undefined : toast(`새 추천 ${got}곡이 왔어요`); } } catch {}
+    setTimeout(tick, 8000); };   // (11/30) 서버가 6초마다 확인해 바로 처리 → 8초마다 확인(최대 4분)
+  setTimeout(tick, 8000);
 }
 const ytSearchUrl = (t, a) => "https://www.youtube.com/results?search_query=" + encodeURIComponent([t, a].filter(Boolean).join(" "));
 // (11/05 사용자 '하나 체크할 때마다 불러오는 중이 떠서 다음 걸 못 누른다') 누르면 화면은 바로 넘어가고, 저장은 뒤에서 줄 서서 한꺼번에.
@@ -11048,7 +11050,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261130-1500";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261130-1530";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
