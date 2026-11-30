@@ -13,3 +13,6 @@ assert.strictEqual(run({ files: [files[0]], segs, ai: { private_spans: [[55, 100
 const b = run({ files, segs, ai: {}, review: {}, summary: {} });
 assert.strictEqual(b.file_id, "orig", "자를 곳이 없으면 원래대로");
 console.log("private-cut OK");
+// 이미 공개된 노트가 원본 녹음을 쓰면 레슨을 열 때 뒤에서 다시 공개
+assert.ok(T.includes('me.note.full.file_id !== stu.id && typeof autoRepublish === "function"') && T.includes("bgWrite(() => autoRepublish(me))"));
+console.log("private-cut republish OK");
