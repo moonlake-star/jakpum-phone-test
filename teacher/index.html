@@ -27,6 +27,11 @@
   button { font:inherit; min-height:46px; padding:0 16px; border-radius:999px; border:0; background:linear-gradient(180deg, #b9d5ff, var(--accent)); color:var(--on-accent); font-weight:700; cursor:pointer;
     box-shadow:0 2px 10px rgba(156,195,255,.22); transition:transform 120ms ease, box-shadow 160ms ease, background 160ms ease, opacity 160ms ease; -webkit-tap-highlight-color:transparent; }
   button:active:not(:disabled) { transform:scale(.96); box-shadow:0 1px 4px rgba(156,195,255,.18); }
+  /* (11/30 사용자 '저장/취소를 눌렀을 때 피드백이 확실했으면 · 다른 버튼도 전수 조사') 모든 버튼: 손을 떼도 0.3초 눌림 표시가 남음 · 저장류는 버튼 글자가 ✓ 저장됨으로 바뀜 */
+  button.tapFx:not(:disabled) { filter:brightness(1.45); box-shadow:0 0 0 3px rgba(156,195,255,.55) !important; transform:scale(.97); }
+  button.doneOk { background:#1f7a46 !important; color:#eafff2 !important; border-color:#2fbf71 !important; }
+  button.doneNo { background:#5a2323 !important; color:#ffd6d6 !important; border-color:#ff8a7a !important; }
+  button.doneBack { background:#2c3340 !important; color:#cfd6e2 !important; }
   button:disabled { opacity:.55; cursor:default; }
   /* (11/08 사용자) 목록 맨 위 3버튼: 같은 너비·한 줄(글자가 중간에서 꺾이지 않게) */
   button.topBtn { flex:1 1 0; min-width:0; padding:0 4px; white-space:nowrap; word-break:keep-all; font-size:clamp(.78rem,3.8vw,.95rem); display:inline-flex; align-items:center; justify-content:center; gap:4px; }
@@ -722,6 +727,15 @@ if (typeof document !== "undefined") document.addEventListener("click", (e) => {
   if (!tapBlocked() || !e.target?.closest?.("#vStu, #vList")) return;
   e.preventDefault(); e.stopPropagation(); try { navigator.vibrate?.(15); } catch {}
 }, true);
+// (11/30 사용자) 버튼 누름 피드백: 모든 버튼에 짧은 눌림 표시(+안드로이드 짧은 진동) · btnDone = 버튼 글자를 잠깐 결과로 바꿈
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("button"); if (!b || b.disabled) return;
+  b.classList.add("tapFx"); clearTimeout(b._tapT); b._tapT = setTimeout(() => b.classList.remove("tapFx"), 320); try { navigator.vibrate && navigator.vibrate(8); } catch {} }, true);
+function btnDone(b, ok = true, label) {
+  if (!b) return; if (b._doneT) { clearTimeout(b._doneT); b.innerHTML = b._doneHTML; }
+  b._doneHTML = b.innerHTML; const cls = ok === "back" ? "doneBack" : ok ? "doneOk" : "doneNo";
+  b.textContent = label || (ok === "back" ? "↩ 취소됨" : ok ? "✓ 저장됨" : "⚠ 실패 · 다시"); b.classList.add(cls);
+  b._doneT = setTimeout(() => { b.innerHTML = b._doneHTML; b.classList.remove(cls); b._doneT = 0; }, 1600);
+}
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; void t.offsetWidth; t.classList.add("on"); clearTimeout(t._h); clearTimeout(t._h2); t._h = setTimeout(() => { t.classList.remove("on"); t._h2 = setTimeout(() => { t.style.display = "none"; }, 200); }, 2500); }
 // 갤럭시 뒤로 가기(스와이프): 목록 밖 화면이면 기록을 한 칸 두어, 뒤로 가기가 앱 종료 대신 '← 뒤로'와 같게(2026-10-28 사용자)
 let backSkip = false;
@@ -2885,23 +2899,24 @@ function pvWireCards(me) {
     if (!c) return toast("‘소리 없음’을 골랐어요 · 위 칸에서 소리를 고르면 들어 볼 수 있어요"); playShared(b, c.file_id); });
   document.querySelectorAll("[data-pvsnd]").forEach(x => x.onchange = () => { if (cur !== me) return; (me.review.point_snd ??= {})[x.dataset.pvsnd] = x.value; if (typeof paintDeliver === "function") paintDeliver(); });   // 포인트에 소리 붙이기(선생님이 고른 게 우선)
   const q = (sel) => (typeof document !== "undefined" && document.querySelectorAll) ? [...document.querySelectorAll(sel)] : [];
-  const save = async (msg) => { if (typeof markDirty === "function") markDirty(); const ok = await saveReview(true); if (cur !== me) return;
+  const save = async (msg) => { if (typeof markDirty === "function") markDirty(); const ok = await saveReview(true); if (cur !== me) return ok;
     if (typeof renderPoints === "function") { try { renderPoints(); } catch {} } paintDeliver();
-    const m = $("previewSaveMsg"); if (m) m.textContent = ok ? msg : "저장하지 못했어요. 다시 눌러 주세요."; };
+    const m = $("previewSaveMsg"); if (m) m.textContent = ok ? msg : "저장하지 못했어요. 다시 눌러 주세요."; return ok; };
+  const doneAt = (sel, ok, label) => { const b = document.querySelector(sel); if (b) btnDone(b, ok, label); if (ok === true) toast(label && label !== "✓ 저장됨" ? label.replace(/^✓\s*/, "") : "저장했어요"); };   // 다시 그린 뒤의 같은 버튼에 결과 표시 + 알림
   for (const id of Object.keys(PV_EDS)) { const el = $(id); if (!el) continue;
     el.onfocus = () => { if (el.readOnly) return; pvSetH(el, true); }; el.onpointerdown = null; }   // (10/29 사용자) 손가락을 대는 순간이 아니라 톡 눌렀다 뗄 때(포커스)만 펼침 — 끌어서 스크롤할 땐 그대로(긴 글은 칸 안에서 넘어감)
   q("[data-pvsave]").forEach(b => b.onclick = async () => { if (cur !== me || me.sched?.busy) return; const id = b.dataset.pvsave;
     if (id === "pvSong") { const v = (k) => ($(k)?.value || "").trim(); const u = v("pvSongU"), ytOk = typeof svYt === "function" ? svYt(u) : u;
       if (u && !ytOk) return toast("유튜브 주소가 아니에요 · youtube.com 이나 youtu.be 주소를 붙여 넣어 주세요");   // (10/29 11:36 사용자) 유튜브만
       me.review.song = v("pvSongT") ? { title: v("pvSongT"), artist: v("pvSongA"), why: v("pvSongW"), ...(ytOk ? { url: ytOk } : {}) } : null;
-      return save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); }
+      const ok = await save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); return doneAt('[data-pvsave="pvSong"]', ok); }
     const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value);
-    await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); });
+    const ok = await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (ok && el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(`[data-pvsave="${id}"]`, ok); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
   q("[data-pvmore]").forEach(b => b.onclick = () => { if (me._smWait) return toast("새 추천을 받는 중이에요 · 1~3분 걸려요"); const x = songCands(me)[0]; if (x) songSwitch(me, x, save); else songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
-  q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); pvSetH(el, false); });
+  q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); el.blur?.(); pvSetH(el, false); btnDone(b, "back"); toast("고친 내용을 취소했어요 · 원래 문구로 돌아갔어요"); });
   q("[data-pvopen]").forEach(b => b.onclick = () => { const el = $(b.dataset.pvopen); if (!el) return; el.focus(); if (el.id !== "previewFeedback") pvSetH(el, true); });
   q("[data-pvcheer]").forEach(b => b.onclick = () => { const el = $("pvCheer"); if (!el) return; el.value = b.dataset.pvcheer === "ai" ? String(me.ai?.cheer || "").trim() : (typeof lessonCheer === "function" ? lessonCheer(+b.dataset.pvcheer, el.value, cheerFacts(me)) : "") || pickCheer(+b.dataset.pvcheer, el.value, me.st?.name); pvSetH(el, true); el.focus(); });
   for (const id of ["previewFeedback", ...Object.keys(PV_EDS)]) { const el = $(id); if (el && el.addEventListener) { if (typeof pvHold === "function") pvHold(el);
@@ -6591,8 +6606,8 @@ async function mkRefPaint(j, r, pi, by) {
       const same = ["title", "artist", "youtube", "sheet_pick", "sheet_file_id"].every(k => (nx[k] ?? "") === (s[k] ?? ""));
       if (!same) { nx.built = false; delete nx.ref_found; delete nx.ref_error; delete nx.yt_wait; }
       r.song = nx; await writeJSON(j.folder.id, MKREQ, r, j.reqId);
-      msg.textContent = "저장했어요 · ‘고음질 완성본 만들기’를 누르면 악보·원곡을 찾아 맞춰요"; try { window.mkForceQ?.(); } catch {}
-    } catch (e) { msg.textContent = "저장 실패: " + errMsg(e); } finally { b.disabled = false; }
+      msg.textContent = "저장했어요 · ‘고음질 완성본 만들기’를 누르면 악보·원곡을 찾아 맞춰요"; try { window.mkForceQ?.(); } catch {} b.disabled = false; btnDone(b, true); toast("곡 정보를 저장했어요");
+    } catch (e) { msg.textContent = "저장 실패: " + errMsg(e); b.disabled = false; btnDone(b, false); } finally { b.disabled = false; }
   };
 }
 // ── 🎧 원곡 듣기(11/07 01:51 사용자 '고고'): 서버가 원곡을 보컬·반주로 나눠 둔 MP3(원곡_보컬/원곡_반주/원곡) → 보컬 볼륨만 조절하며 듣기 · 셋 다 받기 · 곡마다 수강생 노트에 싣기 ──
@@ -9953,7 +9968,7 @@ function paintReport(box, sid, rec, st) {
   const html = reportHTML(rec, st?.name), wasOpen = !!box.querySelector("details.rpWrap")?.open;
   // (11/20) 레슨 탭에서는 접어서(한 줄) 레슨 목록 아래에 — 펼친 상태는 다시 그려도 유지
   box.innerHTML = html && box.id === "stuReport" ? `<details class="card rpWrap"${wasOpen ? " open" : ""}><summary><b>🧾 수강생 리포트</b><span class="muted">나이·취향·하고 싶은 것·고민</span></summary>${html}</details>` : html;
-  const save = async (edits, msg) => { try { const after = await setReportTeacher(sid, edits); if (stuCur?.sid === sid) paintReport(box, sid, after, st); toast(msg); } catch (e) { toast(errMsg(e)); } };
+  const save = async (edits, msg) => { try { const after = await setReportTeacher(sid, edits); if (stuCur?.sid === sid) paintReport(box, sid, after, st); toast(msg); const b2 = box.querySelector("#rpSave"); if (b2 && edits && Object.keys(edits).length) btnDone(b2, true); } catch (e) { toast(errMsg(e)); const b2 = box.querySelector("#rpSave"); if (b2) { b2.disabled = false; btnDone(b2, false); } } };
   box.querySelectorAll("[data-rpok]").forEach(b => b.onclick = () => { const k = b.dataset.rpok, t = reportView(rec)[k]?.text; if (t) { b.disabled = true; save({ [k]: t }, "선생님 확인으로 바꿨어요"); } });
   const sb = box.querySelector("#rpSave"); if (sb) sb.onclick = () => { const v = reportView(rec), edits = {};
     box.querySelectorAll("[data-rped]").forEach(i => { const k = i.dataset.rped, t = i.value.trim(); if (t !== (v[k]?.text || "")) edits[k] = t; });
@@ -11033,7 +11048,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261130-1420";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261130-1500";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11665,7 +11680,7 @@ $("btnUi").onclick = () => { LS.set(V2_KEY, v2On() ? "v1" : "v2"); v2Apply();
   $("v2Dock")?.classList.toggle("hidden", !v2On() || !cur || $("vLesson").classList.contains("hidden"));
   if (cur && !$("vLesson").classList.contains("hidden")) { paintDeliver(); window.scrollTo(0, 0); }
   toast(v2On() ? "새 화면(V2)으로 바꿨어요" : "예전 화면(V1)으로 바꿨어요 · 위 버튼으로 다시 바꿀 수 있어요"); };
-$("v2Save").onclick = async () => { const b = $("v2Save"); b.disabled = true; const ok = await saveReview(true); b.disabled = false;
+$("v2Save").onclick = async () => { const b = $("v2Save"); b.disabled = true; const ok = await saveReview(true); b.disabled = false; btnDone(b, ok, ok ? "✓ 임시저장됨" : undefined);
   if (ok) { toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); paintDeliver(); } };
 document.addEventListener("click", (e) => {   // (11/13 17:16) 요약 카드 펼치기/접기 — 카드 제목줄(버튼 말고)을 누르면
   const h = e.target?.closest?.("#pvStrip .pvCard > h4, #pvStrip .pvCard.fold > .pvSum"); if (!h || e.target.closest("button,a,input,textarea,label")) return;
