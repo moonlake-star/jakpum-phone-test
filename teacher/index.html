@@ -2741,8 +2741,8 @@ function feedbackPreviewHTML(note, rv, disabled, open = false) {
       <section class="pvCard${fold("mission", ms === "unset")}" data-v2="mission" style="--pv:#ff8a3d" aria-label="4 다음 미션"><h4>${chev}${num()}다음 미션${ms === "unset" ? ` <span class="chip todo">미설정</span>` : ""}${ms === "none" ? "" : `<button type="button" class="small ghost pvFold" data-pvfold="pvMission">접기</button>`}</h4>${sum(ms === "none" ? "미션 없음" : first((rv.practice || []).filter(Boolean).join("\n"), 30) + (song.title ? ` · 🎵 ${song.title}` : ""))}
         ${ms === "none" ? `<p style="margin:0"><span class="chip">미션 없음(선생님이 선택)</span></p>` : pvEdHTML("pvMission", "다음 미션", (rv.practice || []).filter(Boolean).join("\n"), disabled, "한 줄에 하나 · 최대 2개\n예: 후렴 두 마디만 천천히 매끄럽게")}
         <div class="pvSong"><div class="pvSongRow"><span class="art" aria-hidden="true">🎵</span><div style="min-width:0"><div class="muted">추천 곡${song.ai_draft ? ` <span class="chip" style="font-size:.72rem">AI 초안</span>` : ""}</div><b>${esc(song.title || "아직 없음")}</b>${song.artist ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${song.why ? `<div class="muted" style="font-size:.85rem">${esc(song.why)}</div>` : ""}</div></div>
-          ${(() => { const sp = typeof songPick === "function" && typeof cur !== "undefined" ? songPick(cur?.ana) : null, alts = (sp ? [sp.pick, ...sp.alts] : []).filter(x => x.title !== song.title);
-            return `<div class="pvChips" style="margin-top:6px">${alts.map((x, i) => `<button type="button" data-pvalt="${i}"${disabled}>🔁 ${esc(x.title)}</button>`).join("")}${song.title && typeof ytSearchUrl === "function" ? `<a class="small ghost" style="display:inline-block;padding:4px 10px" href="${ytSearchUrl(song.title, song.artist)}" target="_blank" rel="noopener">▶ 유튜브에서 찾기</a>` : ""}</div>`; })()}
+          ${(() => { const alts = typeof songCands === "function" && typeof cur !== "undefined" && cur ? songCands(cur).slice(0, 2) : [];
+            return `<div class="pvChips" style="margin-top:6px">${alts.map((x, i) => `<button type="button" data-pvalt="${i}"${disabled}>🔁 ${esc(x.title)}</button>`).join("")}<button type="button" data-pvmore${disabled}>${typeof cur !== "undefined" && cur?._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button>${song.title && typeof ytSearchUrl === "function" ? `<a class="small ghost" style="display:inline-block;padding:4px 10px" href="${ytSearchUrl(song.title, song.artist)}" target="_blank" rel="noopener">▶ 유튜브에서 찾기</a>` : ""}</div>`; })()}
           <details style="margin-top:6px"><summary class="muted">추천 곡 고치기</summary>
             <input id="pvSongT" aria-label="추천 곡 제목" placeholder="곡 제목" value="${esc(song.title || "")}" style="width:100%;margin:3px 0"${disabled}>
             <input id="pvSongA" aria-label="가수" placeholder="가수" value="${esc(song.artist || "")}" style="width:100%;margin:3px 0"${disabled}>
@@ -2897,10 +2897,9 @@ function pvWireCards(me) {
       return save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); }
     const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value);
     await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); });
-  q("[data-pvalt]").forEach(b => b.onclick = () => { const sp = songPick(me.ana), alts = (sp ? [sp.pick, ...sp.alts] : []).filter(x => x.title !== me.review.song?.title), x = alts[+b.dataset.pvalt]; if (!x) return;
-    const dt = b.closest(".pvSong")?.querySelector("details"); if (dt) dt.open = true;
-    for (const [id, v] of [["pvSongT", x.title], ["pvSongA", x.artist], ["pvSongW", x.why], ["pvSongU", ""]]) { const el = $(id); if (el) el.value = v; }
-    me._pvSongAuto = null; me._pvYtFor = null; const h = $("pvSongH"); if (h) h.textContent = "후보를 채웠어요 · 유튜브 주소를 넣고 ‘추천 곡 저장’을 눌러 주세요"; });
+  // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
+  q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
+  q("[data-pvmore]").forEach(b => b.onclick = () => { if (me._smWait) return toast("새 추천을 받는 중이에요 · 1~3분 걸려요"); const x = songCands(me)[0]; if (x) songSwitch(me, x, save); else songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
   q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); pvSetH(el, false); });
   q("[data-pvopen]").forEach(b => b.onclick = () => { const el = $(b.dataset.pvopen); if (!el) return; el.focus(); if (el.id !== "previewFeedback") pvSetH(el, true); });
@@ -9982,6 +9981,38 @@ function songPick(ana) {
   const xs = (ana?.song_ideas || []).filter(x => x && String(x.title || "").trim()).map(x => ({ title: String(x.title).trim(), artist: String(x.artist || "").trim(), why: String(x.why || "").trim() }));
   return xs.length ? { pick: xs[0], alts: xs.slice(1, 3) } : null;
 }
+const songKey = (t) => String(t || "").replace(/[\s\-·.,!?'"()\[\]~]/g, "").toLowerCase();
+function songCands(me) {   // 아직 안 보여 준 후보: 이 레슨 AI 추천 + 서버가 새로 받아 온 것(song_more) − 지금 곡 − 선생님이 넘긴 곡
+  const skip = new Set([...(me.review?.song_skip || []), me.review?.song?.title].map(songKey));
+  const all = [...(me.ana?.song_ideas || []), ...(me.ana?.song_more || [])].filter(x => x && String(x.title || "").trim()).map(x => ({ title: String(x.title).trim(), artist: String(x.artist || "").trim(), why: String(x.why || "").trim() }));
+  const seen = new Set(); return all.filter(x => { const k = songKey(x.title); if (skip.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+}
+function songSwitch(me, x, save) {
+  const rv = me.review, prev = rv.song?.title; if (prev) rv.song_skip = [...new Set([...(rv.song_skip || []), prev])].slice(-30);
+  rv.song = { title: x.title, artist: x.artist, why: x.why, ai_draft: true };
+  save("추천 곡을 바꿨어요 · ‘검수 저장’ 때 수강생 노트에 반영돼요");
+  if (songCands(me).length < 2) songMoreRequest(me, true);   // 남은 후보가 적으면 미리 새 추천을 받아 둠
+}
+async function songMoreRequest(me, quietly) {
+  if (me._smWait) return; const db = cfg?.system?.db_backup; if (!db) return toast("서버 설정을 못 찾아 새 추천을 못 받았어요");
+  me._smWait = Date.now(); if (!quietly) toast("새 추천 곡을 받는 중이에요 · 1~3분 뒤 이 자리에 나와요"); try { paintDeliver(); } catch {}
+  const n0 = (me.ana?.song_more || []).length;
+  try {
+    await bgWrite(async () => { const f = (await list(db)).find(x => x.name === "추천곡요청.json"), q0 = f ? await readJSON(f.id).catch(() => ({ items: [] })) : { items: [] };
+      const items = (q0.items || []).filter(x => !(x.folder === me.folder.id && x.status === "queued"));
+      items.push({ id: "SM" + Date.now(), sid: me.sid, folder: me.folder.id, exclude: [...(me.review.song_skip || []), me.review.song?.title].filter(Boolean), status: "queued", at: new Date().toISOString() });
+      await writeJSON(db, "추천곡요청.json", { items: items.slice(-50) }, f?.id); });
+    try { kick(); } catch {}
+  } catch (e) { me._smWait = 0; try { paintDeliver(); } catch {} return toast("새 추천 요청 실패: " + errMsg(e)); }
+  const af = (me.files || []).find(x => x.name === "레슨분석.json"); let k = 0;
+  const tick = async () => { if (cur !== me || ++k > 16) { me._smWait = 0; if (cur === me) { try { paintDeliver(); } catch {} toast("새 추천이 아직 안 왔어요 · 서버가 꺼져 있을 수 있어요"); } return; }
+    try { const id = af?.id || ((await list(me.folder.id)).find(x => x.name === "레슨분석.json") || {}).id; const a = id ? await readJSON(id) : null;
+      if (a && (a.song_more || []).length > n0) { me.ana = { ...(me.ana || {}), song_more: a.song_more }; me._smWait = 0; const got = a.song_more.length - n0;
+        if (!quietly && songCands(me)[0]) songSwitch(me, songCands(me)[0], async (m) => { try { await saveReview(true); } catch {} });
+        try { paintDeliver(); } catch {} return toast(`새 추천 ${got}곡이 왔어요`); } } catch {}
+    setTimeout(tick, 30000); };
+  setTimeout(tick, 30000);
+}
 const ytSearchUrl = (t, a) => "https://www.youtube.com/results?search_query=" + encodeURIComponent([t, a].filter(Boolean).join(" "));
 // (11/05 사용자 '하나 체크할 때마다 불러오는 중이 떠서 다음 걸 못 누른다') 누르면 화면은 바로 넘어가고, 저장은 뒤에서 줄 서서 한꺼번에.
 // 저장 중에는 전체 화면 '불러오는 중'을 띄우지 않고(__quiet), 실패한 것만 되돌리고 알려 준다. 저장이 끝나기 전에 화면을 닫으면 경고.
@@ -11002,7 +11033,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261130-1220";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261130-1420";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
