@@ -2914,7 +2914,8 @@ function pvWireCards(me) {
     const ok = await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (ok && el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(`[data-pvsave="${id}"]`, ok); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
-  q("[data-pvmore]").forEach(b => b.onclick = () => { if (me._smWait) return toast("새 추천을 받는 중이에요 · 20초쯤 걸려요"); const x = songCands(me)[0]; if (x) songSwitch(me, x, save); else songMoreRequest(me); });
+  q("[data-pvmore]").forEach(b => b.onclick = () => { const x = songCands(me)[0]; if (x) return songSwitch(me, x, save);
+    if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
   q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); el.blur?.(); pvSetH(el, false); btnDone(b, "back"); toast("고친 내용을 취소했어요 · 원래 문구로 돌아갔어요"); });
   q("[data-pvopen]").forEach(b => b.onclick = () => { const el = $(b.dataset.pvopen); if (!el) return; el.focus(); if (el.id !== "previewFeedback") pvSetH(el, true); });
@@ -10023,10 +10024,13 @@ async function songMoreRequest(me, quietly) {
   } catch (e) { me._smWait = 0; try { paintDeliver(); } catch {} return toast("새 추천 요청 실패: " + errMsg(e)); }
   const af = (me.files || []).find(x => x.name === "레슨분석.json"); let k = 0;
   const tick = async () => { if (cur !== me || ++k > 30) { me._smWait = 0; if (cur === me) { try { paintDeliver(); } catch {} toast("새 추천이 아직 안 왔어요 · 서버가 꺼져 있을 수 있어요"); } return; }
-    try { const id = af?.id || ((await list(me.folder.id)).find(x => x.name === "레슨분석.json") || {}).id; const a = id ? await readJSON(id) : null;
-      if (a && (a.song_more || []).length > n0) { me.ana = { ...(me.ana || {}), song_more: a.song_more }; me._smWait = 0; const got = a.song_more.length - n0;
-        if (!quietly && songCands(me)[0]) songSwitch(me, songCands(me)[0], async (m) => { try { await saveReview(true); } catch {} });
-        try { paintDeliver(); } catch {} return quietly ? undefined : toast(`새 추천 ${got}곡이 왔어요`); } } catch {}
+    try { const id = af?.id || ((await list(me.folder.id)).find(x => x.name === "레슨분석.json") || {}).id;   // (11/30) 폰 캐시가 옛 파일을 주지 않게 매번 새로 받음
+      const a = id ? await (await api(`${DRIVE}/files/${id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json() : null;
+      if (a && (a.song_more || []).length > n0) { me.ana = { ...(me.ana || {}), song_more: a.song_more }; me._smWait = 0; const got = a.song_more.length - n0, want = !quietly || me._smWant; me._smWant = false;
+        const nx = songCands(me)[0];
+        if (want && nx) songSwitch(me, nx, async () => { try { await saveReview(true); } catch {} });
+        try { paintDeliver(); } catch {}
+        return want ? toast(nx ? `새 추천 ${got}곡이 와서 ‘${nx.title}’(으)로 바꿨어요` : "새 추천이 왔지만 이미 다룬 곡뿐이라 다시 받아요") : undefined; } } catch {}
     setTimeout(tick, 8000); };   // (11/30) 서버가 6초마다 확인해 바로 처리 → 8초마다 확인(최대 4분)
   setTimeout(tick, 8000);
 }
@@ -11050,7 +11054,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261130-1530";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261130-1550";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
