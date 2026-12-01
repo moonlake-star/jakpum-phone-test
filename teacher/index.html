@@ -4634,12 +4634,13 @@ function growthShareHTML(sid) {
 }
 function wireGrowthShare(sid) {
   const box = $("grShare"); if (!box) return; box.innerHTML = growthShareHTML(sid);
-  $("grSave").onclick = async () => { const b = $("grSave"); b.disabled = true; $("grMsg").textContent = "저장 중…";
+  $("grSave").onclick = () => { const b = $("grSave");
     const show = {}; box.querySelectorAll("[data-gs]").forEach(x => show[x.dataset.gs] = x.checked);
     const tip = $("grTip").value.trim(), cheer = $("grCheer") ? $("grCheer").value.trim() : (cfg.students[sid].growth_cheer || "");
-    try { await cfgUpdate(l => { const x = l.students?.[sid]; if (x) { x.growth_show = show; x.growth_tip = tip; x.growth_cheer = cheer; } });
-      const st = cfg.students[sid]; if (st.teacher_id) staffSync(st.teacher_id).catch(() => {});
-      await pushGrowth(sid, true); $("grMsg").textContent = "✓ 반영했어요"; } catch (e) { $("grMsg").textContent = errMsg(e); } finally { b.disabled = false; } };
+    btnDone(b, true); $("grMsg").textContent = "✓ 저장했어요 · 수강생 페이지 반영 중";   // (12/01) 누르는 즉시 결과 표시, 저장은 배경
+    cfgOpt(l => { const x = l.students?.[sid]; if (x) { x.growth_show = show; x.growth_tip = tip; x.growth_cheer = cheer; } }, () => { if ($("grMsg")) $("grMsg").textContent = "⚠ 저장 못 했어요"; })
+      .then(() => { const st = cfg.students[sid]; if (st.teacher_id) staffSync(st.teacher_id).catch(() => {}); return bgWrite(() => pushGrowth(sid, true)); })
+      .then(() => { if ($("grMsg")) $("grMsg").textContent = "✓ 반영했어요"; }).catch(() => {}); };
 }
 // (11/02 사용자 시안 ③) 같은 곡 ‘처음 vs 지금’을 귀로: 메이크업한 곡의 원래 목소리(before_vocal.mp3)를 노래 시작부터 · 수강생 페이지에선 링크로 공개(같은 곡 보이기를 켠 경우만)
 const SAME_FILE = "before_vocal.mp3";
@@ -4924,18 +4925,18 @@ function paySheet(sid, opt = {}) {
   $("payNo").onclick = close; d.addEventListener("click", (ev) => { if (ev.target === d) close(); });
   d.querySelectorAll("[data-pn]").forEach(b => b.onclick = () => { n = +b.dataset.pn; $("payN").value = ""; d.querySelectorAll("[data-pn]").forEach(x => x.classList.toggle("ghost", +x.dataset.pn !== n)); });
   $("payN").oninput = () => { if ($("payN").value) d.querySelectorAll("[data-pn]").forEach(x => x.classList.add("ghost")); };
-  const save = async (fn, msg) => { await cfgUpdate(l => { const x = l.students?.[sid]; if (!x) return; x.payments = paySort(fn(Array.isArray(x.payments) ? x.payments : [])); });
-    if (st.teacher_id && typeof staffSync === "function") staffSync(st.teacher_id).catch(() => {}); toast(msg); };
+  const save = (fn, msg, onFail) => { toast(msg);   // (12/01) 화면 먼저 · 저장은 배경(실패하면 되돌림)
+    return cfgOpt(l => { const x = l.students?.[sid]; if (!x) return; x.payments = paySort(fn(Array.isArray(x.payments) ? x.payments.slice() : [])); }, onFail)
+      .then(() => { if (st.teacher_id && typeof staffSync === "function") staffSync(st.teacher_id).catch(() => {}); }); };
   $("payOk").onclick = async () => { const b = $("payOk"); const r = payClean({ date: $("payDate").value, sessions: $("payN").value || n, start: $("payStart").value, amount: $("payAmt").value }, today);
     if (r.err) return toast(r.err);
     if ((now().payments || []).some(p => p.date === r.pay.date && +p.sessions === r.pay.sessions)) return toast("같은 날 같은 회권 기록이 이미 있어요");
-    b.disabled = true;
-    try { await save(a => [...a, r.pay], `${r.pay.date} ${r.pay.sessions}회권을 넣었어요`); close(); opt.after?.(); }
-    catch (err) { b.disabled = false; toast(errMsg(err)); } };
+    save(a => [...a, r.pay], `${r.pay.date} ${r.pay.sessions}회권을 넣었어요`, () => opt.after?.()).catch(() => {}); close(); opt.after?.(); };
   d.addEventListener("click", async (ev) => { const b = ev.target.closest?.("[data-pdel]"); if (!b) return;
-    const [dt, k] = b.dataset.pdel.split("|"); if (!confirm(`${dt} ${k}회권 결제 기록을 지울까요?`)) return; b.disabled = true;
-    try { await save(a => { const i = a.findIndex(p => p.date === dt && String(p.sessions) === k); if (i >= 0) a.splice(i, 1); return a; }, "지웠어요"); $("payList").innerHTML = list(); }
-    catch (err) { b.disabled = false; toast(errMsg(err)); } });
+    const [dt, k] = b.dataset.pdel.split("|"); if (!confirm(`${dt} ${k}회권 결제 기록을 지울까요?`)) return;
+    save(a => { const i = a.findIndex(p => p.date === dt && String(p.sessions) === k); if (i >= 0) a.splice(i, 1); return a; }, "지웠어요",
+      () => { if (d.isConnected) $("payList").innerHTML = list(); }).catch(() => {});
+    $("payList").innerHTML = list(); });
 }
 function enrollSheet(sid, after) {
   const st = cfg.students[sid], e = st.enroll || {}, d = document.createElement("div"); d.className = "attSheet";
@@ -4957,9 +4958,10 @@ function enrollSheet(sid, after) {
   $("enOk").onclick = async () => { const k = d.querySelector('input[name="enS"]:checked')?.value || "active", b = $("enOk"); b.disabled = true;
     const v = k === "active" ? { state: "active", at: today, prev: e.state && e.state !== "active" ? { state: e.state, at: e.at || "", why_tag: e.why_tag || "", why: e.why || "" } : undefined }
       : { state: k, at: $("enAt").value || today, why_tag: tag, why: $("enWhy").value.trim().slice(0, 120) };
-    try { await cfgUpdate(l => { const x = l.students?.[sid]; if (!x) return; const hist = (x.enroll_log || []).slice(-19); hist.push({ ...v, prev: undefined, saved_at: new Date().toISOString() }); x.enroll = JSON.parse(JSON.stringify(v)); x.enroll_log = hist; });
-      if (st.teacher_id) staffSync(st.teacher_id).catch(() => {}); close(); toast("저장했어요"); if (after) after(); else openStudent(sid, stuCur?.tab); }
-    catch (err) { b.disabled = false; toast(errMsg(err)); } };
+    const redraw = () => { if (after) after(); else if (stuCur?.sid === sid) openStudent(sid, stuCur?.tab); };
+    cfgOpt(l => { const x = l.students?.[sid]; if (!x) return; const hist = (x.enroll_log || []).slice(-19); hist.push({ ...v, prev: undefined, saved_at: new Date().toISOString() }); x.enroll = JSON.parse(JSON.stringify(v)); x.enroll_log = hist; }, redraw)
+      .then(() => { if (st.teacher_id) staffSync(st.teacher_id).catch(() => {}); }).catch(() => {});
+    close(); toast("저장했어요"); redraw(); };   // (12/01) 화면 먼저 · 저장은 배경
 }
 // ── 🤝 챙기기(11/04 19:10 사용자 '오케이 고고' — 장기 수강생 프로젝트: 레슨 사이 소통) ──
 // 급한 일(오늘 할 일)과 따로: 오래 못 본 수강생·노트를 안 여는 수강생·다음 레슨이 기념 회차·이번 달 리포트. ✕ = 7일 동안 숨김
@@ -5131,9 +5133,12 @@ function wireGoal(sid) {
     ${g ? `<div style="margin:8px 0 0">${g.steps.map(x => `<div style="margin:2px 0">${x.done ? "✅" : "⬜"} ${esc(x.text)}${x.date ? ` <span class="muted">${esc(x.date.slice(5).replace("-", "/"))}</span>` : ""}</div>`).join("")}
       <p class="muted" style="margin:4px 0 0;font-size:.85rem">분석된 노래 ${g.n}번${g.acc ? ` · 정확도 처음 ${g.acc.first}% → 최근 ${g.acc.last}%` : ""} · 곡 제목이 레슨 분석·메이크업 곡 이름과 비슷하면 자동으로 이어져요 · 완곡은 레슨 화면 🎉 기념에서 켠 것</p></div>` : ""}
     <div class="row" style="margin-top:8px"><button type="button" class="small" id="glSave">저장하고 수강생 페이지에 반영</button>${st.goal?.title ? `<button type="button" class="small ghost" id="glDel">목표 지우기</button>` : ""}<span class="muted" id="glMsg"></span></div></div>`;
-  const go = async (goal) => { $("glMsg").textContent = "저장 중…";
-    try { await cfgUpdate(l => { const x = l.students?.[sid]; if (!x) return; if (goal) { const prev = x.goal; x.goal = goal; if (prev?.title && !goalMatch(prev.title, goal.title)) (x.goal_log ||= []).push({ ...prev, ended_at: new Date().toISOString() }); } else { if (x.goal) (x.goal_log ||= []).push({ ...x.goal, ended_at: new Date().toISOString() }); delete x.goal; } });
-      if (st.teacher_id) staffSync(st.teacher_id).catch(() => {}); await pushGoal(sid, true); $("glMsg").textContent = "✓ 반영했어요"; wireGoal(sid); } catch (e) { $("glMsg").textContent = errMsg(e); } };
+  const go = (goal) => { $("glMsg").textContent = "✓ 저장했어요 · 수강생 페이지 반영 중";   // (12/01) 화면 먼저 · 저장은 배경
+    const fn = (l) => { const x = l.students?.[sid]; if (!x) return; if (goal) { const prev = x.goal; x.goal = goal; if (prev?.title && !goalMatch(prev.title, goal.title)) (x.goal_log ||= []).push({ ...prev, ended_at: new Date().toISOString() }); } else { if (x.goal) (x.goal_log ||= []).push({ ...x.goal, ended_at: new Date().toISOString() }); delete x.goal; } };
+    cfgOpt(fn, () => { if (stuCur?.sid === sid) wireGoal(sid); })
+      .then(() => { if (st.teacher_id) staffSync(st.teacher_id).catch(() => {}); return bgWrite(() => pushGoal(sid, true)); })
+      .then(() => { if ($("glMsg")) $("glMsg").textContent = "✓ 반영했어요"; }).catch(() => {});
+    wireGoal(sid); if ($("glMsg")) $("glMsg").textContent = "✓ 저장했어요 · 수강생 페이지 반영 중"; };
   $("glSave").onclick = () => { const t = $("glT").value.trim(); if (!t) return toast("곡 제목을 써 주세요");
     go({ title: t, why: $("glW").value.trim(), set_at: st.goal?.title && goalMatch(st.goal.title, t) ? st.goal.set_at : new Date().toISOString().slice(0, 10) }); };
   if ($("glDel")) $("glDel").onclick = () => go(null);
@@ -6647,6 +6652,14 @@ function bgWrite(fn) {
   globalThis.__quiet = (globalThis.__quiet || 0) + 1; bgPending++;
   let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
   return p.finally(() => { globalThis.__quiet = Math.max(0, (globalThis.__quiet || 1) - 1); bgPending--; });
+}
+// (12/01 사용자 '일반 앱처럼 foreground는 바로') 원장 설정(config) 고침: 이 폰 화면에 먼저 반영 → 배경 저장 · 실패하면 되돌리고 알림
+function cfgOpt(fn, onFail) {
+  const before = JSON.stringify(cfg), id = cfg?._configId;
+  try { fn(cfg); } catch (e) { return Promise.reject(e); }
+  return bgWrite(() => cfgUpdate(fn)).catch((e) => {
+    const old = JSON.parse(before); Object.defineProperty(old, "_configId", { value: id, enumerable: false }); cfg = old;
+    toast("저장 못 했어요 · 되돌렸어요: " + errMsg(e)); try { onFail?.(e); } catch {} throw e; });
 }
 if (typeof addEventListener === "function") addEventListener("beforeunload", (e) => { if (bgPending > 0) { e.preventDefault(); e.returnValue = ""; } });
 function quietSave(fn) {   // 볼륨 저장: 전체 화면 '불러오는 중' 없이 배경에서 · 실패해도 재생엔 영향 없음
@@ -9990,7 +10003,11 @@ function paintReport(box, sid, rec, st) {
   // (11/20) 레슨 탭에서는 접어서(한 줄) 레슨 목록 아래에 — 펼친 상태는 다시 그려도 유지
   box.innerHTML = html && box.id === "stuReport" ? `<details class="card rpWrap"${wasOpen ? " open" : ""}><summary><b>🧾 수강생 리포트</b><span class="muted">나이·취향·하고 싶은 것·고민</span></summary>${html}</details>` : html;
   const save = async (edits, msg) => { try { const after = await setReportTeacher(sid, edits); if (stuCur?.sid === sid) paintReport(box, sid, after, st); toast(msg); const b2 = box.querySelector("#rpSave"); if (b2 && edits && Object.keys(edits).length) btnDone(b2, true); } catch (e) { toast(errMsg(e)); const b2 = box.querySelector("#rpSave"); if (b2) { b2.disabled = false; btnDone(b2, false); } } };
-  box.querySelectorAll("[data-rpok]").forEach(b => b.onclick = () => { const k = b.dataset.rpok, t = reportView(rec)[k]?.text; if (t) { b.disabled = true; save({ [k]: t }, "선생님 확인으로 바꿨어요"); } });
+  box.querySelectorAll("[data-rpok]").forEach(b => b.onclick = () => { const k = b.dataset.rpok, t = reportView(rec)[k]?.text; if (!t) return;
+    const badge = b.previousElementSibling, old = badge?.textContent;   // (12/01) 누르는 즉시 '선생님'으로 · 저장은 배경(실패하면 되돌림)
+    b.disabled = true; b.textContent = "✓ 확인됨"; if (badge) { badge.textContent = REPORT_BASIS.teacher; badge.classList.remove("g"); }
+    bgWrite(() => setReportTeacher(sid, { [k]: t })).then(after => { if (stuCur?.sid === sid && box.isConnected) paintReport(box, sid, after, st); })
+      .catch(e => { toast("저장 못 했어요 · 되돌렸어요: " + errMsg(e)); b.disabled = false; b.textContent = "맞아요"; if (badge) { badge.textContent = old; badge.classList.add("g"); } }); });
   const sb = box.querySelector("#rpSave"); if (sb) sb.onclick = () => { const v = reportView(rec), edits = {};
     box.querySelectorAll("[data-rped]").forEach(i => { const k = i.dataset.rped, t = i.value.trim(); if (t !== (v[k]?.text || "")) edits[k] = t; });
     if (!Object.keys(edits).length) return toast("바뀐 칸이 없어요"); sb.disabled = true; save(edits, "리포트를 저장했어요"); };
@@ -11090,7 +11107,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261201-1300";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261201-1545";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
