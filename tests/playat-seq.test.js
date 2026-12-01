@@ -2,7 +2,7 @@
 const fs = require("fs"), assert = require("assert");
 const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
 const fn = src.match(/async function fetchChunk[\s\S]*?\nasync function playAt[\s\S]*?\n}\n/)[0];
-const helpers = (src.match(/let playSeq[\s\S]*?\nfunction setFullSrc[^\n]*\n/) || [""])[0];
+const helpers = (src.match(/let playSeq[\s\S]*?\nconst usingFull[^\n]*\n/) || [""])[0];
 assert.ok(helpers, "재생 요청 번호(playSeq) 코드가 없음");
 
 function mk() {

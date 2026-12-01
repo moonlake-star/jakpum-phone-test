@@ -10556,7 +10556,14 @@ const full = new Audio(); full._noLoud = true; full.addEventListener("play", () 
 let playSeq = 0;
 const freeUrl = (u) => { if (u && String(u).startsWith("blob:")) URL.revokeObjectURL(u); };
 function dropNext() { if (nextChunk?.url) freeUrl(nextChunk.url); nextChunk = null; }
-function setFullSrc(url) { const old = full.src; full.src = url; if (old && old !== url) freeUrl(old); }
+function setFullSrc(url) { const old = full.src; full.src = url; if (old && old !== url && old !== cur?._fullUrl) freeUrl(old); }
+// (12/01 사용자 '노래 도중 끊겼다 붙어서 4/4가 5/4처럼 돼') 2분 조각을 이어 붙일 때마다 잠깐 끊기고 몇 프레임 어긋났음(조각 경계) →
+//   처음엔 조각으로 바로 재생하고, 뒤에서 녹음 전체를 한 번 받아 두었다가 다음 조각 경계·이동 때부터는 전체 파일 하나로 끊김 없이 재생
+function fullFileWarm(me) {
+  if (!me || me._fullUrl || me._fullLoading || !listenFile) return; me._fullLoading = true; const id = listenFile.id;
+  api(`${DRIVE}/files/${id}?alt=media`).then(r => r.blob()).then(b => { if (cur === me && listenFile?.id === id) me._fullUrl = URL.createObjectURL(b); }).catch(() => {}).finally(() => { me._fullLoading = false; });
+}
+const usingFull = () => !!(cur?._fullUrl && full.src === cur._fullUrl);
 const lessonEnd = () => cur.summary.duration_sec || (cur.segs.at(-1)?.end ?? 0);
 async function fetchChunk(t0) {
   const a = Math.floor(t0 * BPS), b = Math.floor((t0 + CHUNK) * BPS) - 1;
@@ -10585,6 +10592,15 @@ async function playAt(t, keepGoing = true, follow = false) {
   listenFile ??= cur.files.find(x => x.name === "듣기용.mp3");
   if (!listenFile) { toast("이 레슨은 듣기용 녹음이 아직 없어요"); return; }
   if (player && !player.paused) player.pause();
+  if (cur._fullUrl) {   // 전체 파일이 있으면 조각 없이 그 자리로(끊김 없음)
+    ++playSeq; dropNext(); if (!usingFull()) setFullSrc(cur._fullUrl); chunkStart = 0;
+    const go = () => { try { full.currentTime = Math.max(0, t); } catch {} };
+    if (full.readyState >= 1) go(); else full.addEventListener("loadedmetadata", go, { once: true });
+    $("mini").classList.remove("hidden"); if (typeof document !== "undefined") document.body?.classList.add("miniOn");
+    if (keepGoing) await full.play().catch(e => { if (e?.name !== "AbortError") throw e; });
+    return;
+  }
+  fullFileWarm(cur);
   if (typeof busy === "function") busy(true); else toast("불러오는 중…");
   const done = () => { if (typeof busy === "function") busy(false); };
   const my = ++playSeq;
@@ -10603,7 +10619,8 @@ function playFrom(i) {
   playAt(Math.max(0, cur.segs[i].start - 0.3), true, true).catch(e => toast(e.message));
 }
 full.onended = () => { if (String(full.currentSrc || full.src || "").startsWith("data:")) return;   // (10/29 13:33 버그) 재생 허락용 짧은 무음이 끝난 것 — 다음 조각으로 넘기지 않음(8:24를 눌렀는데 2:00으로 가던 원인)
-  const t = chunkStart + CHUNK; if (t < lessonEnd()) playAt(t).catch(e => toast(e.message)); };
+  if (usingFull()) return;   // 전체 파일은 끝까지 다 들은 것
+  const t = chunkStart + (full.duration && isFinite(full.duration) ? Math.min(full.duration, CHUNK) : CHUNK); if (t < lessonEnd()) playAt(t).catch(e => toast(e.message)); };
 full.ontimeupdate = () => {
   const t = chunkStart + full.currentTime; $("miniT").textContent = fmt(t);
   if (hlPlay && t >= hlPlay.end) {            // 하이라이트는 칭찬 말 끝에서 멈춤(이어 듣기면 구분음 뒤 다음 것)
@@ -10612,7 +10629,7 @@ full.ontimeupdate = () => {
     return;
   }
   if (lessonEnd()) $("miniSeek").value = Math.round(t / lessonEnd() * 1000);
-  if (!nextChunk && full.currentTime > CHUNK - 20 && chunkStart + CHUNK < lessonEnd()) {
+  if (!usingFull() && !nextChunk && full.currentTime > CHUNK - 20 && chunkStart + CHUNK < lessonEnd()) {
     const my = playSeq, want = { t0: chunkStart + CHUNK, loading: true }; nextChunk = want;
     fetchChunk(want.t0).then(c => { if (my === playSeq && nextChunk === want) nextChunk = c; else freeUrl(c.url); })
       .catch(() => { if (nextChunk === want) nextChunk = null; });
@@ -10621,7 +10638,7 @@ full.ontimeupdate = () => {
   if (i !== nowIdx) {
     $("segs").querySelector(".bub.now")?.classList.remove("now");
     const el = $("segs").querySelector(`.bub[data-i="${i}"]`);
-    if (el) { el.classList.add("now"); if (!full.paused && followTranscript && $("segWrap")?.open) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    if (el) { el.classList.add("now"); if (!full.paused && $("segWrap")?.open && Date.now() - (window.__segTouch || 0) > 5000) el.scrollIntoView({ block: "center", behavior: "smooth" }); }   // (12/01 사용자 '전사 텍스트가 재생 부분을 계속 따라가게') 전사본이 펼쳐져 있으면 늘 가운데로 따라감 · 손으로 넘기는 중(5초)엔 멈춤
     nowIdx = i;
   }
 };
@@ -10633,6 +10650,7 @@ function paintHlBtns() {
 }
 full.onplay = () => { pauseOthers(full); $("miniBtn").textContent = "❚❚"; paintHlBtns(); paintJump(); }; full.onpause = () => { $("miniBtn").textContent = "▶"; paintHlBtns(); paintJump(); };
 player.addEventListener("play", () => pauseOthers(player));
+if (typeof document !== "undefined" && document.addEventListener) for (const ev of ["touchmove", "wheel"]) document.addEventListener(ev, () => { window.__segTouch = Date.now(); }, { passive: true });   // 손으로 화면을 넘기는 동안엔 전사본 따라가기를 잠깐 멈춤
 let followTranscript = false;   // 전사 말풍선을 눌러 재생할 때만 화면이 따라감(분석 카드 ▶에서는 스크롤 안 함)
 // ── 오늘의 하이라이트(최대 3개, 2026-10-27 사용자 확정): 선생님 칭찬 말 바로 앞 노래 + 칭찬 말까지 ──
 // 새 AI 호출 없음: candidates.json의 칭찬 단서 + 전사 화자 + 오늘의 베스트 구간만 쓴다. ①은 오늘의 베스트(🎵)
@@ -11054,13 +11072,13 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261130-1550b";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261201-0920";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
   try {
     const t = await (await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" })).text();
-    const b = (t.match(/const BUILD = "([^"]+)"/) || [])[1], tv = (t.match(/tune\.js\?v=([\w-]+)/) || [])[1];
+    const b = (t.match(/const BUILD = "20261201-0920"]+)"/) || [])[1], tv = (t.match(/tune\.js\?v=([\w-]+)/) || [])[1];
     // (11/24 노트북 세션 지적: BUILD를 안 올려 소리 수정 #950~#959가 알림에 안 잡힘) 사람이 BUILD를 잊어도 놓치지 않게:
     //   ① 모든 스크립트의 ?v= 버전(loudnorm·brand·tune·adv 등)을 비교 ② 처음 받은 페이지 글 전체의 지문과 달라지면 새 버전
     const vers = (x) => [...x.matchAll(/src="(\.\.\/[\w.-]+\.js)\?v=([\w-]+)"/g)].map((m) => m[1] + "=" + m[2]).sort().join("|");
