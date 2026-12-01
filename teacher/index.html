@@ -11078,7 +11078,7 @@ const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("
 async function checkBuild() {
   try {
     const t = await (await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" })).text();
-    const b = (t.match(/const BUILD = "20261201-0920"]+)"/) || [])[1], tv = (t.match(/tune\.js\?v=([\w-]+)/) || [])[1];
+    const b = (t.match(/const BUILD = "([^"]+)"/) || [])[1], tv = (t.match(/tune\.js\?v=([\w-]+)/) || [])[1];
     // (11/24 노트북 세션 지적: BUILD를 안 올려 소리 수정 #950~#959가 알림에 안 잡힘) 사람이 BUILD를 잊어도 놓치지 않게:
     //   ① 모든 스크립트의 ?v= 버전(loudnorm·brand·tune·adv 등)을 비교 ② 처음 받은 페이지 글 전체의 지문과 달라지면 새 버전
     const vers = (x) => [...x.matchAll(/src="(\.\.\/[\w.-]+\.js)\?v=([\w-]+)"/g)].map((m) => m[1] + "=" + m[2]).sort().join("|");
