@@ -302,7 +302,7 @@
     return (buf._je = { e: sm, hop: 0.02 });
   }
   // (11/14 18:37 사용자 시안 B) 덩어리 색: 반투명 막대 색 → 어두운 바탕 위에서 같은 색이 나는 불투명 색 + 밝은 테두리
-  function solidOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ""); if (!m) return c; const a = Math.min(1, (m[4] == null ? 1 : +m[4]) * 1.55), bg = [17, 21, 28]; return `rgb(${[1, 2, 3].map((i, j) => Math.round(bg[j] + (+m[i] - bg[j]) * a * 0.82)).join(",")})`; }
+  function solidOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ""); if (!m) return c; const a = Math.min(1, (m[4] == null ? 1 : +m[4]) * (LT ? 0.9 : 1.55)), bg = LT ? [227, 230, 234] : [17, 21, 28]; return `rgb(${[1, 2, 3].map((i, j) => Math.round(bg[j] + (+m[i] - bg[j]) * a * 0.82)).join(",")})`; }
   function edgeOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c || ""); return m ? `rgba(${m[1]},${m[2]},${m[3]},.85)` : c; }
   function envCv(cv) { const e = cv && cv.env; if (!e || !e.fps || !e.v || !e.v.length) return null; if (e._ev) return e._ev; const f = new Float32Array(e.v.length); for (let i = 0; i < f.length; i++) f[i] = (e.v[i] || 0) / 99; return (e._ev = { e: f, hop: 1 / e.fps }); }
   function envAt(ev, t) { if (!ev) return 1; const i = Math.round(t / ev.hop); return i >= 0 && i < ev.e.length ? ev.e[i] : 0; }
@@ -473,7 +473,11 @@
     flush();
     cv._gh = { key, list: out }; return out;
   }
+  // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
+  const C_AFTER = "#ffaa00", C_RAW = "#00a3bf", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
+  let LT = false; const TC = (d, l) => (LT ? l : d);
   function draw(el, cv, t, lv, st) {
+    LT = !!(st && st.light);
     if (!el || !el.getContext || !cv) return;
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     const r = G.devicePixelRatio || 1; if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
@@ -521,15 +525,15 @@
     let lastY = -99;
     for (let m = Math.floor(hi / 100); m >= Math.ceil(lo / 100); m--) {
       const pc = ((m % 12) + 12) % 12, ins = !sc || sc.includes(pc), yy = Math.round(y(m * 100)) + 0.5;
-      if (ins && sc) { g.fillStyle = "rgba(156,195,255,.06)"; g.fillRect(L, yy - 4, w - L, 8); }
-      if (full && st && st.advOn && sc && ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === tnc ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.05)"; g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }
-      if (full && st && st.advOn && sc && !ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === lead ? "rgba(0,0,0,.1)" : "rgba(0,0,0,.3)"; g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }   // (11/18 18:02 사용자) 키를 알면 음계 밖 줄은 더 어둡게   // (11/06) 보정 모드 음계 격자: 음계 음 = 줄 전체 띠(으뜸음은 진하게), 음계 밖 = 어두운 칸
-      if (full && st && st.advOn && sc) { if (ins) { g.fillStyle = pc === tnc ? "rgba(255,255,255,.42)" : "rgba(255,255,255,.24)"; g.fillRect(L, yy - (pc === tnc ? 0.75 : 0.5), w - L, pc === tnc ? 2 : 1.5); } else { g.fillStyle = pc === lead ? "rgba(255,255,255,.12)" : "#1e232b"; g.fillRect(L, yy, w - L, 1); } }   // (11/18 18:08 사용자 시안 '중간 정도만 밝게') 칸 가운데 = 정음 선
-      else { g.fillStyle = ins ? "#2c3440" : "#1b1f26"; g.fillRect(L, yy, w - L, 1); }
+      if (ins && sc) { g.fillStyle = TC("rgba(156,195,255,.06)", "rgba(40,70,120,.05)"); g.fillRect(L, yy - 4, w - L, 8); }
+      if (full && st && st.advOn && sc && ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.1)", "rgba(255,255,255,.7)") : TC("rgba(255,255,255,.05)", "rgba(255,255,255,.4)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }
+      if (full && st && st.advOn && sc && !ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === lead ? TC("rgba(0,0,0,.1)", "rgba(0,0,0,.02)") : TC("rgba(0,0,0,.3)", "rgba(0,0,0,.06)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }   // (11/18 18:02 사용자) 키를 알면 음계 밖 줄은 더 어둡게   // (11/06) 보정 모드 음계 격자: 음계 음 = 줄 전체 띠(으뜸음은 진하게), 음계 밖 = 어두운 칸
+      if (full && st && st.advOn && sc) { if (ins) { g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.42)", "rgba(30,40,55,.38)") : TC("rgba(255,255,255,.24)", "rgba(30,40,55,.2)"); g.fillRect(L, yy - (pc === tnc ? 0.75 : 0.5), w - L, pc === tnc ? 2 : 1.5); } else { g.fillStyle = pc === lead ? TC("rgba(255,255,255,.12)", "rgba(30,40,55,.12)") : TC("#1e232b", "#d2d6dc"); g.fillRect(L, yy, w - L, 1); } }   // (11/18 18:08 사용자 시안 '중간 정도만 밝게') 칸 가운데 = 정음 선
+      else { g.fillStyle = ins ? TC("#2c3440", "#c4c9d1") : TC("#1b1f26", "#d3d7de"); g.fillRect(L, yy, w - L, 1); }
       if (yy > T + HP) continue;
-      if (full && (HP - 12) / ((hi - lo) / 100) > 60) { g.fillStyle = "#171b21"; for (const q of [25, 50, 75]) g.fillRect(L, Math.round(y(m * 100 - q)) + 0.5, w - L, 1); }   // 크게 확대하면 ¼반음 눈금
+      if (full && (HP - 12) / ((hi - lo) / 100) > 60) { g.fillStyle = TC("#171b21", "#d9dde2"); for (const q of [25, 50, 75]) g.fillRect(L, Math.round(y(m * 100 - q)) + 0.5, w - L, 1); }   // 크게 확대하면 ¼반음 눈금
       if (full) continue;   // 전체화면은 아래에서 건반으로
-      if (ins && yy - lastY >= 12) { g.fillStyle = sc && pc === tnc ? "#9cc3ff" : "#6b7480"; g.fillText(NAMES[pc] + (Math.floor(m / 12) - 1), 2, yy); lastY = yy; }   // 가까운 이름은 건너뜀
+      if (ins && yy - lastY >= 12) { g.fillStyle = sc && pc === tnc ? TC("#9cc3ff", "#2b5fb3") : TC("#6b7480", "#6b7280"); g.fillText(NAMES[pc] + (Math.floor(m / 12) - 1), 2, yy); lastY = yy; }   // 가까운 이름은 건너뜀
     }
     if (full) {   // (11/02 15:48 사용자) 왼쪽 음 이름 = 건반(누르는 동안 소리)
       const semi = (HP - 12) / ((hi - lo) / 100), KW = L - 3, fs = Math.max(8, Math.min(11, semi * 0.7));
@@ -537,7 +541,7 @@
       for (let m = Math.ceil(hi / 100) + 1; m >= Math.floor(lo / 100) - 1; m--) {
         const pc = ((m % 12) + 12) % 12, blk = [1, 3, 6, 8, 10].includes(pc), y0 = y(m * 100 + 50), y1 = y(m * 100 - 50), down = st && st.kbDown === m;
         const dia = !!sc && sc.includes(pc), out_ = !!sc && !dia && pc !== lead;   // 단조 이끔음은 흐리게 하지 않음(반쯤)   // (11/18 18:02 사용자 '곡의 키가 인식됐으면 다이어토닉 음을 알아보기 쉽게') (18:49 '파란색이라 안 보임' → 흰색·민트 띠, 으뜸음 주황) 음계 음 = 밝게 + 오른쪽 파란 띠 · 음계 밖 = 흐리게
-        g.fillStyle = down ? "#ff9f5a" : blk ? (dia ? "#7a8494" : "#16191e") : (out_ ? "#4b5059" : "#ffffff"); g.fillRect(0, y0, blk ? KW * 0.62 : KW, Math.max(1, y1 - y0 - 0.6));
+        g.fillStyle = down ? "#ff9f5a" : blk ? (dia ? TC("#7a8494", "#5b6472") : TC("#16191e", "#2f343c")) : (out_ ? TC("#4b5059", "#c3c7ce") : TC("#ffffff", "#f6f7f9")); g.fillRect(0, y0, blk ? KW * 0.62 : KW, Math.max(1, y1 - y0 - 0.6));
         if (dia && !down) { g.fillStyle = pc === tnc ? "#ff9f5a" : "#7fe3c0"; g.fillRect(KW - 4, y0 + 1, 4, Math.max(1, y1 - y0 - 2.6)); }
         if ((semi >= 9 && (!blk || semi >= 16)) || pc === 0) { g.font = (dia ? "bold " : "") + fs + "px system-ui, sans-serif"; g.fillStyle = down ? "#111" : blk ? (dia ? "#ffffff" : "#5d646e") : (sc && pc === tnc ? "#c2410c" : out_ ? "#8a909a" : "#111418"); g.fillText(NAMES[pc] + (Math.floor(m / 12) - 1), 3, (y0 + y1) / 2); }
       }
@@ -546,7 +550,7 @@
     }
     if (st) st.map = { L, W8, t0, w, T, H };
     const vis = []; for (const p of cv.pts || []) { if (p[0] < t0 - 0.3) continue; if (p[0] > t0 + W8 + 0.3) break; vis.push(p); }
-    if (RB) { g.fillStyle = "#0c0e12"; g.fillRect(L, T + HP, w - L, RB); g.fillStyle = "#232a34"; g.fillRect(L, T + HP, w - L, 1); }   // 주석 칸 자리(음정선 아래)
+    if (RB) { g.fillStyle = TC("#0c0e12", "#d6dade"); g.fillRect(L, T + HP, w - L, RB); g.fillStyle = TC("#232a34", "#c4c9d1"); g.fillRect(L, T + HP, w - L, 1); }   // 주석 칸 자리(음정선 아래)
     g.save(); g.beginPath(); g.rect(L, T, w - L, HP); g.clip();
     if (full && st && st.advOn && cv.beats && cv.beats.t) {   // (11/09 사용자) 박자 세로줄은 늘 켜짐(맞춤만 스위치)
        // (11/06) 🥁 반주 박자 격자: 박 = 옅은 세로줄, 마디 첫 박(추정) = 조금 진하게 + 마디 번호
@@ -587,7 +591,7 @@
           const cc_ = srcCol(cv, r.seg[N >> 1][0][0]); g.fillStyle = solidOf(cc_); if (r.gd === "m") g.globalAlpha = 0.28;
           g.beginPath(); g.moveTo(top[0][0], top[0][1]); for (const q of top) g.lineTo(q[0], q[1]); for (let q = bot.length - 1; q >= 0; q--) g.lineTo(bot[q][0], bot[q][1]); g.closePath(); g.fill();
           g.strokeStyle = edgeOf(cc_); g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;   // (시안 B) 불투명한 색 + 밝은 테두리
-          if (full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = "rgba(240,255,245,.92)"; g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
+          if (full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = TC("rgba(240,255,245,.92)", "#1f3a2b"); g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
         else for (const [p, x0, x1] of r.seg) { g.fillStyle = solidOf(srcCol(cv, p[0])); const mv = mvOf(p); if (mv) g.globalAlpha = 0.22; if (r.gd === "m") g.globalAlpha = 0.28; g.fillRect(x0, y(p[kt]) - rh / 2, Math.max(1, x1 - x0 + 0.5), rh); g.globalAlpha = 1; }
         if (r.gd === "m") { g.save(); g.beginPath(); g.rect(r.x0, r.y - bh / 2, Math.max(2, r.x1 - r.x0), bh); g.clip(); g.strokeStyle = "rgba(220,224,232,.55)"; g.lineWidth = 1.5; for (let X = r.x0 - bh; X < r.x1 + bh; X += 6) { g.beginPath(); g.moveTo(X, r.y + bh / 2); g.lineTo(X + bh, r.y - bh / 2); g.stroke(); } g.restore(); }   // 옮기는 중인 음은 원래 자리를 흐리게
         delete r.seg; bars.push(r); }
@@ -599,9 +603,9 @@
           g.save(); g.fillStyle = rw_ ? SRC_C.raw : "rgba(160,168,180,.16)"; g.fillRect(gx0, yy - bh / 2, Math.max(3, gx1 - gx0), bh); if (!rw_) { g.setLineDash([3, 3]); g.strokeStyle = "rgba(205,210,218,.65)"; g.lineWidth = 1.2; g.strokeRect(gx0, yy - bh / 2, Math.max(3, gx1 - gx0), bh); } g.restore();
           bars.push({ x0: gx0, x1: gx1, t0: gb.t0, t1: gb.t1, c: gb.c, y: yy, h: bh, ghost: true }); } }
       for (const b of bars) { const f = (cv._fixes || []).find(x => selHit(x, b));   // 선생님이 고친 정음 = 노란 테두리(나누기만 한 조각은 경계 틈만)
-        if (f && !f.cut) { g.strokeStyle = f.off ? "#ff9ec0" : "#ffd27a"; g.lineWidth = 2; g.strokeRect(b.x0, b.y - b.h / 2, Math.max(4, b.x1 - b.x0), b.h);
+        if (f && !f.cut) { g.strokeStyle = f.off ? TC("#cfd5de", "#6b7280") : C_FIX; g.lineWidth = 2; if (f.off) g.setLineDash([4, 3]); g.strokeRect(b.x0, b.y - b.h / 2, Math.max(4, b.x1 - b.x0), b.h); g.setLineDash([]);
           if (f.off && b.x1 - b.x0 > 22) { g.font = "bold 10.5px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = "#ffd3e2"; g.fillText("🎤 원음", Math.max(L + 2, b.x0) + 3, b.y - b.h / 2 - 8); } }
-        if (f && f.cut) { g.fillStyle = "#0f1115"; g.fillRect(b.x0 - 1.5, b.y - b.h / 2 - 3, 3, b.h + 6); }
+        if (f && f.cut) { g.fillStyle = TC("#0f1115", "#e3e6ea"); g.fillRect(b.x0 - 1.5, b.y - b.h / 2 - 3, 3, b.h + 6); }
         if (st && st.sel && selHit(st.sel, b)) { g.save(); g.shadowColor = "#9cc3ff"; g.shadowBlur = 10; g.strokeStyle = "#9cc3ff"; g.lineWidth = 3; g.strokeRect(b.x0 - 2, b.y - b.h / 2 - 2, Math.max(6, b.x1 - b.x0 + 4), b.h + 4); g.restore(); } }
       for (const b of bars) { if (!b.gd) continue;   // (11/09 A안) 볼륨 꼬리표: +4dB(주황) · −6dB·무음(하늘)
         const s = b.gd === "m" ? "무음" : `${b.gd > 0 ? "+" : "−"}${Math.abs(Math.round(b.gd))}dB`; g.font = "bold 10.5px system-ui, sans-serif"; g.textBaseline = "middle";
@@ -793,12 +797,12 @@
       g.stroke();
     };
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
-      line(1, "rgba(255,224,102,.6)", full ? 1.6 : 1.3);
-      line(k, "#071016", full ? 5.5 : 3.6); line(k, "#7fe3ff", full ? 3 : 2);
+      g.setLineDash([5, 3]); g.globalAlpha = 0.85; line(1, TC(C_RAW, C_RAW_LT), full ? 1.8 : 1.4); g.setLineDash([]); g.globalAlpha = 1;   // 부른 음 = 가는 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
+      line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
-      if (kB) line(kB, "rgba(127,227,255,.65)", full ? 1.6 : 1.3);
-      line(1, "#071016", full ? 5.5 : 3.6); line(1, "#ffe066", full ? 3 : 2); }
+      if (kB) { g.setLineDash([5, 3]); g.globalAlpha = 0.85; line(kB, C_AFTER, full ? 1.8 : 1.4); g.setLineDash([]); g.globalAlpha = 1; }
+      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2); }
     if (false && k && full && st && st.tbars) {   // (11/14 22:18 사용자 '노란 원본선이 있으니 사족') ▲▼ 숫자 표시 끔 · (시안 B) 많이 고친 음(평균 25센트 이상)에만 ▲올림·▼내림 표시
       g.font = "bold 11px system-ui, sans-serif"; g.textBaseline = "middle";
       for (const b of st.tbars) { if (b.ghost || b.x1 < L || b.x0 > w) continue; let sm_ = 0, n_ = 0; for (const p of vis) if (p[0] >= b.t0 && p[0] <= b.t1 && p[k] != null && p[1] != null) { sm_ += p[k] - p[1]; n_++; }
@@ -808,15 +812,15 @@
     g.restore();
     if (lane) {   // 고친 양 줄
       const top = 2, mid = top + (lane - 4) / 2, half = (lane - 6) / 2;
-      g.fillStyle = "#151920"; g.fillRect(L, top, w - L, lane - 4); g.fillStyle = "#2c3440"; g.fillRect(L, Math.round(mid), w - L, 1);
+      g.fillStyle = TC("#151920", "#d3d7dd"); g.fillRect(L, top, w - L, lane - 4); g.fillStyle = TC("#2c3440", "#aeb4bd"); g.fillRect(L, Math.round(mid), w - L, 1);
       g.fillStyle = "#6b7480"; g.font = (full ? "11px" : "9px") + " system-ui, sans-serif"; g.fillText("고친 양", 0, mid);
       if (full && lane >= 56) { g.fillText("높게", 4, top + 8); g.fillText("낮게", 4, top + lane - 12); }
       const bw = Math.max(1.5, (w - L) / (W8 * (cv.fps || 25)) * 0.8);
       for (const p of vis) { const X = xs(p[0]); if (X < L || X > w) continue; const d = p[k] - p[1]; if (Math.abs(d) < 2) continue;
-        const hh = Math.max(-half, Math.min(half, -d / 50 * half)); g.fillStyle = Math.abs(d) <= 15 ? "#5b6573" : hh > 0 ? "#ffd27a" : "#9cc3ff"; g.fillRect(X, hh > 0 ? mid - hh : mid, bw, Math.abs(hh)); }   // 높게 부른 곳 = 위·노랑, 낮게 = 아래·파랑
+        const hh = Math.max(-half, Math.min(half, -d / 50 * half)); g.fillStyle = Math.abs(d) <= 15 ? TC("#5b6573", "#9aa1ab") : hh > 0 ? TC("#ffd27a", "#e09a00") : TC("#9cc3ff", "#4f86d6"); g.fillRect(X, hh > 0 ? mid - hh : mid, bw, Math.abs(hh)); }   // 높게 부른 곳 = 위·노랑, 낮게 = 아래·파랑
     }
     // (10/31 15:38 사용자) 세로줄 오른쪽(아직 안 부른 쪽)도 어둡게 하지 않음 — 음정 선이 끝까지 같은 밝기
-    g.fillStyle = "#ff9f5a"; g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4);   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
+    g.fillStyle = TC("#e9ecf2", "#2a2f38"); g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4);   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
     const kL = k || col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]), d = delta(cv, kL, t);   // 원음으로 들을 때도 '어떻게 불렀나'는 보여 줌
     let tagB = T + 8 + (full ? 22 : 16) + (st && st.teacher ? (full ? 16 : 12) : 0);   // 말풍선 자리 고정: '높게/낮게' 표시가 떴다 사라져도 말풍선은 안 움직임(10/30 16:18 사용자)
     const lb = st ? (st.lab = st.lab || { a: 0, d: null, seen: 0, at: 0 }) : { a: 1, d, seen: 0, at: 0 }, nowL = performance.now();   // (10/30 17:18 사용자) 0.15초 페이드
@@ -1549,7 +1553,7 @@
     { text: () => "고치기 창은 그래프 빈 곳 톡·뒤로 가기로 닫혀요 — 고친 건 자동 저장돼요", need: "if (!onBar) { sheetClose(); lastTap = 0; return; }", when: (o) => typeof o.onFix === "function" },
     { text: () => "막대 색: 노랑 고친 음 · 분홍 원음 · 보라 MIDI · 하늘 원곡 · 초록 악보·키", need: "const SRC_C = {", when: (o) => typeof o.onFix === "function" },
     // (11/03 10:42 사용자) 수강생 화면은 보이는 것·할 수 있는 것이 달라서 팁도 따로
-    { text: () => "노란 선 = 내가 부른 음 · 하늘색 = 보정한 음 · 초록 막대 = 맞춰야 할 음이에요", need: '<i style="background:#ffe066"></i>부른 음', when: (o) => !o.teacher },
+    { text: () => "청록 점선 = 내가 부른 음 · 주황 선 = 보정한 음 · 초록 막대 = 맞춰야 할 음이에요", need: '<i style="background:#00a3bf"></i>부른 음', when: (o) => !o.teacher },
     { text: () => "기준선 위 말풍선이 지금 몇 반음 높게·낮게 불렀는지 알려줘요", need: "반음 높게 불렀어요", when: (o) => !o.teacher },
     { text: () => "번호가 붙은 카드는 강사님 피드백이에요 — 그 자리를 들으며 하나씩 확인해 보세요", need: "function hitNote", when: (o) => !o.teacher && typeof o.notes === "function" },
     { text: () => "원음과 보정본을 번갈아 들어 보면 어느 음이 어긋났는지 귀로 바로 느껴져요", need: 'want = b.dataset.m === cur ? (cur === "o" ? "p" : "o") : b.dataset.m', when: (o) => !o.teacher && typeof o.setMode === "function" },
@@ -1644,8 +1648,8 @@
     let histUI = () => {}; const hist = typeof o.histGet === "function" && typeof o.histSet === "function" ? mkHist(o, () => histUI()) : null; if (hist) o = hist.o;   // 되돌리기·다시하기
     const wrap = document.createElement("div"); wrap.id = "tuneFs"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "음정선 전체화면");
     const hasAb = typeof o.setMode === "function";
-    wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button>
-      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span><span><i style="background:#ffe066"></i>부른 음</span><span><i style="background:#7fd9ff"></i>보정 후</span><span class="tfLegC"><i style="background:#ffd27a;opacity:.6"></i>고친 곳</span></span>
+    wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button><button type="button" class="tfTheme" aria-label="밝은 화면으로">☀</button>
+      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span><span><i style="background:#00a3bf"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span><span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
       <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><i class="tfCk" aria-hidden="true"></i>💬 피드백 <b></b></button>
       <button type="button" class="tfX" aria-label="닫기"><i>✕</i>닫기</button></div>
       <div class="tfCvBox"><canvas class="tfCv"></canvas><span class="tfMid" aria-hidden="true"></span><button type="button" class="tfSkip off">⏩ 노래 시작 1초 전으로</button><span class="tfBye" aria-live="polite">닫을 때는 <b>✕</b> 또는 폰의 <b>뒤로 가기</b></span></div>
@@ -1695,6 +1699,11 @@
     wrap.querySelectorAll(".tfX").forEach(b => b.onclick = close);
     const tm = wrap.querySelector(".tfTime"), mid = wrap.querySelector(".tfMid"), skipB = wrap.querySelector(".tfSkip");
     // (11/18 13:00 사용자 '여기쯤에 key가 나오면 어떨까') 위 줄 시간 옆에 곡의 키(서버가 알아냈거나 선생님이 정한 키) — 톡 하면 무슨 뜻인지 한 줄
+    { const thB = wrap.querySelector(".tfTheme");   // (12/02 사용자 'D+C로 확정') ☀ 밝은 화면(배경 연회색 · 눈부심 방지) / 🌙 어두운 화면 — 선 색은 그대로, 폰에 기억
+      let lt0 = false; try { lt0 = localStorage.getItem("tune_theme") === "light"; } catch {}
+      const thPaint = () => { wrap.classList.toggle("lt", !!st.light); if (thB) { thB.textContent = st.light ? "🌙" : "☀"; thB.setAttribute("aria-label", st.light ? "어두운 화면으로" : "밝은 화면으로"); thB.setAttribute("aria-pressed", st.light ? "true" : "false"); } };
+      st.light = lt0; thPaint();
+      if (thB) thB.onclick = (e) => { e.stopPropagation(); st.light = !st.light; try { localStorage.setItem("tune_theme", st.light ? "light" : "dark"); } catch {} thPaint(); }; }
     { const kb = wrap.querySelector(".tfKey"), kn = cv && cv.key && cv.key.name ? String(cv.key.name).replace(/\s+/g, "") : "";
       if (kb && kn) { kb.hidden = false; kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
     skipB.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -2301,9 +2310,9 @@
     if (fsClose) { fsClose(); try { e.tuneClosed = true; } catch {} }
   });
   async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error("음정선을 못 불러왔어요"); const j = await r.json(); return j && Array.isArray(j.pts) ? j : null; }
-  const legend = (withCorr) => `<div class="tuneLeg"><span><i style="background:#ffe066"></i>부른 음정</span>${withCorr ? `<span><i style="background:#7fd9ff"></i>보정 후</span><span><i style="background:#ffd27a;opacity:.6"></i>고친 곳</span>` : ""}<span><i style="background:#ff9f5a;width:3px;height:11px"></i>지금</span></div>`;
+  const legend = (withCorr) => `<div class="tuneLeg"><span><i style="background:#00a3bf"></i>부른 음정</span>${withCorr ? `<span><i style="background:#ffaa00"></i>보정 후</span><span><i style="background:#f472b6"></i>고친 곳</span>` : ""}<span><i style="background:#ff9f5a;width:3px;height:11px"></i>지금</span></div>`;
   const css = `#tuneFs{position:fixed;inset:0;z-index:9999;background:rgba(8,10,13,.96)}#tuneFs .tfBox{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;background:#0e1116;color:#eceff3;box-sizing:border-box;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
-#tuneFs .tfTop .tfKey{order:3}#tuneFs .tfKey{flex:none;margin:0 0 0 6px;min-height:0;height:30px;padding:0 10px;border-radius:15px;border:1px solid #3a3f49;background:#141821;color:#cfe3ff;font-size:13.5px;font-weight:700;white-space:nowrap}#tuneFs .tfKeyTip{position:absolute;top:58px;left:12px;right:12px;z-index:30;background:#1d2330;border:1px solid #9cc4ff66;border-radius:12px;padding:10px 12px;color:#e8eef8;font-size:14px;line-height:1.5}#tuneFs .tfTop .tfTimeR{order:3!important;margin-left:auto!important}#tuneFs .tfTop .tfTimeR ~ .tfX{margin-left:0!important}#tuneFs .tfTop,#tuneFs .tfBot{display:flex;align-items:center;gap:8px;flex:none}#tuneFs .tfTop{margin-bottom:6px}#tuneFs .tfTitle{font-size:15px}#tuneFs .tfTime{color:#a9b1bc;font-size:13px;font-variant-numeric:tabular-nums}
+#tuneFs .tfTop .tfKey{order:3}#tuneFs .tfTop .tfTheme{order:3}#tuneFs .tfTheme{flex:none;margin:0 0 0 6px;min-height:0;height:30px;width:34px;padding:0;border-radius:15px;border:1px solid #3a3f49;background:#141821;color:#ffd27a;font-size:15px;line-height:1}#tuneFs.lt{background:rgba(196,201,208,.96)}#tuneFs.lt .tfBox{background:#d3d7dd;color:#1c2027}#tuneFs.lt .tfCv{background:#e3e6ea}#tuneFs.lt .tfBot button,#tuneFs.lt .tfCtl .tfAb,#tuneFs.lt .tfKey,#tuneFs.lt .tfTheme,#tuneFs.lt .tfNoteChip{background:#eef0f3;color:#1c2027;border-color:#aeb4bd}#tuneFs.lt .tfAb button{background:transparent;color:#4a515c}#tuneFs.lt .tfAb button.on{background:#9cc3ff;color:#10141a}#tuneFs.lt .tfAb button[data-m=p].on{background:#c9a6ff}#tuneFs.lt .tfNav .tfPP{background:#9cc3ff;color:#10141a;border-color:#7fa9e6}#tuneFs.lt .tfX{background:#eef0f3;color:#1c2027;border-color:#2a2f37}#tuneFs.lt .tfTheme{color:#5b4bd6}#tuneFs.lt .tfTitle,#tuneFs.lt .tfTime,#tuneFs.lt .tfLeg{color:#2a2f37}#tuneFs .tfKey{flex:none;margin:0 0 0 6px;min-height:0;height:30px;padding:0 10px;border-radius:15px;border:1px solid #3a3f49;background:#141821;color:#cfe3ff;font-size:13.5px;font-weight:700;white-space:nowrap}#tuneFs .tfKeyTip{position:absolute;top:58px;left:12px;right:12px;z-index:30;background:#1d2330;border:1px solid #9cc4ff66;border-radius:12px;padding:10px 12px;color:#e8eef8;font-size:14px;line-height:1.5}#tuneFs .tfTop .tfTimeR{order:3!important;margin-left:auto!important}#tuneFs .tfTop .tfTimeR ~ .tfX{margin-left:0!important}#tuneFs .tfTop,#tuneFs .tfBot{display:flex;align-items:center;gap:8px;flex:none}#tuneFs .tfTop{margin-bottom:6px}#tuneFs .tfTitle{font-size:15px}#tuneFs .tfTime{color:#a9b1bc;font-size:13px;font-variant-numeric:tabular-nums}
 #tuneFs .tfAb{display:flex;margin-left:auto;border:1px solid #363c45;border-radius:10px;overflow:hidden}#tuneFs .tfAb button{border:0;border-radius:0;margin:0;background:#11141a;color:#a9b1bc;font-weight:800;min-height:34px;padding:0 14px}#tuneFs .tfAb button.on{background:#9cc3ff;color:#10141a}#tuneFs .tfAb button[data-m=p].on{background:#c9a6ff}
 #tuneFs .tfX{margin-left:8px;display:flex;align-items:center;gap:6px;height:46px;padding:0 16px;border-radius:24px;border:2px solid #eceff3;background:#2a2f38;color:#fff;font-weight:800;font-size:15px;flex:none}#tuneFs .tfX i{font-style:normal;font-size:20px;line-height:1;margin-right:2px}#tuneFs .tfCv{flex:1;min-height:0;width:100%;display:block;border-radius:10px;background:#11141a}
 #tuneFs .tfCvBox{position:relative;flex:1;min-height:0;display:flex}#tuneFs .tfAdvPv{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:5;pointer-events:auto;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:8px;font:800 16px/1.1 system-ui,sans-serif;color:#f6f0ff;background:linear-gradient(90deg,#8e6cf0,#b48cff);border:0;border-radius:24px;padding:6px 16px 6px 6px;min-height:0!important;box-shadow:0 4px 14px rgba(150,110,255,.45);transition:opacity .35s}#tuneFs .tfAdvPv.gone{opacity:0;pointer-events:none}#tuneFs .tfAdvPv .ic{width:30px;height:30px;border-radius:50%;background:#fff;color:#6b4fd6;display:grid;place-items:center;font-size:14px}#tuneFs .tfAdvPv small{font-weight:600;opacity:.85;font-size:13px}/* (11/13 14:45 사용자 '고친 부분 듣기 버튼 더 크게') */#tuneFs .tfAdvPv.play{background:rgba(40,30,70,.92);box-shadow:inset 0 0 0 2px #b48cff}#tuneFs .tfAdvPv.play .ic{background:#b48cff;color:#1b1430}#tuneFs .tfAdvPv.pop{animation:tfPvPop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes tfPvPop{0%{transform:translateX(-50%) scale(.7);opacity:.3}100%{transform:translateX(-50%) scale(1);opacity:1}}#tuneFs .tfSkip{position:absolute;left:50%;transform:translateX(-50%);bottom:16%;z-index:5;white-space:nowrap;opacity:1;transition:opacity .2s ease;border:0;border-radius:12px;background:#9cc3ff;color:#111;font-weight:800;font-size:14px;padding:10px 14px}#tuneFs .tfSkip.off{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1.8s ease,visibility 0s linear 1.8s}/* (11/03 16:19 사용자) 그래프 가운데 아래쪽으로 */#tuneFs .tfMid{position:absolute;left:50%;top:9%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(156,195,255,.12);color:rgba(255,255,255,.55);font-size:18px;display:grid;place-items:center;pointer-events:none;opacity:0;transform:scale(.6)}
