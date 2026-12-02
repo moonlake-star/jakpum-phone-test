@@ -26,5 +26,5 @@ assert(f.ytSearchUrl('호수', '초승').endsWith(encodeURIComponent('호수 초
 assert(src.includes('if (!("song" in review) && !review.reviewed_at) { const sp = songPick(d.ana); if (sp) review.song = { ...sp.pick, ai_draft: true }; }'));
 // 저장하면 ai_draft 표시가 빠짐(새 객체), 수강생 노트에는 title/artist/why/url만
 assert(/me\.review\.song = v\("pvSongT"\) \? \{ title: v\("pvSongT"\), artist: v\("pvSongA"\), why: v\("pvSongW"\)/.test(src));
-assert(/song: rv\.song\?\.title \? \{ title: rv\.song\.title, artist: rv\.song\.artist \|\| "", why: rv\.song\.why \|\| ""/.test(src));
+assert(/song: !rv\.no_song && rv\.song\?\.title \? \{ title: rv\.song\.title, artist: rv\.song\.artist \|\| "", why: rv\.song\.why \|\| ""/.test(src));
 console.log('student-report ok');

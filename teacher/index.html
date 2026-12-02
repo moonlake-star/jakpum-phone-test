@@ -406,6 +406,7 @@
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
   #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
+  #v3 .v3h .v3n { display:inline-grid; vertical-align:middle; margin-right:4px; }
   #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none !important; } #v3 .v3slot > .card.hidden { display:none; }
   #v3 .v3kk { background:#1c2026; border-radius:10px; padding:8px 10px; font-size:.92rem; }
   .v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
@@ -2203,7 +2204,7 @@ function buildNote() {
   return { lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
     feedback: typeof datedGreet === "function" ? datedGreet($("fb").value, cur.folder.name) : $("fb").value, points: (rv.points || []).filter(Boolean), practice: noMission ? [] : (rv.practice || []).filter(Boolean), no_mission: noMission,
     best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
-    cheer: (rv.cheer || "").trim(), song: rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
+    cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
     ...(/^[A-Za-z0-9_-]{30,60}$/.test((typeof cfg !== "undefined" && cfg?.student_audio_key) || "") ? { audio_key: cfg.student_audio_key } : {}),   // 수강생 재생용(드라이브 API 키, 주소 제한)
     ...(typeof noteTeacher === "function" && noteTeacher() ? { teacher_name: noteTeacher() } : {}),
     clips, highlight: clips[0]?.note || (rv.points || []).find(Boolean) || "", published_at: new Date().toISOString(),
@@ -2770,9 +2771,12 @@ function feedbackPreviewHTML(note, rv, disabled, open = false) {
         ${pvEdHTML("pvMakeup", "메이크업본 설명", rv.makeup_msg || "", disabled, "예: 음정과 호흡을 자연스럽게 정리한 버전이에요. 원본과 비교해서 들어보세요.")}</section>` : ""}
       <section class="pvCard${fold("points", false)}" data-v2="points" style="--pv:#2fbf71" aria-label="3 오늘의 핵심 포인트"><h4>${chev}${num()}오늘의 핵심 포인트<button type="button" class="small ghost pvFold" data-pvfold="pvPoints">접기</button></h4>${sum(((rv.points || []).filter(Boolean).length ? (rv.points || []).filter(Boolean).length + "개 · " : "") + first((rv.points || []).filter(Boolean).join("\n"), 36))}
         ${pvEdHTML("pvPoints", "오늘의 핵심 포인트", (rv.points || []).filter(Boolean).join("\n"), disabled, "한 줄에 하나 · 최대 3개\n예: 호흡이 한층 안정적이에요")}${typeof pointSndHTML === "function" && typeof cur !== "undefined" ? pointSndHTML(rv, disabled) : ""}</section>
-      <section class="pvCard${fold("mission", ms === "unset")}" data-v2="mission" style="--pv:#ff8a3d" aria-label="4 다음 미션"><h4>${chev}${num()}다음 미션${ms === "unset" ? ` <span class="chip todo">미설정</span>` : ""}${ms === "none" ? "" : `<button type="button" class="small ghost pvFold" data-pvfold="pvMission">접기</button>`}</h4>${sum(ms === "none" ? "미션 없음" : first((rv.practice || []).filter(Boolean).join("\n"), 30) + (song.title ? ` · 🎵 ${song.title}` : ""))}
+      <section class="pvCard${fold("mission", ms === "unset")}" data-v2="mission" style="--pv:#ff8a3d" aria-label="4 다음 미션"><h4>${chev}${num()}다음 미션${ms === "unset" ? ` <span class="chip todo">미설정</span>` : ""}${ms === "none" ? "" : `<button type="button" class="small ghost pvFold" data-pvfold="pvMission">접기</button>`}</h4>${sum(ms === "none" ? "미션 없음" : first((rv.practice || []).filter(Boolean).join("\n"), 30))}
         ${ms === "none" ? `<p style="margin:0"><span class="chip">미션 없음(선생님이 선택)</span></p>` : pvEdHTML("pvMission", "다음 미션", (rv.practice || []).filter(Boolean).join("\n"), disabled, "한 줄에 하나 · 최대 2개\n예: 후렴 두 마디만 천천히 매끄럽게")}
-        <div class="pvSong"><div class="pvSongRow"><span class="art" aria-hidden="true">🎵</span><div style="min-width:0"><div class="muted">추천 곡${song.ai_draft ? ` <span class="chip" style="font-size:.72rem">AI 초안</span>` : ""}</div><b>${esc(song.title || "아직 없음")}</b>${song.artist ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${song.why ? `<div class="muted" style="font-size:.85rem">${esc(song.why)}</div>` : ""}</div></div>
+</section>
+      <section class="pvCard${fold("song", false)}" data-v2="song" style="--pv:#ffb547" aria-label="추천 곡"><h4>${chev}${num()}추천 곡${rv.no_song ? ` <span class="chip">이번엔 안 넣음</span>` : ""}</h4>
+        <label class="muted" style="display:block;margin:0 0 6px"><input type="checkbox" id="pvSongOn"${rv.no_song ? "" : " checked"}${disabled}> 이번 노트에 추천 곡 넣기</label>
+        <div class="pvSong"${rv.no_song ? ' style="opacity:.45"' : ""}><div class="pvSongRow"><span class="art" aria-hidden="true">🎵</span><div style="min-width:0"><div class="muted">추천 곡${song.ai_draft ? ` <span class="chip" style="font-size:.72rem">AI 초안</span>` : ""}</div><b>${esc(song.title || "아직 없음")}</b>${song.artist ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${song.why ? `<div class="muted" style="font-size:.85rem">${esc(song.why)}</div>` : ""}</div></div>
           ${(() => { const alts = typeof songCands === "function" && typeof cur !== "undefined" && cur ? songCands(cur).slice(0, 2) : [];
             return `<div class="pvChips" style="margin-top:6px">${alts.map((x, i) => `<button type="button" data-pvalt="${i}"${disabled}>🔁 ${esc(x.title)}</button>`).join("")}<button type="button" data-pvmore${disabled}>${typeof cur !== "undefined" && cur?._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button>${song.title && typeof ytSearchUrl === "function" ? `<a class="small ghost" style="display:inline-block;padding:4px 10px" href="${ytSearchUrl(song.title, song.artist)}" target="_blank" rel="noopener">▶ 유튜브에서 찾기</a>` : ""}</div>`; })()}
           <details style="margin-top:6px"><summary class="muted">추천 곡 고치기</summary>
@@ -2931,6 +2935,7 @@ function pvWireCards(me) {
     const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value);
     const ok = await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (ok && el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(`[data-pvsave="${id}"]`, ok); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
+  { const sOn = $("pvSongOn"); if (sOn) sOn.onchange = () => { if (sOn.checked) delete me.review.no_song; else me.review.no_song = true; save(sOn.checked ? "추천 곡을 넣어요" : "이번 노트엔 추천 곡을 안 넣어요"); }; }   // (12/02 사용자) 추천 곡은 안 넣을 수도
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
   q("[data-pvmore]").forEach(b => b.onclick = () => { const x = songCands(me)[0]; if (x) return songSwitch(me, x, save);
     if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); });
@@ -10081,7 +10086,7 @@ async function songMoreRequest(me, quietly) {
       if (a && (a.song_more || []).length > n0) { me.ana = { ...(me.ana || {}), song_more: a.song_more }; me._smWait = 0; const got = a.song_more.length - n0, want = !quietly || me._smWant; me._smWant = false;
         const nx = songCands(me)[0];
         if (want && nx) songSwitch(me, nx, async () => { try { await saveReview(true); } catch {} });
-        try { paintDeliver(); } catch {}
+        try { paintDeliver(); v3Repaint(me); } catch {}
         return want ? toast(nx ? `새 추천 ${got}곡이 와서 ‘${nx.title}’(으)로 바꿨어요` : "새 추천이 왔지만 이미 다룬 곡뿐이라 다시 받아요") : undefined; } } catch {}
     setTimeout(tick, 8000); };   // (11/30) 서버가 6초마다 확인해 바로 처리 → 8초마다 확인(최대 4분)
   setTimeout(tick, 8000);
@@ -11124,7 +11129,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261202-2010";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261202-2100";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11498,20 +11503,24 @@ function v3Paint(me) {
   v3Return();   // 빌려 온 베스트·하이라이트 카드를 먼저 제자리로(다시 그리면 사라지므로)
   d.innerHTML = `<div class="v3in">
     <div class="v3top"><button type="button" class="small ghost" id="v3Old">← 뒤로</button><b>${esc(me.st?.name || "")} · ${esc(date.slice(5).replace("-", "/"))} 레슨</b>${m.sess ? `<span class="tg">${m.sess}회차</span>` : ""}</div>
-    <section class="v3c"><div class="v3h"><b>💬 선생님 한마디</b><button type="button" class="small ghost" data-v3e="fb">✎ 고치기</button></div>
+    <section class="v3c"><div class="v3h"><b><span class="v3n">1</span> 💬 선생님 한마디</b><button type="button" class="small ghost" data-v3e="fb">✎ 고치기</button></div>
       <div class="v3letter">${String(rv.feedback || "").trim() ? v3Mark(rv.feedback, wLetter, esc) : `<span class="muted">아직 비어 있어요 · ✎ 고치기로 써 주세요</span>`}</div>
       ${wLetter.map(warnRow).join("")}
       <div class="v3ev">🔒 선생님만 · 노란 문장은 AI가 소리로 판단한 것이라 직접 들어 보고 확인해요</div></section>
-    ${m.pts.length ? `<section class="v3c"><div class="v3h"><b>📌 오늘의 포인트</b><button type="button" class="small ghost" data-v3e="points">✎ 고치기</button></div>
+    ${m.pts.length ? `<section class="v3c"><div class="v3h"><b><span class="v3n">2</span> 📌 오늘의 포인트</b><button type="button" class="small ghost" data-v3e="points">✎ 고치기</button></div>
       ${m.pts.map((t, i) => `<div class="v3np"><span class="v3n">${i + 1}</span><span>${wFields.some(w => w.key === sentKey(t)) ? `<mark class="v3w">${esc(t)}</mark>` : esc(t)}</span>${snd(i)}</div>`).join("")}
       ${wFields.filter(w => m.pts.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>`
-      : `<section class="v3c pale"><div class="v3h"><b>📌 오늘의 포인트</b><button type="button" class="small ghost" data-v3e="points">＋ 넣기</button></div></section>`}
+      : `<section class="v3c pale"><div class="v3h"><b><span class="v3n">2</span> 📌 오늘의 포인트</b><button type="button" class="small ghost" data-v3e="points">＋ 넣기</button></div></section>`}
     <div class="v3ev" style="margin:0 2px 4px">🎵 베스트 ${note.best ? `포함${note.best.len ? " · " + note.best.len + "초" : ""}` : "이번 노트엔 없음"}${(note.clips || []).length ? ` · 좋았던 순간 소리 ${(note.clips || []).length}개도 함께 가요` : ""}</div>
     <div class="v3slot" id="v3slot_todayCard"></div><div class="v3slot" id="v3slot_hlCard"></div>
-    <section class="v3c"><div class="v3h"><b>📋 이번 주 미션</b><button type="button" class="small ghost" data-v3e="mission">✎ 직접</button></div>
+    <section class="v3c"><div class="v3h"><b><span class="v3n">3</span> 📋 이번 주 미션</b><button type="button" class="small ghost" data-v3e="mission">✎ 직접</button></div>
       <div class="v3chips">${m.choices.map(c => `<button type="button" class="v3chip${m.pr.includes(c) ? " sel" : ""}" data-v3m="${esc(c)}">${m.pr.includes(c) ? "✓ " : ""}${esc(c)}</button>`).join("")}<button type="button" class="v3chip${rv.no_mission ? " sel" : ""}" data-v3m="">${rv.no_mission ? "✓ " : ""}미션 없음</button></div>
       ${wFields.filter(w => m.pr.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>
-    <section class="v3c"><div class="v3h"><b>💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
+    <section class="v3c${rv.no_song ? " pale" : ""}"><div class="v3h"><b><span class="v3n">4</span> 🎵 추천 곡</b><button type="button" class="small ghost" data-v3e="song"${rv.no_song ? " disabled" : ""}>✎ 고치기</button></div>
+      <label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:.9rem;color:inherit"><input type="checkbox" id="v3SongOn"${rv.no_song ? "" : " checked"}> 이번 노트에 추천 곡 넣기</label>
+      ${rv.no_song ? `<div class="v3ev">이번엔 추천 곡 없이 보내요</div>` : rv.song?.title ? `<div><b>${esc(rv.song.title)}</b>${rv.song.artist ? ` <span class="muted">(${esc(rv.song.artist)})</span>` : ""}${rv.song.ai_draft ? ` <span class="tg">AI 초안</span>` : ""}</div>${rv.song.why ? `<div class="v3ev" style="margin-top:2px">${esc(rv.song.why)}</div>` : ""}` : `<div class="v3ev">아직 없어요 · 🎲 다른 곡 추천이나 ✎ 고치기로 넣어요</div>`}
+      ${rv.no_song ? "" : `<div class="v3chips" style="margin-top:8px">${songCands(me).slice(0, 2).map((x, i) => `<button type="button" class="v3chip" data-v3s="${i}">🔁 ${esc(x.title)}</button>`).join("")}<button type="button" class="v3chip" data-v3s="more">${me._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button></div>`}</section>
+    <section class="v3c"><div class="v3h"><b><span class="v3n">5</span> 💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
       <div class="v3chips">${V3_CHEER.map(([n, k]) => `<button type="button" class="v3chip" data-v3c="${k}">🎲 ${n}</button>`).join("")}</div>
       <p style="margin:8px 0 0">${String(rv.cheer || "").trim() ? esc(rv.cheer) : `<span class="muted">비어 있어요 · 위 칩을 눌러 고르세요</span>`}</p></section>
     <section class="v3c pale"><div class="v3h"><b>🔍 근거·자세히</b><button type="button" class="small ghost" id="v3Old2">자세히 보기 ›</button></div>
@@ -11532,6 +11541,10 @@ function v3Paint(me) {
   d.querySelectorAll("[data-v3c]").forEach(b => b.onclick = () => { let t = ""; try { t = lessonCheer(+b.dataset.v3c, rv.cheer, cheerFacts(me)); } catch {} if (!t) return toast("이 레슨 내용으로 만들 문장이 없어요 · ✎ 고치기로 써 주세요"); rv.cheer = t; v3Changed(me); });
   d.querySelectorAll("[data-v3e]").forEach(b => b.onclick = () => v3Edit(me, b.dataset.v3e));
   $("v3Pub").onclick = () => v3Publish(me);
+  $("v3SongOn").onchange = (e) => { if (e.target.checked) delete rv.no_song; else rv.no_song = true; v3Changed(me); };   // (12/02 사용자) 추천 곡은 따로 번호 칸 · 안 넣을 수도
+  d.querySelectorAll("[data-v3s]").forEach(b => b.onclick = () => { const k = b.dataset.v3s, put = () => v3Changed(me);
+    const x = k === "more" ? songCands(me)[0] : songCands(me)[+k]; if (x) return songSwitch(me, x, put);
+    if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); v3Paint(me); });
   if ($("v3Revert")) $("v3Revert").onclick = () => revertToDraft(me);
 }
 function v3SetList(me, k, items) {   // (코덱스 P1) 옛 형식(fb_v 2 아님)은 옛 화면 PV_EDS처럼 한마디 글 속 목록도 같이 바꿈
@@ -11546,6 +11559,7 @@ function v3Changed(me) {   // 칸을 바꾸면: 승인 초기화(updateFeedbackD
   if (me.sched?.entry?.state === "published") { clearTimeout(me._v3Save); me._v3Save = setTimeout(async () => { if (cur !== me || pubLock) return; pubLockOn(me); try { await saveReview(true); } finally { pubLockOff(me); } try { v3Paint(me); } catch {} }, 1500); }
 }
 function v3Edit(me, k) {   // 아래에서 올라오는 고치기 창
+  if (k === "song") return v3SongEdit(me);
   const rv = me.review, lab = { fb: "선생님 한마디", points: "오늘의 포인트 (한 줄에 하나, 최대 3개)", mission: "이번 주 미션 (한 줄에 하나, 최대 2개)", cheer: "응원" }[k];
   const val = k === "fb" ? rv.feedback || "" : k === "points" ? (rv.points || []).filter(Boolean).join("\n") : k === "mission" ? (rv.practice || []).filter(Boolean).join("\n") : rv.cheer || "";
   const sh = document.createElement("div"); sh.className = "v3sheet"; sh.innerHTML = `<div class="v3sbox"><b>✎ ${esc(lab)}</b><textarea id="v3Ta" rows="${k === "fb" ? 12 : 5}">${esc(val)}</textarea>
@@ -11559,6 +11573,19 @@ function v3Edit(me, k) {   // 아래에서 올라오는 고치기 창
     else if (k === "points") v3SetList(me, "points", lines);
     else if (k === "mission") { if (!lines.length) { close(); return toast("미션이 비었어요 · 없으면 ‘미션 없음’ 칩을 눌러 주세요"); } v3SetList(me, "practice", lines); }
     else rv.cheer = v.trim();
+    close(); v3Changed(me); };
+}
+function v3Repaint(me) { if (document.getElementById("v3") && cur === me) v3Paint(me); }
+function v3SongEdit(me) {   // 추천 곡 고치기: 제목·가수·한 줄 이유(제목을 비우면 추천 곡 없음)
+  const rv = me.review, s0 = rv.song || {}, sh = document.createElement("div"); sh.className = "v3sheet";
+  sh.innerHTML = `<div class="v3sbox"><b>✎ 추천 곡</b><input id="v3St" placeholder="곡 제목" value="${esc(s0.title || "")}" style="width:100%;margin:6px 0 4px"><input id="v3Sa" placeholder="가수" value="${esc(s0.artist || "")}" style="width:100%;margin:0 0 4px"><input id="v3Sw" placeholder="한 줄 이유(예: 지금 톤과 잘 어울려요)" value="${esc(s0.why || "")}" style="width:100%;margin:0 0 4px">
+    <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="full" id="v3Ok">이대로 바꾸기</button><button type="button" class="ghost" id="v3No">취소</button></div></div>`;
+  document.body.appendChild(sh);
+  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => sh.remove()) : { close: () => sh.remove() }, close = () => ly.close();
+  $("v3No").onclick = close; sh.addEventListener("click", (e) => { if (e.target === sh) close(); }); setTimeout(() => $("v3St")?.focus(), 50);
+  $("v3Ok").onclick = () => { if (cur !== me || !document.getElementById("v3")) { close(); return toast("다른 레슨으로 바뀌어서 적용하지 않았어요"); }
+    const v = (id) => ($(id)?.value || "").trim(), t = v("v3St");
+    rv.song = t ? { title: t, artist: v("v3Sa"), why: v("v3Sw"), ...(s0.url && s0.title === t ? { url: s0.url } : {}) } : null;
     close(); v3Changed(me); };
 }
 async function v3Publish(me) {
