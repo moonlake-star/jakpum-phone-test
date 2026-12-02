@@ -405,6 +405,7 @@
   #v3 .v3wr { border:1px solid #ffd27a66; background:rgba(255,210,122,.06); border-radius:12px; padding:8px 10px; margin-top:8px; } #v3 .v3ev { font-size:.82rem; color:#8e98a5; margin-top:6px; }
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
   #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
+  #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none; } #v3 .v3slot > .card.hidden { display:none; }
   #v3 .v3kk { background:#1c2026; border-radius:10px; padding:8px 10px; font-size:.92rem; }
   .v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
   #v2Dock { position:fixed; left:0; right:0; bottom:0; z-index:45; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 14px rgba(0,0,0,.35); padding:8px 16px calc(10px + env(safe-area-inset-bottom)); }
@@ -11122,7 +11123,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261202-1100";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261202-1800";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11269,12 +11270,13 @@ async function saveReview(quiet = false) {
     const needClip = (me.review.manual || []).some(m => !me.clips.find(f => f.name.startsWith(m.id)));
     if (needClip) kick();
     if (!quiet && cur === me) $("saveMsg").textContent = "저장했어요. " + (needClip ? "직접 추가한 구간은 1~3분 안에 클립으로 만들어집니다." : "");
-    bgWrite(async () => {   // 공개 처리(포털·링크 권한)는 뒤에서 — 결과만 알림
+    me._pubP = bgWrite(async () => {   // 공개 처리(포털·링크 권한)는 뒤에서 — 결과만 알림(검수 화면 '공개하기'는 이 약속을 기다려 공개 완료를 확인)
       const pub = quiet ? (typeof autoRepublish === "function" ? await autoRepublish(me) : "") : await publishOnSave(me);
       if (!quiet && cur === me && pub) { const m = $("saveMsg"); if (m) m.textContent = "저장했어요" + pub + ". " + (needClip ? "직접 추가한 구간은 1~3분 안에 클립으로 만들어집니다." : ""); }
       if (/수강생 노트에도 반영/.test(pub)) toast("수강생 노트에도 반영됨");
       else if (/보류|실패/.test(pub)) toast(pub.replace(/^ · /, "수강생에겐 이전 내용 그대로: "));
-    }).catch(e => toast("수강생 노트 반영 실패: " + errMsg(e)));
+      return pub;
+    }).catch(e => { toast("수강생 노트 반영 실패: " + errMsg(e)); return " · 공개 실패: " + errMsg(e); });
     if (!quiet) toast("저장됨");
     return true;
   } catch (e) { if (cur === me && typeof paintSaved === "function") paintSaved(null); toast("저장 실패: " + e.message); return false; }
@@ -11461,7 +11463,7 @@ function v3NextTarget(students, cur_, days) {   // '다음 검토': 같은 수�
   return cand[0] || null;
 }
 //#v3-end
-const V3_KEY = "vn_v3", V3_CHEER = [["격려", 0], ["성장", 1], ["지속", 2]];
+const V3_KEY = "vn_v3b", V3_CHEER = [["격려", 0], ["성장", 1], ["지속", 2]];
 function v3Model(me) {
   const rv = me.review || {}; let note = {}; try { note = buildNote(); } catch {}
   let warn = []; try { warn = sentList(fbCheckText(rv), me.ai?.feedback_text, rv.sent_ok, sentEvTimes(me)).filter(x => x.kind === "warn" && !x.ok); } catch {}
@@ -11473,12 +11475,17 @@ function v3Model(me) {
 }
 function v3Open(me) {
   if (!me || document.getElementById("v3")) return;
-  const d = document.createElement("div"); d.id = "v3"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "새 검수 화면");
+  const d = document.createElement("div"); d.id = "v3"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "검수 화면");
   document.body.appendChild(d); document.body.classList.add("v3On");
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => v3Close(true)) : null; d._ly = ly;
   v3Paint(me);
 }
-function v3Close(fromBack) { const d = document.getElementById("v3"); if (!d) return; const ly = d._ly; d.remove(); document.body.classList.remove("v3On"); if (!fromBack && ly) ly.close(); try { paintDeliver(); } catch {} }
+// (12/02 원장 공개 검토) 베스트 듣기·고르기와 하이라이트를 검수 화면 안에서 — 전체 화면의 카드(같은 함수·같은 연결)를 잠시 옮겨 와 쓰고, 다시 그리거나 닫을 때 제자리로
+const V3_BORROW = ["todayCard", "hlCard"];
+function v3Borrow() { V3_BORROW.forEach(id => { const el = document.getElementById(id), slot = document.getElementById("v3slot_" + id);
+  if (!el || !slot || document.getElementById("v3mk_" + id)) return; const mk = document.createElement("i"); mk.id = "v3mk_" + id; mk.hidden = true; el.before(mk); slot.appendChild(el); }); }
+function v3Return() { V3_BORROW.forEach(id => { const el = document.getElementById(id), mk = document.getElementById("v3mk_" + id); if (mk) { if (el) mk.replaceWith(el); else mk.remove(); } }); }
+function v3Close(fromBack) { const d = document.getElementById("v3"); if (!d) return; const ly = d._ly; v3Return(); d.remove(); document.body.classList.remove("v3On"); if (!fromBack && ly) ly.close(); try { paintDeliver(); } catch {} }
 function v3Paint(me) {
   const d = document.getElementById("v3"); if (!d || cur !== me) return;
   const m = v3Model(me), S = v3Status(m), rv = m.rv, note = m.note, y = d.scrollTop;
@@ -11487,8 +11494,9 @@ function v3Paint(me) {
   const wLetter = m.warn.filter(w => !inPts(w)), wFields = m.warn.filter(inPts);
   const snd = (i) => (note.point_snd || []).some(x => x.p === i) ? `<span class="tg">🔁 소리 붙음</span>` : "";
   const date = String(me.folder?.name || "").slice(0, 10);
+  v3Return();   // 빌려 온 베스트·하이라이트 카드를 먼저 제자리로(다시 그리면 사라지므로)
   d.innerHTML = `<div class="v3in">
-    <div class="v3top"><button type="button" class="small ghost" id="v3Old">← 옛 화면</button><b>${esc(me.st?.name || "")} · ${esc(date.slice(5).replace("-", "/"))} 레슨</b>${m.sess ? `<span class="tg">${m.sess}회차</span>` : ""}</div>
+    <div class="v3top"><button type="button" class="small ghost" id="v3Old">← 전체 보기</button><b>${esc(me.st?.name || "")} · ${esc(date.slice(5).replace("-", "/"))} 레슨</b>${m.sess ? `<span class="tg">${m.sess}회차</span>` : ""}</div>
     <div class="v3stick ${S.tone}"><div class="v3msg">${esc(S.msg)}</div>
       ${m.warn.length > 1 ? `<button type="button" class="small ghost" data-v3a="allok" style="margin:0 0 6px">노란 문장 모두 맞아요</button>` : ""}
       <button type="button" class="v3pub" id="v3Pub"${S.can && !me.sched?.busy ? "" : " disabled"}>${esc(S.btn)}</button>
@@ -11501,19 +11509,18 @@ function v3Paint(me) {
       ${m.pts.map((t, i) => `<div class="v3np"><span class="v3n">${i + 1}</span><span>${wFields.some(w => w.key === sentKey(t)) ? `<mark class="v3w">${esc(t)}</mark>` : esc(t)}</span>${snd(i)}</div>`).join("")}
       ${wFields.filter(w => m.pts.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>`
       : `<section class="v3c pale"><div class="v3h"><b>📌 오늘의 포인트</b><button type="button" class="small ghost" data-v3e="points">＋ 넣기</button></div></section>`}
-    <section class="v3c"><div class="v3h"><b>🎵 오늘의 베스트</b><span class="tg${note.best ? " on" : ""}">${note.best ? `포함${note.best.len ? " · " + note.best.len + "초" : ""}` : "이번 노트엔 없음"}</span></div>
-      <button type="button" class="small ghost" data-v3go="todayCard">옛 화면에서 듣고 바꾸기 ›</button>
-      ${(note.clips || []).length ? `<div class="v3ev">좋았던 순간 소리 ${(note.clips || []).length}개도 함께 가요</div>` : ""}</section>
+    <div class="v3ev" style="margin:0 2px 4px">🎵 베스트 ${note.best ? `포함${note.best.len ? " · " + note.best.len + "초" : ""}` : "이번 노트엔 없음"}${(note.clips || []).length ? ` · 좋았던 순간 소리 ${(note.clips || []).length}개도 함께 가요` : ""}</div>
+    <div class="v3slot" id="v3slot_todayCard"></div><div class="v3slot" id="v3slot_hlCard"></div>
     <section class="v3c"><div class="v3h"><b>📋 이번 주 미션</b><button type="button" class="small ghost" data-v3e="mission">✎ 직접</button></div>
       <div class="v3chips">${m.choices.map(c => `<button type="button" class="v3chip${m.pr.includes(c) ? " sel" : ""}" data-v3m="${esc(c)}">${m.pr.includes(c) ? "✓ " : ""}${esc(c)}</button>`).join("")}<button type="button" class="v3chip${rv.no_mission ? " sel" : ""}" data-v3m="">${rv.no_mission ? "✓ " : ""}미션 없음</button></div>
       ${wFields.filter(w => m.pr.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>
     <section class="v3c"><div class="v3h"><b>💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
       <div class="v3chips">${V3_CHEER.map(([n, k]) => `<button type="button" class="v3chip" data-v3c="${k}">🎲 ${n}</button>`).join("")}</div>
       <p style="margin:8px 0 0">${String(rv.cheer || "").trim() ? esc(rv.cheer) : `<span class="muted">비어 있어요 · 위 칩을 눌러 고르세요</span>`}</p></section>
-    <section class="v3c pale"><div class="v3h"><b>🔍 근거·자세히</b><button type="button" class="small ghost" id="v3Old2">옛 화면에서 보기 ›</button></div>
-      <div class="v3ev">하이라이트·다음 레슨에 할 것·레슨 분석·전사본은 옛 화면에 그대로 있어요</div></section>
+    <section class="v3c pale"><div class="v3h"><b>🔍 근거·자세히</b><button type="button" class="small ghost" id="v3Old2">전체 화면에서 보기 ›</button></div>
+      <div class="v3ev">다음 레슨에 할 것·레슨 분석·전사본·화자 확인은 전체 화면에 있어요</div></section>
     <div id="v3After"></div></div>`;
-  d.scrollTop = y;
+  v3Borrow(); d.scrollTop = y;
   if (me._v3Busy) d.querySelectorAll("button").forEach(x => { x.disabled = true; });   // (코덱스 P1) 공개 요청 중엔 고치기·이동 막음
   $("v3Old").onclick = () => v3Close(); $("v3Old2").onclick = () => v3Close();
   d.querySelectorAll("[data-v3go]").forEach(b => b.onclick = () => { v3Close(); document.getElementById(b.dataset.v3go)?.scrollIntoView({ block: "start" }); });
@@ -11556,7 +11563,8 @@ function v3Edit(me, k) {   // 아래에서 올라오는 고치기 창
 async function v3Publish(me) {
   const b = $("v3Pub"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "공개하는 중…";
   pubLockOn(me); me._v3Busy = true; v3Paint(me);
-  let ok = false; try { ok = await saveReview(false); } finally { me._v3Busy = false; pubLockOff(me); }
+  // (12/02 원장 공개 검토 · 버그) 공개는 saveReview 안에서 뒤에서 도니, 끝날 때까지 기다린 뒤 상태를 읽음(전엔 '저장했어요'만 뜨고 카톡 단계가 안 뜰 수 있었음)
+  let ok = false; try { me._pubP = null; ok = await saveReview(false); if (ok && me._pubP) await me._pubP; } catch {} finally { me._v3Busy = false; pubLockOff(me); }
   if (cur !== me) return;
   const st = v2State(me);
   if (ok && (st === "published")) { v3Paint(me); v3Kakao(me); }
@@ -11589,7 +11597,7 @@ function v3Kakao(me) {   // 공개 뒤: 문구 복사 + 카톡 열기를 한 번
 }
 function v3Auto(me) {   // 레슨이 그려진 뒤: 켜 두었거나 '다음 검토'로 왔으면 새 화면
   if (!me || me._v3Auto) return; me._v3Auto = true;
-  if (LS.get(V3_KEY) === 1 || window._v3Once) { window._v3Once = false; setTimeout(() => { if (cur === me) v3Open(me); }, 0); }
+  if (LS.get(V3_KEY) !== 0 || window._v3Once) { window._v3Once = false; setTimeout(() => { if (cur === me) v3Open(me); }, 0); }
 }
 function v2On() { return true; }   // (10/30 17:55 사용자) V1 화면 버튼 없앰 — 항상 V2
 function v2Lv() { return "normal"; }   // 10/29 사용자: 수강생 화면이 '보통' 고정이라 검토 화면도 보통 고정(심플/보통/자세히 버튼 없앰)
@@ -11660,8 +11668,8 @@ function v2Paint() {
   $("v2Bar").innerHTML = `<div class="v2t"><b>강사 검토 화면</b><button type="button" class="small" id="v2Pv">👀 수강생 화면 미리보기</button></div>
     <div class="v2stat"><b>${share == null ? "🤖 AI 초안 없음" : `🤖 AI 작성 ${share}%`}</b><span class="muted" id="v2Seen"></span><div class="v2meter"><i id="v2Meter"></i></div></div>
     ${emph.length ? `<div class="v2emph">선생님이 반복 강조: ${emph.slice(0, 6).map(e => `<span class="${e.prev ? "prev" : ""}">${esc(e.term)} ×${+e.count || 0}${e.prev ? " · 지난 레슨부터" : ""}</span>`).join("")}</div>` : ""}
-    <div class="row" style="margin-top:6px;gap:6px"><button type="button" class="small ghost" id="v2AiBtn"${me.ai ? "" : " disabled"}>👁 AI 원문 다시 보기</button><button type="button" class="small" id="v3Btn">✨ 새 검수 화면(시험)</button></div>
-    <label class="muted" style="display:block;margin-top:6px;font-size:.85rem"><input type="checkbox" id="v3Def"${LS.get(V3_KEY) === 1 ? " checked" : ""}> 레슨을 열 때 새 검수 화면으로 바로</label>`;
+    <div class="row" style="margin-top:6px;gap:6px"><button type="button" class="small ghost" id="v2AiBtn"${me.ai ? "" : " disabled"}>👁 AI 원문 다시 보기</button><button type="button" class="small" id="v3Btn">✨ 간단 검수 화면</button></div>
+    <label class="muted" style="display:block;margin-top:6px;font-size:.85rem"><input type="checkbox" id="v3Def"${LS.get(V3_KEY) !== 0 ? " checked" : ""}> 레슨을 열 때 간단 검수 화면으로 바로</label>`;
   $("v2Pv").onclick = () => openStudentView(lv);
   $("v2AiBtn").onclick = () => v2AiOpen(me);
   $("v3Btn").onclick = () => v3Open(me);
