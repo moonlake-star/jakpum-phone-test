@@ -59,3 +59,8 @@ assert.ok(/me\._pubP = bgWrite\(async \(\) =>/.test(T) && /return pub;\n    \}\)
 assert.ok(/ok = await saveReview\(false\); if \(ok && me\._pubP\) await me\._pubP;[\s\S]{0,200}const st = v2State\(me\);/.test(T), "공개가 끝난 뒤 상태 확인 → 카톡 단계");
 assert.ok(/v3Return\(\);[^\n]*\n  d\.innerHTML = `<div class="v3in">/.test(T) && /v3Borrow\(\); d\.scrollTop = y;/.test(T) && /const ly = d\._ly; v3Return\(\); d\.remove\(\);/.test(T), "카드를 빌려 오고 다시 그리기·닫기 전에 돌려놓음");
 assert.ok(/id="v3slot_todayCard"/.test(T) && /id="v3slot_hlCard"/.test(T), "베스트·하이라이트 자리");
+
+// (12/02 사용자) 추천 곡: 번호 칸 4 · 안 넣기 체크 · 바꾸기·고치기
+assert.ok(/<span class="v3n">4<\/span> 🎵 추천 곡/.test(T) && /id="v3SongOn"\$\{rv\.no_song \? "" : " checked"\}/.test(T), "추천 곡 칸·체크");
+assert.ok(/\$\("v3SongOn"\)\.onchange = \(e\) => \{ if \(e\.target\.checked\) delete rv\.no_song; else rv\.no_song = true; v3Changed\(me\); \};/.test(T), "체크를 끄면 no_song → 노트에서 빠짐");
+assert.ok(/if \(k === "song"\) return v3SongEdit\(me\);/.test(T) && /data-v3s="more"/.test(T), "고치기·다른 곡");
