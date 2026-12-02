@@ -6,7 +6,7 @@
 <title>보컬노트 · 선생님</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
-<link rel="icon" href="../brand/app-192.png?v=20261202L">
+<link rel="icon" href="../brand/app-192.png?v=20261202S">
 <meta name="theme-color" content="#17191d">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -558,7 +558,7 @@
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
-<script src="../brand.js?v=bccc06194d"></script>
+<script src="../brand.js?v=693479aeea"></script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("teacher"); } catch {}</script>
 <main>
@@ -566,7 +566,7 @@
 
   <section id="vLogin" class="card">
     <h2 style="margin-top:0">선생님 전용</h2>
-    <p class="muted">구글 계정(드라이브의 작품보컬노트 폴더)으로 로그인합니다. 자료는 선생님 드라이브에만 있고 이 페이지에는 저장되지 않습니다.</p>
+    <p class="muted">구글 계정(드라이브의 보컬노트 폴더)으로 로그인합니다. 자료는 선생님 드라이브에만 있고 이 페이지에는 저장되지 않습니다.</p>
     <button id="btnLogin" class="full">구글로 로그인</button>
     <p id="loginMsg" class="muted"></p>
     <button id="btnLoginRd" class="ghost full hidden" style="margin-top:6px">창이 안 열리면: 페이지 이동으로 로그인</button>
@@ -1148,7 +1148,7 @@ function calGrid(ym, byDate, sel, tap) {   // byDate[YYYY-MM-DD] = [{s}] → 칸
     h += tap && xs.length ? `<button type="button" class="${cls}" data-cd="${k}" data-day="${k}"${lab}>${d}<span class="ic">${ic}</span>${dt}</button>` : `<div class="${cls}" data-day="${k}"${lab}>${d}<span class="ic">${ic}</span></div>`;
   }
   const all = Object.values(byDate).flat(), cols = [...new Map(all.filter(x => x.color).map(x => [x.color, x.tname])).entries()];
-  return `${tap ? `<button type="button" class="calPull" id="calPull" aria-expanded="${calDet ? "true" : "false"}">${calDet ? "▴ 이름·시간 접기" : "▾ 아래로 당기면 이름·시간"}</button>` : ""}<div class="cal${tap && calDet ? " det" : ""}">${h}</div><div class="calLeg">${["done", "makeup_done", "scheduled", "cancelled", "moved", "review", ...(all.some(x => x.s === "past") ? ["past"] : [])].map(s => `<span>${s === "scheduled" ? `<b class="icnum sm">1</b>` : CAL_S[s][0]} ${CAL_S[s][1]}${s === "scheduled" ? "(개수)" : ""}</span>`).join("")}</div>${cols.length ? `<div class="calLeg">${!isStaffApp() ? `<span><b class="icnum sm">&nbsp;</b> 작품(원장)</span>` : ""}${cols.map(([c, n]) => `<span><b class="icnum sm" style="background:${c}">&nbsp;</b> ${esc(n)}</span>`).join("")}</div>` : ""}`;
+  return `${tap ? `<button type="button" class="calPull" id="calPull" aria-expanded="${calDet ? "true" : "false"}">${calDet ? "▴ 이름·시간 접기" : "▾ 아래로 당기면 이름·시간"}</button>` : ""}<div class="cal${tap && calDet ? " det" : ""}">${h}</div><div class="calLeg">${["done", "makeup_done", "scheduled", "cancelled", "moved", "review", ...(all.some(x => x.s === "past") ? ["past"] : [])].map(s => `<span>${s === "scheduled" ? `<b class="icnum sm">1</b>` : CAL_S[s][0]} ${CAL_S[s][1]}${s === "scheduled" ? "(개수)" : ""}</span>`).join("")}</div>${cols.length ? `<div class="calLeg">${!isStaffApp() ? `<span><b class="icnum sm">&nbsp;</b> 원장</span>` : ""}${cols.map(([c, n]) => `<span><b class="icnum sm" style="background:${c}">&nbsp;</b> ${esc(n)}</span>`).join("")}</div>` : ""}`;
 }
 function calNums(xs) {   // 예정 개수 — 강사 레슨은 강사 색으로 따로(원장 화면)
   const g = new Map(); xs.forEach(x => g.set(x.color || "", (g.get(x.color || "") || 0) + 1));
@@ -1316,7 +1316,7 @@ function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 
   $("vCal").innerHTML = `<div class="card"><div class="calNav"><button class="ghost" id="cPrev" aria-label="지난달">‹</button><b>${+ym.slice(0, 4)}년 ${+ym.slice(5)}월 레슨</b><button class="ghost" id="cNext" aria-label="다음 달">›</button></div>
     ${staffApp ? `<button type="button" id="schAdd" class="full" style="margin:8px 0 2px">＋ 레슨 등록</button>` : ""}
     ${att || staffApp ? `<p class="muted" style="margin:6px 0 0">완료 ${cnt("done") + cnt("makeup_done")} · 예정 ${cnt("scheduled")} · 휴강 ${cnt("cancelled") + cnt("forfeit")}${cnt("moved") ? ` · 이동 ${cnt("moved")}` : ""}${cnt("past") ? ` · 지난 레슨 ${cnt("past")}` : ""}${staffApp ? "" : ` · 확인 중 ${cnt("review")}`}</p>` : `<p class="muted">출석 현황을 아직 못 불러왔어요(자동 수집 뒤에 생겨요).</p>`}
-    ${tf !== "all" ? `<p class="calFlt" style="margin:6px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#ffcf99;font-weight:700">👤 ${esc(tf === "own" ? "작품(원장)" : (stf[tf]?.name || "강사"))} 수강생만 보는 중${calHid ? ` · 가려진 레슨 ${calHid}개` : ""}<button type="button" class="ghost" id="calAll" style="min-height:30px;padding:2px 12px">전체 보기</button></p>` : ""}
+    ${tf !== "all" ? `<p class="calFlt" style="margin:6px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#ffcf99;font-weight:700">👤 ${esc(tf === "own" ? "원장" : (stf[tf]?.name || "강사"))} 수강생만 보는 중${calHid ? ` · 가려진 레슨 ${calHid}개` : ""}<button type="button" class="ghost" id="calAll" style="min-height:30px;padding:2px 12px">전체 보기</button></p>` : ""}
     ${calMiss ? `<p class="muted" style="margin:6px 0 0;color:#ff9a9a">⚠ 이번 달 레슨 ${calMiss}개가 수강생 목록과 안 맞아 못 그렸어요(수강생 정보를 다시 불러오면 나아질 수 있어요)</p>` : ""}
     ${calGrid(ym, by, sel, true)}</div>
     ${day ? `<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${calDay(sel)}</h3>${day.some(y => ["scheduled", "review"].includes(y.s)) ? `<span class="muted" style="font-size:.85rem">레슨을 길게 눌러 끌면 날짜 이동</span>` : ""}</div>${day.map((x, n) => { const li = calLessonIdx(x); return `<div class="calRow${li >= 0 ? " tap" : ""}"${["scheduled", "review"].includes(x.s) && !x.ro ? ` data-mv="${n}"` : ""}${li >= 0 ? ` data-cl="${n}" role="button" tabindex="0"` : ""}><span class="w">${x.color ? `<i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${x.color};margin-right:6px;vertical-align:0"></i>` : ""}${esc(x.time)} ${esc(x.name)} · ${x.s === "scheduled" ? "" : CAL_S[x.s]?.[0] || ""} ${x.s === "moved" && x.to ? `${calDay(x.to)}로 이동` : CAL_S[x.s]?.[1] || ""}${x.tname ? ` <span class="muted">· ${esc(x.tname)}</span>` : ""}</span>${x.sch && !x.ro ? `<button class="ghost" data-se="${n}">고치기</button>` : x.ro ? "" : x.q && ATT_KIND[x.q.kind] && !loc[x.q.event_id] ? `<button data-cq="${n}">확인하기</button>` : li >= 0 ? `<button class="ghost" data-cl="${n}">레슨 보기 ›</button>` : ["scheduled", "review"].includes(x.s) ? `<button class="ghost" data-mvb="${n}">옮기기</button>` : ""}</div>`; }).join("")}</div>`
@@ -1429,11 +1429,11 @@ function ensureBotNav(tab, bells) {
 }
 function paintList(data, stale) {
   data.forEach(attach);
-  // (11/02 사용자 시안 ②) 원장 앱: [전체 | 작품(원장) | 강사…] — 고른 강사 것만(오늘 할 일·수강생 목록)
+  // (11/02 사용자 시안 ②) 원장 앱: [전체 | 원장 | 강사…] — 고른 강사 것만(오늘 할 일·수강생 목록)
   const stf = isStaffApp() ? {} : staffOf(), tf0 = LS.get("vn_tfilter") || "all", tf = tf0 === "all" || tf0 === "own" || stf[tf0] ? tf0 : "all";
   const tOf = (sid) => cfg.students[sid]?.teacher_id || "";
   const allData = data; data = data.filter(d => tf === "all" || (tf === "own" ? !tOf(d.sid) : tOf(d.sid) === tf));
-  const segHtml = Object.keys(stf).length ? `<div class="tSeg" role="group" aria-label="강사별 보기">${[["all", "전체"], ["own", "작품(원장)"], ...Object.entries(stf).map(([k, s]) => [k, `${s.name} (${allData.filter(d => tOf(d.sid) === k).length})`])].map(([k, l]) =>
+  const segHtml = Object.keys(stf).length ? `<div class="tSeg" role="group" aria-label="강사별 보기">${[["all", "전체"], ["own", "원장"], ...Object.entries(stf).map(([k, s]) => [k, `${s.name} (${allData.filter(d => tOf(d.sid) === k).length})`])].map(([k, l]) =>
     `<button type="button" data-tf="${esc(k)}" class="${k === tf ? "on" : ""}" aria-pressed="${k === tf}">${esc(l)}</button>`).join("")}</div>` : "";
   // 오늘 할 일: 최근 14일 피드백 안 보낸 레슨 · 답장 안 한 과제 · 완성됐는데 안 보낸/진행 중 메이크업
   const todo = [];
@@ -1822,7 +1822,7 @@ async function joinCreateStudent(rawName, forTest = false, tid = "", self = fals
 const JOIN_STAFF = "__staff__";
 const staffOf = () => (typeof cfg !== "undefined" && cfg?.staff) || {};
 const staffEmails = () => new Set(Object.values(staffOf()).map(s => String(s?.email || "").toLowerCase()).filter(Boolean));
-const staffOptions = (sel = "") => `<option value="">작품(원장)</option>` + Object.entries(staffOf()).map(([k, s]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(s.name)} 강사</option>`).join("");
+const staffOptions = (sel = "") => `<option value="">원장</option>` + Object.entries(staffOf()).map(([k, s]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(s.name)} 강사</option>`).join("");
 async function cfgUpdate(fn) {   // 원장 config를 최신본 위에서 고쳐 씀(다른 기기와 겹치지 않게 version 확인)
   const cid = cfg?._configId; if (!cid) throw new Error("설정을 다시 불러와 주세요.");
   const read = async () => (await api(`${DRIVE}/files/${cid}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json();
@@ -1852,12 +1852,12 @@ async function joinCreateStaff(rawName, email) {
   await joinMakeFolder("녹음함", folder).catch(() => {});   // 강사 녹음 올리는 곳(서버가 같은 규칙으로 정리)
   const entry = { name, email: em, role: "teacher", folder, sys, students_root: root, at: new Date().toISOString() };
   const cfgId = await writeJSON(sys, "config.json", staffConfigFor({ ...cfg, staff: { [tid]: entry } }, tid));
-  const msg = encodeURIComponent(`작품 보컬노트 강사 계정이 만들어졌어요. https://moonlake-star.github.io/jakpum-phone-test/teacher/ 에서 이 구글 계정으로 로그인해 주세요.`);
+  const msg = encodeURIComponent(`보컬노트 강사 계정이 만들어졌어요. https://moonlake-star.github.io/jakpum-phone-test/teacher/ 에서 이 구글 계정으로 로그인해 주세요.`);
   const pr = await api(`${DRIVE}/files/${folder}/permissions?sendNotificationEmail=true&emailMessage=${msg}&fields=id`, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type: "user", role: "writer", emailAddress: em }) });
   const perm = await pr.json(); if (!perm.id) throw new Error("강사 폴더 공유가 되지 않았어요");
   await cfgUpdate(l => { (l.staff ??= {})[tid] = { ...entry, cfg_id: cfgId, perm_id: perm.id };
-    l.staff_owner ??= { email: LS.get("vn_hint") || "", name: "작품", roles: ["owner", "teacher", "developer"] }; });
+    l.staff_owner ??= { email: LS.get("vn_hint") || "", name: "원장", roles: ["owner", "teacher", "developer"] }; });
   return { tid, name };
 }
 async function staffUndo(tid) {   // (11/02 19:06 사용자) 잘못 만든 강사 되돌리기: 공유 해제 → 포털 권한 해제 → 원장 설정에서 빼기 → 폴더 휴지통(되살릴 수 있음)
@@ -2006,7 +2006,7 @@ async function schCalFetch(path, opt = {}) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(/accessNotConfigured|has not been used|disabled/i.test(JSON.stringify(j)) ? "구글 클라우드에서 'Google Calendar API' 사용 설정이 필요해요" : "구글 캘린더에 저장하지 못했어요(" + r.status + ")"); return j;
 }
 const schEvBody = (name, startLocal, len) => { const s = new Date(startLocal + ":00+09:00"), e = new Date(s.getTime() + len * 6e4);
-  return { summary: `${name} 레슨`, description: `작품 보컬노트 · ${cfg?.name || ""} 강사`, start: { dateTime: schIso(s), timeZone: "Asia/Seoul" }, end: { dateTime: schIso(e), timeZone: "Asia/Seoul" },
+  return { summary: `${name} 레슨`, description: `보컬노트 · ${cfg?.name || ""} 강사`, start: { dateTime: schIso(s), timeZone: "Asia/Seoul" }, end: { dateTime: schIso(e), timeZone: "Asia/Seoul" },
     reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 60 }, { method: "popup", minutes: 0 }] } }; };
 async function schAdd(sid, starts, len) {   // starts: ['YYYY-MM-DDTHH:MM'] → 구글 캘린더에 하나씩 + 일정 파일에 한 번에
   const name = cfg.students?.[sid]?.name || "수강생", made = [];
@@ -7945,7 +7945,7 @@ function songSheetPage(M, page, rpp, meta) {
       const wrap = (fs) => { g.font = `500 ${fs}px ${F}`; ind = b0 * bw; while (ind > 0 && g.measureText(w0).width > cw - 18 - ind) ind = Math.max(0, Math.ceil(ind / bw - 1e-6) * bw - bw); const n0 = wrap0(fs, 0).length; while (ind > 0 && wrap0(fs, ind).length > n0) ind = Math.max(0, Math.ceil(ind / bw - 1e-6) * bw - bw); return wrap0(fs, ind); };   // (11/22 '되도록 1열로') 들여쓰기로 줄이 늘면 한 박씩 당김
       let fs = (ls > 1 ? 20 : Math.max(14, Math.min(28, rh * 0.2))) * ls, lines = wrap(fs); while (fs > 11 && (lines.length * fs * 1.2 > avail || lines.some((t) => g.measureText(t).width > cw - 18))) { fs -= 1; lines = wrap(fs); }
       g.fillStyle = "#111"; g.font = `500 ${fs}px ${F}`; lines.forEach((t, k) => g.fillText(t, x + 10 + (k ? 0 : ind), top + fs * (1.05 + 1.2 * k))); } }
-  g.fillStyle = "#999"; g.font = `500 22px ${F}`; g.textAlign = "center"; g.fillText("작품 보컬노트", W / 2, H - 40); g.textAlign = "left";
+  g.fillStyle = "#999"; g.font = `500 22px ${F}`; g.textAlign = "center"; g.fillText("보컬노트", W / 2, H - 40); g.textAlign = "left";
   return cv;
 }
 // ── (11/19 사용자) 카포 추천: 지금 키의 코드를 카포 0~7프렛으로 내려 열린 코드(C·D·E·G·A·Am·Em·Dm 등) 비율이 가장 높은 자리를 골라 알려줌(오래 나오는 코드일수록 비중 큼)
@@ -11124,7 +11124,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261202-1900";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261202-1930";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {

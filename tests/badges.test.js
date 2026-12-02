@@ -4,7 +4,7 @@ const B = require('../badges/badges-logic.js');
 const L = (d, extra) => ({ type: 'lesson', date: d, ...(extra || {}) });
 
 // 칭호: 레슨 누적만, 하락 없음, 5단계
-assert.deepStrictEqual(B.TITLE_STEPS.map((t) => t.name), ['새싹 가수', '연습하는 가수', '노래하는 사람', '무대 위 가수', '작품 가수']);
+assert.deepStrictEqual(B.TITLE_STEPS.map((t) => t.name), ['새싹 가수', '연습하는 가수', '노래하는 사람', '무대 위 가수', '보컬노트 스타']);
 assert.strictEqual(B.PROVISIONAL, false, '임계값 4/12/24/48 사용자 확정(10/29)');
 assert.deepStrictEqual(B.TITLE_STEPS.map((x) => x.min), [0, 4, 12, 24, 48]);
 assert.strictEqual(B.titleFor(0).title.name, '새싹 가수');

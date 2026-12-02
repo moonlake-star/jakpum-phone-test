@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보컬노트 폰 실험</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="brand/app-192.png?v=20261202L">
+<link rel="icon" href="brand/app-192.png?v=20261202S">
 <meta name="theme-color" content="#2b4c7e">
 <style>
   :root { --bg:#ffffff; --fg:#1b1f24; --muted:#5b6470; --card:#f4f6f9; --line:#d5dbe3; --accent:#2b4c7e; --ok:#1f7a3a; --bad:#b42318; --warn-bg:#fff6dd; --warn-line:#e8cf86; }
@@ -35,7 +35,7 @@
 </head>
 <body>
 <main>
-  <h1>작품 보컬노트 · 폰 실험</h1>
+  <h1>보컬노트 · 폰 실험</h1>
   <p class="muted">안드로이드 앱 없이 ① 녹음 파일을 공유 메뉴로 받을 수 있는지, ② 클립과 문구를 카톡으로 보낼 수 있는지 확인하는 시험 페이지입니다. 파일은 이 폰 안에만 저장되고 어디에도 업로드되지 않습니다.</p>
 
   <section class="card">
@@ -91,7 +91,7 @@
 
 <script>
 (() => {
-  const SHARE_TEXT = '오늘 고음 연결이 정말 좋아졌어요! 이 부분 한 번 더 들어보세요 :) — 작품 보컬노트 시험';
+  const SHARE_TEXT = '오늘 고음 연결이 정말 좋아졌어요! 이 부분 한 번 더 들어보세요 :) — 보컬노트 시험';
   const state = { env: {}, canShare: {}, received: null, receivedDurationSec: null, shares: [] };
   const $ = (id) => document.getElementById(id);
   let receivedFile = null;
@@ -264,8 +264,8 @@
     $('report').value = JSON.stringify(report, null, 1);
   }
 
-  $('t1').onclick = () => doShare('t1', '① 클립+문구', async () => ({ files: [await fileFrom('sample.mp3', '작품_시험클립.mp3', 'audio/mpeg')], text: SHARE_TEXT, title: '작품 보컬노트' }));
-  $('t2').onclick = () => doShare('t2', '② 클립만', async () => ({ files: [await fileFrom('sample.mp3', '작품_시험클립.mp3', 'audio/mpeg')] }));
+  $('t1').onclick = () => doShare('t1', '① 클립+문구', async () => ({ files: [await fileFrom('sample.mp3', '보컬노트_시험클립.mp3', 'audio/mpeg')], text: SHARE_TEXT, title: '보컬노트' }));
+  $('t2').onclick = () => doShare('t2', '② 클립만', async () => ({ files: [await fileFrom('sample.mp3', '보컬노트_시험클립.mp3', 'audio/mpeg')] }));
   $('t3').onclick = () => doShare('t3', '③ 문구만', async () => ({ text: SHARE_TEXT }));
   $('t4').onclick = () => doShare('t4', '④ 받은 녹음 그대로', async () => ({ files: [receivedFile] }));
   $('clearBtn').onclick = async () => { await caches.delete('p0a-shared-files'); location.replace('./'); };
