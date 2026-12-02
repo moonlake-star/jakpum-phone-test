@@ -4539,7 +4539,7 @@ function kickBar(show) {
 }
 
 // ── 보컬 메이크업 ────────────────────────────────────
-const MKREQ = "메이크업요청.json", MK_PRESETS = ["담백", "표준", "풍성"];
+const MKREQ = "메이크업요청.json";
 // (11/12 11:54 사용자 '노트북은 집에 — 낮엔 조작 못 함') 서버 일꾼이 업데이트 전 예전 코드로 완성본을 만들던 문제: 요청에 표시를 붙이면
 //   예전 코드는 '체험 사본'으로 보고 건너뛰고, 최신 코드(GitHub 서버·업데이트한 일꾼)만 처리함 — 소리·화면은 그대로
 const MK_NEWQ = { _demo: true, _new_code: 7 };
@@ -6477,7 +6477,6 @@ function mkBus() {
   try { const lim = mkCtx.createDynamicsCompressor(); lim.threshold.value = -1; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; lim.connect(mkCtx.destination); tail = lim; } catch {}
   mkMaster.connect(tail); return mkMaster;
 }
-function mkRmsDb(b) { if (!b) return null; let s = 0, c = 0; for (let ch = 0; ch < b.numberOfChannels; ch++) { const x = b.getChannelData(ch); for (let i = 0; i < x.length; i += 41) { s += x[i] * x[i]; c++; } } return c ? s / c : null; }
 const MK_AN = new WeakMap();   // AudioBuffer → Loud.analyze 결과(한 번만 잼)
 async function mkAutoGain() {
   const my = mkAutoGain.seq = (mkAutoGain.seq || 0) + 1;   // 트랙이 연달아 오면 마지막 호출만 적용
@@ -9209,11 +9208,6 @@ const appTips = (kind) => { const v = ["vList", "vLesson", "vShared", "vSubs", "
   return APP_TIPS.filter(t => (!t.v || t.v.includes(v)) && (v !== "vList" || !t.tab || t.tab.includes(tab))).map(t => t.text); };
 try { if (typeof Brand !== "undefined" && Brand.setTips) Brand.setTips(appTips); } catch {}
 try { if (typeof Brand !== "undefined" && Brand.tipBar) { const go = () => Brand.tipBar(true); if (document.body) go(); else addEventListener("DOMContentLoaded", go); } } catch {}   // (11/03 17:28 사용자) 화면 맨 아래 고정 팁 칸
-function popup(msg, ms = 2600) {   // 잠깐 뜨는 안내(확인 버튼 없음)
-  let el = document.getElementById("pop");
-  if (!el) { el = document.createElement("div"); el.id = "pop"; el.setAttribute("role", "alert"); document.body.appendChild(el); }
-  el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), ms);
-}
 // 검수.json 합치기: 최신(a)이 기준, 비어 있는 칸만 예전(b)으로 채움 · 화자·결정 같은 묶음은 예전 위에 최신을 덮어씀
 function revMerge(a, b) { const empty = (v) => v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
   const out = { ...(a || {}) };
@@ -10823,7 +10817,6 @@ function renderHighlights() {
   });
 }
 // 노래 흔들림·삑사리(AI 참고, 2026-10-27): 오늘의베스트.json stability.events. 누르면 그 자리 앞뒤 1.5초 재생, 맞아요/아니에요는 검수.json에 저장
-const STAB_ICON = { crack: "⚡", break: "✂", wobble: "〰" };
 function wireStab(root) {
   root.querySelectorAll("[data-stabplay]").forEach(b => b.onclick = () => {
     const a = +b.dataset.stabplay, e = +b.dataset.stabend;
@@ -11129,7 +11122,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261202-2100";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-0230";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11436,7 +11429,7 @@ $("btnPlayAll").onclick = () => {
 // 지키는 규칙(바꾸지 않음): 베스트·메이크업은 '피드백에 포함'을 직접 체크한 파일만 / 승인 전 확인 목록(미션·문구 일치 등) / 동의 철회자 공개 안 함 /
 // 카톡 '복사'·'클립 보내기'는 보낸 걸로 치지 않음(③ 전송 완료 표시만) / AI 새 호출 없음(비용 0).
 // V1과 다른 점 1가지: V1의 '검수 저장' = 저장+바로 공개. V2에서는 '임시저장' = 저장만(수강생 화면 그대로), 공개는 '수강생에게 전달하기' 안의 ①에서.
-const V2_KEY = "vn_ui", V2_LV = "vn_v2lv";
+const V2_KEY = "vn_ui";
 //#v3-begin
 // (11/21 화면 개편 4단계 · 시안 ①②) 새 검수 화면: 수강생이 볼 레슨 노트 한 장 · 노란 문장만 확인 · 미션·응원은 칩 · 공개하고 카톡까지 한 흐름.
 //   옛 화면은 뒤에 그대로 열려 있음('옛 화면'을 누르면 닫힘). 저장·공개·문장 확인·카톡은 옛 화면과 같은 함수(saveReview·publishOnSave·sentQuickAct·kakaoCopyText).
