@@ -5,5 +5,11 @@ assert.ok(/j\._pjFix = \(f\) => \{ const fx = fxDropT\(r\.target_fixes, f\.t0, f
 assert.ok(/f\.midi = Math\.round\(\(v === "lower" \? \+u\.L : \+u\.U\)\) \/ 100; else if \(v === "off"\) f\.off = true;/.test(T), "아래/위 = 그 음(센트/100) · 원음 = off");
 assert.ok(/data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음/.test(T), "원음 버튼");
 assert.ok(/v === "skip" && !\(r\.target_fixes \|\| \[\]\)\.some\(x => x\.pj === u\.id\)/.test(T), "모름은 선생님이 직접 고친 음을 안 건드림");
-assert.ok(/some\(x => x\.pj\) && \$\("mkFinal"\) && !\$\("mkFinal"\)\.disabled\) \$\("mkFinal"\)\.click\(\)/.test(T), "저장하면 완성본도 다시");
+assert.ok(/some\(x => x\.pj\) && \$\("mkFinal"\) && !\$\("mkFinal"\)\.disabled; if \(re\) \$\("mkFinal"\)\.click\(\)/.test(T) && /id="mkPitchOk">✓ 고른 음으로 확정</.test(T), "확정하면 완성본도 다시 · 버튼 이름");
 console.log("pitch-judge-apply ok");
+// (12/03) 머리말 아래 번호 줄('1.' '①')도 칸으로 · 못 읽는 줄이면 머리말을 지우지 않음
+const grab = (n) => { const i = T.indexOf(n); let d = 0, k = T.indexOf("{", i); for (let j = k; j < T.length; j++) { if (T[j] == "{") d++; else if (T[j] == "}") { d--; if (!d) return T.slice(i, j + 1); } } };
+const fh = T.slice(T.indexOf("const FB_HEADS"), T.indexOf("\n", T.indexOf("const FB_HEADS")));
+const fbSplit = new Function(fh + "\n" + grab("function fbSplit") + "\nreturn fbSplit;")();
+assert.deepStrictEqual(fbSplit("안녕\n\n오늘 중요한 포인트\n1. 호흡\n2) 고음\n\n이번 주 연습\n① 립트릴"), { points: ["호흡", "고음"], practice: ["립트릴"], text: "안녕" });
+assert.strictEqual(fbSplit("안녕\n오늘 중요한 포인트\n호흡을 길게").text, "안녕\n오늘 중요한 포인트\n호흡을 길게");
