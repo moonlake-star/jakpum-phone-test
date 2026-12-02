@@ -27,3 +27,15 @@ console.log("app-tips ok", L.length);
   assert.ok(t6.includes('tlEl.onclick = () => openTips(tipI);') && t6.includes('tb.className = "tfTipsBtn"')); }
 // (11/06 23:35 사용자) 화면이 바뀔 때마다 팁 칸이 살짝 올라왔다 제자리로
 { const b7 = require("fs").readFileSync(__dirname + "/../brand.js", "utf8"); require("assert").ok(b7.includes("#brTipBar.nudge{animation:brTipNudge 1.3s") && b7.includes("#brTipBar.two span{white-space:normal") && b7.includes('tbEl.classList.remove("two"), 950)') && b7.includes("translateY(-30px)") && !b7.includes("brTipFlash")); console.log("tip nudge ok"); }
+// (12/02 사용자 '하단 탭에 맞춰 팁 세분화') 메인 화면 팁은 탭마다 따로 · 탭을 바꾸면 팁 칸도 바로 그 탭 것으로
+{ const fs2 = require("fs"), as = require("assert"), s2 = fs2.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const a = s2.indexOf("const APP_TIPS = ["), b = s2.indexOf("const appTips = (kind) =>"), blk = s2.slice(a, b);
+  const L2 = new Function("return " + blk.slice(blk.indexOf("["), blk.lastIndexOf("]") + 1))();
+  for (const t of ["today", "stu", "songs", "more"]) as.ok(L2.filter(x => x.v?.includes("vList") && x.tab?.includes(t)).length >= 3, "탭마다 팁 3개 이상: " + t);
+  as.ok(L2.every(x => !x.v?.includes("vList") || x.tab), "메인 화면 팁은 탭을 정함");
+  const fn = s2.slice(b, s2.indexOf("\n", s2.indexOf("return APP_TIPS.filter", b)));
+  global.document = { getElementById: (id) => id === "vList" ? { classList: { contains: () => false }, dataset: { tab: "songs" } } : null };
+  const appTips = new Function("APP_TIPS", fn.replace("const appTips = ", "return ") + "")(L2);
+  const got = appTips(); as.ok(got.some(x => x.includes("곡 서랍")) && !got.some(x => x.includes("검토 대기")) && got.some(x => x.includes("뒤로 가기")), "곡·연습 탭엔 그 탭 팁 + 공통 팁");
+  as.ok(s2.includes("Brand.tipsNow) Brand.tipsNow();") && fs2.readFileSync(__dirname + "/../brand.js", "utf8").includes("tipsNow: () => { tipBarRefresh(); tipNudge(); }"), "탭 바꾸면 팁 갱신");
+  console.log("tab tips ok"); }

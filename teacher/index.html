@@ -556,7 +556,7 @@
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
-<script src="../brand.js?v=082bd775c3"></script>
+<script src="../brand.js?v=53448a88d3"></script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("teacher"); } catch {}</script>
 <main>
@@ -1419,7 +1419,7 @@ const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); ret
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──
 const BOT_TABS = [["today", "🏠", "오늘"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡·연습"], ["more", "⋯", "더보기"]];
-function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t)) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); }
+function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t)) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
 function ensureBotNav(tab, bells) {
   let n = $("botNav");
   if (!n) { n = document.createElement("nav"); n.id = "botNav"; n.setAttribute("aria-label", "하단 메뉴"); $("vList").after(n); n.addEventListener("click", (e) => { const b = e.target.closest("[data-bt]"); if (!b) return; if (b.dataset.bt === "today" && $("vList")?.dataset.tab === "today" && b.querySelector(".dot") && $("oneLine")) { $("oneLine").click(); return; } setBotTab(b.dataset.bt); }); }   // (11/24) 오늘 화면에서 빨간 점 있는 '오늘'을 또 누르면 확인 대기 열기
@@ -9171,20 +9171,35 @@ function busy(on, msg = "불러오는 중…") {
 }
 // (11/03 13:39 사용자) '불러오는 중' 로고 창에도 지금 화면에서 쓸 수 있는 기능 팁(선생님 화면 전용 — 수강생 화면은 따로)
 // ⚠ 기능을 바꾸거나 없애면 문구도 같이 — need = 그 기능 코드 조각(tests/app-tips.test.js가 팁 목록 밖 코드에 있는지 확인)
-const APP_TIPS = [
-  { v: ["vList"], text: "‘오늘 할 일’ 🔔 검토 대기 = 확인을 기다리는 AI 초안·보정이에요", need: '<span class="chip todo">🔔 검토 대기 ${bN}</span>' },
-  { v: ["vList"], text: "‘게시됨 · 카톡 전’ = 피드백은 올렸고 카톡으로는 아직 안 보낸 레슨", need: '(r.pub ? "게시됨 · 카톡 전" : "피드백 전")' },
-  { v: ["vList"], text: "‘⏰ N일째’ = 레슨 후 이틀 넘게 피드백 전 · 아침 10:30 메일도", need: '` · ⏰ ${n}일째`' },
-  { v: ["vList", "vShared"], text: "카톡에서 녹음 파일을 길게 눌러 ‘공유 → 보컬노트’로 보내면 바로 받아져요", need: "‘공유 → 보컬노트’로 보내 주세요" },
+const APP_TIPS = [   // (12/02 사용자 '하단 탭에 맞춰 팁도 세분화') vList는 tab(오늘·수강생·곡·연습·더보기)별로 · tab 없으면 모든 탭
+  { v: ["vList"], tab: ["today"], text: "‘오늘 할 일’ 🔔 검토 대기 = 확인을 기다리는 AI 초안·보정이에요", need: '<span class="chip todo">🔔 검토 대기 ${bN}</span>' },
+  { v: ["vList"], tab: ["today"], text: "‘게시됨 · 카톡 전’ = 피드백은 올렸고 카톡으로는 아직 안 보낸 레슨", need: '(r.pub ? "게시됨 · 카톡 전" : "피드백 전")' },
+  { v: ["vList"], tab: ["today"], text: "‘⏰ N일째’ = 레슨 후 이틀 넘게 피드백 전 · 아침 10:30 메일도", need: '` · ⏰ ${n}일째`' },
+  { v: ["vList"], tab: ["today"], text: "할 일 카드를 옆으로 밀면 가려져요 · ‘다시 보기’로 되돌려요", need: 'h[tdKey(x)] = Date.now()' },
+  { v: ["vList"], tab: ["today"], text: "빨간 점 있는 ‘오늘’을 한 번 더 누르면 확인 대기가 열려요", need: '$("oneLine").click(); return;' },
+  { v: ["vList"], tab: ["today"], text: "🤝 챙기기 카드의 ✕를 누르면 7일 동안 숨겨요", need: 'Date.now() + 7 * 864e5; LS.set("vn_care_hide", h)' },
+  { v: ["vList", "vShared"], tab: ["today"], text: "카톡에서 녹음 파일을 길게 눌러 ‘공유 → 보컬노트’로 보내면 바로 받아져요", need: "‘공유 → 보컬노트’로 보내 주세요" },
+  { v: ["vList"], tab: ["stu"], text: "수강생 카드를 길게 누르면 수강 상태 바꾸기·삭제가 나와요", need: "longPress(el, () => { el._long = true; stuMenu(el.dataset.s); })" },
+  { v: ["vList"], tab: ["stu"], text: "📊 수강 유지 = 재등록률·평균 수강 기간·그만둔 이유", need: "<b>📊 수강 유지</b>" },
+  { v: ["vList"], tab: ["stu"], text: "첫 레슨 전이면 맨 아래 ‘＋ 신규 수강생 등록’으로 미리 등록", need: "＋ 신규 수강생 등록" },
+  { v: ["vList"], tab: ["songs"], text: "🎵 곡 서랍 = 원곡을 보컬·반주로 나눠 키·속도를 바꿔 써요", need: "보컬·반주 분리, 키·속도 조절" },
+  { v: ["vList"], tab: ["songs"], text: "🎸 연습/합주 = 녹음에서 대화는 빼고 곡별 테이크로 묶어요", need: "녹음에서 대화는 빼고 테이크별로" },
+  { v: ["vList"], tab: ["songs"], text: "🎤 연습·발성 도구에서 수강생 연습 기록을 볼 수 있어요", need: "<b>🎤 연습·발성 도구</b>" },
+  { v: ["vList"], tab: ["more"], text: "⏰ 알림 시간·활동창에서 쉬는 날·알림 끄기를 정해요", need: "<b>⏰ 알림 시간·활동창</b>" },
+  { v: ["vList"], tab: ["more"], text: "🔔 레슨 알림을 켜면 앱이 열려 있을 때 5분 전 브리핑이 떠요", need: "5분 전 브리핑" },
+  { v: ["vList"], tab: ["more"], text: "🗑 휴지통에서 지운 곡·연습용 수강생을 30일 안에 되살려요", need: "되살리기(30일 안)" },
+  { v: ["vLesson"], text: "전사본은 재생 위치를 따라가요 · 손으로 밀면 5초 멈춰요", need: "Date.now() - (window.__segTouch || 0) > 5000" },
+  { v: ["vJam"], text: "가린 합주는 맨 아래 ‘가린 합주 보기’에서 다시 볼 수 있어요", need: "가린 합주 보기" },
   { v: ["vCal"], text: "달력을 좌우로 밀면 지난달·다음 달로 넘어가요", need: "slide = (x, ms) =>" },
   { v: ["vCal"], text: "레슨 있는 날짜 칸을 길게 눌러 다른 날짜로 끌어 놓으면 옮길 수 있어요", need: 'const mov = (k) => (by[k] || []).filter(x => x.event_id' },
   { v: ["vMkJob"], text: "음정선 그래프를 톡 하면 전체화면에서 음정·타이밍을 고칠 수 있어요", need: "tapFull: true, teacher: true" },
   { text: "폰의 뒤로 가기(갤럭시는 화면 가장자리 밀기)는 직전 화면으로 가요", need: 'VIEWS.filter(v => v !== "vLogin" && v !== "vList").some(v =>' },
 ];
-const appTips = (kind) => { const v = ["vList", "vLesson", "vShared", "vSubs", "vStu", "vMkJob", "vCal"].find(x => { const e = document.getElementById(x); return e && !e.classList.contains("hidden"); });
+const appTips = (kind) => { const v = ["vList", "vLesson", "vShared", "vSubs", "vStu", "vMkJob", "vCal", "vSongs", "vJam"].find(x => { const e = document.getElementById(x); return e && !e.classList.contains("hidden"); });
   if (!v || v === "vLogin") return [];   // 로그인 화면엔 팁 칸 없음
   if (kind === "load" && v === "vMkJob") return [];   // (11/03 17:56 사용자) 메이크업 화면은 불러오는 중 박스에 팁 없이 '불러오는 중...'만(아래 팁 칸은 그대로)
-  return APP_TIPS.filter(t => !t.v || t.v.includes(v)).map(t => t.text); };
+  const tab = v === "vList" ? (document.getElementById("vList")?.dataset.tab || "today") : "";
+  return APP_TIPS.filter(t => (!t.v || t.v.includes(v)) && (v !== "vList" || !t.tab || t.tab.includes(tab))).map(t => t.text); };
 try { if (typeof Brand !== "undefined" && Brand.setTips) Brand.setTips(appTips); } catch {}
 try { if (typeof Brand !== "undefined" && Brand.tipBar) { const go = () => Brand.tipBar(true); if (document.body) go(); else addEventListener("DOMContentLoaded", go); } } catch {}   // (11/03 17:28 사용자) 화면 맨 아래 고정 팁 칸
 function popup(msg, ms = 2600) {   // 잠깐 뜨는 안내(확인 버튼 없음)
@@ -11107,7 +11122,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261201-1545";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261202-0930";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
