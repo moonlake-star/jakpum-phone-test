@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>내 보컬 노트 · 작품</title>
+<title>내 보컬 노트 · 보컬노트</title>
 <meta name="theme-color" content="#17191d">
-<link rel="icon" href="../brand/app-192.png?v=20261202L">
-<link rel="apple-touch-icon" href="../brand/app-512.png?v=20261202L">
+<link rel="icon" href="../brand/app-192.png?v=20261202S">
+<link rel="apple-touch-icon" href="../brand/app-512.png?v=20261202S">
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://www.googleapis.com" crossorigin>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -163,12 +163,12 @@
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
-<script src="../brand.js?v=bccc06194d"></script>
+<script src="../brand.js?v=693479aeea"></script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("student"); } catch {}
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("button, a.yt, a.btn"); if (!b || b.disabled) return; b.classList.add("tapFx"); clearTimeout(b._tapT); b._tapT = setTimeout(() => b.classList.remove("tapFx"), 320); try { navigator.vibrate && navigator.vibrate(8); } catch {} }, true);</script>
 <main>
-  <h1><button type="button" class="fzBtn" id="fzBtn" aria-label="글씨 크기 바꾸기"><small>가</small><b>가</b></button><span class="brMark" aria-hidden="true"></span>내 보컬 노트 <span class="muted" style="font-size:.85rem">뮤직스튜디오 작품</span></h1>
+  <h1><button type="button" class="fzBtn" id="fzBtn" aria-label="글씨 크기 바꾸기"><small>가</small><b>가</b></button><span class="brMark" aria-hidden="true"></span>내 보컬 노트 <span class="muted" style="font-size:.85rem">Vocal Note</span></h1>
   <div id="view"><p class="muted">불러오는 중…</p></div>
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
@@ -407,7 +407,7 @@ function myLessons(ym) { snSub();   // '나의 레슨': 이번 달 달력 + 그 
   window.scrollTo(0, 0);
 }
 // 칭호(사용자 확정 10/29: 확인된 레슨 누적 4/12/24/48, 내려가지 않음)
-const TITLES = [[0, "🌱", "새싹 가수"], [4, "🌿", "연습하는 가수"], [12, "🌳", "노래하는 사람"], [24, "🎙️", "무대 위 가수"], [48, "👑", "작품 가수"]];
+const TITLES = [[0, "🌱", "새싹 가수"], [4, "🌿", "연습하는 가수"], [12, "🌳", "노래하는 사람"], [24, "🎙️", "무대 위 가수"], [48, "👑", "보컬노트 스타"]];
 function statusHtml(s, flat) {
   if (!s || !s.kind) return "";
   const n = Math.max(0, +s.lessons_confirmed || 0), i = TITLES.reduce((k, x, j) => n >= x[0] ? j : k, 0), T = TITLES[i], N = TITLES[i + 1];

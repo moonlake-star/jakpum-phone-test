@@ -7,7 +7,7 @@
     { id: 'practicing', icon: '🌿', name: '연습하는 가수', min: 4 },
     { id: 'singer', icon: '🌳', name: '노래하는 사람', min: 12 },
     { id: 'stage', icon: '🎙️', name: '무대 위 가수', min: 24 },
-    { id: 'artist', icon: '👑', name: '작품 가수', min: 48 },
+    { id: 'artist', icon: '👑', name: '보컬노트 스타', min: 48 },
   ];
   const CATEGORIES = { lesson: '레슨', mission: '미션', note: '노트·소감', teacher: '선생님 수여' };
   // rule: metric은 summarize()가 만든 값 이름. 해당 이벤트 데이터가 없으면 획득 불가(추정·허위 집계 없음).
