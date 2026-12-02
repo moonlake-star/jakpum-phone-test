@@ -398,7 +398,7 @@
   #v3 { position:fixed; inset:0; z-index:60; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch; } body.v3On { overflow:hidden; } body.v3On.miniOn #v3 { bottom:calc(128px + env(safe-area-inset-bottom)); }
   #v3 .v3in { max-width:760px; margin:0 auto; padding:10px 14px 40px; } #v3 .v3top { display:flex; align-items:center; gap:8px; margin:2px 0 10px; } #v3 .v3top b { font-size:1.05rem; }
   #v3 .tg { display:inline-flex; align-items:center; font-size:.8rem; font-weight:700; border-radius:12px; padding:2px 9px; background:var(--chip); color:#cfd5dc; white-space:nowrap; } #v3 .tg.on { background:#1d3a2a; color:var(--ok); }
-  #v3 .v3stick { position:sticky; top:0; z-index:2; background:#11141a; border:1px solid var(--line); border-radius:14px; padding:10px; margin:0 0 10px; } #v3 .v3stick.warn { border-color:#ffd27a88; } #v3 .v3stick.ok { border-color:#6fd98e66; }
+  #v3 .v3stick { position:sticky; bottom:0; z-index:2; background:#11141a; border:1px solid var(--line); border-radius:14px; padding:10px; margin:0 0 10px; box-shadow:0 -6px 16px rgba(0,0,0,.45); }   /* (12/02 안티그라비티) 공개 버튼은 엄지가 닿는 아래 — 칸을 다 채우고 바로 누름 */ #v3 .v3stick.warn { border-color:#ffd27a88; } #v3 .v3stick.ok { border-color:#6fd98e66; }
   #v3 .v3msg { font-size:.92rem; margin-bottom:8px; } #v3 .v3pub { width:100%; min-height:48px; border-radius:24px; border:0; background:var(--accent); color:var(--on-accent); font-weight:800; font-size:1rem; } #v3 .v3pub:disabled { background:#2a3446; color:#8a96a8; }
   #v3 .v3c { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; margin:0 0 10px; } #v3 .v3c.pale { background:#1c2026; } #v3 .v3c.v3done { border-color:#6fd98e88; }
   #v3 .v3h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } #v3 .v3letter { line-height:1.7; } #v3 mark.v3w { background:#3d321a; color:#ffe3a8; outline:1.5px solid #ffd27a88; border-radius:6px; padding:0 2px; }
@@ -406,7 +406,7 @@
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
   #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
-  #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none; } #v3 .v3slot > .card.hidden { display:none; }
+  #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none !important; } #v3 .v3slot > .card.hidden { display:none; }
   #v3 .v3kk { background:#1c2026; border-radius:10px; padding:8px 10px; font-size:.92rem; }
   .v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
   #v2Dock { position:fixed; left:0; right:0; bottom:0; z-index:45; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 14px rgba(0,0,0,.35); padding:8px 16px calc(10px + env(safe-area-inset-bottom)); }
@@ -11124,7 +11124,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261202-2000";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261202-2010";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11498,10 +11498,6 @@ function v3Paint(me) {
   v3Return();   // 빌려 온 베스트·하이라이트 카드를 먼저 제자리로(다시 그리면 사라지므로)
   d.innerHTML = `<div class="v3in">
     <div class="v3top"><button type="button" class="small ghost" id="v3Old">← 뒤로</button><b>${esc(me.st?.name || "")} · ${esc(date.slice(5).replace("-", "/"))} 레슨</b>${m.sess ? `<span class="tg">${m.sess}회차</span>` : ""}</div>
-    <div class="v3stick ${S.tone}"><div class="v3msg">${esc(S.msg)}</div>
-      ${m.warn.length > 1 ? `<button type="button" class="small ghost" data-v3a="allok" style="margin:0 0 6px">노란 문장 모두 맞아요</button>` : ""}
-      <button type="button" class="v3pub" id="v3Pub"${S.can && !me.sched?.busy ? "" : " disabled"}>${esc(S.btn)}</button>
-      ${fbSentOrPub(rv) ? `<button type="button" class="small ghost" id="v3Revert" style="margin-top:8px">↩ 피드백 취소(공개 숨기기)</button>` : ""}</div>
     <section class="v3c"><div class="v3h"><b>💬 선생님 한마디</b><button type="button" class="small ghost" data-v3e="fb">✎ 고치기</button></div>
       <div class="v3letter">${String(rv.feedback || "").trim() ? v3Mark(rv.feedback, wLetter, esc) : `<span class="muted">아직 비어 있어요 · ✎ 고치기로 써 주세요</span>`}</div>
       ${wLetter.map(warnRow).join("")}
@@ -11520,6 +11516,10 @@ function v3Paint(me) {
       <p style="margin:8px 0 0">${String(rv.cheer || "").trim() ? esc(rv.cheer) : `<span class="muted">비어 있어요 · 위 칩을 눌러 고르세요</span>`}</p></section>
     <section class="v3c pale"><div class="v3h"><b>🔍 근거·자세히</b><button type="button" class="small ghost" id="v3Old2">자세히 보기 ›</button></div>
       <div class="v3ev">다음 레슨에 할 것·레슨 분석·전사본·화자 확인 · 다 보면 ‘📝 검수 화면으로’를 눌러 돌아와요</div></section>
+    <div class="v3stick ${S.tone}"><div class="v3msg">${esc(S.msg)}</div>
+      ${m.warn.length > 1 ? `<button type="button" class="small ghost" data-v3a="allok" style="margin:0 0 6px">노란 문장 모두 맞아요</button>` : ""}
+      <button type="button" class="v3pub" id="v3Pub"${S.can && !me.sched?.busy ? "" : " disabled"}>${esc(S.btn)}</button>
+      ${fbSentOrPub(rv) ? `<button type="button" class="small ghost" id="v3Revert" style="margin-top:8px">↩ 피드백 취소(공개 숨기기)</button>` : ""}</div>
     <div id="v3After"></div></div>`;
   v3Borrow(); d.scrollTop = y;
   if (me._v3Busy) d.querySelectorAll("button").forEach(x => { x.disabled = true; });   // (코덱스 P1) 공개 요청 중엔 고치기·이동 막음
