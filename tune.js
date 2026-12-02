@@ -986,19 +986,32 @@
   // (11/03 15:48 사용자) 건반 소리 6dB 작게(0.28→0.14) · 가끔 두 번 눌린 듯 엄청 크게 나던 것: 같은 음이 아주 짧은 사이(80ms)에 또 불리면 무시 +
   //   소리가 겹쳐도 커지지 않게 끝에 제한기(리미터) 하나를 거쳐 나가게
   let toneOut = null;
+  // (12/02 사용자 '피아노 3dB 더 크게 · 누를 때 가끔 틱') 0.39→0.55(+3dB, 한 음 최고 약 0.78 < 제한기 −1dB라 안 눌림) ·
+  //   틱 원인 셋 막음: ① 쉬던 소리 장치를 깨운 직후 바로 울리면 첫 소리가 튐 → 깨어난 뒤 울림 ② 앞 음 끌 때 볼륨값을 잘못 읽어 순간 뚝 → 지금 값 그대로 잡고(cancelAndHold) 끔
+  //   ③ 앞 음 꺼지는 중에 새 음이 겹쳐 제한기가 순간 눌림 → 앞 음이 다 꺼진 뒤(20ms) 새 음 시작
+  const TONE_PK = 0.55, TONE_SUS = 0.236;
+  function holdAt(pr, t) { if (pr.cancelAndHoldAtTime) { pr.cancelAndHoldAtTime(t); return; } const v = pr.value; pr.cancelScheduledValues(t); pr.setValueAtTime(v, t); }
   function tone(m) {
-    try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); if (toneCtx.state === "suspended") toneCtx.resume(); } catch { return; }
+    try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); } catch { return; }
     const c = toneCtx; if (toneNow && toneNow.m === m && performance.now() - toneNow.at < 80) return;
+    clearTimeout(toneIdleT);
+    if (c.state !== "running") { const at = performance.now(); toneWant = { m, at }; try { c.resume().then(() => { if (toneWant && toneWant.at === at) { toneWant = null; toneStart(m, 0.03); } }, () => {}); } catch {} return; }
+    toneStart(m, 0);
+  }
+  let toneWant = null;
+  function toneStart(m, lead) {
+    const c = toneCtx; if (!c) return;
     if (!toneOut) { try { toneOut = c.createDynamicsCompressor(); toneOut.threshold.value = -1; toneOut.knee.value = 0; toneOut.ratio.value = 20; toneOut.attack.value = 0.002; toneOut.release.value = 0.1; toneOut.connect(c.destination); } catch { toneOut = c.destination; } }
-    if (toneNow) { const o_ = toneNow, t_ = c.currentTime; toneNow = null; try { o_.g.gain.cancelScheduledValues(t_); o_.g.gain.setValueAtTime(o_.g.gain.value, t_); o_.g.gain.linearRampToValueAtTime(0, t_ + 0.015); o_.os.forEach(o => o.stop(t_ + 0.03)); } catch {} }   // 앞 소리는 빨리(15ms) 꺼서 겹치지 않게
-    const f = 440 * 2 ** ((m - 69) / 12), g = c.createGain(), now = c.currentTime;
-    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.39, now + 0.008); g.gain.exponentialRampToValueAtTime(0.167, now + 0.6);   /* (11/23 사용자 '맥시마이저 겹치지 않게') 제한기 문턱 −8 → −1(안전용만), 대신 소리 0.25→0.39: 눌리던 때와 같은 크기(순간 약 −11 LUFS, 실측) */   /* (11/16 17:00 사용자 '피아노 소리 5dB 키워') 0.14→0.25(+5dB) · 제한기 문턱도 −14→−8dB(키운 만큼 안 눌리게, 겹침 보호는 그대로) */ g.connect(toneOut);
+    let now = c.currentTime + 0.005 + (lead || 0);
+    if (toneNow) { const o_ = toneNow; toneNow = null; try { holdAt(o_.g.gain, now); o_.g.gain.linearRampToValueAtTime(0, now + 0.018); o_.os.forEach(o => o.stop(now + 0.04)); } catch {} now += 0.02; }   // 앞 소리를 먼저 다 끈 뒤 새 소리
+    const f = 440 * 2 ** ((m - 69) / 12), g = c.createGain();
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(TONE_PK, now + 0.01); g.gain.exponentialRampToValueAtTime(TONE_SUS, now + 0.6);   /* (11/23) 제한기 문턱 −1(안전용만) · (11/16) +5dB · (12/02) +3dB */ g.connect(toneOut);
     const os = [[1, 1], [2, 0.3], [3, 0.12]].map(([k, a]) => { const o = c.createOscillator(), ga = c.createGain(); o.type = "sine"; o.frequency.value = f * k; ga.gain.value = a; o.connect(ga); ga.connect(g); o.start(now); return o; });
     toneNow = { g, os, m, at: performance.now() };
   }
   let toneIdleT = null; const toneIdle = () => { clearTimeout(toneIdleT); toneIdleT = setTimeout(() => { try { if (toneCtx && !toneNow && toneCtx.state === "running") toneCtx.suspend(); } catch {} }, 2000); };   // (11/05) 건반 소리를 다 쓰면 소리 장치를 쉬게(블루투스 연결을 붙잡지 않게)
-  function toneOff() { if (!toneNow || !toneCtx) return; const { g, os } = toneNow, now = toneCtx.currentTime; toneNow = null; toneIdle();
-    try { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 0.12); os.forEach(o => o.stop(now + 0.15)); } catch {} }
+  function toneOff() { toneWant = null; if (!toneNow || !toneCtx) return; const { g, os } = toneNow, now = toneCtx.currentTime + 0.005; toneNow = null; toneIdle();
+    try { holdAt(g.gain, now); g.gain.linearRampToValueAtTime(0, now + 0.12); os.forEach(o => o.stop(now + 0.15)); } catch {} }
   const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
   // 정음 고치기 창: 초록 막대를 누르면(멈춘 상태) ▼▲로 고르고 저장 → onFix({t0,t1,midi}) · 원래대로 = midi:null
   // (11/02 17:02 사용자) 정음 고치기: 고른 막대는 파란 테두리 · ▼▲는 바로 저장(저장 버튼 없음) · 나누기는 ✂ 아이콘 하나 · 나눈 조각은 노란 테두리 없이 경계만
