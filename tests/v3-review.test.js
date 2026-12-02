@@ -29,7 +29,7 @@ assert.equal(V.v3NextTarget({ B: { name: "나", _rows: rows([["2026-11-15", { ai
 // 연결: 옛 화면 함수 재사용, 켜기 설정, 카톡 보냄 즉시 표시·되돌리기
 assert.ok(/async function v3Publish\(me\) \{[\s\S]*?await saveReview\(false\)/.test(T), "공개는 옛 화면과 같은 saveReview(false) → publishOnSave");
 assert.ok(/sentQuickAct\(me, b\.dataset\.v3a/.test(T), "노란 문장 맞아요·빼기는 같은 함수");
-assert.ok(/id="v3Btn">✨ 간단 검수 화면</.test(T) && /LS\.set\(V3_KEY, e\.target\.checked \? 1 : 0\)/.test(T), "옛 화면에서 켜고 끔");
+assert.ok(/id="v3Btn">📝 검수 화면으로 돌아가기</.test(T) && !/id="v3Def"/.test(T), "자세히 화면에서 검수 화면으로 돌아가기(켜고 끄기 없음)");
 assert.ok(/if \(!rv\.kakao_sent_at\) await mark\(true\);\n    location\.href = /.test(T) && /id="v3KkUndo">되돌리기/.test(T), "복사된 뒤 카톡 열기 순간 보냄 표시, 되돌리기");
 assert.ok(/if \(k === "fb"\) \{ updateFeedbackDraft\(v\); if \(rv\.fb_v === 2 && fbMoveBlocks\(rv\)\)/.test(T), "한마디 고치기도 목록은 칸으로(3단계 규칙)");
 console.log("v3-review OK");
@@ -51,7 +51,9 @@ console.log("v3-review OK");
 console.log("v3-review follow-up OK");
 
 // (12/02 원장 공개 검토) 기본 화면 · 공개 완료를 기다림 · 베스트/하이라이트 안으로
-assert.ok(/LS\.get\(V3_KEY\) !== 0 \|\| window\._v3Once/.test(T) && /const V3_KEY = "vn_v3b"/.test(T), "검수 화면이 기본(끈 사람만 끔)");
+assert.ok(/window\._v3Once = false; setTimeout\(\(\) => \{ if \(cur === me\) v3Open\(me\); \}, 0\);/.test(T) && !/V3_KEY/.test(T), "레슨을 열면 언제나 검수 화면(하나로 고정)");
+assert.ok(/\$\("v2Send"\)\.onclick = \(\) => \{ if \(cur\) v3Open\(cur\); \};/.test(T) && /b\.textContent = "📝 검수 화면으로"/.test(T) && !/↓ 다음 카드 \(/.test(T), "자세히 화면 아래 막대도 검수 화면으로 — 공개·카톡은 한 곳");
+assert.ok(/id="v3Old">← 뒤로<\/button>/.test(T) && /\$\("btnBack"\)\.click\(\)/.test(T), "검수 화면 뒤로 = 레슨 목록");
 assert.ok(!/\(시험\)<\/button>/.test(T) && !/← 옛 화면/.test(T), "'시험'·'옛 화면' 문구 없음");
 assert.ok(/me\._pubP = bgWrite\(async \(\) =>/.test(T) && /return pub;\n    \}\)\.catch/.test(T), "저장이 공개 약속을 남김");
 assert.ok(/ok = await saveReview\(false\); if \(ok && me\._pubP\) await me\._pubP;[\s\S]{0,200}const st = v2State\(me\);/.test(T), "공개가 끝난 뒤 상태 확인 → 카톡 단계");
