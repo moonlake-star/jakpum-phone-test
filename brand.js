@@ -67,7 +67,7 @@
     if (!tbEl) { tbEl = document.createElement("button"); tbEl.type = "button"; tbEl.id = "brTipBar"; tbEl.innerHTML = `<b>💡 Tip</b><div class="tx"><span></span><em></em></div><i aria-hidden="true">›</i>`; tbEl.onclick = () => { const L2 = tipList(); if (L2.length) tipSheet(L2, Math.max(0, L2.indexOf(tbEl.dataset.t))); }; document.body.appendChild(tbEl); }
     if (!L.length) { tbEl.hidden = true; document.body.classList.remove("brTipOn"); return; }
     let k = Math.floor(Math.random() * L.length); if (L.length > 1 && L[k] === tbEl.dataset.t) k = (k + 1) % L.length;
-    tbEl.dataset.t = L[k]; tbEl.querySelector("span").textContent = L[k]; tbEl.hidden = false; document.body.classList.add("brTipOn"); }
+    tbEl.dataset.t = L[k]; tbEl.querySelector("span").textContent = L[k]; const em0 = tbEl.querySelector("em"); if (em0) em0.textContent = L.length > 1 ? `눌러서 이 화면 팁 ${L.length}개 모두 보기 ›` : "눌러서 크게 보기 ›"; tbEl.hidden = false; document.body.classList.add("brTipOn"); }
   function tipBar(on) { tbOn = on !== false; if (!tbOn) { if (tbEl) tbEl.remove(); tbEl = null; document.body.classList.remove("brTipOn"); return; } tipBarRefresh(); }
   // (11/03 22:22 사용자) 뒤로 가기(갤럭시 뒤로 밀기)는 어느 화면에서나 같은 규칙: '맨 위에 떠 있는 것 하나만' 닫힘
   //   (팁 목록·확인 창 같은 작은 창 → 고치기 창 → 전체화면 → 화면). 새 창·시트·팝업은 꼭 Brand.layer(닫는 함수)로 열 것 — AGENTS.md 규칙
@@ -97,8 +97,7 @@
     const ly = layer(() => d.remove()), shut = () => ly.close(); d.addEventListener("pointerdown", (e) => e.stopPropagation()); d.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === d) shut(); });
     d.querySelector(".x").onclick = shut; (host || document.body).appendChild(d); }
   function tipNudge() { if (!tbEl || tbEl.hidden) return; const now = Date.now(); if (now - (tipNudge.at || 0) < 1500) return; tipNudge.at = now;   // (12/02 사용자) 한 번만(연달아 불려도 1.5초 안이면 건너뜀)
-    clearTimeout(tipNudge.t1); clearTimeout(tipNudge.t2); tbEl.classList.remove("open"); const n = tipList().length, em = tbEl.querySelector("em");
-    if (em) em.textContent = n > 1 ? `눌러서 이 화면 팁 ${n}개 모두 보기 ›` : "눌러서 크게 보기 ›";
+    clearTimeout(tipNudge.t1); clearTimeout(tipNudge.t2); tbEl.classList.remove("open");
     tipNudge.t1 = setTimeout(() => tbEl && tbEl.classList.add("open"), 200); tipNudge.t2 = setTimeout(() => tbEl && tbEl.classList.remove("open"), 2600); }   // 위로 늘어났다가(아래 내용까지) 제자리로
   function bar() { setTimeout(() => { tipBarRefresh(); tipNudge(); }, 30);   // 화면이 바뀌면 그 화면 팁으로
     let b = document.getElementById("brBar"); if (!b) { b = document.createElement("div"); b.id = "brBar"; document.body.appendChild(b); } b.classList.remove("go"); void b.offsetWidth; b.classList.add("go"); }
