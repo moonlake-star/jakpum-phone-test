@@ -154,5 +154,5 @@
   function outLat() { const m = outLatMode(); return m === "auto" ? outLatAuto() : m / 1000; }
   G.addEventListener("pagehide", audioRelease);
   document.addEventListener("visibilitychange", () => { if (document.hidden) audioRelease(); });
-  G.Brand = { outLat, outLatMode, outLatSet, outLatAuto, backArm, backToBase, audioRelease, audioKeep, focusHold, splash, loading, setTips, tipBar, tipSheet, layer, dropLayers, bar, mark, sign, LOGO };
+  G.Brand = { outLat, outLatMode, outLatSet, outLatAuto, backArm, backToBase, audioRelease, audioKeep, focusHold, splash, loading, setTips, tipBar, tipsNow: () => { tipBarRefresh(); tipNudge(); }, tipSheet, layer, dropLayers, bar, mark, sign, LOGO };
 })(window);
