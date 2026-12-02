@@ -9271,7 +9271,7 @@ async function openLessonInner(sid, i, backTo) {
   if (cur.note) cur.kakao = kakaoText(st, cur.note, LS.get("vn_tpl_" + sid) ?? 0);
   // (11/30 사용자 '주사위 눌러도 다른 곡으로 안 넘어가고 3분 기다리래') 예전 레슨(추천 후보 3개 이하)을 열면 넘길 후보를 뒤에서 미리 받아 둠(공개 전 레슨만)
   setTimeout(() => { try { if (cur?.ana && !fbSentOrPub(cur.review) && !(cur.ana.song_more || []).length && typeof songCands === "function" && songCands(cur).length < 3) songMoreRequest(cur, true); } catch {} }, 2500);
-  { // (11/30 사용자 '김미영 지난 레슨도 사담 제거') 서버가 사적인 대화를 뺀 수강생용 녹음을 새로 만들었는데 이미 공개된 노트가 원본을 쓰고 있으면, 레슨을 열 때 뒤에서 한 번 다시 공개(선생님 할 일 없음)
+  { // (11/30 사용자 '수강생B 지난 레슨도 사담 제거') 서버가 사적인 대화를 뺀 수강생용 녹음을 새로 만들었는데 이미 공개된 노트가 원본을 쓰고 있으면, 레슨을 열 때 뒤에서 한 번 다시 공개(선생님 할 일 없음)
     const me = cur, stu = (files || []).find(f => f.name === "듣기용_수강생.mp3");
     if ((me.ai?.private_spans || []).length && stu && me.note?.full?.file_id && me.note.full.file_id !== stu.id && typeof autoRepublish === "function")
       setTimeout(() => bgWrite(() => autoRepublish(me)).then((r) => { if (/수강생 노트에도 반영/.test(r || "")) toast("사적인 대화를 뺀 녹음·전사본으로 수강생 노트를 바꿨어요"); }).catch(() => {}), 1500);
@@ -9427,7 +9427,7 @@ function tnRemove(c, n) { const i = c.doc.notes.indexOf(n); if (i < 0) return;
 function tnSumHTML(c) { if (!c) return ""; const ns = c.doc.notes, d = ns.filter(n => n.status !== "ok").length, ok = ns.length - d;
   return `<span class="chip">AI 초안 ${d}</span> <span class="chip">확인 ${ok}</span> · 초안은 수강생에게 안 보여요 · 그래프를 눌러 크게 본 뒤 칸을 누르면 고치기, 빈 곳을 길게 누르면 추가`; }
 function mkSideFiles(o) {   // 수강생 노트용: 원음(보정 전, 같은 크기) · 음정선
-  const job = o?.file_id ? bestMakeupJob(o) : null, fs = (mkHasOut(job) && job.files) || [];   // (11/26 사용자 '윤지선은 전체화면 뷰가 없음') 서버가 다시 그리는 중(queued·working)에 공개하면 음정선이 빠졌던 것
+  const job = o?.file_id ? bestMakeupJob(o) : null, fs = (mkHasOut(job) && job.files) || [];   // (11/26 사용자 '수강생A은 전체화면 뷰가 없음') 서버가 다시 그리는 중(queued·working)에 공개하면 음정선이 빠졌던 것
   const b = fs.find(x => x.name === "before.mp3"), c = fs.find(x => x.name === "pitch_curve.json");
   const tn = c ? tnPublic(job) : null;
   const sg = job?.req?.song?.stu_stems && typeof songFiles === "function" ? (stemIds(job.req.song) || songFiles((n) => fs.find(x => x.name === n))) : null;   // (11/07) 선생님이 켠 곡만 원곡 보컬·반주

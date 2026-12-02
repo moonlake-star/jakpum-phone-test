@@ -4,7 +4,7 @@ const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
 const g = (re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const code = g(/const JOIN_STAFF = [^\n]*\n/) + g(/const staffOf = [^\n]*\n/) + g(/const staffEmails = [^\n]*\n/) + g(/async function cfgUpdate\([\s\S]*?\n\}\n/) + g(/function staffConfigFor\([\s\S]*?\n\}\n/) + g(/async function joinCreateStaff\([\s\S]*?\n\}\n/) + g(/function joinStudentName\([\s\S]*?\n\}\n/);
 (async () => {
-  let cfgObj = { _configId: "CFG", practice_check: true, student_page_url: "https://x/s/", students: { S1: { name: "윤지선", folder: "F1" }, S2: { name: "김하나", folder: "F2", teacher_id: "T9" } }, staff: {} };
+  let cfgObj = { _configId: "CFG", practice_check: true, student_page_url: "https://x/s/", students: { S1: { name: "수강생A", folder: "F1" }, S2: { name: "김하나", folder: "F2", teacher_id: "T9" } }, staff: {} };
   const calls = [], files = {}; let n = 0, version = 1, stored = JSON.parse(JSON.stringify(cfgObj));
   const api = async (url, opt = {}) => { calls.push([opt.method || "GET", url, opt.body]);
     const j = (o) => ({ json: async () => o });
