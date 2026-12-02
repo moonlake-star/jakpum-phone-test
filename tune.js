@@ -381,6 +381,12 @@
   // (11/06 21:50 사용자) 음표를 위아래로 옮기면(반음·미세) 하늘색 '보정 후' 선도 바로 같이 움직이게: 그 구간 보정 후 음높이 = 서버 값 + (새 정음 − 서버가 고른 정음) (근사 · 정확한 건 완성본 다시 만들기 뒤)
   // 고친 음(cv._fixes, 🎤원음 제외)마다 점 번호 → 들리는 높이(센트). 폰 미리듣기(pvFixCenter)·서버(pitch.plan_targets)와 같은 규칙:
   //   그 음 안 '머문' 점(빠르기 400센트/초 미만 가중 0.5 초과)만 ±2점 가중 평균을 기준으로 정음까지 옮김 → 정음 + (부른 높이 − 기준)
+  // 서버 bad = 높이 추적이 믿을 수 없는 구간(원래 보컬 시간) → 화면 시간(타이밍 고침 tmap [새 시간, 원래 시간])으로
+  function badOf(cv) {
+    const B = (cv && cv.bad) || []; if (!B.length) return B; if (cv._badS && cv._badS.src === B) return cv._badS.v;
+    const tm = cv.tmap && cv.tmap.length > 2 ? cv.tmap : null, toNew = (x) => { if (!tm) return x; let j = 1; while (j < tm.length - 1 && tm[j][1] < x) j++; const a = tm[j - 1], b = tm[j]; return b[1] > a[1] ? a[0] + (b[0] - a[0]) * (x - a[1]) / (b[1] - a[1]) : a[0]; };
+    const v = B.filter(r => r && r.length >= 2).map(r => [toNew(+r[0]), toNew(+r[1])]); cv._badS = { src: B, v }; return v;
+  }
   function fixAbs(cv) {
     function wMed(v, w) { const o = v.map((x, i) => [x, w[i]]).filter(q => q[0] != null).sort((p, q) => p[0] - q[0]); const T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) return q[0]; } return o.length ? o[o.length >> 1][0] : 0; }
     const F = (cv._fixes || []).filter(f => f && !f.off && !f.cut && f.midi != null), P = cv.pts || [];   // (11/16 16:12 사용자 '쪼개기만 했는데 보정 라인이 바뀜') 나누기만 한 조각(cut)은 서버·미리듣기처럼 무시
@@ -779,16 +785,23 @@
           if (its.length) { const f_ = its.reduce((a_, b_) => (b_.x0 < a_.x0 ? b_ : a_)), l_ = its.reduce((a_, b_) => (b_.x1 > a_.x1 ? b_ : a_)); g.fillStyle = "#ffe3f1"; g.fillRect(f_.x0 - 2, f_.y - f_.h / 2 - 4, 6, f_.h + 8); g.fillRect(l_.x1 - 4, l_.y - l_.h / 2 - 4, 6, l_.h + 8); } } }
     }
     // (11/14 18:37 사용자 시안 B) 두 선 사이 노랑 칠은 없앰 — 많이 고친 음에만 ▲▼ 표시(아래)
-    const HI = full ? hiOf(cv) : null;
+    const HI = full ? hiOf(cv) : null, BAD = badOf(cv), inBad = (tt) => { for (const r of BAD) if (tt >= r[0] - 0.02 && tt <= r[1] + 0.02) return true; return false; };   // (12/02 사용자 '청감상 안 튀는데 선이 튐') 서버가 '추적 오류(튄 점)'로 판정한 구간은 선을 끊음
     const line = (kk, color, wd) => {
       g.strokeStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
-      const runs = []; let cur = null, prev = null;
-      for (const p of vis) { if (p[kk] == null || p[1] == null) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; }
+      const runs = []; let cur = null, prev = null, pv = 0;
+      for (const p of vis) { if (p[kk] == null || p[1] == null || (BAD.length && inBad(p[0]))) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13 || (p[0] - prev > 0.06 && Math.abs(p[1] - pv) > 250)) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; pv = p[1]; }   // (12/02 코덱스·안티그라비티 공통) 소리 끊긴 틈 양쪽 높이가 2.5반음 넘게 다르면 잇지 않음(없는 가시·경사 방지)
+      // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(노트북 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
+      const md5 = (a_) => { const v = a_.map(q => q[1]).sort((x, y_) => x - y_); return v[v.length >> 1]; };
+      for (const r of runs) for (let side = 0; side < 2; side++) for (let n = 0; n < 2 && r.length > 5; n++) {
+        const e = side ? r[r.length - 1] : r[0], inner = side ? r.slice(-7, -2) : r.slice(2, 7), e2 = side ? r[r.length - 2] : r[1];
+        if (inner.length < 3 || Math.abs(e[1] - md5(inner)) <= 250 || (!side && e[1] < md5(inner))) break;   // 시작 쪽은 위에서 떨어지는 것만(아래에서 긁어 올리는 시작은 진짜 습관이라 그대로)
+        if (Math.abs(e2[1] - md5(inner)) > 250 && Math.abs(e2[0] - e[0]) <= 0.045) { if (side) r.splice(-2, 2); else r.splice(0, 2); break; }
+        if (side) r.pop(); else r.shift(); }
       for (const r of runs) {
         let P = null;
         if (HI && r.length > 1) {   // 촘촘한 원음 높이로 같은 구간을 다시 그림(보정 후 = 그 자리 보정량을 더함)
           const fps = cv.hi.fps, a = Math.ceil(r[0][0] * fps), b = Math.floor(r[r.length - 1][0] * fps); P = []; let j = 0;
-          for (let i = a; i <= b; i++) { const tt = i / fps, hv = HI[i]; if (hv == null) continue; while (j < r.length - 2 && r[j + 1][0] < tt) j++;
+          for (let i = a; i <= b; i++) { const tt = i / fps, hv = HI[i]; if (hv == null || (BAD.length && inBad(tt))) continue; while (j < r.length - 2 && r[j + 1][0] < tt) j++;
             const p = r[j], q = r[j + 1], f = q[0] > p[0] ? Math.min(1, Math.max(0, (tt - p[0]) / (q[0] - p[0]))) : 0, sh = kk === 1 ? 0 : (p[kk] - p[1]) * (1 - f) + (q[kk] - q[1]) * f;
             const base = (p[1] * (1 - f) + q[1] * f), v = Math.abs(hv - base) > 150 ? base : hv;   // 촘촘한 값이 크게 다르면(옥타브 오인식 등) 화면 점을 따름
             P.push([xs(tt), y(v + sh)]); }
