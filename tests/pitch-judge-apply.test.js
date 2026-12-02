@@ -13,3 +13,6 @@ const fh = T.slice(T.indexOf("const FB_HEADS"), T.indexOf("\n", T.indexOf("const
 const fbSplit = new Function(fh + "\n" + grab("function fbSplit") + "\nreturn fbSplit;")();
 assert.deepStrictEqual(fbSplit("안녕\n\n오늘 중요한 포인트\n1. 호흡\n2) 고음\n\n이번 주 연습\n① 립트릴"), { points: ["호흡", "고음"], practice: ["립트릴"], text: "안녕" });
 assert.strictEqual(fbSplit("안녕\n오늘 중요한 포인트\n호흡을 길게").text, "안녕\n오늘 중요한 포인트\n호흡을 길게");
+// (12/03) 누르면 바로 반응: 확정 버튼은 즉시 '확정하는 중' · 음 버튼은 고른 표시 먼저
+assert.ok(/btn\.disabled = true; btn\.textContent = "⏳ 확정하는 중…"/.test(T), "확정 즉시 표시");
+assert.ok(T.indexOf('x.classList.toggle("ghost", x !== b));   // (12/03 사용자') < T.indexOf("setTimeout(() => { const u = pjU"), "고른 표시 먼저");
