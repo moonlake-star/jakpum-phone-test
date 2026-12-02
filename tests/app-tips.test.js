@@ -25,8 +25,12 @@ console.log("app-tips ok", L.length);
   assert.ok(b6.includes("function tipBar(on)") && b6.includes("function tipSheet(list, first, host)") && b6.includes("order = [L[f], ...L.filter((_, i) => i !== f)]") && b6.includes("setTimeout(() => { tipBarRefresh(); tipNudge(); }, 30)"));
   for (const f of ["teacher", "student"]) assert.ok(fs.readFileSync(__dirname + `/../${f}/index.html`, "utf8").includes("Brand.tipBar(true)"), f);
   assert.ok(t6.includes('tlEl.onclick = () => openTips(tipI);') && t6.includes('tb.className = "tfTipsBtn"')); }
-// (11/06 23:35 사용자) 화면이 바뀔 때마다 팁 칸이 살짝 올라왔다 제자리로
-{ const b7 = require("fs").readFileSync(__dirname + "/../brand.js", "utf8"); require("assert").ok(b7.includes("#brTipBar.nudge{animation:brTipNudge 1.3s") && b7.includes("#brTipBar.two span{white-space:normal") && b7.includes('tbEl.classList.remove("two"), 950)') && b7.includes("translateY(-30px)") && !b7.includes("brTipFlash")); console.log("tip nudge ok"); }
+// (12/02 사용자 '점프 2번 → 1번 · 위로 늘어나 아래 내용까지') 화면이 바뀌면 한 번만 위로 늘어났다가 제자리
+{ const b7 = require("fs").readFileSync(__dirname + "/../brand.js", "utf8"), A = require("assert");
+  A.ok(b7.includes("#brTipBar.open .tx span{white-space:normal") && b7.includes("#brTipBar.open .tx em{max-height:3em;opacity:1") && b7.includes('<div class="tx"><span></span><em></em></div>'));
+  A.ok(!b7.includes("brTipNudge") && !b7.includes("translateY(-30px)"), "통통 튀는 점프(2번) 없음");
+  A.ok(b7.includes("if (now - (tipNudge.at || 0) < 1500) return;"), "연달아 불려도 한 번만");
+  console.log("tip nudge ok"); }
 // (12/02 사용자 '하단 탭에 맞춰 팁 세분화') 메인 화면 팁은 탭마다 따로 · 탭을 바꾸면 팁 칸도 바로 그 탭 것으로
 { const fs2 = require("fs"), as = require("assert"), s2 = fs2.readFileSync(__dirname + "/../teacher/index.html", "utf8");
   const a = s2.indexOf("const APP_TIPS = ["), b = s2.indexOf("const appTips = (kind) =>"), blk = s2.slice(a, b);
