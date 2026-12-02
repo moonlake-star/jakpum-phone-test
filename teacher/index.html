@@ -406,9 +406,11 @@
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
   #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
+  /* (12/03 사용자 "들어보기 버튼 더 눈에 띄게") 음정 판단 ▶ = 노란 구간과 같은 노란색 */
+  #vMkJob button.mkU { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; } #vMkJob button.mkU.on { background:#fff1c4 !important; box-shadow:0 0 0 3px rgba(255,210,122,.35); }
   .mkUv { margin:2px 0 8px; padding:8px 10px; border:1px solid #3b4250; border-radius:12px; background:#161a20; } .mkUv.in { border-color:#ffd27a; box-shadow:0 0 0 2px rgba(255,210,122,.25); }
-  .mkUv .tl { position:relative; height:30px; border-radius:8px; background:#232831; overflow:hidden; } .mkUv .zn { position:absolute; top:0; bottom:0; background:rgba(255,210,122,.28); border-left:2px solid #ffd27a; border-right:2px solid #ffd27a; display:flex; align-items:center; justify-content:center; }
-  .mkUv .zn span { font-size:.75rem; font-weight:800; color:#ffd27a; white-space:nowrap; } .mkUv.in .zn { background:rgba(255,210,122,.5); }
+  .mkUv .tl { position:relative; height:56px; border-radius:8px; background:#1d2129; overflow:hidden; } .mkUv .tl .wv { position:absolute; inset:0; width:100%; height:100%; } .mkUv .zn { position:absolute; top:0; bottom:0; background:rgba(255,210,122,.12); border-left:2px solid #ffd27a; border-right:2px solid #ffd27a; display:flex; align-items:flex-start; justify-content:center; }
+  .mkUv .zn span { font-size:.7rem; font-weight:800; color:#ffd27a; white-space:nowrap; margin-top:-1px; padding:0 4px; background:rgba(22,26,32,.8); border-radius:0 0 6px 6px; } .mkUv.in .zn { background:rgba(255,210,122,.22); }
   .mkUv .ph { position:absolute; top:0; bottom:0; width:3px; margin-left:-1px; background:#fff; border-radius:2px; transition:left .25s linear; }
   .mkUv .lb { display:flex; justify-content:space-between; gap:8px; font-size:.78rem; color:#8e98a5; margin-top:4px; } .mkUv .lb .st { color:#ffd27a; } .mkUv.in .lb .st { font-size:.9rem; }
   .mkUv .gap { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:.82rem; font-weight:700; color:#cfd5dc; } .mkUv .gap .gbar { position:relative; flex:1; height:6px; border-radius:3px; background:linear-gradient(90deg,#4c8dff,#ff8a3d); }
@@ -6601,15 +6603,30 @@ function mkUvPaint() {
   const t0 = +b.dataset.t, t1 = Math.max(t0 + 0.2, +b.dataset.t1 || t0 + 0.5), a = Math.max(0, t0 - 1), z = t1 + 0.6, span = z - a, pc = (x) => ((x - a) / span * 100).toFixed(1) + "%";
   let v = box; if (!v || v._b !== b) { v?.remove(); v = document.createElement("div"); v.id = "mkUv"; v._b = b; v.className = "mkUv";
     const pos = b.dataset.pos === "" ? null : +b.dataset.pos;
-    v.innerHTML = `<div class="tl"><i class="zn" style="left:${pc(t0)};width:${pc(a + t1 - t0)}"><span>🎯 이 음</span></i><i class="ph"></i></div>
+    v.innerHTML = `<div class="tl"><canvas class="wv"></canvas><i class="zn" style="left:${pc(t0)};width:${pc(a + t1 - t0)}"><span>🎯 이 음</span></i><i class="ph"></i></div>
       <div class="lb"><span>1초 전부터</span><b class="st"></b><span>${(t1 - t0).toFixed(1)}초</span></div>
-      ${pos == null ? "" : `<div class="gap"><span>${esc(b.dataset.l)}</span><div class="gbar"><b class="dot" style="left:${(pos * 100).toFixed(0)}%"></b></div><span>${esc(b.dataset.u)}</span></div><div class="lb" style="justify-content:center"><span>부른 높이가 두 음 사이 가운데쯤이라 기계가 못 정했어요</span></div>`}`;
+      ${pos == null ? "" : `<div class="gap"><span>${esc(b.dataset.l)}</span><div class="gbar"><b class="dot" style="left:${(pos * 100).toFixed(0)}%"></b></div><span>${esc(b.dataset.u)}</span></div><div class="lb" style="justify-content:center"><span>부른 높이가 두 음 사이 가운데쯤이라 자동보정AI가 못 정했어요</span></div>`}`;
     b.closest(".row")?.after(v); }
   const t = mkNow(), ph = v.querySelector(".ph"), st = v.querySelector(".st");
   ph.style.left = pc(Math.max(a, Math.min(z, t)));
+  mkUvWave(v, a, z, t0, t1, t);
   const zone = t >= t0 && t <= t1; v.classList.toggle("in", mkPlaying && zone);
   st.textContent = !mkPlaying ? (t >= t1 ? "▶ 다시 듣기" : "멈춤") : t < t0 ? "곧 나와요…" : zone ? "🎯 지금 이 음!" : "끝";
   if (mkPlaying && t > z && !mkUvPaint.stopping) { mkUvPaint.stopping = true; setTimeout(() => { mkUvPaint.stopping = false; }, 600); $("mkPP")?.click(); }
+}
+// (12/03 사용자 '웨이브 파형으로') 구간 막대 안에 보컬 파형 — 노란 구간 = 판단할 음, 지나간 부분은 밝게
+function mkUvWave(v, a, z, t0, t1, t) {
+  const cv = v.querySelector("canvas.wv"); if (!cv || !cv.clientWidth) return;
+  if (!v._pk) { const tr = ["p0", "dry", "p1", "p2", "p3", "before"].map(n => mkTracks[n]).find(x => x && x.buf);
+    if (tr) { const d = tr.buf.getChannelData(0), sr = tr.buf.sampleRate, N = 90, s0 = Math.floor(a * sr), len = Math.max(1, Math.floor((z - a) * sr / N)), pk = [];
+      for (let i = 0; i < N; i++) { let m = 0; const o = s0 + i * len; for (let k = 0; k < len; k += 4) { const x = Math.abs(d[o + k] || 0); if (x > m) m = x; } pk.push(m); }
+      const mx = Math.max(...pk) || 1; v._pk = pk.map(x => Math.sqrt(x / mx)); } }
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, W, H);
+  const pk = v._pk || [], N = pk.length || 90, bw = W / N, span = z - a;
+  for (let i = 0; i < N; i++) { const tm = a + (i + 0.5) / N * span, inZ = tm >= t0 && tm <= t1, past = tm <= t, h = Math.max(2 * dpr, (pk[i] ?? 0.04) * (H - 6 * dpr));
+    g.fillStyle = inZ ? (past ? "#fff3cf" : "#ffd27a") : (past ? "#aeb6c2" : "#4f5764"); g.fillRect(i * bw + bw * 0.15, (H - h) / 2, Math.max(1, bw * 0.7), h); }
 }
 function paintMkU() { try { mkUvPaint(); } catch {} document.querySelectorAll("#vMkJob .mkU").forEach(x => { const on = mkPlaying && x === mkU, lab = (on ? "❚❚ " : "▶ ") + fmt(+x.dataset.t); if (x.textContent !== lab) x.textContent = lab; x.classList.toggle("on", on); }); }
 function paintTransport() { try { paintMkU(); } catch {}
@@ -8816,14 +8833,14 @@ async function openMkJob(j, backTo) {
       <div>MR 크기 <b id="mkMrT"></b><input type="range" id="mkMr" min="-6" max="6" step="0.5" value="0" style="width:100%"></div>
       <div class="mkFx">리버브(울림) <b id="mkRevT"></b><input type="range" id="mkRev" min="0" max="100" step="1" value="${revNow}" style="width:100%"></div>
       ${pi.tendency ? `<details id="mkReview" style="margin-top:8px"${(pi.tendency.uncertain || []).length && !r.pitch_review?.saved ? " open" : ""}><summary><b>음정 판단 확인</b> <span class="muted">선택 · 이 수강생 음정 보정 학습에 쓰여요</span></summary>
-        <p class="muted" style="margin:4px 0">기계가 어느 음을 노렸는지 확신 못 한 곳이에요. ▶를 누르면 1초 전부터 들려주고, <b style="color:#ffd27a">노란 구간</b>의 음 하나가 끝나면 멈춰요. 그 음이 어느 쪽인지 누르면 <b>지금 보정본에 바로 반영</b>돼요 · 🎤 원음 = 그 음은 보정 안 함 · 모르면 건너뛰기.</p>
+        <p class="muted" style="margin:4px 0">자동보정AI가 어느 음을 노렸는지 확신 못 한 곳이에요. ▶를 누르면 1초 전부터 들려주고, <b style="color:#ffd27a">노란 구간</b>의 음 하나가 끝나면 멈춰요. 그 음이 어느 쪽인지 누르면 <b>지금 보정본에 바로 반영</b>돼요 · 🎤 원음 = 그 음은 보정 안 함 · 모르면 건너뛰기.</p>
         ${(pi.tendency.uncertain || []).map(u => `<div class="row" style="gap:4px;margin:3px 0;flex-wrap:nowrap"><button class="small ghost mkU" data-t="${u.t0}" data-t1="${u.t1 ?? u.t0 + 0.5}" data-l="${esc(u.L_name)}" data-u="${esc(u.U_name)}" data-pos="${u.sung != null && u.U > u.L ? Math.max(0, Math.min(1, (u.sung - u.L) / (u.U - u.L))).toFixed(2) : ""}">▶ ${fmt(u.t0)}</button>
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "lower" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="lower">${esc(u.L_name)}</button>
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "upper" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="upper">${esc(u.U_name)}</button>
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "off" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음</button>
           <button class="small ghost mkD" data-id="${u.id}" data-v="skip">모름</button></div>`).join("") || `<p class="muted">애매한 곳 없음</p>`}
         <div class="row" style="margin-top:6px"><button class="small" id="mkPitchOk">✓ 고른 음으로 확정</button><span class="muted" id="mkPitchOkT"></span></div>
-        <p class="muted" style="margin:4px 0 0;font-size:.8rem">누르면 ① 고른 음을 수강생에게 가는 완성본에 넣어 다시 만들고 ② 고르지 않은 음은 ‘기계 판단이 맞음’으로 기억해 이 수강생 다음 보정에 참고해요.</p></details>` : ""}
+        <p class="muted" style="margin:4px 0 0;font-size:.8rem">누르면 ① 고른 음을 수강생에게 가는 완성본에 넣어 다시 만들고 ② 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 이 수강생 다음 보정에 참고해요.</p></details>` : ""}
       <p class="muted">모두 재생 중에 바로 바뀌어요. 음정 ‘끔’ = 같은 처리에서 음정만 안 맞춘 소리(연습 비교용). 마음에 들면 아래 버튼으로 완성본에 반영하세요.</p>
       <div id="mkRef" style="margin-top:10px"></div>
       </div>
@@ -9853,7 +9870,7 @@ function pjState() {
 function pjCardHTML() {
   const p = pjState(); if (!p) return "";
   return `<div class="pjCard" id="pjCard"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><b>🎯 음정 판단 확인 <span class="pjN">${p.us.length}곳</span></b><button type="button" class="small" id="pjGo">듣고 고르기 ›</button></div>
-    <div class="muted" style="font-size:.82rem;margin-top:4px">보정본에서 기계가 어느 음인지 못 정한 곳이에요. 골라 주시면 이 수강생 보정이 그만큼 정확해져요.</div>
+    <div class="muted" style="font-size:.82rem;margin-top:4px">보정본에서 자동보정AI가 어느 음인지 못 정한 곳이에요. 골라 주시면 이 수강생 보정이 그만큼 정확해져요.</div>
     <div class="pjChips">${p.us.slice(0, 8).map(u => `<span>${fmt(+u.t0)} · ${esc(u.L_name)}/${esc(u.U_name)}</span>`).join("")}</div></div>`;
 }
 async function pjOpen() {
@@ -11193,7 +11210,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-1000";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-1030";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
