@@ -152,18 +152,21 @@
     const kf = (n) => n.id || n.t0 + ":" + n.text, allS = all.slice().sort((a, b) => (+a.t0 - +b.t0) || String(kf(a)).localeCompare(String(kf(b))));
     const act = auto ? allS.filter(n => popWin(n, t) && xs(+n.t0) >= L - 10 && xs(+n.t0) <= w + 10).sort((a, b) => Math.abs(t - a.t0) - Math.abs(t - b.t0)).slice(0, 2).sort((a, b) => +a.t0 - +b.t0) : [];
     const pin = st.popPin && st.popPin.k, hits = []; g.save(); g.beginPath(); g.rect(L, T, w - L, HP); g.clip();
+    // (12/02 사용자 '구간이 길면 가로 라인이 오르락내리락·보기 불편') 구간 피드백은 그래프 위쪽 고정 줄(시간 막대, 맨 위 '몇 반음' 안내 바로 아래)에 — 음 높이를 따라가지 않음 · 겹치는 구간은 줄을 나눔(최대 3줄)
+    const laneOf = new Map(), ends = []; for (const n of allS) { if (!(+n.t1 - +n.t0 >= 0.35)) continue; let l = ends.findIndex(e => e <= +n.t0 + 1e-6); if (l < 0) l = ends.length < 3 ? ends.length : ends.indexOf(Math.min(...ends)); ends[l] = +n.t1; laneOf.set(n, l); }
     allS.forEach((n, i) => { const rng = +n.t1 - +n.t0 >= 0.35, x1 = rng ? xs(+n.t1) : null, x0 = xs(+n.t0);   // (11/26 사용자 '구간은 구간으로 표시해 주길') 구간 피드백 = 시작~끝 띠 + ├──┤ 막대
       if ((rng ? x1 < L - 10 : x0 < L - 10) || x0 > w + 10) return;
       const x = rng ? Math.min(Math.max(x0, L + 10), x1) : x0;
       let best = null, bd = 1e9; for (const p of vis || []) { if (p[1] == null) continue; const dd = Math.abs(p[0] - +n.t0); if (dd < bd) { bd = dd; best = p; } }
       const k = kf(n), ai = act.indexOf(n), down = ai === 1, br = 8.5, py = best && bd < 0.6 ? yf(best[1]) : T + HP / 2;
-      const OFF = 52, up_ = py - OFF >= T + br + 1, by = down || !up_ ? Math.min(T + HP - br - 1, py + OFF) : py - OFF;   // (11/26 사용자 '핸들이 음표와 더 멀리') 22 → 52px(음표 막대 위로 확실히 떨어지게) · 위가 모자라면 아래로
+      const OFF = 52, up_ = py - OFF >= T + br + 1, by = rng ? T + 58 + (laneOf.get(n) || 0) * (br * 2 + 4) : down || !up_ ? Math.min(T + HP - br - 1, py + OFF) : py - OFF;   // (11/26 사용자 '핸들이 음표와 더 멀리') 22 → 52px(음표 막대 위로 확실히 떨어지게) · 위가 모자라면 아래로
       const c = n.status !== "ok" ? "150,158,170" : auto ? ((i + 1) % 2 ? "111,224,176" : "196,163,255") : "196,163,255";
       if (rng) { g.fillStyle = `rgba(${c},.13)`; g.fillRect(x0, T, x1 - x0, HP);
         g.strokeStyle = `rgba(${c},.9)`; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + br, by); g.lineTo(x1, by); g.moveTo(x1, by - 7); g.lineTo(x1, by + 7); g.stroke();
         g.strokeStyle = `rgba(${c},.35)`; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x0, T); g.lineTo(x0, T + HP); g.moveTo(x1, T); g.lineTo(x1, T + HP); g.stroke(); g.setLineDash([]); }
-      g.strokeStyle = `rgb(${c})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, down ? py + 3 : py - 3); g.lineTo(x, down ? by - br : by + br); g.stroke();
-      g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, py, 2.6, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(x, by, br, 0, Math.PI * 2); g.fill();
+      if (!rng) { g.strokeStyle = `rgb(${c})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, down ? py + 3 : py - 3); g.lineTo(x, down ? by - br : by + br); g.stroke();
+        g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, py, 2.6, 0, Math.PI * 2); g.fill(); }   // 구간은 음 높이 점·세로줄 없음(시작·끝 점선이 범위)
+      g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(x, by, br, 0, Math.PI * 2); g.fill();
       if (ai >= 0 || pin === k) { g.strokeStyle = `rgba(${c},.5)`; g.lineWidth = 2; g.beginPath(); g.arc(x, by, br + 3.5, 0, Math.PI * 2); g.stroke(); }
       g.fillStyle = "#10201a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), x, by + 0.5);
       hits.push({ x, y: by, n, num: i + 1, k, c, down, act: ai >= 0 }); });
