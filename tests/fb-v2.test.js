@@ -19,10 +19,11 @@ const noBlk = { feedback: "글만 있어요", points: ["칸 포인트"], practic
 assert.deepEqual(noBlk.points, ["칸 포인트"], "글에 목록이 없으면 칸 유지"); assert.equal(noBlk.feedback, "글만 있어요");
 // ② 승인·공개된 적 있는 노트는 그대로(바꾸면 '이후 수정됨'·다시 공개)
 for (const k of ["approved_sig", "published_at", "prev_approved_sig"]) { const r = { feedback: AI, [k]: "x" }; assert.equal(F.fbAdoptV2(r), false, k); assert.equal(r.feedback, AI); assert.equal(r.fb_v, undefined); }
-// (코덱스 P1) 칸에 다 못 담으면 옮기지 않음 · 레슨 폴더에 노트 파일이 있거나 카톡 보낸 기록이 있으면 옛 형식 유지
+// (12/03 사용자) 칸에 다 못 담으면 넘치는 항목은 제목 없이 글 끝에(손실 없음) · 제목 줄은 남기지 않음(공개 막힘 방지) · 레슨 폴더에 노트 파일이 있거나 카톡 보낸 기록이 있으면 옛 형식 유지
 const many = { feedback: "인사\n오늘 중요한 포인트\n· a\n· b\n· c\n· d", points: [] };
-assert.equal(F.fbMoveBlocks(many), false); assert.ok(many.feedback.includes("· d"), "4번째 포인트 손실 없음");
-const mm = { feedback: "인사\n이번 주 연습\n· a\n· b\n· c" }; assert.equal(F.fbMoveBlocks(mm), false);
+assert.equal(F.fbMoveBlocks(many), true); assert.deepEqual(many.points, ["a", "b", "c"]); assert.equal(many.feedback, "인사\nd", "4번째 포인트 손실 없음·제목 없음");
+const mm = { feedback: "인사\n이번 주 연습\n· a\n· b\n· c" }; assert.equal(F.fbMoveBlocks(mm), true); assert.deepEqual(mm.practice, ["a", "b"]); assert.equal(mm.feedback, "인사\nc");
+const pr = { feedback: "인사\n이번 주 연습\n어떡하죠 한 소절을 천천히", practice: ["x"] }; assert.equal(F.fbMoveBlocks(pr), true); assert.equal(pr.feedback, "인사\n어떡하죠 한 소절을 천천히", "목록 아닌 글은 그대로, 제목 줄만 지움"); assert.deepEqual(pr.practice, ["x"]);
 for (const [r, has] of [[{ feedback: AI }, true], [{ feedback: AI, kakao_sent_at: "x" }, false], [{ feedback: AI, sent: { feedback: "x" } }, false]]) { assert.equal(F.fbAdoptV2(r, has), false); assert.equal(r.feedback, AI); }
 assert.ok(/fbAdoptV2\(review, !!d\.note \|\| files\.some\(f => f\.name === NOTE\)\)/.test(T), "노트 파일 여부를 넘김");
 // (코덱스 P1) 저장·AI 원문 되돌리기 때도 목록을 칸으로 · 빠른 점검 '빼기'·상세 '고치기'가 칸 문장을 다룸
