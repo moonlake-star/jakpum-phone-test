@@ -11285,7 +11285,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-icon";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-npstale";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11525,7 +11525,18 @@ function renderNextPlan() {
   };
 }
 // 출석현황이 새로 오면: 확인해 둔 메모 중 아직 캘린더에 못 넣은 것을 넣고(권한을 이미 받은 경우만, 창 안 띄움), 레슨 시작 팝업 확인
-function npPlans() { const out = []; try { for (const sid of Object.keys(cfg?.students || {})) { const p = LS.get(npKey(sid)); if (p && Array.isArray(p.lines) && p.lines.length) out.push(p); } } catch {} return out; }
+// (12/03 사용자 '6:30 레슨 알림에 11/3 것이 떴다') 메모는 정한 레슨 바로 다음 1회 레슨에만 쓴다.
+//   전엔 이 폰에 마지막으로 ✓확인한 메모가 그 뒤 모든 레슨 팝업·캘린더에 계속 붙었음 → 다음 레슨이 이미 지나갔으면 메모를 지움
+function npFirstAfter(sid, date) {   // 정한 레슨 뒤 첫 레슨(취소·소멸·이동 제외)
+  const days = (typeof attOf === "function" && attOf(sid)?.days) || [];
+  return days.filter(x => x && x.date > String(date || "") && x.time && !["cancelled", "forfeit", "moved"].includes(x.s)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
+}
+function npStale(p, now = Date.now()) {   // 다음 레슨이 끝났거나(완료) 시작 1시간이 지났으면 지난 메모
+  const f = npFirstAfter(p.sid, p.date); if (!f) return false;
+  return ["done", "makeup_done", "past"].includes(f.s) || now > Date.parse(`${f.date}T${f.time}:00+09:00`) + 60 * 60e3;
+}
+function npPlans(now = Date.now()) { const out = []; try { for (const sid of Object.keys(cfg?.students || {})) { const p = LS.get(npKey(sid)); if (!(p && Array.isArray(p.lines) && p.lines.length)) continue;
+  if (typeof attOf === "function" && attOf(sid)?.days && npStale(p, now)) { try { localStorage.removeItem(npKey(sid)); } catch {} continue; } out.push(p); } } catch {} return out; }
 async function npAfterAtt() {
   if (typeof isDemo === "function" && isDemo()) return;
   const tokOk = (LS.get("vn_ctok")?.exp || 0) > Date.now();
@@ -11535,8 +11546,8 @@ async function npAfterAtt() {
 }
 function npPopupCheck(now = Date.now()) {
   if (typeof document === "undefined" || document.getElementById("npPop")) return null;
-  for (const p of npPlans()) {
-    const days = (attOf(p.sid)?.days || []).filter(x => x.date > p.date && x.time && (x.s === "scheduled" || x.s === "review"));
+  for (const p of npPlans(now)) {
+    const f1 = npFirstAfter(p.sid, p.date), days = f1 && (f1.s === "scheduled" || f1.s === "review") ? [f1] : [];   // 바로 다음 레슨 한 번만
     for (const d of days) { const st = Date.parse(`${d.date}T${d.time}:00+09:00`); if (!(now >= st - 15 * 60e3 && now <= st + 60 * 60e3)) continue;
       const k = "vn_np_seen_" + (d.event_id || d.date + d.time); if (LS.get(k)) continue;
       const name = cfg.students[p.sid]?.name || "", w = document.createElement("div"); w.id = "npPop"; w.setAttribute("role", "dialog"); w.setAttribute("aria-label", "다음 레슨 메모");
