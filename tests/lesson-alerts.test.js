@@ -79,8 +79,9 @@ const plan = (ls, now, p = P(), sent = new Set()) => L.laPlan(ls, CFG, p, kst(no
   assert.strictEqual((await L.laLoad(drive([{ id: "1", name: "레슨일정.json", json: doc("tb") }]), "F", "ta")).state, "error", "강사 B 일정은 강사 A가 쓰지 않음");
   const ok = await L.laLoad(drive([{ id: "1", name: "레슨일정.json", json: doc("default") }]), "F", "default");
   assert.strictEqual(ok.state, "ok"); assert.strictEqual(ok.lessons.length, 1);
-  // 12. 기본 OFF·UI 연결: 켜기 전엔 타이머가 돌지 않는다(저장값 1일 때만), 저장 키는 강사별
-  assert.ok(/const laIsOn = \(\) => LS\.get\(laOnKey\(\)\) === 1;/.test(src));
+  // 12. (12/03 사용자 '기본이 켜짐이어야') 기본 ON — 이 기기에서 끈 경우(저장값 0)만 꺼짐, 저장 키는 강사별
+  assert.ok(/const laIsOn = \(\) => LS\.get\(laOnKey\(\)\) !== 0;/.test(src));
+  assert.ok(!/레슨 알림 받기<\/b> \(기본 꺼짐\)/.test(src));
   assert.ok(/laOnKey = \(\) => "vn_la_on:" \+ tpTid\(\)/.test(src) && /laSeenKey = \(\) => "vn_la_seen:" \+ tpTid\(\)/.test(src));
   assert.ok(/if \(!laIsOn\(\) \|\| document\.hidden/.test(src), "화면이 숨겨졌을 땐 알리지 않음");
   // 13. 본 이름 충돌 회귀: 설정 카드 읽기 함수와 플레이어 tpLoad가 서로 덮어쓰지 않는다
