@@ -5606,7 +5606,7 @@ function mkQPaint(sid) {
     <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. 볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요(곡당 보통 1~3분).</p>
     <div class="mkqSeg" role="tablist">${[["single", "한 파일"], ["two", "보컬+MR"], ["link", "유튜브 링크"]].map(([k, t]) => `<button type="button" role="tab" data-mkm="${k}" class="${md === k ? "on" : ""}" aria-selected="${md === k}">${t}</button>`).join("")}</div>
     <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? "노래가 섞인 녹음 파일(AI가 보컬·MR로 나눠요). 폰 녹음은 분리가 깨끗하지 않을 수 있어요." : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
-    ${md === "link" ? `<input id="mkYt" placeholder="유튜브 영상 주소 붙여넣기" inputmode="url" style="width:100%;margin:2px 0"><div class="muted" id="mkYtH" style="font-size:.8rem;min-height:1em"></div><input id="mkLT" placeholder="곡명(비우면 유튜브곡)" style="width:100%;margin:4px 0"><button type="button" class="full ghost" id="mkLinkAdd">＋ 곡 추가</button>`
+    ${md === "link" ? `<textarea id="mkYt" rows="2" placeholder="유튜브 영상 주소 붙여넣기 · 여러 곡은 한 줄에 하나씩(최대 10곡)" inputmode="url" style="width:100%;margin:2px 0;resize:vertical"></textarea><div class="muted" id="mkYtH" style="font-size:.8rem;min-height:1em"></div><input id="mkLT" placeholder="곡명(비우면 유튜브곡)" style="width:100%;margin:4px 0"><button type="button" class="full ghost" id="mkLinkAdd">＋ 곡 추가</button>`
       : `<label class="mkLbl mkqPick">＋ 파일 골라 추가 <span class="muted">(여러 개 가능)</span><input type="file" id="mkPick" multiple accept="audio/*,video/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.mp4,.mid,.midi" hidden></label>`}
     <div class="mkqL">${its.map(it => `<div class="mkqC${mkReady(it) ? "" : " bad"}${it.st === "err" ? " err" : ""}" data-k="${it.k}" role="button" tabindex="0">
       <div class="mkqT"><b>${esc(it.title)}</b><div class="muted mkqF">${fl(it)}</div>${warn(it)}${it.st === "up" ? `<div class="mkqUp">올리는 중 ${it.pct || 0}%<i style="width:${it.pct || 0}%"></i></div>` : ""}${it.st === "err" ? `<div class="mkqW">올리지 못했어요 · ${esc(it.err || "")} · 다시 시작하면 이어서 올려요</div>` : ""}</div>
@@ -5616,12 +5616,19 @@ function mkQPaint(sid) {
   el.querySelectorAll("[data-mkm]").forEach(b => b.onclick = () => { Q.mode = b.dataset.mkm; mkQPaint(sid); });
   const pk = $("mkPick"); if (pk) pk.onchange = () => { mkQAdd(sid, [...pk.files]); pk.value = ""; };
   // (12/03 사용자 '곡서랍처럼 주소를 붙여넣는 순간 제목이 뜨게') 주소가 바뀌면 유튜브 제목을 곡명 칸에(직접 쓴 곡명은 그대로)
-  const yi = $("mkYt"), yh = $("mkYtH"); if (yi) yi.oninput = async () => { const p_ = ytParse(yi.value.trim()); if (!p_ || yi._for === p_.url) return; yi._for = p_.url; if (yh) yh.textContent = "제목 불러오는 중…";
-    try { const i = await ytInfo(p_.url); if (ytParse(yi.value.trim())?.url !== p_.url) return; const lt = $("mkLT"); if (lt && (!lt.value.trim() || lt._auto)) { lt.value = i.title || ""; lt._auto = true; }
+  // (12/03 사용자 '일관성 위해 여러 곡') 한 줄에 하나씩 여러 주소 → 곡마다 카드(제목은 곡마다 자동) · 한 번에 10곡까지
+  const ytList = (v) => { const out = []; for (const w of String(v || "").split(/[\s,]+/)) { const p_ = ytParse(w); if (p_ && !out.some(x => x.url === p_.url)) out.push(p_); } return out; };
+  const yi = $("mkYt"), yh = $("mkYtH"); if (yi) yi.oninput = async () => { const L_ = ytList(yi.value), lt0 = $("mkLT");
+    if (lt0) lt0.style.display = L_.length > 1 ? "none" : "";
+    if (L_.length > 1) { yi._for = null; if (yh) yh.textContent = `${Math.min(10, L_.length)}곡 인식${L_.length > 10 ? " · 한 번에 10곡까지만 추가돼요" : ""} · 곡명은 곡마다 유튜브 제목으로 채워요`; return; }
+    const p_ = L_[0]; if (!p_ || yi._for === p_.url) return; yi._for = p_.url; if (yh) yh.textContent = "제목 불러오는 중…";
+    try { const i = await ytInfo(p_.url); if (ytList(yi.value)[0]?.url !== p_.url || ytList(yi.value).length > 1) return; const lt = $("mkLT"); if (lt && (!lt.value.trim() || lt._auto)) { lt.value = i.title || ""; lt._auto = true; }
       if (yh) yh.textContent = "✓ 유튜브 제목으로 채웠어요 · 틀리면 고쳐 주세요"; } catch { yi._for = null; if (yh) yh.textContent = "제목을 못 불러왔어요 · 곡명을 직접 넣어 주세요(비우면 유튜브곡)"; } };
   { const lt = $("mkLT"); if (lt) lt.addEventListener("input", () => { lt._auto = false; }); }
-  const la = $("mkLinkAdd"); if (la) la.onclick = () => { const yt = ytParse($("mkYt").value); if (!yt) return toast("유튜브 영상 주소를 넣어 주세요 (재생목록 말고 영상 하나)");
-    Q.items.push({ k: ++mkQSeq, mode: "link", link: yt.url, yt, title: cleanPart($("mkLT").value || "") === "과제" ? "유튜브곡" : cleanPart($("mkLT").value), key: "" }); mkQPaint(sid); };
+  const la = $("mkLinkAdd"); if (la) la.onclick = () => { const L_ = ytList($("mkYt").value).slice(0, 10); if (!L_.length) return toast("유튜브 영상 주소를 넣어 주세요 (재생목록 말고 영상 하나씩)");
+    if (L_.length === 1) { const yt = L_[0]; Q.items.push({ k: ++mkQSeq, mode: "link", link: yt.url, yt, title: cleanPart($("mkLT").value || "") === "과제" ? "유튜브곡" : cleanPart($("mkLT").value), key: "" }); mkQPaint(sid); return; }
+    const add = L_.map(yt => ({ k: ++mkQSeq, mode: "link", link: yt.url, yt, title: "유튜브곡", key: "" })); Q.items.push(...add); mkQPaint(sid);
+    add.forEach(it => ytInfo(it.link).then(i => { if (i?.title && it.st !== "up") { it.title = cleanPart(i.title) || it.title; mkQPaint(sid); } }).catch(() => {})); };
   el.querySelectorAll(".mkqX").forEach(b => b.onclick = (e) => { e.stopPropagation(); Q.items = Q.items.filter(x => x.k !== +b.dataset.x); mkQPaint(sid); });
   el.querySelectorAll(".mkqC").forEach(c => { const go = () => { const it = Q.items.find(x => x.k === +c.dataset.k); if (it && it.st !== "up") mkSheet(sid, it); }; c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
   const g = $("mkGoAll"); if (g) g.onclick = () => mkQStart(sid);
@@ -11222,7 +11229,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-1150";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-1340";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
