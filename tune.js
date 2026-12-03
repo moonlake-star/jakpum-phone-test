@@ -483,7 +483,7 @@
     cv._gh = { key, list: out }; return out;
   }
   // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
-  const C_AFTER = "#ffaa00", C_RAW = "#00a3bf", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
+  const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
   let LT = false; const TC = (d, l) => (LT ? l : d);
   function draw(el, cv, t, lv, st) {
     LT = !!(st && st.light);
@@ -717,7 +717,7 @@
         const sb = cutSel ? (st.tbars || []).find(x => Math.abs(x.t0 - st.sel.t0) < 0.02) : cutFree, mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         // (11/13 18:45 사용자 '쪼개기 버튼 조금만 더 아래로') 길이 손잡이(음표 끝 동그라미) 줄보다 조금 아래 — 손잡이 가까이면 더 아래
         const nearEnd = sb && (Math.abs(X - sb.x0) < 40 || Math.abs(X - sb.x1) < 40);
-        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = Math.round(T + HP * 0.62) + 4;   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
+        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = Math.round(T + HP * 0.68) + 4;   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
           g.beginPath(); g.arc(X, Y, R, 0, Math.PI * 2); g.fillStyle = "rgba(255,110,199,.92)"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1a0714"; g.stroke();
           g.fillStyle = "#1a0714"; g.font = "bold 18px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✂", X, Y + 1); g.textAlign = "left"; g.textBaseline = "alphabetic";
           st.cutHit = { x: X, y: Y, r: R + 8, bar: cutSel ? null : sb }; } }
@@ -815,11 +815,11 @@
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
       // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
-      g.setLineDash([4, 6]); line(1, TC(C_RAW, C_RAW_LT), full ? 2 : 1.5); g.setLineDash([]);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
+      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ g.setLineDash([0.1, 6]); g.lineCap = "round"; line(1, C_HALO, full ? 6 : 4.5); line(1, TC(C_RAW, C_RAW_LT), full ? 3.6 : 2.6); g.setLineDash([]);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
-      if (kB) { g.setLineDash([5, 3]); g.globalAlpha = 0.85; line(kB, C_AFTER, full ? 1.8 : 1.4); g.setLineDash([]); g.globalAlpha = 1; }
-      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2); }
+      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
+      if (kB) { g.setLineDash([0.1, 6]); g.lineCap = "round"; line(kB, C_HALO, full ? 6 : 4.5); line(kB, C_AFTER, full ? 3.6 : 2.6); g.setLineDash([]); } }
     if (false && k && full && st && st.tbars) {   // (11/14 22:18 사용자 '노란 원본선이 있으니 사족') ▲▼ 숫자 표시 끔 · (시안 B) 많이 고친 음(평균 25센트 이상)에만 ▲올림·▼내림 표시
       g.font = "bold 11px system-ui, sans-serif"; g.textBaseline = "middle";
       for (const b of st.tbars) { if (b.ghost || b.x1 < L || b.x0 > w) continue; let sm_ = 0, n_ = 0; for (const p of vis) if (p[0] >= b.t0 && p[0] <= b.t1 && p[k] != null && p[1] != null) { sm_ += p[k] - p[1]; n_++; }
@@ -1583,7 +1583,7 @@
     { text: () => "고치기 창은 그래프 빈 곳 톡·뒤로 가기로 닫혀요 — 고친 건 자동 저장돼요", need: "if (!onBar) { sheetClose(); lastTap = 0; return; }", when: (o) => typeof o.onFix === "function" },
     { text: () => "막대 색: 노랑 고친 음 · 분홍 원음 · 보라 MIDI · 하늘 원곡 · 초록 악보·키", need: "const SRC_C = {", when: (o) => typeof o.onFix === "function" },
     // (11/03 10:42 사용자) 수강생 화면은 보이는 것·할 수 있는 것이 달라서 팁도 따로
-    { text: () => "청록 점선 = 내가 부른 음 · 주황 선 = 보정한 음 · 초록 막대 = 맞춰야 할 음이에요", need: '<i style="background:#00a3bf"></i>부른 음', when: (o) => !o.teacher },
+    { text: () => "청록 점선 = 내가 부른 음 · 주황 선 = 보정한 음 · 초록 막대 = 맞춰야 할 음이에요", need: '<i style="background:#29c9e6"></i>부른 음', when: (o) => !o.teacher },
     { text: () => "기준선 위 말풍선이 지금 몇 반음 높게·낮게 불렀는지 알려줘요", need: "반음 높게 불렀어요", when: (o) => !o.teacher },
     { text: () => "번호가 붙은 카드는 강사님 피드백이에요 — 그 자리를 들으며 하나씩 확인해 보세요", need: "function hitNote", when: (o) => !o.teacher && typeof o.notes === "function" },
     { text: () => "원음과 보정본을 번갈아 들어 보면 어느 음이 어긋났는지 귀로 바로 느껴져요", need: 'want = b.dataset.m === cur ? (cur === "o" ? "p" : "o") : b.dataset.m', when: (o) => !o.teacher && typeof o.setMode === "function" },
@@ -1679,7 +1679,7 @@
     const wrap = document.createElement("div"); wrap.id = "tuneFs"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "음정선 전체화면");
     const hasAb = typeof o.setMode === "function";
     wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button><button type="button" class="tfTheme" aria-label="밝은 화면으로">☀</button>
-      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span><span><i style="background:#00a3bf"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span><span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
+      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span><span><i style="background:#29c9e6"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span><span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
       <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><i class="tfCk" aria-hidden="true"></i>💬 피드백 <b></b></button>
       <button type="button" class="tfX" aria-label="닫기"><i>✕</i>닫기</button></div>
       <div class="tfCvBox"><canvas class="tfCv"></canvas><span class="tfMid" aria-hidden="true"></span><button type="button" class="tfSkip off" title="(12/03 사용자 '노래 부분으로 점프 버튼 되살려') 아래 안내 칸(tfDock)은 고치기 창이 아니므로 이 버튼을 숨기지 않음">⏩ 노래 시작 1초 전으로</button><span class="tfBye" aria-live="polite">닫을 때는 <b>✕</b> 또는 폰의 <b>뒤로 가기</b></span></div>
@@ -2344,7 +2344,7 @@
     if (fsClose) { fsClose(); try { e.tuneClosed = true; } catch {} }
   });
   async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error("음정선을 못 불러왔어요"); const j = await r.json(); return j && Array.isArray(j.pts) ? j : null; }
-  const legend = (withCorr) => `<div class="tuneLeg"><span><i style="background:#00a3bf"></i>부른 음정</span>${withCorr ? `<span><i style="background:#ffaa00"></i>보정 후</span><span><i style="background:#f472b6"></i>고친 곳</span>` : ""}<span><i style="background:#ff9f5a;width:3px;height:11px"></i>지금</span></div>`;
+  const legend = (withCorr) => `<div class="tuneLeg"><span><i style="background:#29c9e6"></i>부른 음정</span>${withCorr ? `<span><i style="background:#ffaa00"></i>보정 후</span><span><i style="background:#f472b6"></i>고친 곳</span>` : ""}<span><i style="background:#ff9f5a;width:3px;height:11px"></i>지금</span></div>`;
   const css = `#tuneFs{position:fixed;inset:0;z-index:9999;background:rgba(8,10,13,.96)}#tuneFs .tfBox{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;background:#0e1116;color:#eceff3;box-sizing:border-box;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 #tuneFs .tfTop .tfKey{order:3}#tuneFs .tfTop .tfTheme{order:3}#tuneFs .tfTheme{flex:none;margin:0 0 0 6px;min-height:0;height:30px;width:34px;padding:0;border-radius:15px;border:1px solid #3a3f49;background:#141821;color:#ffd27a;font-size:15px;line-height:1}/* (12/02 사용자 '라이트모드 배경 좀 더 짙은 회색') 한 단계 짙게 */#tuneFs.lt{background:rgba(168,174,182,.96)}#tuneFs.lt .tfBox{background:#b9bec5;color:#1c2027}#tuneFs.lt .tfCv{background:#c9cdd3}#tuneFs.lt .tfBot button,#tuneFs.lt .tfCtl .tfAb,#tuneFs.lt .tfKey,#tuneFs.lt .tfTheme,#tuneFs.lt .tfNoteChip{background:#dfe2e6;color:#1c2027;border-color:#959ba5}#tuneFs.lt .tfAb button{background:transparent;color:#4a515c}#tuneFs.lt .tfAb button.on{background:#9cc3ff;color:#10141a}#tuneFs.lt .tfAb button[data-m=p].on{background:#c9a6ff}#tuneFs.lt .tfNav .tfPP{background:#9cc3ff;color:#10141a;border-color:#7fa9e6}#tuneFs.lt .tfX{background:#dfe2e6;color:#1c2027;border-color:#2a2f37}#tuneFs.lt .tfTheme{color:#5b4bd6}#tuneFs.lt .tfTitle,#tuneFs.lt .tfTime,#tuneFs.lt .tfLeg{color:#2a2f37}#tuneFs.lt .tfHint,#tuneFs.lt .tfTipLine{color:#3c434d}#tuneFs.lt .tfTipLine{background:#b9bec5}#tuneFs .tfKey{flex:none;margin:0 0 0 6px;min-height:0;height:30px;padding:0 10px;border-radius:15px;border:1px solid #3a3f49;background:#141821;color:#cfe3ff;font-size:13.5px;font-weight:700;white-space:nowrap}#tuneFs .tfKeyTip{position:absolute;top:58px;left:12px;right:12px;z-index:30;background:#1d2330;border:1px solid #9cc4ff66;border-radius:12px;padding:10px 12px;color:#e8eef8;font-size:14px;line-height:1.5}#tuneFs .tfTop .tfTimeR{order:3!important;margin-left:auto!important}#tuneFs .tfTop .tfTimeR ~ .tfX{margin-left:0!important}#tuneFs .tfTop,#tuneFs .tfBot{display:flex;align-items:center;gap:8px;flex:none}#tuneFs .tfTop{margin-bottom:6px}#tuneFs .tfTitle{font-size:15px}#tuneFs .tfTime{color:#a9b1bc;font-size:13px;font-variant-numeric:tabular-nums}
 #tuneFs .tfAb{display:flex;margin-left:auto;border:1px solid #363c45;border-radius:10px;overflow:hidden}#tuneFs .tfAb button{border:0;border-radius:0;margin:0;background:#11141a;color:#a9b1bc;font-weight:800;min-height:34px;padding:0 14px}#tuneFs .tfAb button.on{background:#9cc3ff;color:#10141a}#tuneFs .tfAb button[data-m=p].on{background:#c9a6ff}
