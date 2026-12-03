@@ -1864,10 +1864,14 @@
         el.innerHTML = on ? `<span class="ic">❚❚</span>고친 곳 듣는 중` : `<span class="ic">▶</span>방금 고친 곳 듣기<small>${n > 1 ? `고친 ${n}곳` : `${PV_PRE}초 전부터`}</small>`;
         if (L.at !== el._at) { el._at = L.at; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); clearTimeout(st.pvHideT); st.pvHideT = setTimeout(() => { try { st.advBadge(); } catch {} }, PV_SHOW + 50); }
         el.classList.toggle("gone", !on && performance.now() - L.at > PV_SHOW); };   // (11/09 00:40 사용자 '거의 계속 떠 있음') 고친 뒤 6초만 보이고 사라짐 · 다시 고치면 또 나옴
+      // (12/03 사용자 '마지막 음의 끝까지는 들려주고 멈추게') 멈출 자리(고친 음 끝 1초 뒤)가 음 한가운데면 그 음이 끝날 때까지 — 음 막대 끝, 막대가 없으면 소리 높이가 이어지는 동안(최대 4초 더)
+      const pvEnd = (t) => { const B = (st.tbars || []).find(b => b.t0 <= t + 1e-3 && b.t1 > t); if (B) return Math.min(B.t1, t + 4) + 0.12;
+        const P = cv.pts || []; let i = P.findIndex(q => q[0] >= t - 0.02); if (i < 0 || P[i][1] == null || Math.abs(P[i][0] - t) > 0.06) return t;
+        let e = P[i][0]; for (let j = i + 1; j < P.length; j++) { const q = P[j]; if (q[0] - e > 0.1 || q[1] == null || q[0] > t + 4) break; e = q[0]; } return e + 0.12; };
       st.pvJump = () => { const L = hist.last; if (!L) return;
         if (st.pvJ && !isPaused()) { st.pvJ = 0; st.stopAt = 0; pauseNow(); st.advBadge(); return; }   // 듣는 중 다시 누르면 멈춤
         try { if (typeof o.mode === "function" && typeof o.setMode === "function" && o.mode() !== "p") o.setMode("p"); } catch {}   // 원음이었으면 보정본으로
-        st.playSeg(Math.max(0, L.t0 - PV_PRE) + 0.05, L.t1 + PV_POST); st.pvJ = 1; st.advBadge();
+        st.playSeg(Math.max(0, L.t0 - PV_PRE) + 0.05, pvEnd(L.t1 + PV_POST)); st.pvJ = 1; st.advBadge();
         clearInterval(st.pvJT); st.pvJT = setInterval(() => { if (!wrap.isConnected || isPaused()) { clearInterval(st.pvJT); st.pvJ = 0; try { st.advBadge(); } catch {} } }, 200); };
       { const onPv = () => { if (!wrap.isConnected) { document.removeEventListener("advpv", onPv); return; } st.advBadge(); }; document.addEventListener("advpv", onPv); st.advBadge(); }
       if (abw) { const row = document.createElement("span"); row.className = "tfAbRow"; abw.before(row); row.append(ub, abw, rb);
