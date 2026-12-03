@@ -408,6 +408,7 @@
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
   /* (12/03 사용자 "들어보기 버튼 더 눈에 띄게") 음정 판단 ▶ = 노란 구간과 같은 노란색 */
   #vMkJob button.mkU { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; } #vMkJob button.mkU.on { background:#fff1c4 !important; box-shadow:0 0 0 3px rgba(255,210,122,.35); }
+  #v3 #todayCard .pjCard { display:none; } #v3 .v3pj { border-color:#ffd27a; } #v3 .v3pjRow { display:flex; gap:4px; flex-wrap:wrap; margin:4px 0; } #v3 button.v3pjPlay { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; }
   .mkUv { margin:2px 0 8px; padding:8px 10px; border:1px solid #3b4250; border-radius:12px; background:#161a20; } .mkUv.in { border-color:#ffd27a; box-shadow:0 0 0 2px rgba(255,210,122,.25); }
   .mkUv .tl { position:relative; height:56px; border-radius:8px; background:#1d2129; overflow:hidden; } .mkUv .tl .wv { position:absolute; inset:0; width:100%; height:100%; } .mkUv .zn { position:absolute; top:0; bottom:0; background:rgba(255,210,122,.12); border-left:2px solid #ffd27a; border-right:2px solid #ffd27a; display:flex; align-items:flex-start; justify-content:center; }
   .mkUv .zn span { font-size:.7rem; font-weight:800; color:#ffd27a; white-space:nowrap; margin-top:-1px; padding:0 4px; background:rgba(22,26,32,.8); border-radius:0 0 6px 6px; } .mkUv.in .zn { background:rgba(255,210,122,.22); }
@@ -11214,7 +11215,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-1045";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-0940";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11576,7 +11577,57 @@ const V3_BORROW = ["todayCard", "hlCard"];
 function v3Borrow() { V3_BORROW.forEach(id => { const el = document.getElementById(id), slot = document.getElementById("v3slot_" + id);
   if (!el || !slot || document.getElementById("v3mk_" + id)) return; const mk = document.createElement("i"); mk.id = "v3mk_" + id; mk.hidden = true; el.before(mk); slot.appendChild(el); }); }
 function v3Return() { V3_BORROW.forEach(id => { const el = document.getElementById(id), mk = document.getElementById("v3mk_" + id); if (mk) { if (el) mk.replaceWith(el); else mk.remove(); } }); }
-function v3Close(fromBack) { const d = document.getElementById("v3"); if (!d) return; const ly = d._ly; v3Return(); d.remove(); document.body.classList.remove("v3On"); if (!fromBack && ly) ly.close(); try { paintDeliver(); } catch {} }
+function v3Close(fromBack) { const d = document.getElementById("v3"); if (!d) return; try { v3PjStop(cur); } catch {} const ly = d._ly; v3Return(); d.remove(); document.body.classList.remove("v3On"); if (!fromBack && ly) ly.close(); try { paintDeliver(); } catch {} }
+// (12/03 사용자 '음정 판단 확인이 의미 있을 땐 피드백 화면 맨 위에, 그 자리에서 바로') 메이크업 화면으로 안 넘어가고 여기서 듣고 고르고 확정
+//   ▶ = 완성본(mix.mp3)을 1초 전부터 · 노란 구간(판단할 음) 파형 · 끝나면 멈춤. 확정 = 고른 음을 정음 고침으로 넣고 완성본 다시 만들기 요청 + 학습용 기록
+function v3PjHTML(me) {
+  const p = pjState(); if (!p) return "";
+  const S = me._pj || (me._pj = { dec: Object.assign({}, p.job.req.pitch_review?.decisions || {}), on: null });
+  const btn = (u, v, lab) => `<button type="button" class="small${S.dec[u.id] === v ? "" : " ghost"}" data-pjd="${esc(u.id)}" data-v="${v}">${lab}</button>`;
+  return `<section class="v3c v3pj"><div class="v3h"><b>🎯 음정 판단 확인 <span class="pjN">${p.us.length}곳</span></b></div>
+    <div class="v3ev" style="margin:0 0 6px">자동보정AI가 어느 음인지 못 정한 곳이에요. ▶로 노란 구간을 듣고 맞는 음을 골라 주세요 · 🎤 원음 = 보정 안 함 · 모르면 모름</div>
+    ${p.us.map(u => `<div class="v3pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button>${btn(u, "lower", esc(u.L_name))}${btn(u, "upper", esc(u.U_name))}${btn(u, "off", "🎤 원음")}${btn(u, "skip", "모름")}</div>
+      ${S.on === u.id ? `<div class="mkUv v3pjUv"><div class="tl"><canvas class="wv"></canvas><i class="zn"><span>🎯 이 음</span></i><i class="ph"></i></div><div class="lb"><span>1초 전부터</span><b class="st">불러오는 중…</b><span>${Math.max(0.2, (+u.t1 || +u.t0 + 0.5) - +u.t0).toFixed(1)}초</span></div></div>` : ""}`).join("")}
+    <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="small" id="v3PjOk"${S.busy ? " disabled" : ""}>${S.busy ? "⏳ 확정하는 중…" : "✓ 고른 음으로 확정"}</button><span class="muted" style="font-size:.8rem">${esc(S.msg || `${Object.keys(S.dec).filter(k => p.us.some(u => u.id === k)).length}/${p.us.length}곳 고름`)}</span></div>
+    <div class="v3ev" style="margin-top:4px">확정하면 고른 음을 넣어 수강생에게 가는 완성본을 다시 만들고, 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 다음 보정에 참고해요.</div></section>`;
+}
+function v3PjStop(me) { const S = me._pj; if (!S) return; try { S.au?.pause(); } catch {} clearInterval(S.tm); S.on = null; }
+function v3PjWire(me) {
+  const p = pjState(), d = document.getElementById("v3"); if (!p || !d || !me._pj) return; const S = me._pj, job = p.job;
+  d.querySelectorAll("[data-pjd]").forEach(b => b.onclick = () => { S.dec[b.dataset.pjd] = b.dataset.v; S.msg = "";
+    d.querySelectorAll(`[data-pjd="${b.dataset.pjd}"]`).forEach(x => x.classList.toggle("ghost", x !== b));
+    const u = p.us.find(x => x.id === b.dataset.pjd), nm = { lower: u?.L_name, upper: u?.U_name }[b.dataset.v];
+    const md = nm && /^([A-G])([#b]?)(-?\d)$/.exec(nm); if (md && typeof Tune !== "undefined" && Tune.tone) { Tune.tone(12 * (+md[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[md[1]] + (md[2] === "#" ? 1 : md[2] === "b" ? -1 : 0)); setTimeout(() => Tune.toneOff(), 700); } });
+  d.querySelectorAll("[data-pjp]").forEach(b => b.onclick = async () => { const id = b.dataset.pjp, u = p.us.find(x => x.id === id); if (!u) return;
+    if (S.on === id) { v3PjStop(me); v3Paint(me); return; }
+    v3PjStop(me); S.on = id; v3Paint(me);
+    const mix = (job.files || []).find(f => f.name === "mix.mp3"); if (!mix) { S.on = null; toast("완성본 소리가 아직 없어요"); v3Paint(me); return; }
+    try { if (!S.au || S.auId !== mix.id) { const bl = await readBlob(mix.id); S.au = new Audio(URL.createObjectURL(bl)); S.auId = mix.id; S.bl = bl; S.buf = null;
+        (async () => { try { const C = window.AudioContext || window.webkitAudioContext, c = new C(); S.buf = await c.decodeAudioData(await bl.arrayBuffer()); c.close?.(); } catch {} })(); }
+      if (S.on !== id) return;
+      const t0 = +u.t0, t1 = Math.max(t0 + 0.2, +u.t1 || t0 + 0.5), a = Math.max(0, t0 - 1), z = t1 + 0.6, box = d.querySelector(".v3pjUv");
+      if (box) { box.querySelector(".zn").style.left = ((t0 - a) / (z - a) * 100).toFixed(1) + "%"; box.querySelector(".zn").style.width = ((t1 - t0) / (z - a) * 100).toFixed(1) + "%"; }
+      S.au.currentTime = a; await S.au.play();
+      S.tm = setInterval(() => { const bx = d.querySelector(".v3pjUv"), t = S.au.currentTime;
+        if (bx) { bx.querySelector(".ph").style.left = (Math.max(0, Math.min(1, (t - a) / (z - a))) * 100).toFixed(1) + "%"; const zone = t >= t0 && t <= t1; bx.classList.toggle("in", zone);
+          bx.querySelector(".st").textContent = t < t0 ? "곧 나와요…" : zone ? "🎯 지금 이 음!" : "끝";
+          if (S.buf && typeof mkUvWave === "function") { const sv = mkTracks; try { mkTracks = { p0: { buf: S.buf } }; mkUvWave(bx, a, z, t0, t1, t); } finally { mkTracks = sv; } } }
+        if (t > z || S.au.paused) { v3PjStop(me); const pb = d.querySelector(`[data-pjp="${id}"]`); if (pb) pb.textContent = "▶ " + fmt(t0); const st = bx?.querySelector(".st"); if (st) st.textContent = "▶ 다시 듣기"; } }, 120);
+    } catch (e) { S.on = null; toast("재생하지 못했어요: " + errMsg(e)); v3Paint(me); } });
+  const ok = $("v3PjOk"); if (ok) ok.onclick = async () => { if (S.busy) return; S.busy = true; S.msg = ""; v3PjStop(me); v3Paint(me);
+    try { const r = job.req, dec = Object.fromEntries(Object.entries(S.dec).filter(([k]) => p.us.some(u => u.id === k)));
+      let fx = (r.target_fixes || []).filter(x => !x.pj || !(x.pj in dec));
+      for (const u of p.us) { const v = dec[u.id]; if (!v || v === "skip") continue; const f = { t0: +u.t0, t1: Math.max(+u.t1 || 0, +u.t0 + 0.05), pj: u.id };
+        if (v === "off") f.off = true; else f.midi = Math.round(v === "lower" ? +u.L : +u.U) / 100; fx = fxDropT(fx, f.t0, f.t1); fx.push(f); }
+      const changed = JSON.stringify(fx) !== JSON.stringify(r.target_fixes || []);
+      await sendPitchReview(job.sid || cur.sid, job.folder.id, job.folder.id, { approved: true, decisions: dec }, null);
+      r.pitch_review = { decisions: dec, saved: true };
+      if (changed && !["queued", "working"].includes(r.status)) { r.target_fixes = fx.sort((x, y) => x.t0 - y.t0); Object.assign(r, MK_NEWQ, { status: "queued", requested_at: new Date().toISOString() }); delete r.progress; delete r.error; r.baked_sig = mkEditsSig(r);
+        await writeJSON(job.folder.id, MKREQ, r, job.reqId); Promise.resolve().then(() => kick()).catch(() => {}); toast("✓ 확정 · 완성본 다시 만드는 중이에요"); }
+      else toast(changed ? "✓ 확정 · 완성본이 만들어지는 중이라 끝난 뒤 메이크업 화면에서 반영해 주세요" : "✓ 확정 · 바꾼 음이 없어 완성본은 그대로");
+    } catch (e) { S.msg = "저장 실패 · 다시 눌러 주세요"; S.busy = false; v3Paint(me); return; }
+    S.busy = false; v3Paint(me); };
+}
 function v3Paint(me) {
   const d = document.getElementById("v3"); if (!d || cur !== me) return;
   const m = v3Model(me), S = v3Status(m), rv = m.rv, note = m.note, y = d.scrollTop;
@@ -11588,6 +11639,7 @@ function v3Paint(me) {
   v3Return();   // 빌려 온 베스트·하이라이트 카드를 먼저 제자리로(다시 그리면 사라지므로)
   d.innerHTML = `<div class="v3in">
     <div class="v3top"><button type="button" class="small ghost" id="v3Old">← 뒤로</button><b>${esc(me.st?.name || "")} · ${esc(date.slice(5).replace("-", "/"))} 레슨</b>${m.sess ? `<span class="tg">${m.sess}회차</span>` : ""}</div>
+    ${v3PjHTML(me)}
     <section class="v3c"><div class="v3h"><b><span class="v3n">1</span> 💬 선생님 한마디</b><button type="button" class="small ghost" data-v3e="fb">✎ 고치기</button></div>
       <div class="v3letter">${String(rv.feedback || "").trim() ? v3Mark(rv.feedback, wLetter, esc) : `<span class="muted">아직 비어 있어요 · ✎ 고치기로 써 주세요</span>`}</div>
       ${wLetter.map(warnRow).join("")}
@@ -11615,7 +11667,7 @@ function v3Paint(me) {
       <button type="button" class="v3pub" id="v3Pub"${S.can && !me.sched?.busy ? "" : " disabled"}>${esc(S.btn)}</button>
       ${fbSentOrPub(rv) ? `<button type="button" class="small ghost" id="v3Revert" style="margin-top:8px">↩ 피드백 취소(공개 숨기기)</button>` : ""}</div>
     <div id="v3After"></div></div>`;
-  v3Borrow(); d.scrollTop = y;
+  v3Borrow(); d.scrollTop = y; try { v3PjWire(me); } catch (e) { console.warn("음정 판단(검수 화면)", e); }
   if (me._v3Busy) d.querySelectorAll("button").forEach(x => { x.disabled = true; });   // (코덱스 P1) 공개 요청 중엔 고치기·이동 막음
   $("v3Old").onclick = () => { v3Close(); setTimeout(() => { try { $("btnBack").click(); } catch {} }, 0); }; $("v3Old2").onclick = () => v3Close();
   d.querySelectorAll("[data-v3go]").forEach(b => b.onclick = () => { v3Close(); document.getElementById(b.dataset.v3go)?.scrollIntoView({ block: "start" }); });
