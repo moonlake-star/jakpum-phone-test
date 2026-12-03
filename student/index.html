@@ -793,6 +793,19 @@ const MAX_CLIPS = 5;   // (10/29 13:35 사용자) 더 들어 보기 3~5개
 const listHtml = (a) => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
 // 메이크업본: 선생님이 [포함]한 노트에만 존재. 파일 ID·원본(source_file_id)이 없거나 오늘 베스트와 어긋나면 그리지 않음(빈 플레이어 금지).
 const sidOk = (x) => typeof x === "string" && x.trim() !== "";
+// (12/03 사용자 '확정 뒤 강사가 기다리지 않아도') 선생님이 음을 확정한 직후 공개하면 완성본을 다시 만드는 중일 수 있음 → 새 파일이 올라올 때까지 '보정 마무리 중'(고치기 전 소리를 들려주지 않음)
+const MK_FRESH = {};
+const mkWait = (l) => !!(l?.makeup?.ready_after && !MK_FRESH[l.makeup.file_id]);
+const mkWaitHtml = (l) => `<div class="mkWait" style="margin:0 0 8px;padding:10px 12px;border-radius:12px;background:rgba(155,92,255,.12);font-size:.92rem">🛠 선생님이 보정을 마무리하고 있어요 · 잠시 후 저절로 열려요</div>${pill(l.best.file_id, "베스트 듣기(원음)", l.best.peaks, "open keep")}`;
+async function mkFreshCheck(l, again) {   // 드라이브 파일 수정 시각 ≥ 다시 만들기 요청 시각(폰 시계 차이 1분 여유)이면 새 소리 · 하루 넘게 안 끝나면 막지 않음
+  const m = l?.makeup; if (!m?.ready_after || MK_FRESH[m.file_id]) return;
+  try { const k = akey(); if (!k) { MK_FRESH[m.file_id] = true; return again(); }
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(m.file_id)}?fields=modifiedTime&key=${k}`);
+    if (!r.ok) { MK_FRESH[m.file_id] = true; return again(); }   // 확인 못 하면 막지 않음(예전처럼)
+    const j = await r.json(), ra = Date.parse(m.ready_after); if (!(ra > 0) || Date.now() - ra > 864e5 || Date.parse(j.modifiedTime) >= ra - 60e3) { MK_FRESH[m.file_id] = true; return again(); }
+  } catch { MK_FRESH[m.file_id] = true; return again(); }
+  clearTimeout(mkFreshCheck.t); mkFreshCheck.t = setTimeout(() => { if (document.querySelector(".mkWait")) mkFreshCheck(l, again); }, 30000);
+}
 const makeupOk = (m, best) => !!m && sidOk(m.file_id) && sidOk(m.source_file_id) && m.file_id !== best?.file_id && (!best?.file_id || m.source_file_id === best.file_id);
 // 보기 방식(10/28 승인 시안): 심플 = 베스트·한마디·핵심 포인트·미션 / 보통(기본) = + 순간·메이크업·추천곡·응원·더 들여다보기(접힘) / 자세히 = 더 들여다보기를 펼친 채
 // (11/04 22:28 사용자) 🎂 기간 기념 · 🎤 완곡 기념 — 선생님이 켠 것만 노트 celebrate에
@@ -1064,7 +1077,7 @@ function lessonHtml(l, prev, mode = "normal") {
   const psnd = full ? (Array.isArray(l.point_snd) ? l.point_snd : []).filter(x => x && typeof x.file_id === "string" && x.file_id && Number.isInteger(x.p) && x.p >= 0 && x.p < points.length) : [];
   const atIds = new Set(psnd.map(x => x.file_id)), peakOf = (id) => (clips.find(c => c.file_id === id) || pairs.find(c => c.file_id === id) || {}).peaks;
   const restClips = clips.filter(c => !atIds.has(c.file_id)), restPairs = pairs.filter(x => !atIds.has(x.file_id));
-  const bestBlock = l.best?.file_id ? `<div class="best"><div class="cardHead"><span class="badge">베스트</span><b>오늘의 베스트</b>${l.best.len ? `<span class="muted">${l.best.len}초</span>` : ""}</div><p class="muted" style="margin:2px 0 8px">${l.best.edited ? (l.best.joined === true ? "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요" : l.best.joined === false ? "오늘 가장 좋았던 한 번을 골랐어요" : "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요") : "오늘 부른 가창이에요"}</p>${makeupOk(l.makeup, l.best) ? `${has(l.makeup.msg) ? `<p style="margin:0 0 8px">${esc(l.makeup.msg.trim())}</p>` : ""}${typeof mkBoxHtml === "function" ? mkBoxHtml(l.makeup, l.best) : pill(l.makeup.file_id + "#m", "메이크업 듣기", l.makeup.peaks, "mk")}` : pill(l.best.file_id, "베스트 듣기", l.best.peaks, "open keep")}</div>` : "";   /* (10/30 11:55 사용자) 원본·메이크업 한 곡: [원음 | 보정본] */
+  const bestBlock = l.best?.file_id ? `<div class="best"><div class="cardHead"><span class="badge">베스트</span><b>오늘의 베스트</b>${l.best.len ? `<span class="muted">${l.best.len}초</span>` : ""}</div><p class="muted" style="margin:2px 0 8px">${l.best.edited ? (l.best.joined === true ? "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요" : l.best.joined === false ? "오늘 가장 좋았던 한 번을 골랐어요" : "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요") : "오늘 부른 가창이에요"}</p>${makeupOk(l.makeup, l.best) && typeof mkWait === "function" && mkWait(l) ? mkWaitHtml(l) : makeupOk(l.makeup, l.best) ? `${has(l.makeup.msg) ? `<p style="margin:0 0 8px">${esc(l.makeup.msg.trim())}</p>` : ""}${typeof mkBoxHtml === "function" ? mkBoxHtml(l.makeup, l.best) : pill(l.makeup.file_id + "#m", "메이크업 듣기", l.makeup.peaks, "mk")}` : pill(l.best.file_id, "베스트 듣기", l.best.peaks, "open keep")}</div>` : "";   /* (10/30 11:55 사용자) 원본·메이크업 한 곡: [원음 | 보정본] */
   // (10/29 10:33 사용자 확정 시안 C) 한마디 = 편지 한 통: 글 속 '오늘 중요한 포인트' 줄 → 번호 포인트(+붙인 소리), '이번 주 연습' 줄은 글에서 빼고 응원 다음 '다음 미션' 카드로.
   // 글에 그 제목 줄이 없으면 예전처럼 따로 카드(내용이 빠지지 않게). '오늘의 순간' 문장은 그 소리 위 🔎 설명으로.
   const fbL = has(l.feedback) ? l.feedback.split("\n") : [];
@@ -1130,6 +1143,7 @@ function openLesson(id) {
       `<div class="card greet"><div class="muted">${esc(data.name)}님의 보컬노트 · ${sl ? sl + " · " : ""}${esc(dd)}</div><p class="big" style="margin:4px 0 0">${esc(data.name)}님, 오늘도 수고 많으셨어요 🎵</p></div><h2 style="margin:14px 0 4px">`);
     try { $("view").insertAdjacentHTML("beforeend", Brand.sign()); } catch {}   // (10/30 사용자) 노트 맨 아래 한 줄
     $("back").onclick = timeline; wirePlayers(); wireCompare(); try { if (typeof wireStems === "function") wireStems(l.makeup); } catch {}
+    if (mkWait(l)) mkFreshCheck(l, paint);
     document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { LS.set("sn_mode", b.dataset.mode); paint(); });
     // 레슨별 비공개 답신(앱 #39): 이 레슨에 대해 선생님과 주고받는 글. 서버(Apps Script)가 본인 레슨인지 다시 확인
     if (typeof LessonReplies === "undefined") return;

@@ -2215,7 +2215,7 @@ function buildNote() {
   const sess = +cur.summary?.lesson?.session_number;   // (11/21 코덱스 검토) 회차는 선생님 앱과 같은 값을 노트에 실어 수강생 앱이 그대로 씀(예전: 공개 노트 순번으로 셈)
   return { lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
     feedback: typeof datedGreet === "function" ? datedGreet($("fb").value, cur.folder.name) : $("fb").value, points: (rv.points || []).filter(Boolean), practice: noMission ? [] : (rv.practice || []).filter(Boolean), no_mission: noMission,
-    best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
+    best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, ...(mk.ready_after ? { ready_after: mk.ready_after } : {}), msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
     cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
     ...(/^[A-Za-z0-9_-]{30,60}$/.test((typeof cfg !== "undefined" && cfg?.student_audio_key) || "") ? { audio_key: cfg.student_audio_key } : {}),   // 수강생 재생용(드라이브 API 키, 주소 제한)
     ...(typeof noteTeacher === "function" && noteTeacher() ? { teacher_name: noteTeacher() } : {}),
@@ -9508,9 +9508,11 @@ function mkSideFiles(o) {   // 수강생 노트용: 원음(보정 전, 같은 �
 }
 function bestMakeupAudio(o) {
   const job = o?.file_id ? bestMakeupJob(o) : null;
-  if (!job || job.req.status !== "done" || job.req.best_file_id !== o.file_id) return null;
+  // (12/03) 음정 판단 확정 등으로 다시 만드는 중이어도 지난 완성본이 있으면 노트에 넣고 ready_after(요청 시각) — 수강생 앱은 새 파일이 올라올 때까지 '보정 마무리 중'
+  const redo = ["queued", "working"].includes(job?.req?.status) && +job.req.render_count > 0;
+  if (!job || (job.req.status !== "done" && !redo) || job.req.best_file_id !== o.file_id) return null;
   const f = (job.files || []).find(x => x.name === "mix.mp3");
-  return f?.id ? { file_id: f.id, len: Math.round(+job.req.result?.measure?.duration_sec || 0), source_file_id: o.file_id } : null;
+  return f?.id ? { file_id: f.id, len: Math.round(+job.req.result?.measure?.duration_sec || 0), source_file_id: o.file_id, ...(redo && job.req.requested_at ? { ready_after: job.req.requested_at } : {}) } : null;
 }
 function makeupState(o) {   // none | working | error | nofile | ready
   const job = o?.file_id ? bestMakeupJob(o) : null;
@@ -11215,7 +11217,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-0940";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-1050";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
