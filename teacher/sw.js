@@ -42,3 +42,13 @@ async function handleShare(request) {
   } catch (err) { /* meta도 못 쓰면 화면에는 '받은 파일 없음'이 보인다 — 이전 묶음은 그대로 */ }
   return Response.redirect('./?shared=1', 303);
 }
+
+// (12/03) 폰 알림(웹 푸시): 노트북 서버가 보낸 알림을 띄우고, 누르면 앱을 엶. 내용 = {title, body, url, tag}
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '보컬노트', { body: d.body || '', tag: d.tag || undefined, icon: '../icon-192.png', badge: '../icon-192.png', data: { url: d.url || './' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.focus(); return c.navigate ? c.navigate(url).catch(() => {}) : null; } return self.clients.openWindow(url); }));
+});

@@ -1518,7 +1518,7 @@ function paintList(data, stale) {
     `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap;justify-content:flex-end"><button class="ghost topBtn" id="calBtn" style="max-width:190px">${IC_CAL} 레슨 캘린더</button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
     `<div class="pane" data-p="stu">` + segHtml + blocks.join("") + (isStaffApp() ? "" : `<button class="ghost" id="nsBtn" style="width:100%;margin:4px 0 8px">＋ 신규 수강생 등록</button>`) + `<div id="joinReq">${lastJoinHtml}</div><div id="retBox"></div></div>` +
     `<div class="pane" data-p="songs">${songRows ? `<h3 class="tabH">${isStaffApp() ? "곡 서랍" : "곡 서랍 · 연습/합주"}</h3>` + songRows : ""}<h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
-    `<div class="pane" data-p="more"><div class="card tabRow" id="calBtn2" role="button"><div><b>${IC_CAL} 레슨 캘린더</b><small class="muted" style="display:block">‘오늘’ 화면에서도 바로 열려요</small></div><span>›</span></div>${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="prefsBox"></div><div id="advPermBox"></div><div id="laBox"></div>` +
+    `<div class="pane" data-p="more"><div class="card tabRow" id="calBtn2" role="button"><div><b>${IC_CAL} 레슨 캘린더</b><small class="muted" style="display:block">‘오늘’ 화면에서도 바로 열려요</small></div><span>›</span></div>${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="prefsBox"></div><div id="advPermBox"></div><div id="pushBox"></div><div id="laBox"></div>` +
     `<p class="muted">${stale ? "최신 내용 확인 중…" : "최신 상태"} · <a href="#" id="reload">새로고침</a> · 앱 버전 ${typeof BUILD === "string" ? BUILD : ""}</p></div>`;
   ensureBotNav(tabNow, bells);
   $("reload").onclick = (e) => { e.preventDefault(); renderList(true); };
@@ -1536,7 +1536,7 @@ function paintList(data, stale) {
   else if (Object.keys(staffOf()).length) (listNet.asg ??= asgOwnerTodos()).then(xs => { if (!xs.length || !$("todoCard")) return;
     tdExtra = xs.map(x => `<div class="todo-item"><span>${esc(x.t)}</span><span class="chip todo">${esc(x.c)}</span></div>`).join(""); repaintTodo(); }).catch(() => {});
   $("vList").querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { LS.set("vn_tfilter", b.dataset.tf); paintList(allData, stale); });
-  try { paintRetention(allData); } catch (e) { console.warn("유지 지표", e); } paintPrefs(); paintAdvPerm(); paintLaBox(); if (laIsOn()) laStart();
+  try { paintRetention(allData); } catch (e) { console.warn("유지 지표", e); } paintPrefs(); paintAdvPerm(); try { paintPushBox(); } catch (e) { console.warn("폰 알림", e); } paintLaBox(); if (laIsOn()) laStart();
   paintJoinRequests();
   try { paintPitchAll(data); paintRecMgr(); } catch {}
   try { paintCare(data); if (!isStaffApp() && portalUrl()) usageOf().then(() => paintCare(data)).catch(() => {}); } catch {}
@@ -4001,6 +4001,37 @@ function paintLaBanner() {
   el.querySelectorAll("[data-ladis]").forEach(b => b.onclick = () => { laSt.queue.splice(+b.dataset.ladis, 1); paintLaBanner(); });
   el.querySelectorAll("[data-laopen]").forEach(b => b.onclick = () => { const a = laSt.queue.splice(+b.dataset.laopen, 1)[0]; paintLaBanner(); if (a && cfg.students[a.sid]) openStudent(a.sid, "lesson"); });
 }
+// ── (12/03 사용자 '웹 푸시 기본, 안 되면 메일') 앱을 닫아도 오는 폰 알림 ──
+//   이 기기의 알림 주소(구독)를 _시스템/푸시구독.json에 저장 → 노트북 서버가 메이크업·레슨 분석이 끝나면 보냄.
+//   허용 안 했거나 보내기 실패·노트북 꺼짐이면 지금처럼 메일. 비밀 키는 노트북에만, 앱에는 공개 키만(같은 파일의 vapid_public).
+const PUSH_FILE = "푸시구독.json";
+const pushOk = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof window !== "undefined" && "PushManager" in window && typeof Notification !== "undefined";
+async function pushDoc() { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0]; if (!par) throw new Error("설정 폴더를 못 찾음");
+  const f = (await list(par)).find(x => x.name === PUSH_FILE); return { par, id: f?.id || null, doc: f ? await readJSON(f.id).catch(() => ({})) : {} }; }
+const b64u = (s) => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushToggle(on) {
+  const reg = await navigator.serviceWorker.ready, P = await pushDoc(), doc = P.doc || {}; doc.subs = Array.isArray(doc.subs) ? doc.subs : [];
+  let sub = await reg.pushManager.getSubscription();
+  if (on) { if (!doc.vapid_public) throw new Error("노트북 서버가 아직 알림 키를 안 만들었어요(노트북이 켜지면 자동)");
+    if ((await Notification.requestPermission()) !== "granted") throw new Error("폰에서 알림을 허용해 주세요");
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(doc.vapid_public) });
+    const j = sub.toJSON(); doc.subs = doc.subs.filter(x => x.endpoint !== j.endpoint);
+    doc.subs.push({ endpoint: j.endpoint, keys: j.keys, who: "owner", ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() });
+  } else if (sub) { doc.subs = doc.subs.filter(x => x.endpoint !== sub.endpoint); try { await sub.unsubscribe(); } catch {} }
+  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); return doc;
+}
+async function paintPushBox() {
+  const box = $("pushBox"); if (!box) return; if (typeof isStaffApp === "function" && isStaffApp()) { box.innerHTML = ""; return; }   // 1단계: 원장 기기만
+  const can = pushOk(), on = !!LS.get("vn_push_on");
+  box.innerHTML = `<details class="card"><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${!can ? "이 브라우저는 안 됨" : on ? "켜짐" : "꺼짐"}</span></summary>
+    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 알림을 못 보내면(꺼 둠·노트북 꺼짐 등) 지금처럼 메일로 알려요.</p>
+    ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label><span class="muted" id="pushMsg" style="font-size:.85rem"></span>`
+      : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
+  const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
+  cb.onchange = async () => { cb.disabled = true; if (m) m.textContent = cb.checked ? "켜는 중…" : "끄는 중…";
+    try { await pushToggle(cb.checked); if (m) m.textContent = cb.checked ? "✓ 켰어요 · 다음 완성부터 폰으로 와요" : "✓ 껐어요 · 메일로만 알려요"; }
+    catch (e) { cb.checked = !cb.checked; if (m) m.textContent = "못 했어요: " + errMsg(e); } finally { cb.disabled = false; } };
+}
 function paintLaBox() {
   const box = $("laBox"); if (!box) return;
   const on = laIsOn(), L = laSt.loaded;
@@ -5352,6 +5383,7 @@ function mkBatchPlan(jobs, selIds) { const pick = (jobs || []).filter(j => selId
 //#mkdel-end
 function paintMakeupTab(sid) {
   const st = cfg.students[sid], jobs = st._jobs || [], showHidden = !!st._mkShowHidden;
+  try { mkAutoTitle(sid, jobs); } catch {}
   const stTxt = { waiting_download: "서버가 받는 중 🔗", queued: "대기 중 ⏳", working: "만드는 중 ⚙️", done: "완료", error: "실패", canceled: "취소됨" };
   const vis = mkVisible(jobs, false), hid = mkVisible(jobs, true), list = showHidden ? hid : vis;
   const sel = st._mkSel instanceof Set ? st._mkSel : null;
@@ -5428,6 +5460,8 @@ function mkDelSheet(sid, j) {
   const d = document.createElement("div"); d.id = "mkDel"; d.className = "attSheet";
   d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 4px">‘${esc(title)}’ 정리</h3>
     ${busy ? `<p class="muted">지금 만드는 중이라 숨기거나 지울 수 없어요 · 끝난 뒤 다시 해 주세요</p>` : `
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:nowrap"><input id="mkRenT" value="${esc(title)}" maxlength="60" style="flex:1;min-width:0" aria-label="곡 제목"><button type="button" class="small" id="mkRen">제목 바꾸기</button></div>
+    ${j.req.youtube_url ? `<button type="button" class="small ghost" id="mkRenYt" style="margin-top:4px">유튜브 제목으로</button>` : ""}
     <button type="button" class="full" id="mkHide" style="margin-top:8px">${hidden ? "목록에 다시 보이기" : "목록에서만 숨기기"}</button>
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">${hidden ? "숨긴 곡을 다시 목록에 보여요" : "파일은 그대로 두고 목록에서만 안 보여요 · ‘숨긴 곡 보기’에서 되돌릴 수 있어요"}</p>
     <button type="button" class="full" id="mkTrash" style="background:#5a2323;color:#ffd6d6;border:1.5px solid #ff8a7a">모든 파일 삭제</button>
@@ -5437,6 +5471,12 @@ function mkDelSheet(sid, j) {
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }, close = () => ly.close();
   $("mkDelNo").onclick = close; d.addEventListener("click", (e) => { if (e.target === d) close(); });
   const after = (msg) => { close(); toast(msg); paintMakeupTab(sid); };
+  // (12/03 사용자 '⋯에서 제목 수정') 목록 먼저 바꾸고 저장은 뒤에서(실패하면 되돌림) · 유튜브 곡은 유튜브 제목 불러오기
+  if ($("mkRen")) $("mkRen").onclick = () => { const t = String($("mkRenT").value || "").trim().slice(0, 60); if (!t || t === title) return close();
+    const prev = { ...j.req }; j.req.title = t; after("제목을 바꿨어요");
+    mkReqSaveBg(j, (r) => { r.title = t; }, () => { j.req = prev; try { paintMakeupTab(sid); } catch {} }, "제목 저장 실패 — 되돌렸어요").catch(() => {}); };
+  if ($("mkRenYt")) $("mkRenYt").onclick = async () => { const b = $("mkRenYt"); b.disabled = true; b.textContent = "불러오는 중…";
+    try { const i = await ytInfo(j.req.youtube_url); if (i?.title) $("mkRenT").value = i.title; b.textContent = "✓ 불러왔어요 · ‘제목 바꾸기’를 눌러 저장"; } catch { b.textContent = "못 불러왔어요"; } };
   if ($("mkHide")) $("mkHide").onclick = () => {   // (11/29) 목록 먼저 바꾸고 저장은 뒤에서(실패하면 되돌림)
     const at = new Date().toISOString(), prev = { ...j.req }; if (hidden) delete j.req.hidden_at; else j.req.hidden_at = at;
     after(hidden ? "다시 보이게 했어요" : "목록에서 숨겼어요 · 파일은 그대로예요");
@@ -8785,6 +8825,12 @@ function mkCachePatch(j, patch) {
 }
 // (11/29 사용자 '버튼 누르면 바로 반영, 처리는 백그라운드') 메이크업요청.json 배경 저장: 서버가 쓰는 칸(상태·결과)은 최신 파일 값을 받아 합친 뒤 씀(옛 값으로 덮지 않게)
 const MK_SRV_KEYS = ["status", "progress", "result", "done_at", "render_count", "level_v", "error", "net_retries", "started_at", "song", "rendered_sig"];
+// (12/03 사용자 'url 넣으면 제목이 자동으로') 제목 없이('유튜브곡') 맡긴 유튜브 곡은 끝난 뒤 유튜브 제목으로 한 번 바꿈(만드는 중엔 서버 기록과 겹치니 안 함)
+function mkAutoTitle(sid, jobs) {
+  for (const j of jobs || []) { const r = j.req || {}; if (j._autoT || !r.youtube_url || !["done", "error"].includes(r.status) || (r.title && r.title !== "유튜브곡")) continue; j._autoT = true;
+    ytInfo(r.youtube_url).then(i => { const t = String(i?.title || "").trim().slice(0, 60); if (!t) return; j.req.title = t; try { if (document.querySelector("#stuTab .mkrow")) paintMakeupTab(sid); } catch {}
+      mkReqSaveBg(j, (x) => { if (!x.title || x.title === "유튜브곡") x.title = t; }, null, "제목 저장 실패").catch(() => {}); }).catch(() => {}); }
+}
 function mkReqSaveBg(j, mutate, undo, failMsg) {
   return bgWrite(async () => { const r = { ...j.req }; if (j.reqId) { try { const cur = await readJSON(j.reqId); if (cur && typeof cur === "object") for (const k of MK_SRV_KEYS) { if (k in cur) r[k] = cur[k]; else delete r[k]; } } catch {} }
     mutate(r); await writeJSON(j.folder.id, MKREQ, r, j.reqId); j.req = r; return r; })
@@ -11229,7 +11275,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-1340";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-1410";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
