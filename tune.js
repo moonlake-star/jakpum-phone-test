@@ -310,6 +310,19 @@
   function envCv(cv) { const e = cv && cv.env; if (!e || !e.fps || !e.v || !e.v.length) return null; if (e._ev) return e._ev; const f = new Float32Array(e.v.length); for (let i = 0; i < f.length; i++) f[i] = (e.v[i] || 0) / 99; return (e._ev = { e: f, hop: 1 / e.fps }); }
   function envAt(ev, t) { if (!ev) return 1; const i = Math.round(t / ev.hop); return i >= 0 && i < ev.e.length ? ev.e[i] : 0; }
   // (시안 C) 음정선 = 점 사이를 부드러운 곡선(카트멀-롬 → 베지어)으로. 실제 점은 그대로 지나감
+  // (12/04 사용자 '구슬 점선이 왼쪽에서 사라질 때 구슬이 굴러가듯 움직여 거슬림') 점선(setLineDash)은 보이는 첫 점부터 무늬가 시작돼
+  //   화면이 흐르며 왼쪽 끝이 잘릴 때마다 구슬이 미끄러졌음 → 구슬을 '시간'에 고정: 일정 시간 간격(약 6px)마다 하나 + 가파른 곳은 그 사이를 화면 거리로 채움
+  const DOT_PX = 6;
+  function dotPath(g, P, rad) {
+    if (P.length < 2) return; const pxs = Math.abs(P[P.length - 1][0] - P[0][0]) / Math.max(1e-6, P[P.length - 1][2] - P[0][2]);
+    if (!(pxs > 0)) return; const dt = Math.pow(2, Math.round(Math.log2(DOT_PX / pxs) * 2) / 2), sp = dt * pxs;   // 간격은 확대 단계(√2배)마다만 바뀜 — 화면이 흘러도 구슬 자리 고정
+    let j = 0, px = null, py = null; const put = (x, y_) => { g.moveTo(x + rad, y_); g.arc(x, y_, rad, 0, Math.PI * 2); };
+    for (let n = Math.ceil(P[0][2] / dt); n * dt <= P[P.length - 1][2] + 1e-9; n++) { const tt = n * dt;
+      while (j < P.length - 2 && P[j + 1][2] < tt) j++;
+      const a = P[j], b = P[j + 1], f = b[2] > a[2] ? Math.min(1, Math.max(0, (tt - a[2]) / (b[2] - a[2]))) : 0, x = a[0] + (b[0] - a[0]) * f, y_ = a[1] + (b[1] - a[1]) * f;
+      if (px != null) { const m = Math.floor(Math.hypot(x - px, y_ - py) / sp); for (let i = 1; i < m; i++) put(px + (x - px) * i / m, py + (y_ - py) * i / m); }
+      put(x, y_); px = x; py = y_; }
+  }
   function smoothPath(g, P) {
     if (!P.length) return; g.moveTo(P[0][0], P[0][1]); if (P.length === 2) { g.lineTo(P[1][0], P[1][1]); return; }
     for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2, k = 1 / 6;
@@ -789,8 +802,8 @@
     }
     // (11/14 18:37 사용자 시안 B) 두 선 사이 노랑 칠은 없앰 — 많이 고친 음에만 ▲▼ 표시(아래)
     const HI = full ? hiOf(cv) : null, BAD = badOf(cv), inBad = (tt) => { for (const r of BAD) if (tt >= r[0] - 0.02 && tt <= r[1] + 0.02) return true; return false; };   // (12/02 사용자 '청감상 안 튀는데 선이 튐') 서버가 '추적 오류(튄 점)'로 판정한 구간은 선을 끊음
-    const line = (kk, color, wd) => {
-      g.strokeStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+    const line = (kk, color, wd, dot) => {
+      g.strokeStyle = color; g.fillStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const runs = []; let cur = null, prev = null, pv = 0;
       for (const p of vis) { if (p[kk] == null || p[1] == null || (BAD.length && inBad(p[0]))) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13 || (p[0] - prev > 0.06 && Math.abs(p[1] - pv) > 250)) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; pv = p[1]; }   // (12/02 코덱스·안티그라비티 공통) 소리 끊긴 틈 양쪽 높이가 2.5반음 넘게 다르면 잇지 않음(없는 가시·경사 방지)
       // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(노트북 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
@@ -807,19 +820,20 @@
           for (let i = a; i <= b; i++) { const tt = i / fps, hv = HI[i]; if (hv == null || (BAD.length && inBad(tt))) continue; while (j < r.length - 2 && r[j + 1][0] < tt) j++;
             const p = r[j], q = r[j + 1], f = q[0] > p[0] ? Math.min(1, Math.max(0, (tt - p[0]) / (q[0] - p[0]))) : 0, sh = kk === 1 ? 0 : (p[kk] - p[1]) * (1 - f) + (q[kk] - q[1]) * f;
             const base = (p[1] * (1 - f) + q[1] * f), v = Math.abs(hv - base) > 150 ? base : hv;   // 촘촘한 값이 크게 다르면(옥타브 오인식 등) 화면 점을 따름
-            P.push([xs(tt), y(v + sh)]); }
+            P.push([xs(tt), y(v + sh), tt]); }
           if (P.length < 2) P = null; }
-        smoothPath(g, P || r.map(p => [xs(p[0]), y(p[kk])])); }
-      g.stroke();
+        const Q = P || r.map(p => [xs(p[0]), y(p[kk]), p[0]]);
+        if (dot) dotPath(g, Q, wd / 2); else smoothPath(g, Q); }
+      if (dot) g.fill(); else g.stroke();
     };
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
       // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
-      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ g.setLineDash([0.1, 6]); g.lineCap = "round"; line(1, C_HALO, full ? 6 : 4.5); line(1, TC(C_RAW, C_RAW_LT), full ? 3.6 : 2.6); g.setLineDash([]);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
+      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ line(1, C_HALO, full ? 6 : 4.5, 1); line(1, TC(C_RAW, C_RAW_LT), full ? 3.6 : 2.6, 1);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
       line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
-      if (kB) { g.setLineDash([0.1, 6]); g.lineCap = "round"; line(kB, C_HALO, full ? 6 : 4.5); line(kB, C_AFTER, full ? 3.6 : 2.6); g.setLineDash([]); } }
+      if (kB) { line(kB, C_HALO, full ? 6 : 4.5, 1); line(kB, C_AFTER, full ? 3.6 : 2.6, 1); } }
     if (false && k && full && st && st.tbars) {   // (11/14 22:18 사용자 '노란 원본선이 있으니 사족') ▲▼ 숫자 표시 끔 · (시안 B) 많이 고친 음(평균 25센트 이상)에만 ▲올림·▼내림 표시
       g.font = "bold 11px system-ui, sans-serif"; g.textBaseline = "middle";
       for (const b of st.tbars) { if (b.ghost || b.x1 < L || b.x0 > w) continue; let sm_ = 0, n_ = 0; for (const p of vis) if (p[0] >= b.t0 && p[0] <= b.t1 && p[k] != null && p[1] != null) { sm_ += p[k] - p[1]; n_++; }
