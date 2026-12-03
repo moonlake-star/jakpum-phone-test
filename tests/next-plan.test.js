@@ -22,3 +22,17 @@ assert.strictEqual(f.npNextEvent("S", "2026-11-20"), null);
 assert.ok(src.includes('reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }'), "시작 시각 알림");
 assert.ok(src.includes('id="npCard"') && src.includes("now >= st - 15 * 60e3 && now <= st + 60 * 60e3"), "카드·15분 전~1시간 팝업");
 console.log("next-plan ok");
+// (12/03 사용자 '레슨 알림에 11/3 것이 떴다') 메모는 정한 레슨 바로 다음 1회만 — 그 레슨이 지나면 지난 메모
+{
+  const c2 = g(/function npFirstAfter\([\s\S]*?\n\}\n/) + g(/function npStale\([\s\S]*?\n\}\n/);
+  const days = [{ date: "2026-11-03", time: "18:30", s: "done" }, { date: "2026-11-10", time: "18:30", s: "done" }, { date: "2026-11-17", time: "18:30", s: "cancelled" }, { date: "2026-12-03", time: "18:30", s: "scheduled" }];
+  const h = new Function("attOf", c2 + "return { npFirstAfter, npStale };")(() => ({ days }));
+  const T = (x) => Date.parse(x + "+09:00");
+  assert.strictEqual(h.npFirstAfter("S", "2026-11-03").date, "2026-11-10");
+  assert.strictEqual(h.npStale({ sid: "S", date: "2026-11-03" }, T("2026-12-03T18:30:00")), true, "11/3 메모는 11/10 레슨이 끝났으니 12/3에 안 뜸");
+  assert.strictEqual(h.npFirstAfter("S", "2026-11-10").date, "2026-12-03", "취소된 11/17은 건너뜀");
+  assert.strictEqual(h.npStale({ sid: "S", date: "2026-11-10" }, T("2026-12-03T18:25:00")), false, "바로 다음 레슨이면 뜸");
+  assert.strictEqual(h.npStale({ sid: "S", date: "2026-11-10" }, T("2026-12-03T19:31:00")), true, "시작 1시간 지나면 지난 메모");
+  assert.ok(/const f1 = npFirstAfter\(p\.sid, p\.date\)/.test(src), "팝업은 바로 다음 레슨 한 번만");
+  console.log("next-plan stale ok");
+}
