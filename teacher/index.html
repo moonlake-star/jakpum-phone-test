@@ -9175,9 +9175,9 @@ async function openMkJob(j, backTo) {
     { const md = b.dataset.v === "skip" ? null : nmMidi(b.textContent); if (md != null && typeof Tune !== "undefined" && Tune.tone) { clearTimeout(rvTm); Tune.tone(md); rvTm = setTimeout(() => Tune.toneOff(), 700); } } });
   if ($("mkPitchOk")) $("mkPitchOk").onclick = async () => { const btn = $("mkPitchOk"), lab = $("mkPitchOkT"); if (btn.disabled) return;
     btn.disabled = true; btn.textContent = "⏳ 확정하는 중…"; if (lab) lab.textContent = "";   // (12/03 사용자 '누르면 바로 반응') 누른 즉시 표시
-    r.pitch_review = { decisions: dec, saved: true };
-    try { await sendPitchReview(j.sid, j.folder.id, j.folder.id, { approved: true, decisions: dec }, null); }
-    catch (e) { btn.disabled = false; btn.textContent = "✓ 고른 음으로 확정"; if (lab) lab.textContent = " 저장 실패 · 다시 눌러 주세요"; return; }
+    const prevPr = r.pitch_review; r.pitch_review = { decisions: dec, saved: true };
+    try { if ((await sendPitchReview(j.sid, j.folder.id, j.folder.id, { approved: true, decisions: dec }, null)) === false) throw new Error("save"); }
+    catch (e) { r.pitch_review = prevPr; btn.disabled = false; btn.textContent = "✓ 고른 음으로 확정"; if (lab) lab.textContent = " 저장 실패 · 다시 눌러 주세요"; return; }
     btn.disabled = false; btn.textContent = "✓ 확정됨 · 다시 확정";
     const re = (r.target_fixes || []).some(x => x.pj) && $("mkFinal") && !$("mkFinal").disabled; if (re) $("mkFinal").click();   // (12/03) 고른 음이 완성본에도 들어가게 바로 다시 만듦
     if (lab) lab.textContent = re ? " ✓ 확정 · 완성본 다시 만드는 중(몇 분)" : " ✓ 확정 · 바꾼 음이 없어 완성본은 그대로"; };   // (12/03) 고른 음이 수강생에게 가는 완성본에도 들어가게 바로 다시 만듦
@@ -10479,7 +10479,8 @@ async function sendPitchReview(sid, folderId, songId, body, label) {
     const fs = await list(folderId), old = fs.find(f => f.name === "음정검수_대기.json");
     await writeJSON(folderId, "음정검수_대기.json", { sid, song_id: songId, ...body, at: new Date().toISOString() }, old?.id);
     if (label) label.textContent = " 저장했어요 · 다음 자동 실행 때 반영"; kick?.();
-  } catch (e) { toast(e.message); }
+    return true;
+  } catch (e) { toast(e.message); return false; }   // (12/04 야간점검) 실패를 호출한 쪽이 알 수 있게 false 반환(전엔 삼켜서 '확정됨'으로 보였음)
 }
 
 const player = new Audio(); player._noLoud = true; let playingBtn = null, playSharedSeq = 0;   // 크기 맞춤은 아래 loudRoute가 따로(앱 전체 자동 맞춤에서 제외)
@@ -11708,7 +11709,7 @@ function v3PjWire(me) {
       for (const u of p.us) { const v = dec[u.id]; if (!v || v === "skip") continue; const f = { t0: +u.t0, t1: Math.max(+u.t1 || 0, +u.t0 + 0.05), pj: u.id };
         if (v === "off") f.off = true; else f.midi = Math.round(v === "lower" ? +u.L : +u.U) / 100; fx = fxDropT(fx, f.t0, f.t1); fx.push(f); }
       const changed = JSON.stringify(fx) !== JSON.stringify(r.target_fixes || []);
-      await sendPitchReview(job.sid || cur.sid, job.folder.id, job.folder.id, { approved: true, decisions: dec }, null);
+      if ((await sendPitchReview(job.sid || cur.sid, job.folder.id, job.folder.id, { approved: true, decisions: dec }, null)) === false) throw new Error("save");
       r.pitch_review = { decisions: dec, saved: true };
       if (changed && !["queued", "working"].includes(r.status)) { r.target_fixes = fx.sort((x, y) => x.t0 - y.t0); Object.assign(r, MK_NEWQ, { status: "queued", requested_at: new Date().toISOString() }); delete r.progress; delete r.error; r.baked_sig = mkEditsSig(r);
         await writeJSON(job.folder.id, MKREQ, r, job.reqId); Promise.resolve().then(() => kick()).catch(() => {}); toast("✓ 확정 · 완성본 다시 만드는 중이에요"); }
