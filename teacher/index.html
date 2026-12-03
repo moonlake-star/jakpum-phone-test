@@ -4007,34 +4007,45 @@ function paintLaBanner() {
 const PUSH_FILE = "푸시구독.json";
 const pushOk = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof window !== "undefined" && "PushManager" in window && typeof Notification !== "undefined";
 async function pushDoc() { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0]; if (!par) throw new Error("설정 폴더를 못 찾음");
-  const f = (await list(par)).find(x => x.name === PUSH_FILE); return { par, id: f?.id || null, doc: f ? await readJSON(f.id).catch(() => ({})) : {} }; }
+  const f = (await list(par)).find(x => x.name === PUSH_FILE); let doc = {}; if (f) { try { doc = await readJSON(f.id); } catch (e) { throw new Error("알림 파일을 못 읽었어요 — 다른 기기 설정을 지우지 않게 저장 안 함(잠시 뒤 다시)"); } }   // (12/03 코덱스 A) 실패를 빈 파일로 보고 덮어쓰면 공개 키·다른 기기 구독이 지워짐
+  return { par, id: f?.id || null, doc: doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {} }; }
+const pushDev = () => { let d = LS.get("vn_push_dev"); if (!d) { d = Math.random().toString(36).slice(2, 12); LS.set("vn_push_dev", d); } return String(d); };   // (D) 기기 식별자
+const pushKeyEq = (sub, k) => { try { const a = new Uint8Array(sub.options.applicationServerKey || []), b = b64u(k); return a.length === b.length && a.every((x, i) => x === b[i]); } catch { return false; } };
 const b64u = (s) => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushToggle(on) {
   const reg = await navigator.serviceWorker.ready, P = await pushDoc(), doc = P.doc || {}; doc.subs = Array.isArray(doc.subs) ? doc.subs : [];
   let sub = await reg.pushManager.getSubscription();
   if (on) { if (!doc.vapid_public) throw new Error("노트북 서버가 아직 알림 키를 안 만들었어요(노트북이 켜지면 자동)");
     if ((await Notification.requestPermission()) !== "granted") throw new Error("폰에서 알림을 허용해 주세요");
+    if (sub && !pushKeyEq(sub, doc.vapid_public)) { try { await sub.unsubscribe(); } catch {} sub = null; }   // (B) 서버 키가 바뀌었으면 다시 구독
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(doc.vapid_public) });
-    const j = sub.toJSON(); doc.subs = doc.subs.filter(x => x.endpoint !== j.endpoint);
-    doc.subs.push({ endpoint: j.endpoint, keys: j.keys, who: "owner", ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() });
-  } else if (sub) { doc.subs = doc.subs.filter(x => x.endpoint !== sub.endpoint); try { await sub.unsubscribe(); } catch {} }
-  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); LS.set("vn_push_sub", on ? 1 : 0); return doc;
+    const j = sub.toJSON(), dev = pushDev(); doc.subs = doc.subs.filter(x => x.endpoint !== j.endpoint && x.dev !== dev);
+    doc.subs.push({ endpoint: j.endpoint, keys: j.keys, who: "owner", dev, ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() });
+  } else { const dev = pushDev(); doc.subs = doc.subs.filter(x => x.dev !== dev && (!sub || x.endpoint !== sub.endpoint)); if (sub) { try { await sub.unsubscribe(); } catch {} } }   // (D) 브라우저 구독이 없어졌어도 이 기기 것은 지움
+  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); LS.set("vn_push_sub", on ? 1 : 0); pushReal._v = null; return doc;
 }
+// (C) '켜짐'은 실제 브라우저 구독 + 파일에 이 구독이 있는지로 판단(한 번 읽어 둠)
+async function pushReal() { if (pushReal._v != null) return pushReal._v;
+  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!sub) return (pushReal._v = false);
+    const { doc } = await pushDoc(); return (pushReal._v = !!(doc.vapid_public && pushKeyEq(sub, doc.vapid_public) && (doc.subs || []).some(x => x.endpoint === sub.endpoint))); }
+  catch { return !!LS.get("vn_push_sub"); } }
 const pushWanted = () => LS.get("vn_push_on") !== 0;   // (12/03 사용자 '기본이 켜짐') 끈 기기만 꺼짐
 async function paintPushBox() {
   const box = $("pushBox"); if (!box) return; if (typeof isStaffApp === "function" && isStaffApp()) { box.innerHTML = ""; return; }   // 1단계: 원장 기기만
-  const can = pushOk(), on = pushWanted(), sub = !!LS.get("vn_push_sub"), perm = can ? Notification.permission : "denied";
+  const can = pushOk(), on = pushWanted(), perm = can ? Notification.permission : "denied";
+  if (can && pushReal._v == null && !paintPushBox._chk) { paintPushBox._chk = true; pushReal().then(v => { LS.set("vn_push_sub", v ? 1 : 0); paintPushBox._chk = false; paintPushBox(); }); }
+  const sub = can && pushReal._v != null ? pushReal._v : !!LS.get("vn_push_sub");
   // 기본 켜짐: 허용돼 있으면 저절로 연결(한 번), 아직 허용 전이면 '알림 허용' 한 번 누르기(폰이 사람 손길을 요구함)
   if (can && on && !sub && perm === "granted" && !paintPushBox._try) { paintPushBox._try = true; pushToggle(true).then(() => paintPushBox()).catch(e => { paintPushBox._why = errMsg(e); paintPushBox(); }); }
   const chip = !can ? "이 브라우저는 안 됨" : !on ? "꺼짐" : sub ? "켜짐" : perm === "denied" ? "폰에서 막힘" : "허용 대기";
   box.innerHTML = `<details class="card"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${chip}</span></summary>
-    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 알림을 못 보내면(꺼 둠·노트북 꺼짐 등) 지금처럼 메일로 알려요.</p>
+    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석·미션 초안이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 레슨 분석·미션 초안은 폰 알림을 못 보내면 메일로 알려요(메이크업은 원래 메일이 없어 폰 알림만). 레슨 브리핑·할 일 알림은 지금처럼 메일이에요.</p>
     ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label>${on && !sub && perm === "default" ? `<button type="button" class="small" id="pushAllow">🔔 알림 허용하기(한 번)</button> ` : ""}${on && !sub && perm === "denied" ? `<p class="muted" style="margin:4px 0">폰 설정 → 앱(크롬) → 알림에서 이 사이트 알림을 허용해 주세요.</p>` : ""}<span class="muted" id="pushMsg" style="font-size:.85rem">${esc(on && !sub && paintPushBox._why ? "아직 못 켰어요: " + paintPushBox._why : "")}</span>`
       : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
   const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
   const al = $("pushAllow"); if (al) al.onclick = async () => { al.disabled = true; try { await pushToggle(true); paintPushBox._why = ""; } catch (e) { paintPushBox._why = errMsg(e); } paintPushBox(); };
   cb.onchange = async () => { cb.disabled = true; if (m) m.textContent = cb.checked ? "켜는 중…" : "끄는 중…";
-    try { await pushToggle(cb.checked); if (m) m.textContent = cb.checked ? "✓ 켰어요 · 다음 완성부터 폰으로 와요" : "✓ 껐어요 · 메일로만 알려요"; }
+    try { await pushToggle(cb.checked); if (m) m.textContent = cb.checked ? "✓ 켰어요 · 다음 완성부터 폰으로 와요" : "✓ 껐어요 · 레슨 분석은 메일로, 메이크업 완성은 알림 없음"; }
     catch (e) { cb.checked = !cb.checked; if (m) m.textContent = "못 했어요: " + errMsg(e); } finally { cb.disabled = false; } };
 }
 function paintLaBox() {
@@ -11274,7 +11285,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-pushdef";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-pushfix";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
