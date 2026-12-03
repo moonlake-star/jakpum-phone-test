@@ -813,8 +813,9 @@
       g.stroke();
     };
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
-      g.setLineDash([5, 3]); g.globalAlpha = 0.85; line(1, TC(C_RAW, C_RAW_LT), full ? 1.8 : 1.4); g.setLineDash([]); g.globalAlpha = 1;   // 부른 음 = 가는 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
+      // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
+      g.setLineDash([4, 6]); line(1, TC(C_RAW, C_RAW_LT), full ? 2 : 1.5); g.setLineDash([]);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
       if (kB) { g.setLineDash([5, 3]); g.globalAlpha = 0.85; line(kB, C_AFTER, full ? 1.8 : 1.4); g.setLineDash([]); g.globalAlpha = 1; }
