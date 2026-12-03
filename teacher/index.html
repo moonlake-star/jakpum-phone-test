@@ -404,7 +404,10 @@
   #v3 .v3h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } #v3 .v3letter { line-height:1.7; } #v3 mark.v3w { background:#3d321a; color:#ffe3a8; outline:1.5px solid #ffd27a88; border-radius:6px; padding:0 2px; }
   #v3 .v3wr { border:1px solid #ffd27a66; background:rgba(255,210,122,.06); border-radius:12px; padding:8px 10px; margin-top:8px; } #v3 .v3ev { font-size:.82rem; color:#8e98a5; margin-top:6px; }
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
-  #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
+  #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3yt { display:inline-block; margin-left:4px; padding:2px 10px; border-radius:14px; background:#3a1d1d; color:#ffd6d6; font-size:.85rem; font-weight:700; text-decoration:none; border:1px solid #6b2a2a; }
+  #v3 .v3cands { margin-top:8px; border:1px solid var(--line); border-radius:12px; padding:6px 10px; } #v3 .v3cands summary { cursor:pointer; color:#cfd5dc; font-weight:700; min-height:36px; display:flex; align-items:center; }
+  #v3 .v3cand { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); } #v3 .v3cand .nm { flex:1; min-width:0; } #v3 .v3cand .v3yt { margin:0; padding:8px 12px; }
+  #v3 .v3chip.sel { border-color:var(--accent); background:#1f3050; color:#d9e7ff; font-weight:700; }
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
   /* (12/03 사용자 "들어보기 버튼 더 눈에 띄게") 음정 판단 ▶ = 노란 구간과 같은 노란색 */
   #vMkJob button.mkU { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; } #vMkJob button.mkU.on { background:#fff1c4 !important; box-shadow:0 0 0 3px rgba(255,210,122,.35); }
@@ -11285,7 +11288,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-npstale";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-songyt";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11736,8 +11739,10 @@ function v3Paint(me) {
       ${wFields.filter(w => m.pr.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>
     <section class="v3c${rv.no_song ? " pale" : ""}"><div class="v3h"><b><span class="v3n">4</span> 🎵 추천 곡</b><button type="button" class="small ghost" data-v3e="song"${rv.no_song ? " disabled" : ""}>✎ 고치기</button></div>
       <label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:.9rem;color:inherit"><input type="checkbox" id="v3SongOn"${rv.no_song ? "" : " checked"}> 이번 노트에 추천 곡 넣기</label>
-      ${rv.no_song ? `<div class="v3ev">이번엔 추천 곡 없이 보내요</div>` : rv.song?.title ? `<div><b>${esc(rv.song.title)}</b>${rv.song.artist ? ` <span class="muted">(${esc(rv.song.artist)})</span>` : ""}${rv.song.ai_draft ? ` <span class="tg">AI 초안</span>` : ""}</div>${rv.song.why ? `<div class="v3ev" style="margin-top:2px">${esc(rv.song.why)}</div>` : ""}` : `<div class="v3ev">아직 없어요 · 🎲 다른 곡 추천이나 ✎ 고치기로 넣어요</div>`}
-      ${rv.no_song ? "" : `<div class="v3chips" style="margin-top:8px">${songCands(me).slice(0, 2).map((x, i) => `<button type="button" class="v3chip" data-v3s="${i}">🔁 ${esc(x.title)}</button>`).join("")}<button type="button" class="v3chip" data-v3s="more">${me._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button></div>`}</section>
+      ${rv.no_song ? `<div class="v3ev">이번엔 추천 곡 없이 보내요</div>` : rv.song?.title ? `<div><b>${esc(rv.song.title)}</b>${rv.song.artist ? ` <span class="muted">(${esc(rv.song.artist)})</span>` : ""}${rv.song.ai_draft ? ` <span class="tg">AI 초안</span>` : ""} <a class="v3yt" href="${ytSearchUrl(rv.song.title, rv.song.artist)}" target="_blank" rel="noopener">▶ 유튜브</a></div>${rv.song.why ? `<div class="v3ev" style="margin-top:2px">${esc(rv.song.why)}</div>` : ""}` : `<div class="v3ev">아직 없어요 · 🎲 다른 곡 추천이나 ✎ 고치기로 넣어요</div>`}
+      ${rv.no_song ? "" : (() => { const cs = songCands(me);   // (12/03 사용자 '미리 받아 온 후보를 열면 다 보이게 · 유튜브로 들어 보기')
+        return `${cs.length ? `<details class="v3cands" id="v3Cands"${me._v3CandsOpen ? " open" : ""}><summary>▾ 다른 후보 ${cs.length}곡 모두 보기</summary>${cs.map((x, i) => `<div class="v3cand"><div class="nm"><b>${esc(x.title)}</b>${x.artist ? ` <span class="muted">(${esc(x.artist)})</span>` : ""}${x.why ? `<div class="v3ev">${esc(x.why)}</div>` : ""}</div><a class="v3yt" href="${ytSearchUrl(x.title, x.artist)}" target="_blank" rel="noopener">▶</a><button type="button" class="v3chip" data-v3s="${i}">이걸로</button></div>`).join("")}</details>` : ""}
+        <div class="v3chips" style="margin-top:8px"><button type="button" class="v3chip" data-v3s="more">${me._smWait ? "⏳ 새 추천 받는 중" : cs.length ? "🎲 다음 후보로" : "🎲 다른 곡 추천"}</button></div>`; })()}</section>
     <section class="v3c"><div class="v3h"><b><span class="v3n">5</span> 💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
       <div class="v3chips">${V3_CHEER.map(([n, k]) => `<button type="button" class="v3chip" data-v3c="${k}">🎲 ${n}</button>`).join("")}</div>
       <p style="margin:8px 0 0">${String(rv.cheer || "").trim() ? esc(rv.cheer) : `<span class="muted">비어 있어요 · 위 칩을 눌러 고르세요</span>`}</p></section>
@@ -11760,6 +11765,7 @@ function v3Paint(me) {
   d.querySelectorAll("[data-v3e]").forEach(b => b.onclick = () => v3Edit(me, b.dataset.v3e));
   $("v3Pub").onclick = () => v3Publish(me);
   $("v3SongOn").onchange = (e) => { if (e.target.checked) delete rv.no_song; else rv.no_song = true; v3Changed(me); };   // (12/02 사용자) 추천 곡은 따로 번호 칸 · 안 넣을 수도
+  const vc = $("v3Cands"); if (vc) vc.ontoggle = () => { me._v3CandsOpen = vc.open; };
   d.querySelectorAll("[data-v3s]").forEach(b => b.onclick = () => { const k = b.dataset.v3s, put = () => v3Changed(me);
     const x = k === "more" ? songCands(me)[0] : songCands(me)[+k]; if (x) return songSwitch(me, x, put);
     if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); v3Paint(me); });

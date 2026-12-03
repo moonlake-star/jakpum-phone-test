@@ -64,3 +64,7 @@ assert.ok(/id="v3slot_todayCard"/.test(T) && /id="v3slot_hlCard"/.test(T), "베�
 assert.ok(/<span class="v3n">4<\/span> 🎵 추천 곡/.test(T) && /id="v3SongOn"\$\{rv\.no_song \? "" : " checked"\}/.test(T), "추천 곡 칸·체크");
 assert.ok(/\$\("v3SongOn"\)\.onchange = \(e\) => \{ if \(e\.target\.checked\) delete rv\.no_song; else rv\.no_song = true; v3Changed\(me\); \};/.test(T), "체크를 끄면 no_song → 노트에서 빠짐");
 assert.ok(/if \(k === "song"\) return v3SongEdit\(me\);/.test(T) && /data-v3s="more"/.test(T), "고치기·다른 곡");
+// (12/03 사용자) 추천 곡 ▶ 유튜브 링크 · 미리 받아 온 후보를 열면 전부(각각 ▶·이걸로)
+assert.ok(/class="v3yt" href="\$\{ytSearchUrl\(rv\.song\.title, rv\.song\.artist\)\}"/.test(T), "지금 곡 유튜브");
+assert.ok(/다른 후보 \$\{cs\.length\}곡 모두 보기/.test(T) && /cs\.map\(\(x, i\) =>[\s\S]{0,400}ytSearchUrl\(x\.title, x\.artist\)[\s\S]{0,120}data-v3s="\$\{i\}">이걸로/.test(T), "후보 전부·각각 유튜브·이걸로");
+console.log("v3 song cands ok");
