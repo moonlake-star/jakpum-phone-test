@@ -23,6 +23,6 @@ assert.strictEqual(r.items.length, 2); assert.strictEqual(r.midiLeft.length, 1);
 r = cx.mkPairFiles([F("곡A.m4a"), F("아무거나.mid")], "single"); assert.ok(r.items[0].midi, "곡이 하나면 미디를 그 곡에");
 // 화면 연결: 예전 한 곡 버튼 대신 대기열 · 같은 화면 상태 목록 · 서버가 대기 요청을 차례로 처리
 assert.ok(T.includes('<div id="mkRun"></div><div id="mkQ"></div>') && T.includes("paintHabit(sid); mkQPaint(sid); mkRunPaint(sid);") && !T.includes('id="btnMkGo"'));
-assert.ok(T.includes('곡 한꺼번에 메이크업 시작') && T.includes('파일 짝이 없어요 · 탭해서 추가') && T.includes('대기열의 다른 곡에도 같은 키 적용') && T.includes('＋ 곡 더 담기'));
+assert.ok(T.includes('곡 한꺼번에 메이크업 시작') && T.includes('파일 짝이 없어요 · 탭해서 추가') && T.includes('대기열의 다른 곡에도 같은 키 적용') && T.includes('＋ 곡 더 추가'));
 assert.ok(T.includes('batch: batch.id') && T.includes('status: "canceled"') && T.includes('["queued", "waiting_download"].includes(cur.status)'), "취소는 아직 시작 안 한 곡만");
 console.log("mk queue ok");
