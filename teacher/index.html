@@ -11287,7 +11287,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-pvback";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-songin";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11737,11 +11737,11 @@ function v3Paint(me) {
     <section class="v3c"><div class="v3h"><b><span class="v3n">3</span> 📋 이번 주 미션</b><button type="button" class="small ghost" data-v3e="mission">✎ 직접</button></div>
       <div class="v3chips">${m.choices.map(c => `<button type="button" class="v3chip${m.pr.includes(c) ? " sel" : ""}" data-v3m="${esc(c)}">${m.pr.includes(c) ? "✓ " : ""}${esc(c)}</button>`).join("")}<button type="button" class="v3chip${rv.no_mission ? " sel" : ""}" data-v3m="">${rv.no_mission ? "✓ " : ""}미션 없음</button></div>
       ${wFields.filter(w => m.pr.some(t => sentKey(t) === w.key)).map(warnRow).join("")}</section>
-    <section class="v3c${rv.no_song ? " pale" : ""}"><div class="v3h"><b><span class="v3n">4</span> 🎵 추천 곡</b><button type="button" class="small ghost" data-v3e="song"${rv.no_song ? " disabled" : ""}>✎ 고치기</button></div>
+    <section class="v3c${rv.no_song ? " pale" : ""}"><div class="v3h"><b><span class="v3n">4</span> 🎵 추천 곡</b><button type="button" class="small ghost" data-v3e="song"${rv.no_song ? " disabled" : ""}>✎ 직접 입력</button></div>
       <label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:.9rem;color:inherit"><input type="checkbox" id="v3SongOn"${rv.no_song ? "" : " checked"}> 이번 노트에 추천 곡 넣기</label>
       ${rv.no_song ? `<div class="v3ev">이번엔 추천 곡 없이 보내요</div>` : rv.song?.title ? `<div><b>${esc(rv.song.title)}</b>${rv.song.artist ? ` <span class="muted">(${esc(rv.song.artist)})</span>` : ""}${rv.song.ai_draft ? ` <span class="tg">AI 초안</span>` : ""} <a class="v3yt" href="${ytSearchUrl(rv.song.title, rv.song.artist)}" target="_blank" rel="noopener">▶ 유튜브</a></div>${rv.song.why ? `<div class="v3ev" style="margin-top:2px">${esc(rv.song.why)}</div>` : ""}` : `<div class="v3ev">아직 없어요 · 🎲 다른 곡 추천이나 ✎ 고치기로 넣어요</div>`}
       ${rv.no_song ? "" : (() => { const cs = songCands(me);   // (12/03 사용자 '미리 받아 온 후보를 열면 다 보이게 · 유튜브로 들어 보기')
-        return `${cs.length ? `<details class="v3cands" id="v3Cands"${me._v3CandsOpen ? " open" : ""}><summary>▾ 다른 후보 ${cs.length}곡 모두 보기</summary>${cs.map((x, i) => `<div class="v3cand"><div class="nm"><b>${esc(x.title)}</b>${x.artist ? ` <span class="muted">(${esc(x.artist)})</span>` : ""}${x.why ? `<div class="v3ev">${esc(x.why)}</div>` : ""}</div><a class="v3yt" href="${ytSearchUrl(x.title, x.artist)}" target="_blank" rel="noopener">▶</a><button type="button" class="v3chip" data-v3s="${i}">이걸로</button></div>`).join("")}</details>` : ""}
+        return `${cs.length ? `<details class="v3cands" id="v3Cands"${me._v3CandsOpen ? " open" : ""}><summary>다른 후보 ${cs.length}곡 모두 보기</summary>${cs.map((x, i) => `<div class="v3cand"><div class="nm"><b>${esc(x.title)}</b>${x.artist ? ` <span class="muted">(${esc(x.artist)})</span>` : ""}${x.why ? `<div class="v3ev">${esc(x.why)}</div>` : ""}</div><a class="v3yt" href="${ytSearchUrl(x.title, x.artist)}" target="_blank" rel="noopener">▶</a><button type="button" class="v3chip" data-v3s="${i}">이걸로</button></div>`).join("")}</details>` : ""}
         <div class="v3chips" style="margin-top:8px"><button type="button" class="v3chip" data-v3s="more">${me._smWait ? "⏳ 새 추천 받는 중" : cs.length ? "🎲 다음 후보로" : "🎲 다른 곡 추천"}</button></div>`; })()}</section>
     <section class="v3c"><div class="v3h"><b><span class="v3n">5</span> 💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
       <div class="v3chips">${V3_CHEER.map(([n, k]) => `<button type="button" class="v3chip" data-v3c="${k}">🎲 ${n}</button>`).join("")}</div>
@@ -11806,7 +11806,7 @@ function v3Edit(me, k) {   // 아래에서 올라오는 고치기 창
 function v3Repaint(me) { if (document.getElementById("v3") && cur === me) v3Paint(me); }
 function v3SongEdit(me) {   // 추천 곡 고치기: 제목·가수·한 줄 이유(제목을 비우면 추천 곡 없음)
   const rv = me.review, s0 = rv.song || {}, sh = document.createElement("div"); sh.className = "v3sheet";
-  sh.innerHTML = `<div class="v3sbox"><b>✎ 추천 곡</b><input id="v3St" placeholder="곡 제목" value="${esc(s0.title || "")}" style="width:100%;margin:6px 0 4px"><input id="v3Sa" placeholder="가수" value="${esc(s0.artist || "")}" style="width:100%;margin:0 0 4px"><input id="v3Sw" placeholder="한 줄 이유(예: 지금 톤과 잘 어울려요)" value="${esc(s0.why || "")}" style="width:100%;margin:0 0 4px">
+  sh.innerHTML = `<div class="v3sbox"><b>✎ 추천 곡 직접 입력</b><input id="v3St" placeholder="곡 제목" value="${esc(s0.title || "")}" style="width:100%;margin:6px 0 4px"><input id="v3Sa" placeholder="가수" value="${esc(s0.artist || "")}" style="width:100%;margin:0 0 4px"><input id="v3Sw" placeholder="한 줄 이유(예: 지금 톤과 잘 어울려요)" value="${esc(s0.why || "")}" style="width:100%;margin:0 0 4px">
     <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="full" id="v3Ok">이대로 바꾸기</button><button type="button" class="ghost" id="v3No">취소</button></div></div>`;
   document.body.appendChild(sh);
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => sh.remove()) : { close: () => sh.remove() }, close = () => ly.close();

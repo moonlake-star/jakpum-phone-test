@@ -72,3 +72,4 @@ console.log("v3 song cands ok");
 assert.ok(/id="v3Save"[^>]*>💾 임시저장</.test(T) && /id="v3Pv"[^>]*>👀 미리보기</.test(T) && /\$\("v3Pv"\)\.onclick = \(\) => openStudentView\(v2Lv\(\)\)/.test(T));
 assert.ok(/if \(me\.review\?\.fb_v === 2 && fbMoveBlocks\(me\.review\)\)/.test(T));
 console.log("v3 save/preview ok");
+assert.ok(/data-v3e="song"\$\{rv\.no_song \? " disabled" : ""\}>✎ 직접 입력</.test(T), "추천 곡 직접 입력"); console.log("song direct ok");
