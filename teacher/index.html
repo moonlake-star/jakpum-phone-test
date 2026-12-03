@@ -3897,7 +3897,7 @@ function paintPrefs() {
 // ── 열린 화면 레슨 알림 (#34): 5분 전 브리핑(11/29, 예전 30분) · 시작 · 4회차 10분 전 결제 확인 — 앱이 열려 있고 화면이 보일 때만 띄운다 ──
 // 정책은 백엔드 lesson_alert_policy.py(#93)를 그대로 옮긴 것이다. 레슨 시각 정본은 앱에 없다: 앱은 구글 캘린더 권한이 없고 Drive만 쓴다.
 // 그래서 백엔드가 만들어 둘 _시스템/db_backup/레슨일정.json({schema:1, teacher_id, lessons:[{event_id,student_id,start(오프셋 포함 ISO),status,session_no?,cycle_size?,paid_status?}]})을
-// 읽기만 한다. 이 파일이 없으면 알림은 0건이다(백엔드가 파일을 만드는 연결은 별도 PR). 기본 꺼짐 — 강사별로 이 기기에서 켠다.
+// 읽기만 한다. 이 파일이 없으면 알림은 0건이다(백엔드가 파일을 만드는 연결은 별도 PR). 기본 켜짐(12/03) — 이 기기에서 끈 경우만 꺼짐.
 // 한계: 닫힌 앱·백그라운드 푸시·진동·소리 없음. 브라우저가 탭을 쉬게 하면 늦게 뜨고, 늦으면 만료 규칙대로 건너뛴다. 정각을 보장하지 않는다.
 //#la-begin
 const LA_FILE = "레슨일정.json", LA_MIN = 60000, LA_START_GRACE = 5 * LA_MIN, LA_PAY_LEAD = 10 * LA_MIN, LA_PAY_GRACE = 3 * LA_MIN, LA_BRIEF_LEAD = 5 * LA_MIN;   /* (11/29 사용자 '5분 전으로 하자') 예전 30분 → 2분 → 5분 */
@@ -3976,7 +3976,7 @@ const laSeenPrune = (seen, now) => Object.fromEntries(Object.entries(seen || {})
 //#la-end
 const laSt = { on: false, loaded: null, loadedAt: 0, timer: null, queue: [], busy: false };
 const laOnKey = () => "vn_la_on:" + tpTid(), laSeenKey = () => "vn_la_seen:" + tpTid();
-const laIsOn = () => LS.get(laOnKey()) === 1;
+const laIsOn = () => LS.get(laOnKey()) !== 0;   // (12/03 사용자 '기본이 켜짐이어야') 끈 기기만 꺼짐
 async function laTick(force) {
   if (!laIsOn() || document.hidden || laSt.busy || !cfg) return;
   laSt.busy = true;
@@ -4018,16 +4018,21 @@ async function pushToggle(on) {
     const j = sub.toJSON(); doc.subs = doc.subs.filter(x => x.endpoint !== j.endpoint);
     doc.subs.push({ endpoint: j.endpoint, keys: j.keys, who: "owner", ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() });
   } else if (sub) { doc.subs = doc.subs.filter(x => x.endpoint !== sub.endpoint); try { await sub.unsubscribe(); } catch {} }
-  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); return doc;
+  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); LS.set("vn_push_sub", on ? 1 : 0); return doc;
 }
+const pushWanted = () => LS.get("vn_push_on") !== 0;   // (12/03 사용자 '기본이 켜짐') 끈 기기만 꺼짐
 async function paintPushBox() {
   const box = $("pushBox"); if (!box) return; if (typeof isStaffApp === "function" && isStaffApp()) { box.innerHTML = ""; return; }   // 1단계: 원장 기기만
-  const can = pushOk(), on = !!LS.get("vn_push_on");
-  box.innerHTML = `<details class="card"><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${!can ? "이 브라우저는 안 됨" : on ? "켜짐" : "꺼짐"}</span></summary>
+  const can = pushOk(), on = pushWanted(), sub = !!LS.get("vn_push_sub"), perm = can ? Notification.permission : "denied";
+  // 기본 켜짐: 허용돼 있으면 저절로 연결(한 번), 아직 허용 전이면 '알림 허용' 한 번 누르기(폰이 사람 손길을 요구함)
+  if (can && on && !sub && perm === "granted" && !paintPushBox._try) { paintPushBox._try = true; pushToggle(true).then(() => paintPushBox()).catch(e => { paintPushBox._why = errMsg(e); paintPushBox(); }); }
+  const chip = !can ? "이 브라우저는 안 됨" : !on ? "꺼짐" : sub ? "켜짐" : perm === "denied" ? "폰에서 막힘" : "허용 대기";
+  box.innerHTML = `<details class="card"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${chip}</span></summary>
     <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 알림을 못 보내면(꺼 둠·노트북 꺼짐 등) 지금처럼 메일로 알려요.</p>
-    ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label><span class="muted" id="pushMsg" style="font-size:.85rem"></span>`
+    ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label>${on && !sub && perm === "default" ? `<button type="button" class="small" id="pushAllow">🔔 알림 허용하기(한 번)</button> ` : ""}${on && !sub && perm === "denied" ? `<p class="muted" style="margin:4px 0">폰 설정 → 앱(크롬) → 알림에서 이 사이트 알림을 허용해 주세요.</p>` : ""}<span class="muted" id="pushMsg" style="font-size:.85rem">${esc(on && !sub && paintPushBox._why ? "아직 못 켰어요: " + paintPushBox._why : "")}</span>`
       : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
   const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
+  const al = $("pushAllow"); if (al) al.onclick = async () => { al.disabled = true; try { await pushToggle(true); paintPushBox._why = ""; } catch (e) { paintPushBox._why = errMsg(e); } paintPushBox(); };
   cb.onchange = async () => { cb.disabled = true; if (m) m.textContent = cb.checked ? "켜는 중…" : "끄는 중…";
     try { await pushToggle(cb.checked); if (m) m.textContent = cb.checked ? "✓ 켰어요 · 다음 완성부터 폰으로 와요" : "✓ 껐어요 · 메일로만 알려요"; }
     catch (e) { cb.checked = !cb.checked; if (m) m.textContent = "못 했어요: " + errMsg(e); } finally { cb.disabled = false; } };
@@ -4038,7 +4043,7 @@ function paintLaBox() {
   const stat = !on ? "꺼짐" : !L ? "확인 중…" : L.state === "ok" ? `켜짐 · 레슨 ${L.lessons.length}건 확인` : L.state === "none" ? "켜짐 · 레슨 일정 파일 없음(알림 0건)" : "켜짐 · 쓸 수 없음";
   box.innerHTML = `<details class="card"><summary><b>🔔 열린 화면 레슨 알림</b> <span class="chip">${esc(stat)}</span></summary>
     <p class="muted" style="margin:6px 0">이 앱이 <b>열려 있고 화면이 보일 때만</b> 뜹니다. 5분 전 브리핑, 시작, 4회차 10분 전 결제 확인이에요. 앱을 닫으면 알리지 않고, 정각을 보장하지 않아요(늦으면 건너뜀). 위의 활동창·알림 끄기·잠깐 쉬기·쉬는 날 설정을 그대로 따라요.</p>
-    <label style="display:block;margin:6px 0"><input type="checkbox" id="laOn" ${on ? "checked" : ""}> <b>이 기기에서 레슨 알림 받기</b> (기본 꺼짐)</label>
+    <label style="display:block;margin:6px 0"><input type="checkbox" id="laOn" ${on ? "checked" : ""}> <b>이 기기에서 레슨 알림 받기</b></label>
     ${on && L && L.state !== "ok" ? `<p class="muted">${esc(L.state === "none" ? "레슨 일정 파일(_시스템/db_backup/레슨일정.json)이 아직 없어요. 백엔드 연결 전에는 알림이 뜨지 않아요." : L.msg)}</p>` : ""}
     <p class="muted" style="margin:4px 0">결제 확인은 회차·결제 기록이 분명한 수강생에게만, 금액이나 미납 단정 없이 나와요. 연습용 수강생은 제외돼요.</p></details>`;
   const cb = $("laOn"); if (cb) cb.onchange = () => { LS.set(laOnKey(), cb.checked ? 1 : 0); if (cb.checked) laStart(); else { laStop(); laSt.queue = []; paintLaBanner(); } paintLaBox(); };
@@ -11269,7 +11274,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-1420";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-pushdef";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
