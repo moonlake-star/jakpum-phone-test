@@ -2828,12 +2828,15 @@ function fbSplit(text) {   // → { text: 목록 덩어리를 뺀 글, points: [
 }
 function fbMoveBlocks(rv) {   // 글 속 목록 → 칸(글이 기준), 글에서 뺌. 바뀌었으면 true
   if (!rv) return false;
-  const sp = fbSplit(rv.feedback);
-  if (sp.text === String(rv.feedback || "").trim() && !sp.points && !sp.practice) return false;
-  if ((sp.points || []).length > 3 || (sp.practice || []).length > 2) return false;   // (코덱스 P1) 칸에 다 못 담으면 옮기지 않음(뒷항목 손실 방지) — 그대로 두고 선생님이 줄이게
-  if (sp.points && sp.points.length) rv.points = sp.points.slice(0, 3);
-  if (sp.practice && sp.practice.length) { rv.practice = sp.practice.slice(0, 2); rv.no_mission = false; }
-  rv.feedback = sp.text;
+  const sp = fbSplit(rv.feedback), P = sp.points || [], R = sp.practice || [], orig = String(rv.feedback || "").trim();
+  // (12/03 사용자 '공개하기(위 내용 먼저) — 뭐가 잘못된 건지 모르겠다') 전엔 칸에 다 못 담거나(포인트 4개↑·미션 3개↑) 제목 아래가 목록이 아니면
+  //   제목을 글에 남겨 '이번 주 연습과 미션 칸이 달라요'로 공개가 막혔음 → 넘치는 항목은 제목 없이 글 끝에 그대로(손실 없음), 남은 제목 줄만 지움
+  const isHead = (l) => Object.values(FB_HEADS).some(re => re.test(l));
+  const text = [sp.text.split("\n").filter(l => !isHead(l)).join("\n"), ...P.slice(3), ...R.slice(2)].filter(x => String(x).trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (text === orig && !sp.points && !sp.practice) return false;
+  if (P.length) rv.points = P.slice(0, 3);
+  if (R.length) { rv.practice = R.slice(0, 2); rv.no_mission = false; }
+  rv.feedback = text;
   return true;
 }
 const fbPublished = (rv) => !!(rv && (rv.approved_sig || rv.published_at || rv.prev_approved_sig));
@@ -11288,7 +11291,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261203-songyt";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261203-v3btns";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11651,6 +11654,7 @@ function v3Model(me) {
 }
 function v3Open(me) {
   if (!me || document.getElementById("v3")) return;
+  try { if (me.review?.fb_v === 2 && fbMoveBlocks(me.review)) { updateFeedbackDraft(me.review.feedback); try { renderPoints(); } catch {} markDirty(); } } catch {}   // (12/03) 글에 남은 목록 제목은 열 때 정리 → '칸이 달라요'로 막히지 않게
   const d = document.createElement("div"); d.id = "v3"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "검수 화면");
   document.body.appendChild(d); document.body.classList.add("v3On");
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => v3Close(true)) : null; d._ly = ly;
@@ -11750,6 +11754,7 @@ function v3Paint(me) {
       <div class="v3ev">다음 레슨에 할 것·레슨 분석·전사본·화자 확인 · 다 보면 ‘📝 검수 화면으로’를 눌러 돌아와요</div></section>
     <div class="v3stick ${S.tone}"><div class="v3msg">${esc(S.msg)}</div>
       ${m.warn.length > 1 ? `<button type="button" class="small ghost" data-v3a="allok" style="margin:0 0 6px">노란 문장 모두 맞아요</button>` : ""}
+      <div class="row" style="gap:6px;margin:0 0 6px;flex-wrap:nowrap"><button type="button" class="ghost" id="v3Save" style="flex:1">💾 임시저장</button><button type="button" class="ghost" id="v3Pv" style="flex:1">👀 미리보기</button></div>
       <button type="button" class="v3pub" id="v3Pub"${S.can && !me.sched?.busy ? "" : " disabled"}>${esc(S.btn)}</button>
       ${fbSentOrPub(rv) ? `<button type="button" class="small ghost" id="v3Revert" style="margin-top:8px">↩ 피드백 취소(공개 숨기기)</button>` : ""}</div>
     <div id="v3After"></div></div>`;
@@ -11764,6 +11769,9 @@ function v3Paint(me) {
   d.querySelectorAll("[data-v3c]").forEach(b => b.onclick = () => { let t = ""; try { t = lessonCheer(+b.dataset.v3c, rv.cheer, cheerFacts(me)); } catch {} if (!t) return toast("이 레슨 내용으로 만들 문장이 없어요 · ✎ 고치기로 써 주세요"); rv.cheer = t; v3Changed(me); });
   d.querySelectorAll("[data-v3e]").forEach(b => b.onclick = () => v3Edit(me, b.dataset.v3e));
   $("v3Pub").onclick = () => v3Publish(me);
+  // (12/03 사용자 '임시저장·미리보기·공개 버튼이 사라졌다') 새 화면에도 저장만(수강생 화면 그대로)·수강생 화면 미리보기
+  $("v3Save").onclick = async () => { const b = $("v3Save"); b.disabled = true; const ok = await saveReview(true); if (cur !== me) return; b.disabled = false; btnDone(b, ok, ok ? "✓ 임시저장됨" : undefined); if (ok) toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); };
+  $("v3Pv").onclick = () => openStudentView(v2Lv());
   $("v3SongOn").onchange = (e) => { if (e.target.checked) delete rv.no_song; else rv.no_song = true; v3Changed(me); };   // (12/02 사용자) 추천 곡은 따로 번호 칸 · 안 넣을 수도
   const vc = $("v3Cands"); if (vc) vc.ontoggle = () => { me._v3CandsOpen = vc.open; };
   d.querySelectorAll("[data-v3s]").forEach(b => b.onclick = () => { const k = b.dataset.v3s, put = () => v3Changed(me);

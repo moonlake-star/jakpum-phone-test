@@ -68,3 +68,7 @@ assert.ok(/if \(k === "song"\) return v3SongEdit\(me\);/.test(T) && /data-v3s="m
 assert.ok(/class="v3yt" href="\$\{ytSearchUrl\(rv\.song\.title, rv\.song\.artist\)\}"/.test(T), "지금 곡 유튜브");
 assert.ok(/다른 후보 \$\{cs\.length\}곡 모두 보기/.test(T) && /cs\.map\(\(x, i\) =>[\s\S]{0,400}ytSearchUrl\(x\.title, x\.artist\)[\s\S]{0,120}data-v3s="\$\{i\}">이걸로/.test(T), "후보 전부·각각 유튜브·이걸로");
 console.log("v3 song cands ok");
+// (12/03 사용자) 새 화면 아래 임시저장·미리보기 · 열 때 글 속 목록 제목 정리
+assert.ok(/id="v3Save"[^>]*>💾 임시저장</.test(T) && /id="v3Pv"[^>]*>👀 미리보기</.test(T) && /\$\("v3Pv"\)\.onclick = \(\) => openStudentView\(v2Lv\(\)\)/.test(T));
+assert.ok(/if \(me\.review\?\.fb_v === 2 && fbMoveBlocks\(me\.review\)\)/.test(T));
+console.log("v3 save/preview ok");
