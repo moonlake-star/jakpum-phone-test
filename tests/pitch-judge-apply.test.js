@@ -3,7 +3,7 @@ const assert = require("assert"), fs = require("fs");
 const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
 assert.ok(/j\._pjFix = \(f\) => \{ const fx = fxDropT\(r\.target_fixes, f\.t0, f\.t1\); if \(f\.midi != null \|\| f\.off\) fx\.push\(f\); return applyAll\(/.test(T), "기존 정음 고침(applyAll)과 같은 길");
 assert.ok(/if \(v === "off"\) f\.off = true; else \{ const md = pjMidi\(u, v\); if \(md != null\) f\.midi = md; \}/.test(T), "아래/위/사이 = 그 음(센트/100) · 원음 = off");
-assert.ok(/data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음/.test(T), "원음 버튼");
+assert.ok(/data-v="off" title="이 음은 보정하지 않고 부른 그대로">원음/.test(T), "원음 버튼");
 assert.ok(/v === "skip" && !\(r\.target_fixes \|\| \[\]\)\.some\(x => x\.pj === u\.id\)/.test(T), "모름은 선생님이 직접 고친 음을 안 건드림");
 assert.ok(/some\(x => x\.pj\) && \$\("mkFinal"\) && !\$\("mkFinal"\)\.disabled; if \(re\) \$\("mkFinal"\)\.click\(\)/.test(T) && /id="mkPitchOk">✓ 고른 음으로 확정</.test(T), "확정하면 완성본도 다시 · 버튼 이름");
 console.log("pitch-judge-apply ok");
