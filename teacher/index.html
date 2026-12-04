@@ -411,6 +411,15 @@
   #v2Bar #v2Seen, #v2Bar .v2meter { display:none; }   /* (12/02) 카드 훑기 강제 없앰 — 공개는 검수 화면에서 */
   /* (12/03 사용자 "들어보기 버튼 더 눈에 띄게") 음정 판단 ▶ = 노란 구간과 같은 노란색 */
   #vMkJob button.mkU { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; } #vMkJob button.mkU.on { background:#fff1c4 !important; box-shadow:0 0 0 3px rgba(255,210,122,.35); }
+  /* (12/04 사용자 '여기 UI 좀 가다듬어') 음정 판단 한 줄: ▶시각 | 음 고르기(같은 폭) / 아래 작게 원음·모름 — 글자가 두 줄로 깨지지 않게 */
+  .pjRow.pjRow { display:grid !important; grid-template-columns:auto 1fr; gap:6px 8px; align-items:center; margin:0 !important; padding:9px 0; border-top:1px solid rgba(255,255,255,.07); flex-wrap:unset; }
+  .pjRow button { white-space:nowrap; margin:0 !important; }
+  .pjRow > button:first-child { min-width:84px; min-height:44px; padding:4px 10px; border-radius:22px; }
+  .pjRow .pjN { display:flex; gap:6px; flex-wrap:wrap; }
+  .pjRow .pjN button { flex:1 1 0; min-width:58px; max-width:96px; min-height:44px; padding:4px 6px; font-weight:800; font-size:1rem; }
+  .pjRow .pjX { grid-column:2; display:flex; gap:6px; }
+  .pjRow .pjX button { min-height:32px; padding:2px 12px; font-size:.82rem; border-radius:16px; }
+  .pjRow + .mkUv { margin-top:2px; }
   #v3 #todayCard .pjCard { display:none; } #v3 .v3pj { border-color:#ffd27a; } #v3 .v3pjRow { display:flex; gap:4px; flex-wrap:wrap; margin:4px 0; } #v3 button.v3pjPlay { background:#ffd27a !important; color:#1a1d22 !important; border-color:#ffd27a !important; font-weight:900; }
   .mkUv { margin:2px 0 8px; padding:8px 10px; border:1px solid #3b4250; border-radius:12px; background:#161a20; } .mkUv.in { border-color:#ffd27a; box-shadow:0 0 0 2px rgba(255,210,122,.25); }
   .mkUv .tl { position:relative; height:56px; border-radius:8px; background:#1d2129; overflow:hidden; } .mkUv .tl .wv { position:absolute; inset:0; width:100%; height:100%; } .mkUv .zn { position:absolute; top:0; bottom:0; background:rgba(255,210,122,.12); border-left:2px solid #ffd27a; border-right:2px solid #ffd27a; display:flex; align-items:flex-start; justify-content:center; }
@@ -8919,12 +8928,12 @@ async function openMkJob(j, backTo) {
       <div class="mkFx">리버브(울림) <b id="mkRevT"></b><input type="range" id="mkRev" min="0" max="100" step="1" value="${revNow}" style="width:100%"></div>
       ${pi.tendency ? `<details id="mkReview" style="margin-top:8px"${(pi.tendency.uncertain || []).length && !r.pitch_review?.saved ? " open" : ""}><summary><b>음정 판단 확인</b> <span class="muted">선택 · 이 수강생 음정 보정 학습에 쓰여요</span></summary>
         <p class="muted" style="margin:4px 0">자동보정AI가 어느 음을 노렸는지 확신 못 한 곳이에요. ▶를 누르면 1초 전부터 들려주고, <b style="color:#ffd27a">노란 구간</b>의 음 하나가 끝나면 멈춰요. 그 음이 어느 쪽인지 누르면 <b>지금 보정본에 바로 반영</b>돼요 · 🎤 원음 = 그 음은 보정 안 함 · 모르면 건너뛰기.</p>
-        ${(pi.tendency.uncertain || []).map(u => `<div class="row" style="gap:4px;margin:3px 0;flex-wrap:nowrap"><button class="small ghost mkU" data-t="${u.t0}" data-t1="${u.t1 ?? u.t0 + 0.5}" data-l="${esc(u.L_name)}" data-u="${esc(u.U_name)}" data-pos="${u.sung != null && u.U > u.L ? Math.max(0, Math.min(1, (u.sung - u.L) / (u.U - u.L))).toFixed(2) : ""}">▶ ${fmt(u.t0)}</button>
-          <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "lower" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="lower">${esc(u.L_name)}</button>
+        ${(pi.tendency.uncertain || []).map(u => `<div class="row pjRow"><button class="small ghost mkU" data-t="${u.t0}" data-t1="${u.t1 ?? u.t0 + 0.5}" data-l="${esc(u.L_name)}" data-u="${esc(u.U_name)}" data-pos="${u.sung != null && u.U > u.L ? Math.max(0, Math.min(1, (u.sung - u.L) / (u.U - u.L))).toFixed(2) : ""}">▶ ${fmt(u.t0)}</button>
+          <div class="pjN"><button class="small ${(r.pitch_review?.decisions || {})[u.id] === "lower" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="lower">${esc(u.L_name)}</button>
           ${pjMids(u).map(x => `<button class="small ${(r.pitch_review?.decisions || {})[u.id] === x.v ? "" : "ghost"} mkD" data-id="${u.id}" data-v="${x.v}">${esc(x.name)}</button>`).join("")}
-          <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "upper" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="upper">${esc(u.U_name)}</button>
-          <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "off" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음</button>
-          <button class="small ghost mkD" data-id="${u.id}" data-v="skip">모름</button></div>`).join("") || `<p class="muted">애매한 곳 없음</p>`}
+          <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "upper" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="upper">${esc(u.U_name)}</button></div>
+          <div class="pjX"><button class="small ${(r.pitch_review?.decisions || {})[u.id] === "off" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음</button>
+          <button class="small ghost mkD" data-id="${u.id}" data-v="skip">모름</button></div></div>`).join("") || `<p class="muted">애매한 곳 없음</p>`}
         <div class="row" style="margin-top:6px"><button class="small" id="mkPitchOk">✓ 고른 음으로 확정</button><span class="muted" id="mkPitchOkT"></span></div>
         <p class="muted" style="margin:4px 0 0;font-size:.8rem">누르면 ① 고른 음을 수강생에게 가는 완성본에 넣어 다시 만들고 ② 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 이 수강생 다음 보정에 참고해요.</p></details>` : ""}
       <p class="muted">모두 재생 중에 바로 바뀌어요. 음정 ‘끔’ = 같은 처리에서 음정만 안 맞춘 소리(연습 비교용). 마음에 들면 아래 버튼으로 완성본에 반영하세요.</p>
@@ -11302,7 +11311,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261204-pjmid";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261204-pjui";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11696,7 +11705,7 @@ function v3PjHTML(me) {
   const btn = (u, v, lab) => `<button type="button" class="small${S.dec[u.id] === v ? "" : " ghost"}" data-pjd="${esc(u.id)}" data-v="${v}">${lab}</button>`;
   return `<section class="v3c v3pj"><div class="v3h"><b>🎯 음정 판단 확인 <span class="pjN">${p.us.length}곳</span></b></div>
     <div class="v3ev" style="margin:0 0 6px">자동보정AI가 어느 음인지 못 정한 곳이에요. ▶로 노란 구간을 듣고 맞는 음을 골라 주세요 · 🎤 원음 = 보정 안 함 · 모르면 모름</div>
-    ${p.us.map(u => `<div class="v3pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button>${btn(u, "lower", esc(u.L_name))}${pjMids(u).map(x => btn(u, x.v, esc(x.name))).join("")}${btn(u, "upper", esc(u.U_name))}${btn(u, "off", "🎤 원음")}${btn(u, "skip", "모름")}</div>
+    ${p.us.map(u => `<div class="v3pjRow pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button><div class="pjN">${btn(u, "lower", esc(u.L_name))}${pjMids(u).map(x => btn(u, x.v, esc(x.name))).join("")}${btn(u, "upper", esc(u.U_name))}</div><div class="pjX">${btn(u, "off", "🎤 원음")}${btn(u, "skip", "모름")}</div></div>
       ${S.on === u.id ? `<div class="mkUv v3pjUv"><div class="tl"><canvas class="wv"></canvas><i class="zn"><span>🎯 이 음</span></i><i class="ph"></i></div><div class="lb"><span>1초 전부터</span><b class="st">불러오는 중…</b><span>${Math.max(0.2, (+u.t1 || +u.t0 + 0.5) - +u.t0).toFixed(1)}초</span></div></div>` : ""}`).join("")}
     <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="small" id="v3PjOk"${S.busy ? " disabled" : ""}>${S.busy ? "⏳ 확정하는 중…" : "✓ 고른 음으로 확정"}</button><span class="muted" style="font-size:.8rem">${esc(S.msg || `${Object.keys(S.dec).filter(k => p.us.some(u => u.id === k)).length}/${p.us.length}곳 고름`)}</span></div>
     <div class="v3ev" style="margin-top:4px">확정하면 고른 음을 넣어 수강생에게 가는 완성본을 다시 만들고, 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 다음 보정에 참고해요.</div></section>`;
