@@ -73,3 +73,12 @@ assert.ok(/id="v3Save"[^>]*>💾 임시저장</.test(T) && /id="v3Pv"[^>]*>👀 
 assert.ok(/if \(me\.review\?\.fb_v === 2 && fbMoveBlocks\(me\.review\)\)/.test(T));
 console.log("v3 save/preview ok");
 assert.ok(/data-v3e="song"\$\{rv\.no_song \? " disabled" : ""\}>✎ 직접 입력</.test(T), "추천 곡 직접 입력"); console.log("song direct ok");
+// (12/04 사용자 '공개·카톡 했는데 공개하기가 살아 있다') 서버 상태 확인 전이라도 공개 기록이 있으면 '공개함' · 카톡 보냄 표시
+{
+  const R = { published_at: "2026-12-04T01:00:00Z", approved_sig: "s", kakao_sent_at: "x" };
+  for (const st of ["unknown", "approved_unsaved", ""]) { const S = V.v3Status(M({ st, rv: R })); assert.equal(S.can, false, st); assert.equal(S.btn, "✓ 공개함"); assert.ok(S.msg.includes("카톡 보냄 ✓")); }
+  assert.ok(V.v3Status(M({ st: "published", rv: R })).msg.startsWith("✓ 수강생에게 공개 중 · 카톡 보냄 ✓"));
+  assert.equal(V.v3Status(M({ st: "draft", rv: R })).btn, "고친 내용으로 다시 공개", "공개 뒤 고쳤으면 다시 공개");
+  assert.equal(V.v3Status(M({ st: "draft", rv: {} })).btn, "공개하기", "공개 전은 그대로");
+  console.log("v3 published status ok");
+}
