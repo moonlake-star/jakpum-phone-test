@@ -8921,6 +8921,7 @@ async function openMkJob(j, backTo) {
         <p class="muted" style="margin:4px 0">자동보정AI가 어느 음을 노렸는지 확신 못 한 곳이에요. ▶를 누르면 1초 전부터 들려주고, <b style="color:#ffd27a">노란 구간</b>의 음 하나가 끝나면 멈춰요. 그 음이 어느 쪽인지 누르면 <b>지금 보정본에 바로 반영</b>돼요 · 🎤 원음 = 그 음은 보정 안 함 · 모르면 건너뛰기.</p>
         ${(pi.tendency.uncertain || []).map(u => `<div class="row" style="gap:4px;margin:3px 0;flex-wrap:nowrap"><button class="small ghost mkU" data-t="${u.t0}" data-t1="${u.t1 ?? u.t0 + 0.5}" data-l="${esc(u.L_name)}" data-u="${esc(u.U_name)}" data-pos="${u.sung != null && u.U > u.L ? Math.max(0, Math.min(1, (u.sung - u.L) / (u.U - u.L))).toFixed(2) : ""}">▶ ${fmt(u.t0)}</button>
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "lower" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="lower">${esc(u.L_name)}</button>
+          ${pjMids(u).map(x => `<button class="small ${(r.pitch_review?.decisions || {})[u.id] === x.v ? "" : "ghost"} mkD" data-id="${u.id}" data-v="${x.v}">${esc(x.name)}</button>`).join("")}
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "upper" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="upper">${esc(u.U_name)}</button>
           <button class="small ${(r.pitch_review?.decisions || {})[u.id] === "off" ? "" : "ghost"} mkD" data-id="${u.id}" data-v="off" title="이 음은 보정하지 않고 부른 그대로">🎤 원음</button>
           <button class="small ghost mkD" data-id="${u.id}" data-v="skip">모름</button></div>`).join("") || `<p class="muted">애매한 곳 없음</p>`}
@@ -9171,7 +9172,7 @@ async function openMkJob(j, backTo) {
     if (!mkPlaying && mkU === b) { mkOffset = t; $("mkPP").click(); paintTransport(); return; }   // 멈춘 뒤 다시 누르면 1초 전부터 다시
     mkU = b; if (!mkPlaying) { mkOffset = t; $("mkPP").click(); } else mkSeekTo(t); paintTransport(); });
   // (11/03 02:45 사용자) 음정 판단 확인: 음 이름을 누르면 그 음 소리(사인파)로 들려줌 — 모름은 소리 없음
-  const nmMidi = (nm) => { const m_ = /^([A-G])([#b]?)(-?\d)$/.exec(String(nm || "").trim()); if (!m_) return null; return 12 * (+m_[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m_[1]] + (m_[2] === "#" ? 1 : m_[2] === "b" ? -1 : 0); };
+  const nmMidi = (nm) => { const m_ = /^([A-G])([#b♭]?)(-?\d)$/.exec(String(nm || "").trim()); if (!m_) return null; return 12 * (+m_[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m_[1]] + (m_[2] === "#" ? 1 : m_[2] ? -1 : 0); };
   let rvTm = null;
   const pjU = Object.fromEntries((pi.tendency?.uncertain || []).map(u => [u.id, u]));
   document.querySelectorAll("#vMkJob .mkD").forEach(b => b.onclick = () => { dec[b.dataset.id] = b.dataset.v;
@@ -9179,7 +9180,7 @@ async function openMkJob(j, backTo) {
     setTimeout(() => { const u = pjU[b.dataset.id], v = b.dataset.v;   // 지금 보정본에 바로 반영(미리듣기·완성본 둘 다 같은 정음 고침)
       if (u && v === "skip" && !(r.target_fixes || []).some(x => x.pj === u.id)) {}   // 모름: 이 버튼이 넣은 고정만 풂(선생님이 직접 고친 음은 그대로)
       else if (u && typeof j._pjFix === "function") { const f = { t0: +u.t0, t1: Math.max(+u.t1 || 0, +u.t0 + 0.05), pj: u.id };
-        if (v === "lower" || v === "upper") f.midi = Math.round((v === "lower" ? +u.L : +u.U)) / 100; else if (v === "off") f.off = true;
+        if (v === "off") f.off = true; else { const md = pjMidi(u, v); if (md != null) f.midi = md; }
         j._pjFix(f).catch?.(() => {}); }
       else if (u) toast("음정선을 받은 뒤에 보정본에 반영돼요 · 고른 것은 기억해요"); }, 30);
     { const md = b.dataset.v === "skip" ? null : nmMidi(b.textContent); if (md != null && typeof Tune !== "undefined" && Tune.tone) { clearTimeout(rvTm); Tune.tone(md); rvTm = setTimeout(() => Tune.toneOff(), 700); } } });
@@ -9946,6 +9947,11 @@ function wireIncl(o) {
   });
 }
 // (12/03 사용자) 베스트 자동 보정에 기계가 못 정한 음이 있으면 '음정 판단 확인'을 오늘의 베스트 위에 — 강사가 고른 뒤엔 사라짐
+// (12/04 사용자 '3개 다 B♭인데 A와 B만 있어서 고를 수 없다') 두 후보가 온음 이상 떨어지면 사이 반음도 고를 수 있게 — 값 "mid:센트"
+const PJ_NM = ["C", "C#", "D", "E♭", "E", "F", "F#", "G", "A♭", "A", "B♭", "B"];
+const pjName = (c) => { const m = Math.round(+c / 100); return PJ_NM[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); };
+function pjMids(u) { const L = Math.round(+u.L / 100), U = Math.round(+u.U / 100), out = []; if (!(U > L)) return out; for (let m = L + 1; m < U && out.length < 2; m++) out.push({ v: "mid:" + m * 100, name: pjName(m * 100) }); return out; }
+function pjMidi(u, v) { if (v === "lower") return Math.round(+u.L) / 100; if (v === "upper") return Math.round(+u.U) / 100; const m = /^mid:(-?\d+)$/.exec(String(v || "")); return m ? +m[1] / 100 : null; }
 function pjState() {
   try { const o = bestOptions()[0], job = o && bestMakeupJob(o), us = job?.req?.result?.pitch?.tendency?.uncertain || [];
     if (!us.length) return null;
@@ -11296,7 +11302,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261204-pubst";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261204-pjmid";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11690,7 +11696,7 @@ function v3PjHTML(me) {
   const btn = (u, v, lab) => `<button type="button" class="small${S.dec[u.id] === v ? "" : " ghost"}" data-pjd="${esc(u.id)}" data-v="${v}">${lab}</button>`;
   return `<section class="v3c v3pj"><div class="v3h"><b>🎯 음정 판단 확인 <span class="pjN">${p.us.length}곳</span></b></div>
     <div class="v3ev" style="margin:0 0 6px">자동보정AI가 어느 음인지 못 정한 곳이에요. ▶로 노란 구간을 듣고 맞는 음을 골라 주세요 · 🎤 원음 = 보정 안 함 · 모르면 모름</div>
-    ${p.us.map(u => `<div class="v3pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button>${btn(u, "lower", esc(u.L_name))}${btn(u, "upper", esc(u.U_name))}${btn(u, "off", "🎤 원음")}${btn(u, "skip", "모름")}</div>
+    ${p.us.map(u => `<div class="v3pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button>${btn(u, "lower", esc(u.L_name))}${pjMids(u).map(x => btn(u, x.v, esc(x.name))).join("")}${btn(u, "upper", esc(u.U_name))}${btn(u, "off", "🎤 원음")}${btn(u, "skip", "모름")}</div>
       ${S.on === u.id ? `<div class="mkUv v3pjUv"><div class="tl"><canvas class="wv"></canvas><i class="zn"><span>🎯 이 음</span></i><i class="ph"></i></div><div class="lb"><span>1초 전부터</span><b class="st">불러오는 중…</b><span>${Math.max(0.2, (+u.t1 || +u.t0 + 0.5) - +u.t0).toFixed(1)}초</span></div></div>` : ""}`).join("")}
     <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="small" id="v3PjOk"${S.busy ? " disabled" : ""}>${S.busy ? "⏳ 확정하는 중…" : "✓ 고른 음으로 확정"}</button><span class="muted" style="font-size:.8rem">${esc(S.msg || `${Object.keys(S.dec).filter(k => p.us.some(u => u.id === k)).length}/${p.us.length}곳 고름`)}</span></div>
     <div class="v3ev" style="margin-top:4px">확정하면 고른 음을 넣어 수강생에게 가는 완성본을 다시 만들고, 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 다음 보정에 참고해요.</div></section>`;
@@ -11700,8 +11706,8 @@ function v3PjWire(me) {
   const p = pjState(), d = document.getElementById("v3"); if (!p || !d || !me._pj) return; const S = me._pj, job = p.job;
   d.querySelectorAll("[data-pjd]").forEach(b => b.onclick = () => { S.dec[b.dataset.pjd] = b.dataset.v; S.msg = "";
     d.querySelectorAll(`[data-pjd="${b.dataset.pjd}"]`).forEach(x => x.classList.toggle("ghost", x !== b));
-    const u = p.us.find(x => x.id === b.dataset.pjd), nm = { lower: u?.L_name, upper: u?.U_name }[b.dataset.v];
-    const md = nm && /^([A-G])([#b]?)(-?\d)$/.exec(nm); if (md && typeof Tune !== "undefined" && Tune.tone) { Tune.tone(12 * (+md[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[md[1]] + (md[2] === "#" ? 1 : md[2] === "b" ? -1 : 0)); setTimeout(() => Tune.toneOff(), 700); } });
+    const u = p.us.find(x => x.id === b.dataset.pjd), mm = u && pjMidi(u, b.dataset.v);
+    if (mm != null && typeof Tune !== "undefined" && Tune.tone) { Tune.tone(Math.round(mm)); setTimeout(() => Tune.toneOff(), 700); } });
   d.querySelectorAll("[data-pjp]").forEach(b => b.onclick = async () => { const id = b.dataset.pjp, u = p.us.find(x => x.id === id); if (!u) return;
     if (S.on === id) { v3PjStop(me); v3Paint(me); return; }
     v3PjStop(me); S.on = id; v3Paint(me);
@@ -11722,7 +11728,7 @@ function v3PjWire(me) {
     try { const r = job.req, dec = Object.fromEntries(Object.entries(S.dec).filter(([k]) => p.us.some(u => u.id === k)));
       let fx = (r.target_fixes || []).filter(x => !x.pj || !(x.pj in dec));
       for (const u of p.us) { const v = dec[u.id]; if (!v || v === "skip") continue; const f = { t0: +u.t0, t1: Math.max(+u.t1 || 0, +u.t0 + 0.05), pj: u.id };
-        if (v === "off") f.off = true; else f.midi = Math.round(v === "lower" ? +u.L : +u.U) / 100; fx = fxDropT(fx, f.t0, f.t1); fx.push(f); }
+        if (v === "off") f.off = true; else { const md = pjMidi(u, v); if (md == null) continue; f.midi = md; } fx = fxDropT(fx, f.t0, f.t1); fx.push(f); }
       const changed = JSON.stringify(fx) !== JSON.stringify(r.target_fixes || []);
       if ((await sendPitchReview(job.sid || cur.sid, job.folder.id, job.folder.id, { approved: true, decisions: dec }, null)) === false) throw new Error("save");
       r.pitch_review = { decisions: dec, saved: true };
