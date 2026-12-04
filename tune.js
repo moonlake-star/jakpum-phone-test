@@ -834,12 +834,6 @@
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
       line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
       if (kB) { line(kB, C_HALO, full ? 6 : 4.5, 1); line(kB, C_AFTER, full ? 3.6 : 2.6, 1); } }
-    if (false && k && full && st && st.tbars) {   // (11/14 22:18 사용자 '노란 원본선이 있으니 사족') ▲▼ 숫자 표시 끔 · (시안 B) 많이 고친 음(평균 25센트 이상)에만 ▲올림·▼내림 표시
-      g.font = "bold 11px system-ui, sans-serif"; g.textBaseline = "middle";
-      for (const b of st.tbars) { if (b.ghost || b.x1 < L || b.x0 > w) continue; let sm_ = 0, n_ = 0; for (const p of vis) if (p[0] >= b.t0 && p[0] <= b.t1 && p[k] != null && p[1] != null) { sm_ += p[k] - p[1]; n_++; }
-        if (!n_) continue; const dd = sm_ / n_; if (Math.abs(dd) < 25) continue;
-        const tx = (dd > 0 ? "▲" : "▼") + Math.round(Math.abs(dd)), tw_ = g.measureText(tx).width, xx = Math.min(w - tw_ - 3, b.x1 + 4);
-        g.fillStyle = "rgba(13,16,22,.8)"; g.fillRect(xx - 2, b.y - 8, tw_ + 4, 16); g.fillStyle = dd > 0 ? "#ffd27a" : "#9cc3ff"; g.fillText(tx, xx, b.y + 0.5); } }
     g.restore();
     if (lane) {   // 고친 양 줄
       const top = 2, mid = top + (lane - 4) / 2, half = (lane - 6) / 2;
@@ -2209,7 +2203,6 @@
       if (st.mMode && !d.mode && e.type === "pointerup" && sheetClose) { const le = loc(d.cx ?? e.clientX, d.cy ?? e.clientY, cvEl.getBoundingClientRect()), hb = st.tbars && typeof o.onFix === "function" ? (hitT(le) || hitBar(le)) : null;
         sheetClose(); lastTap = 0; if (hb) { st.msel = null; st.mMode = false; pauseNow(); fixSheet(wrap, cv, hb, o.onFix, getT, st); } return; }   // (11/12 16:06 사용자) 범위 고른 상태에서 음을 톡 = 범위 해제 + 그 음 바로 고르기
       if (st.msel && !wrap.querySelector(".tfMulti") && !d.mode && e.type === "pointerup") { st.msel = null; st.mMode = false; st.mStr = null; }   // (11/12 15:56 사용자) 범위 고른 뒤 빈 곳 톡 = 바로 해제(창이 없어도)   // (11/03 13:58 사용자) 여러 음 고르기 중 빈 곳 톡 = 끝내기 · (13:59) 끌기는 평소처럼 화면 이동, 다시 고르기는 꾹 누른 채 끌기
-      if (false) { snapNote(); return; }   // (11/06) 보정 모드: 음 두 번 톡 = 가까운 음계 음에 맞춤 + 흐름 평평하게
       if ((d.bar || d.barX) && !d.moved && e.type === "pointerup") st._bt = Date.now();
       if ((d.bar || d.barX) && !d.moved && e.type === "pointerup" && st.selSnd) { st.selSnd(); return; }   // 고른 막대 다시 톡 = 소리
       if (d.bar && st.onBarDragEnd) { try { st.onBarDragEnd(); } catch {} }
