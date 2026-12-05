@@ -5,12 +5,12 @@
 //   3) 글 안에 직접 적힌 색(style="color:…")도 같은 규칙으로 옮김
 // 손대지 않는 것(위험): 음정 그래프·보정 화면(tune.js·adv.js가 붙이는 CSS와 #tuneFs·.tuneWrap 안), 캔버스 그림, 첫 화면 로고(#brSplash·#brLoad)
 (function (root) {
-  const KEY = "app_theme";                        // 'dark' | 'light' | 'auto'
+  const KEY = "app_theme";                        // 'dark' | 'light'
   const P = { bg: "#f4f6fb", card: "#ffffff", card2: "#edf1f8", line: "#dde3ed", line2: "#c9d2e0", ink: "#1b2230", mut: "#5f6b7c", accent: "#2f6fe0", onAccent: "#ffffff", hue: 222 };
   const KEEP = "#tuneFs, .tuneWrap, #brSplash, #brLoad, [data-theme-keep]";
   const ls = { get() { try { return localStorage.getItem(KEY); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, v); } catch {} } };
-  const mode = () => { const m = ls.get(); return m === "light" || m === "auto" ? m : "dark"; };
-  const isLight = (m = mode()) => m === "light" || (m === "auto" && !!(root.matchMedia && root.matchMedia("(prefers-color-scheme: light)").matches));
+  const mode = () => (ls.get() === "light" ? "light" : "dark");
+  const isLight = (m = mode()) => m === "light";
 
   // ── 색 옮기기 ──
   const NAMED = { white: [255, 255, 255, 1], black: [0, 0, 0, 1] };
@@ -130,9 +130,9 @@
       .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     return true;
   }
-  function set(m) { ls.set(m === "light" || m === "auto" ? m : "dark"); try { root.location.reload(); } catch {} }
-  const LABELS = [["dark", "어둡게"], ["light", "밝게"], ["auto", "폰 설정대로"]];
-  function picker() { const m = mode(); return `<span class="themePick" role="group" aria-label="화면 밝기">${LABELS.map(([v, n]) => `<button type="button" data-theme-set="${v}" aria-pressed="${v === m}" class="${v === m ? "on" : ""}">${n}</button>`).join("")}</span>`; }
+  function set(m) { ls.set(m === "light" ? "light" : "dark"); try { root.location.reload(); } catch {} }
+  const LABELS = [["light", "라이트 모드"], ["dark", "다크 모드"]];   // (12/06 사용자: 이름은 '화면 모드' · 라이트 모드 · 다크 모드)
+  function picker() { const m = mode(); return `<span class="themePick" role="group" aria-label="화면 모드">${LABELS.map(([v, n]) => `<button type="button" data-theme-set="${v}" aria-pressed="${v === m}" class="${v === m ? "on" : ""}">${n}</button>`).join("")}</span>`; }
   const PICK_CSS = `.themePick{display:inline-flex;border:1.5px solid #465062;border-radius:999px;overflow:hidden;vertical-align:middle}.themePick button{border:0;border-radius:0;background:transparent;color:inherit;padding:8px 12px;min-height:40px;font-size:14px;margin:0}.themePick button.on{background:#9cc3ff;color:#10141a;font-weight:700}`;
 
   const api = { mode, isLight, set, picker, apply, mapColor, mapDecl, buildCss, prefix, P, KEY };

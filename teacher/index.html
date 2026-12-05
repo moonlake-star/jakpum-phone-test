@@ -586,7 +586,7 @@
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
 <script src="../brand.js?v=f6ab37f86a"></script>
-<script src="../theme.js?v=769340a20e"></script>
+<script src="../theme.js?v=4c2c7015f1"></script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("teacher"); } catch {}</script>
 <main>
@@ -720,7 +720,7 @@
     <button id="btnSave" class="full" style="order:6">검수 저장</button>
     <p class="muted" id="saveMsg" style="order:7"></p>
   </section>
-  <style>#lgFoot{display:none}#vList:not(.hidden)[data-tab="more"] ~ #lgFoot{display:block}</style><p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px"><span id="themeRow" style="display:block;margin-bottom:14px">화면 밝기 <script>document.write(typeof Theme !== "undefined" ? Theme.picker() : "")</script></span><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
+  <style>#lgFoot{display:none}#vList:not(.hidden)[data-tab="more"] ~ #lgFoot{display:block}</style><p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px"><span id="themeRow" style="display:block;margin-bottom:14px">화면 모드 <script>document.write(typeof Theme !== "undefined" ? Theme.picker() : "")</script></span><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
 <div id="v2Dock" class="v2only hidden"><div class="in"><span id="v2DockMsg" class="muted"></span>
   <div class="btns"><button type="button" class="ghost" id="v2Save">임시저장</button><button type="button" class="ghost" id="v2PvDock" aria-label="수강생 화면 미리보기">👀 미리보기</button><button type="button" id="v2Send" aria-label="수강생에게 전달하기">✈ 전달하기</button></div></div></div>
@@ -11336,7 +11336,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-theme";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-mode";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
