@@ -61,3 +61,8 @@ assert.ok(T.includes("body.v2:not(.miniOn) main:has(> #vList:not(.hidden)) { pad
   assert.equal(hue(Theme.mapColor("#ffd27a", "fg")), 222, "금색 글자 → 파랑"); assert.equal(hue(Theme.mapColor("#ff9f5a", "bd")), 222, "주황 테두리 → 파랑");
   assert.equal(hue(Theme.mapDecl("background-image", "linear-gradient(90deg, rgba(255,190,90,.3), transparent)")), 222, "주황 빛 띠 → 파랑");
   assert.notEqual(hue(Theme.mapColor("#ffaa00", "bg")), 222, "앰버 단색 바탕(범례 칸 등)은 그대로"); }
+
+// (12/06 코덱스 검토) 라이트 모드 '나의 성장' 빈 점 테두리 진하게
+{ const S2 = require("fs").readFileSync(require("path").join(__dirname, "..", "student", "index.html"), "utf8");
+  assert.ok(S2.includes('html[data-theme="light"] .grDots i:not(.f):not(.f0) { background:#ffffff; border:1.5px solid #8f9bb0; }'), "빈 점 테두리");
+  console.log("grDots light ok"); }
