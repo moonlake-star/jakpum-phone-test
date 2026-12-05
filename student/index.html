@@ -456,7 +456,7 @@ function growthHtml(g) {
 let grAud = null, grBtn = null;
 // (12/05 사용자 결정 '3번 공개 링크') 오늘의 베스트 링크 공유 — 선생님이 켠 수강생만(data.share_ok). 링크는 서버가 만든 공유용 복사본(원본 아님)을 가리키고 7일 뒤 끊김
 const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";
-const shareUrl = (t) => SHARE_PAGE + "?t=" + encodeURIComponent(t);
+const shareUrl = (t) => SHARE_PAGE + "?t=" + encodeURIComponent(t) + (typeof Theme !== "undefined" && Theme.isLight(Theme.mode()) ? "&m=l" : "");   // (12/05) 보낸 사람이 라이트 모드면 받는 화면도 라이트
 const shareDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 let shLy = null;
 function shClose() { if (shLy) { const l = shLy; shLy = null; l.close(); } else { $("shSheet")?.remove(); $("shShade")?.remove(); } }

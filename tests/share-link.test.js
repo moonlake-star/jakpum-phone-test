@@ -63,3 +63,11 @@ assert.ok(T.includes("미성년자라면 보호자 동의를 먼저 확인해 �
 assert.ok(T.includes('portal("t_share_ok", { sid, on: want })'));
 assert.ok(T.includes("(서버 업데이트 뒤 사용 가능)"), "서버가 아직 옛 버전이면 스위치를 막음");
 console.log("share-link 정적 검사 OK");
+
+// (12/05 사용자) 받는 화면 라이트 모드: 보낸 사람이 라이트면 m=l → 밝은 화면, 옛 링크(m 없음)는 어두운 그대로
+assert.ok(/shareUrl = \(t\) => SHARE_PAGE \+ "\?t=" \+ encodeURIComponent\(t\) \+ \(typeof Theme !== "undefined" && Theme\.isLight\(Theme\.mode\(\)\) \? "&m=l" : ""\)/.test(S), "보낸 사람 라이트 모드면 링크에 m=l");
+assert.ok(/get\("m"\) === "l"/.test(P) && P.includes('setAttribute("data-theme", "light")'), "받는 화면은 m=l이면 라이트");
+assert.ok(P.includes('html[data-theme="light"] {') && P.includes("--bg:#f4f6fb") && P.includes("--gold:#2f6fe0"), "라이트 색은 앱과 같은 화이트·블루");
+assert.ok(P.indexOf('get("m")') < P.indexOf("<style>"), "깜빡임 없게 스타일보다 먼저 정함");
+assert.ok(/LIGHT \? "#2f6fe0" : "#ffd27a"/.test(P), "파형도 라이트 색");
+console.log("share light ok");

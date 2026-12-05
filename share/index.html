@@ -13,6 +13,8 @@
 <meta property="og:image" content="https://moonlake-star.github.io/jakpum-phone-test/brand/app-512.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="../brand/app-192.png">
+<!-- (12/05 사용자) 받는 화면 라이트 모드 — 보낸 사람이 라이트 모드면 링크에 m=l, 같은 폰에서 앱을 라이트로 쓰면 그대로. 옛 링크는 어두운 화면 그대로 -->
+<script>try { if (new URLSearchParams(location.search).get("m") === "l" || localStorage.getItem("app_theme") === "light") { document.documentElement.setAttribute("data-theme", "light"); document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f4f6fb"); } } catch {}</script>
 <style>
   :root { --bg:#14110c; --ink:#f1ebe0; --mut:#b8ad99; --gold:#ffd27a; --gold2:#c8912e; --card:#221c13; }
   * { box-sizing:border-box; }
@@ -34,6 +36,13 @@
   .note { margin-top:26px; color:var(--mut); font-size:14px; line-height:1.6; }
   .gone h1 { font-size:24px; }
   [hidden] { display:none !important; }
+  html[data-theme="light"] { color-scheme:light; --bg:#f4f6fb; --ink:#1b2230; --mut:#5f6b7c; --gold:#2f6fe0; --gold2:#2f6fe0; --card:#ffffff; }
+  html[data-theme="light"] body { background:radial-gradient(120% 80% at 50% 0%, #e3ebfb 0%, var(--bg) 60%); }
+  html[data-theme="light"] .logo { box-shadow:0 0 0 3px #fff, 0 8px 30px rgba(47,111,224,.22); }
+  html[data-theme="light"] .tag, html[data-theme="light"] .play { color:#fff; }
+  html[data-theme="light"] .tag.o { background:#fff; color:var(--ink); }
+  html[data-theme="light"] .play { box-shadow:0 6px 22px rgba(47,111,224,.3); }
+  html[data-theme="light"] .play:focus-visible { outline-color:var(--ink); }
 </style>
 </head>
 <body>
@@ -60,6 +69,7 @@ const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s /
 const show = (id) => { for (const k of ["ok", "wait", "gone"]) $(k).hidden = k !== id; };
 const token = new URLSearchParams(location.search).get("t") || "";
 let peaks = [], audio = null;
+const LIGHT = document.documentElement.getAttribute("data-theme") === "light";
 const draw = () => {
   const cv = $("cv"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
@@ -68,7 +78,7 @@ const draw = () => {
   g.clearRect(0, 0, W, H);
   for (let i = 0; i < n; i++) {
     const h = Math.max(2 * dpr, (peaks[i] || 0) * H * 0.95);
-    g.fillStyle = i / n <= pos ? "#ffd27a" : "#5a4a2c";
+    g.fillStyle = i / n <= pos ? (LIGHT ? "#2f6fe0" : "#ffd27a") : (LIGHT ? "#c9d2e0" : "#5a4a2c");
     g.fillRect(i * bw + bw * 0.18, (H - h) / 2, Math.max(1, bw * 0.64), h);
   }
 };
