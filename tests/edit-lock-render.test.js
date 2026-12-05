@@ -9,3 +9,7 @@ console.log("ok");
 // (12/06 사용자 '폰과 서버가 부득이 다를 때만 안내') 폰 mp3 버튼 경고는 phoneDiff가 이유를 줄 때만
 assert.ok(T.includes('typeof o.phoneDiff === "function" ? o.phoneDiff() : ""'), "폰 mp3 경고는 phoneDiff가 있을 때만");
 assert.ok(/phoneDiff: \(\) => \(\["fail", "off"\]\.includes\(window\.PvPraat\)/.test(H), "엔진 못 불러왔을 때만 이유");
+// (12/06 사용자 '음정 판단 확정도 만드는 동안 막아줘')
+assert.ok(H.includes('if (S.busy) return; if (["queued", "working"].includes(job.req.status)) return toast('), "검수 화면 확정 막음");
+assert.ok(H.includes('if (btn.disabled) return; if (["queued", "working"].includes(r.status)) return toast('), "메이크업 화면 확정 막음");
+assert.ok(H.includes('"⏳ 완성본 만드는 중 · 다 되면 확정"'), "확정 단추에 이유 표시");

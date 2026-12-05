@@ -9210,7 +9210,7 @@ async function openMkJob(j, backTo) {
   const nmMidi = (nm) => { const m_ = /^([A-G])([#b♭]?)(-?\d)$/.exec(String(nm || "").trim()); if (!m_) return null; return 12 * (+m_[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m_[1]] + (m_[2] === "#" ? 1 : m_[2] ? -1 : 0); };
   let rvTm = null;
   const pjU = Object.fromEntries((pi.tendency?.uncertain || []).map(u => [u.id, u]));
-  document.querySelectorAll("#vMkJob .mkD").forEach(b => b.onclick = () => { dec[b.dataset.id] = b.dataset.v;
+  document.querySelectorAll("#vMkJob .mkD").forEach(b => b.onclick = () => { if (["queued", "working"].includes(r.status)) return toast("고음질 완성본을 만드는 중이에요 · 다 되면 고를 수 있어요"); dec[b.dataset.id] = b.dataset.v;   /* (12/06) 고르면 보정본에 바로 들어가므로 만드는 동안엔 막음 */
     document.querySelectorAll(`#vMkJob .mkD[data-id="${b.dataset.id}"]`).forEach(x => x.classList.toggle("ghost", x !== b));   // (12/03 사용자 '누르면 바로 반응') 고른 표시 먼저, 보정 반영은 그 뒤
     setTimeout(() => { const u = pjU[b.dataset.id], v = b.dataset.v;   // 지금 보정본에 바로 반영(미리듣기·완성본 둘 다 같은 정음 고침)
       if (u && v === "skip" && !(r.target_fixes || []).some(x => x.pj === u.id)) {}   // 모름: 이 버튼이 넣은 고정만 풂(선생님이 직접 고친 음은 그대로)
@@ -9219,7 +9219,7 @@ async function openMkJob(j, backTo) {
         j._pjFix(f).catch?.(() => {}); }
       else if (u) toast("음정선을 받은 뒤에 보정본에 반영돼요 · 고른 것은 기억해요"); }, 30);
     { const md = b.dataset.v === "skip" ? null : nmMidi(b.textContent); if (md != null && typeof Tune !== "undefined" && Tune.tone) { clearTimeout(rvTm); Tune.tone(md); rvTm = setTimeout(() => Tune.toneOff(), 700); } } });
-  if ($("mkPitchOk")) $("mkPitchOk").onclick = async () => { const btn = $("mkPitchOk"), lab = $("mkPitchOkT"); if (btn.disabled) return;
+  if ($("mkPitchOk")) $("mkPitchOk").onclick = async () => { const btn = $("mkPitchOk"), lab = $("mkPitchOkT"); if (btn.disabled) return; if (["queued", "working"].includes(r.status)) return toast("고음질 완성본을 만드는 중이에요 · 다 되면 확정할 수 있어요");   /* (12/06 사용자) 만드는 동안 확정 막음 */
     btn.disabled = true; btn.textContent = "⏳ 확정하는 중…"; if (lab) lab.textContent = "";   // (12/03 사용자 '누르면 바로 반응') 누른 즉시 표시
     const prevPr = r.pitch_review; r.pitch_review = { decisions: dec, saved: true };
     try { if ((await sendPitchReview(j.sid, j.folder.id, j.folder.id, { approved: true, decisions: dec }, null)) === false) throw new Error("save"); }
@@ -11733,7 +11733,7 @@ function v3PjHTML(me) {
     <div class="v3ev" style="margin:0 0 6px">자동보정AI가 어느 음인지 못 정한 곳이에요. ▶로 노란 구간을 듣고 맞는 음을 골라 주세요 · 🎤 원음 = 보정 안 함 · 모르면 모름</div>
     ${p.us.map(u => `<div class="v3pjRow pjRow" data-pju="${esc(u.id)}"><button type="button" class="small v3pjPlay" data-pjp="${esc(u.id)}">${S.on === u.id ? "❚❚" : "▶"} ${fmt(+u.t0)}</button><div class="pjN">${btn(u, "lower", esc(u.L_name))}${pjMids(u).map(x => btn(u, x.v, esc(x.name))).join("")}${btn(u, "upper", esc(u.U_name))}</div><div class="pjX">${btn(u, "off", "원음")}${btn(u, "skip", "모름")}</div></div>
       ${S.on === u.id ? `<div class="mkUv v3pjUv"><div class="tl"><canvas class="wv"></canvas><i class="zn"><span>🎯 이 음</span></i><i class="ph"></i></div><div class="lb"><span>1초 전부터</span><b class="st">불러오는 중…</b><span>${Math.max(0.2, (+u.t1 || +u.t0 + 0.5) - +u.t0).toFixed(1)}초</span></div></div>` : ""}`).join("")}
-    <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="small" id="v3PjOk"${S.busy ? " disabled" : ""}>${S.busy ? "⏳ 확정하는 중…" : "✓ 고른 음으로 확정"}</button><span class="muted" style="font-size:.8rem">${esc(S.msg || `${Object.keys(S.dec).filter(k => p.us.some(u => u.id === k)).length}/${p.us.length}곳 고름`)}</span></div>
+    <div class="row" style="margin-top:8px;align-items:center;gap:8px"><button type="button" class="small" id="v3PjOk"${S.busy || ["queued", "working"].includes(p.job.req.status) ? " disabled" : ""}>${S.busy ? "⏳ 확정하는 중…" : ["queued", "working"].includes(p.job.req.status) ? "⏳ 완성본 만드는 중 · 다 되면 확정" : "✓ 고른 음으로 확정"}</button><span class="muted" style="font-size:.8rem">${esc(S.msg || `${Object.keys(S.dec).filter(k => p.us.some(u => u.id === k)).length}/${p.us.length}곳 고름`)}</span></div>
     <div class="v3ev" style="margin-top:4px">확정하면 고른 음을 넣어 수강생에게 가는 완성본을 다시 만들고, 고르지 않은 음은 ‘자동보정AI 판단이 맞음’으로 기억해 다음 보정에 참고해요.</div></section>`;
 }
 function v3PjStop(me) { const S = me._pj; if (!S) return; try { S.au?.pause(); } catch {} clearInterval(S.tm); S.on = null; }
@@ -11759,7 +11759,7 @@ function v3PjWire(me) {
           if (S.buf && typeof mkUvWave === "function") { const sv = mkTracks; try { mkTracks = { p0: { buf: S.buf } }; mkUvWave(bx, a, z, t0, t1, t); } finally { mkTracks = sv; } } }
         if (t > z || S.au.paused) { v3PjStop(me); const pb = d.querySelector(`[data-pjp="${id}"]`); if (pb) pb.textContent = "▶ " + fmt(t0); const st = bx?.querySelector(".st"); if (st) st.textContent = "▶ 다시 듣기"; } }, 120);
     } catch (e) { S.on = null; toast("재생하지 못했어요: " + errMsg(e)); v3Paint(me); } });
-  const ok = $("v3PjOk"); if (ok) ok.onclick = async () => { if (S.busy) return; S.busy = true; S.msg = ""; v3PjStop(me); v3Paint(me);
+  const ok = $("v3PjOk"); if (ok) ok.onclick = async () => { if (S.busy) return; if (["queued", "working"].includes(job.req.status)) return toast("고음질 완성본을 만드는 중이에요 · 다 되면 확정할 수 있어요");   /* (12/06 사용자 '음정 판단 확정도 만드는 동안 막아줘') */ S.busy = true; S.msg = ""; v3PjStop(me); v3Paint(me);
     try { const r = job.req, dec = Object.fromEntries(Object.entries(S.dec).filter(([k]) => p.us.some(u => u.id === k)));
       let fx = (r.target_fixes || []).filter(x => !x.pj || !(x.pj in dec));
       for (const u of p.us) { const v = dec[u.id]; if (!v || v === "skip") continue; const f = { t0: +u.t0, t1: Math.max(+u.t1 || 0, +u.t0 + 0.05), pj: u.id };
