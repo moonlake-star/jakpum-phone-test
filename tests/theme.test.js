@@ -34,9 +34,9 @@ assert.ok(J.includes('canvas{background-color:#161a20!important}') && J.includes
 assert.ok(!fs.readFileSync(root + "/tune.js", "utf8").includes("data-theme") && !fs.readFileSync(root + "/adv.js", "utf8").includes("data-theme"), "tune.js·adv.js 그대로");
 // 7) 두 앱 모두 brand.js 다음에 theme.js를 싣고, 고르는 곳이 있음
 for (const H of [T, S]) assert.ok(/<script src="\.\.\/brand\.js\?v=\w+"><\/script>\n<script src="\.\.\/theme\.js\?v=\w+"><\/script>/.test(H));
-assert.ok(T.includes('<span id="themeRow"') && T.includes("Theme.picker()"), "선생님: 더보기 맨 아래 화면 밝기");
-assert.ok(S.includes('<h3 style="margin-top:16px">화면 밝기</h3><div>${Theme.picker()}</div>'), "수강생: 가가 창에 화면 밝기");
-assert.ok(J.includes('[["dark", "어둡게"], ["light", "밝게"], ["auto", "폰 설정대로"]]'));
+assert.ok(T.includes('<span id="themeRow"') && T.includes("Theme.picker()"), "선생님: 더보기 맨 아래 화면 모드");
+assert.ok(S.includes('<h3 style="margin-top:16px">화면 모드</h3><div>${Theme.picker()}</div>'), "수강생: 가가 창에 화면 모드");
+assert.ok(J.includes('[["light", "라이트 모드"], ["dark", "다크 모드"]]') && !/"어둡게"|폰 설정대로|화면 밝기/.test(J + T + S), "이름: 화면 모드 · 라이트 모드 · 다크 모드");
 // 8) 실제 CSS 한 조각을 덮개로 바꿔 보기(가짜 CSSOM)
 const fake = (sel, decl) => ({ type: 1, selectorText: sel, style: Object.assign(Object.keys(decl), { getPropertyValue: (p) => decl[p], getPropertyPriority: () => "" }) });
 const css = Theme.buildCss([{ cssRules: [fake(".card", { "background-color": "#22262c", color: "#eceff3", width: "10px" }), fake("#tuneFs .x", { color: "#fff" }), { type: 4, conditionText: "(max-width:600px)", cssRules: [fake(".b", { "border-top-color": "#363c45" })] }] }]);
