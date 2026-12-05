@@ -727,7 +727,7 @@
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=209d3d2866"></script>
+<script src="../tune.js?v=0ef8bc5326"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -9037,10 +9037,11 @@ async function openMkJob(j, backTo) {
     const when = r.done_at ? new Date(r.done_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
     $("mkDone").classList.toggle("dirty", d);
     const busyR = ["queued", "working"].includes(r.status), pp = r.progress?.pct;
+    for (const id of ["mkVol", "mkMr", "mkRev"]) { const e_ = $(id); if (e_) e_.disabled = busyR; }   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 크기·리버브도 잠금
     const nFix = (() => { try { const b0 = r._bakedFx ? JSON.parse(r._bakedFx) : null; if (!b0) return 0; const cur = (r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x)), old = new Set(b0); return cur.filter(x => !old.has(x)).length + b0.filter(x => !cur.includes(x)).length; } catch { return 0; } })();
     el.innerHTML = busyR ? `<span class="mkTag warn">⏳ 고음질로 만드는 중${pp ? " " + pp + "%" : ""}</span>`
       : (d || r._needRebuild) ? `<span class="mkTag warn">고친 내용${nFix ? " " + nFix + "곳" : ""} 미반영</span>` : `<span class="mkTag ok">✅ 최신</span>${when ? when + " 완성본" : ""}`;
-    $("mkdSub").textContent = busyR ? "끝나면 알려 드려요 · 그동안도 계속 고칠 수 있어요" : (d || r._needRebuild) ? "지금 들리는 소리는 폰에서 빠르게 만든 미리듣기예요."
+    $("mkdSub").textContent = busyR ? "끝나면 알려 드려요 · 만드는 동안엔 고칠 수 없어요(다 되면 다시 고칠 수 있어요)" : (d || r._needRebuild) ? "지금 들리는 소리는 폰에서 빠르게 만든 미리듣기예요."
       : `${parts ? "고친 내용(" + parts + ") 모두 들어가 있어요" : "자동 보정 그대로"}${meas.mix_lufs_out != null ? " · " + meas.mix_lufs_out + " LUFS" : ""}`;
     $("mkdNote")?.classList.toggle("hidden", !d);   // (11/09 23:33 사용자 '완성본 새로 만들기가 어디 있냐') 최신일 때도 버튼은 늘 보이게(서버 개선 반영용) — 최신이면 작은 회색 버튼
     const stale = busyR || d || !!r._needRebuild, sh = $("mkShare");
@@ -9190,7 +9191,7 @@ async function openMkJob(j, backTo) {
     const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
     const histSet = mkHistSet = async (js) => { const h = JSON.parse(js); if (h.ne) r.note_edits = h.ne; else delete r.note_edits; pvAdvSync(advGet()); await applyAll(h.fx || [], h.te || []); };
     Tune.wire($("mkTune"), cv, () => mkNow(), () => (mkRaw ? 0 : lvNow()), (t, still) => { const tt = Math.max(0, Math.min(t, mkDurS ? mkDurS - 0.05 : t)); if (still) { if (mkPlaying) mkStop(); mkOffset = tt; paintTransport(); return; } if (!mkPlaying) { mkOffset = tt; $("mkPP").click(); } else mkSeekTo(t); },
-      { title: `${j.st?.name || ""} · ${r.title || "메이크업"}`, tapFull: true, teacher: true, webAudio: true, latency: mkLat, lvDef: +(r.pitch_level ?? 2), play: () => $("mkPP")?.click(), paused: () => !mkPlaying, mode: () => (lvNow() > 0 ? "p" : "o"),
+      { title: `${j.st?.name || ""} · ${r.title || "메이크업"}`, tapFull: true, teacher: true, editLock: () => { if (!["queued", "working"].includes(r.status)) return false; toast(`고음질 완성본을 만드는 중이에요${r.progress?.pct ? " " + r.progress.pct + "%" : ""} · 다 되면 고칠 수 있어요`); return true; },   /* (12/06 사용자 '만드는 동안엔 고치면 안 되지') */ webAudio: true, latency: mkLat, lvDef: +(r.pitch_level ?? 2), play: () => $("mkPP")?.click(), paused: () => !mkPlaying, mode: () => (lvNow() > 0 ? "p" : "o"),
         setMode: (m) => document.querySelector(`#mkAb [data-ab="${m === "p" ? 1 : 0}"]`)?.click(), histKey: "mk:" + (j.reqId || j.folder.id), histEmpty: JSON.stringify({ fx: [], te: [], ne: null }), saveState: () => ({ busy: mkBusy, fail: mkFail }), saveRetry: () => mkWrite().then(() => paintFixN()), remake: () => $("mkFinal")?.click(), phoneMix: () => $("mkPhoneMix")?.click(), doneState: () => ({ dirty: (() => { try { return mkDirty(); } catch { return null; } })(), total: (r.target_fixes || []).filter(x => !x.cut).length + (r.time_edits || []).length + (r.note_edits?.notes || []).length }), onFix, onFixMany, histGet, histSet, onTime, ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange: (t0, t1) => resetSome(true, true, [t0, t1]), countRange: (a, b) => (r.target_fixes || []).concat(r.time_edits || []).filter(x => toA(x.t0) < b && toA(x.t1) > a).length, voice: voiceTone, wave: () => mkTracks.mr?.buf || mkTracks.before?.buf || null, vbuf: () => { const t_ = ["bv", "p3", "q3", "p2", "p1", "p0", "dry", "before"].map(n => mkTracks[n]).find(x => x && x.buf); if (t_) return t_.buf;   // (11/14 19:09 사용자 '다시 막대로') 재생 전엔 보컬 소리를 아직 안 받아서 덩어리 모양을 못 그렸음 → 보컬 하나를 미리 받아 둠
           const fb_ = by("before_vocal.mp3"), f_ = by("vocal_dry_p0.mp3") || by("vocal_dry.mp3");   // (11/14 20:49) 원래 부른 보컬(보정 전)을 먼저 — 셈여림이 그대로
           if (fb_ && !mkTracks.bv) mkLoad("bv", fb_.id).catch(() => {}); else if (!fb_ && f_ && !mkTracks.p0 && !mkTracks.dry) mkLoad(by("vocal_dry_p0.mp3") ? "p0" : "dry", f_.id).catch(() => {}); return null; }, ...tnOpts });
@@ -9253,7 +9254,7 @@ async function openMkJob(j, backTo) {
   mkPoll();
   { const gb0 = goBack; goBack = () => { clearTimeout(mkAutoT); clearTimeout(mkPollT); return gb0(); }; }
   r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x)));
-  $("mkFinal").onclick = async () => { const ok = await mkQueueBg("고음질 완성본을 만드는 중이에요 · 그동안도 계속 고칠 수 있어요"); if (ok) { delete r._needRebuild; r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x))); paintFixN(); } };
+  $("mkFinal").onclick = async () => { const ok = await mkQueueBg("고음질 완성본을 만드는 중이에요 · 다 되면 다시 고칠 수 있어요"); if (ok) { delete r._needRebuild; r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x))); paintFixN(); } };
   if ($("mkRebuild")) $("mkRebuild").onclick = () => mkQueueBg("완성본을 처음부터 새로 만드는 중이에요 · 몇 분 걸려요");
   window.mkForceQ = () => { if (mkJob !== j) return; r._needRebuild = true; paintFixN(); };   // 곡 정보·키·엔진처럼 '고침 지문' 밖의 설정 → 미반영 표시만(만들기는 버튼으로)   // 곡 정보·키·엔진처럼 '고침 지문' 밖의 설정을 바꿨을 때
   $("mkKey")?.addEventListener("change", () => window.mkForceQ());
