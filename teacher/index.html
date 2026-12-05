@@ -4945,6 +4945,8 @@ function stuMenu(sid) {
     ${self ? `<p class="muted">선생님 본인 칸은 바꾸거나 지울 수 없어요</p>` : `
     <button type="button" class="full" id="smEnroll">수강 상태 바꾸기 <span style="font-weight:400">(지금: ${esc(enrollLabel(st))})</span></button>
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">다니는 중 · 쉬는 중 · 그만둠 — 그만둠·쉬는 중이면 챙기기·수강권 알림에서 빠지고 목록 아래로 가요(기록은 그대로)</p>
+    <button type="button" class="full" id="smShare" disabled>🔗 베스트 링크 공유 허용 <span style="font-weight:400" id="smShareS">(확인 중…)</span></button>
+    <p class="muted" style="margin:4px 0 10px;font-size:.85rem">켜면 수강생이 공개된 오늘의 베스트를 ‘링크로 자랑하기’로 보낼 수 있어요(링크 7일, 이름·날짜 안 나옴) · 기본은 꺼짐 · 미성년자는 보호자 동의를 확인한 뒤 켜 주세요 · 끄면 이미 보낸 링크도 모두 끊겨요</p>
     <button type="button" class="full" id="smDel" style="background:#5a2323;color:#ffd6d6;border:1.5px solid #ff8a7a">수강생 삭제</button>
     <p class="muted" style="margin:4px 0 0;font-size:.85rem">목록에서 빼고 폴더(녹음·노트)는 드라이브 휴지통으로 · 30일 안엔 더보기 → 🗑 휴지통에서 되살릴 수 있어요${st.status === "test" ? "" : " · 실제 수강생은 이름을 한 번 더 입력해야 지워져요"}</p>`}
     <button type="button" class="ghost full" id="smNo" style="margin-top:10px">닫기</button></div>`;
@@ -4953,6 +4955,26 @@ function stuMenu(sid) {
   $("smNo").onclick = close; d.addEventListener("click", (e) => { if (e.target === d) close(); });
   if ($("smEnroll")) $("smEnroll").onclick = () => { close(); enrollSheet(sid, () => renderList()); };
   if ($("smDel")) $("smDel").onclick = () => { close(); deleteStudent(sid); };
+  if ($("smShare")) shareOkWire(sid);
+}
+// (12/05 사용자 결정 '3번 공개 링크') 수강생별 '베스트 링크 공유 허용' — 원장만, 서버(수강생노트 share_ok)에 기록. 끄면 서버가 그 수강생의 링크를 모두 끊음
+async function shareOkWire(sid) {
+  const b = $("smShare"), lab = $("smShareS"); if (!b) return;
+  let on = false;
+  try { const j = await portal("t_state"); if (!$("smShare")) return;
+    if (!j.share_ok || typeof j.share_ok !== "object") { lab.textContent = "(서버 업데이트 뒤 사용 가능)"; return; }
+    on = j.share_ok[sid] === true; } catch (e) { if (lab.isConnected) lab.textContent = "(확인 실패)"; return; }
+  const paint = () => { lab.textContent = on ? "(지금: 켜짐)" : "(지금: 꺼짐)"; b.disabled = false; };
+  paint();
+  b.onclick = async () => {
+    const st = cfg.students[sid], want = !on;
+    if (want && !confirm(`‘${st?.name || sid}’ 님이 오늘의 베스트를 공개 링크로 보낼 수 있게 할까요?\n\n· 링크를 받은 누구나 7일 동안 들을 수 있어요(로그인 없음)\n· 화면에 이름·날짜는 안 나오고 ‘보정본/원음’ 표시가 붙어요\n· 수강생이 언제든 취소할 수 있고, 여기서 끄면 모두 끊겨요\n· 받은 사람이 저장한 사본은 회수할 수 없어요\n· 미성년자라면 보호자 동의를 먼저 확인해 주세요`)) return;
+    if (!want && !confirm("링크 공유를 끌까요? 이 수강생이 보낸 링크가 모두 바로 끊겨요")) return;
+    b.disabled = true; lab.textContent = "(저장 중…)";
+    try { const j = await portal("t_share_ok", { sid, on: want }); on = j.on === true; toast(on ? "🔗 링크 공유를 켰어요" : `링크 공유를 껐어요${j.cut ? ` · 링크 ${j.cut}개 끊음` : ""}`); }
+    catch (e) { toast("저장 실패: " + errMsg(e)); }
+    if ($("smShare")) paint();
+  };
 }
 const deleteTestStudent = (sid) => deleteStudent(sid);
 // (11/23 사용자 '피드백 않고 넘어갈 회차 처리 방법') 레슨을 '⏭ 건너뜀'으로: 검수.json에 skipped_at만 기록 → '피드백 전'·오늘 할 일·밀린 피드백 알림(서버)에서 빠짐. 되돌리기 가능, 공개된 노트는 건드리지 않음
@@ -11313,7 +11335,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261205-nightly";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261205-share";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
