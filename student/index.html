@@ -28,6 +28,7 @@
   #fzSheet .fzRow button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); } #fzSheet .fzRow b { line-height:1.1; }
   #fzSheet p { color:var(--muted); font-size:14px; margin:10px 0 0; } #fzSheet .fzClose { width:100%; margin-top:10px; min-height:48px; font-size:16px; }
   .grDots { display:inline-flex; gap:3px; flex:1; } .grDots i { width:13px; height:13px; border-radius:50%; background:#2e343d; border:1px solid #3d444f; } .grDots i.f { background:#6fd98e; border-color:#6fd98e; } .grDots i.f0 { background:#6c7a8c; border-color:#6c7a8c; }
+  html[data-theme="light"] .grDots i:not(.f):not(.f0) { background:#ffffff; border:1.5px solid #8f9bb0; }   /* (12/06 코덱스 검토) 라이트에서 빈 점이 바탕에 묻히지 않게 */
   .grSame { margin-top:6px; padding:10px 12px; border:1px solid #2f4a3a; border-radius:14px; background:rgba(111,217,142,.06); }
   #fzHint { position:fixed; right:12px; top:68px; transform:none; /* (11/21) 제목·왼쪽 뒤로 버튼을 가리지 않게 오른쪽 '가가' 버튼 바로 밑, 좁게 */ z-index:55; max-width:min(230px,62vw); background:#2f3a4a; color:var(--fg); border:1px solid var(--accent); border-radius:14px; padding:10px 14px; font-size:16px; box-shadow:0 4px 14px #0008; cursor:pointer; }
   main { max-width:640px; margin:0 auto; padding:16px; }
