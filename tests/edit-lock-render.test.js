@@ -13,3 +13,5 @@ assert.ok(/phoneDiff: \(\) => \(\["fail", "off"\]\.includes\(window\.PvPraat\)/.
 assert.ok(H.includes('if (S.busy) return; if (["queued", "working"].includes(job.req.status)) return toast('), "검수 화면 확정 막음");
 assert.ok(H.includes('if (btn.disabled) return; if (["queued", "working"].includes(r.status)) return toast('), "메이크업 화면 확정 막음");
 assert.ok(H.includes('"⏳ 완성본 만드는 중 · 다 되면 확정"'), "확정 단추에 이유 표시");
+// (12/06 사용자 '고음질 누르면 나가도 되고 완성되면 알림') 폰 알림 켠 기기만 '알림이 와요'
+assert.ok(H.includes('이 화면을 나가도 돼요 · 다 되면 ${pushOn ? "폰 알림이 와요"'), "고음질 시작 안내");
