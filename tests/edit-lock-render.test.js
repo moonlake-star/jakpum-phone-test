@@ -8,4 +8,4 @@ assert.ok(!/계속 고칠 수 있어요|계속 고쳐도 돼요/.test(H + T), "�
 console.log("ok");
 // (12/06 사용자 '폰과 서버가 부득이 다를 때만 안내') 폰 mp3 버튼 경고는 phoneDiff가 이유를 줄 때만
 assert.ok(T.includes('typeof o.phoneDiff === "function" ? o.phoneDiff() : ""'), "폰 mp3 경고는 phoneDiff가 있을 때만");
-assert.ok(/phoneDiff: \(\) => \(\["fail", "off"\]\.includes\(window\.PvPraat\)/.test(H), "엔진 못 불러옴·v2 엔진일 때만 이유");
+assert.ok(/phoneDiff: \(\) => \(\["fail", "off"\]\.includes\(window\.PvPraat\)/.test(H), "엔진 못 불러왔을 때만 이유");
