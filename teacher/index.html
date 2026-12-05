@@ -869,7 +869,7 @@ async function start() {
       const a = await (await api(`${DRIVE}/about?fields=user(emailAddress)`)).json();
       LS.set("vn_hint", a.user.emailAddress);
     }
-    if (new URLSearchParams(location.search).has("shared")) await openShared(); else await renderList();
+    if (new URLSearchParams(location.search).has("shared")) await openShared(); else { await renderList(); briefLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
 async function login() {
@@ -1640,6 +1640,17 @@ async function renderList(force) {
 
 // ── 수강생 화면: 레슨 · 과제 · 메이크업·커버 ─────────────
 let stuCur = null;
+// (12/06 사용자 '레슨 5분 전 브리핑 알림 · AI 자동 브리핑 · 앱이 닫혀 있어도') 폰 알림을 누르면 ./?brief=<학생ID>로 열림 → 그 수강생의 AI 브리핑을 펼쳐 보여 줌
+async function openBrief(sid) {
+  await openStudent(sid, "lesson");
+  const d = $("stuBriefD"); if (d) { d.open = true; d.scrollIntoView?.({ block: "start" }); }
+}
+function briefLink() {
+  let sid = null; try { sid = new URLSearchParams(location.search).get("brief"); } catch {}
+  if (!sid) return;
+  try { history.replaceState(history.state, "", location.pathname); } catch {}   // 새로고침해도 다시 열리지 않게
+  if (cfg?.students?.[sid]) openBrief(sid).catch(() => {});
+}
 async function openStudent(sid, tab) {
   const st = cfg.students[sid];
   tab = tab || (isTeacher(st) ? "mk" : (stuCur?.sid === sid ? stuCur.tab : "lesson"));
@@ -1694,7 +1705,7 @@ async function paintBriefing(sid) {
     }
     if (!rec?.briefing || !$("stuBrief") || stuCur?.sid !== sid) return;
     const songs = Object.entries(rec.songs || {}).slice(-5);
-    $("stuBrief").innerHTML = `<div style="padding:0 12px 10px"><p class="muted" style="margin:4px 0 8px;font-size:.85rem">지난 레슨에서 AI가 정리 · 오늘 레슨 날 아침 메일로도</p>
+    $("stuBrief").innerHTML = `<div style="padding:0 12px 10px"><p class="muted" style="margin:4px 0 8px;font-size:.85rem">지난 레슨에서 AI가 정리 · 레슨 5분 전 폰 알림을 누르면 바로 여기로</p>
       <div style="white-space:pre-wrap;line-height:1.55">${esc(rec.briefing)}</div>
       ${songs.length ? `<details style="margin-top:6px"><summary><b>선곡·키 메모</b></summary>${songs.map(([t, v]) => `<div style="margin:3px 0">🎵 ${esc(t)}${v.artist ? " · " + esc(v.artist) : ""}${v.key_notes?.length ? ` <span class="muted">🔑 ${esc(v.key_notes.at(-1))}</span>` : ""}</div>`).join("")}</details>` : ""}
       ${["goal", "taste", "worry"].some(k => (rec.profile?.[k] || []).some(saidUsed)) ? `<details style="margin-top:6px"><summary><b>수강생이 말한 목표·취향·고민</b></summary>${["goal", "taste", "worry"].flatMap(k => (rec.profile[k] || []).filter(saidUsed).slice(-4).map(x =>
@@ -3550,7 +3561,7 @@ function lessonRowsHTML(rows) {
     : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`;
 }
 function lessonsTabHTML(st, rows) {
-  return `<details class="card briefLine" id="stuBriefD"><summary><b>📋 다음 레슨 브리핑</b><span class="muted briefNote" id="stuBriefN">불러오는 중…</span></summary><div id="stuBrief"></div></details>`
+  return `<details class="card briefLine" id="stuBriefD"><summary><b>🤖 AI 자동 브리핑</b><span class="muted briefNote" id="stuBriefN">불러오는 중…</span></summary><div id="stuBrief"></div></details>`
     + `<div class="card" id="stuLessons">${lessonRowsHTML(rows)}</div>`
     + `<div id="stuReport"></div><div id="grLine"></div>${intakeCard(st)}<div id="stuKakao"></div><div id="stuKakaoCand"></div><div id="stuSaid"></div>`;
 }
@@ -4029,7 +4040,7 @@ function paintLaBanner() {
   el.innerHTML = laSt.queue.map((a, i) => `<div style="margin:4px 0"><b>${a.kind === "payment" ? "❗ " : "⏰ "}${esc(a.title)}</b> · ${esc(a.name)} ${hm(a.start)}${a.late ? " <span class='muted'>(늦게 확인돼 지금 알려요)</span>" : ""}<div>${esc(a.text)}</div>
     <button class="small" data-laopen="${i}">${a.kind === "briefing" ? "브리핑 보기" : "수강생 열기"}</button> <button class="small ghost" data-ladis="${i}">닫기</button></div>`).join("");
   el.querySelectorAll("[data-ladis]").forEach(b => b.onclick = () => { laSt.queue.splice(+b.dataset.ladis, 1); paintLaBanner(); });
-  el.querySelectorAll("[data-laopen]").forEach(b => b.onclick = () => { const a = laSt.queue.splice(+b.dataset.laopen, 1)[0]; paintLaBanner(); if (a && cfg.students[a.sid]) openStudent(a.sid, "lesson"); });
+  el.querySelectorAll("[data-laopen]").forEach(b => b.onclick = () => { const a = laSt.queue.splice(+b.dataset.laopen, 1)[0]; paintLaBanner(); if (a && cfg.students[a.sid]) openBrief(a.sid); });
 }
 // ── (12/03 사용자 '웹 푸시 기본, 안 되면 메일') 앱을 닫아도 오는 폰 알림 ──
 //   이 기기의 알림 주소(구독)를 _시스템/푸시구독.json에 저장 → 노트북 서버가 메이크업·레슨 분석이 끝나면 보냄.
@@ -4069,7 +4080,7 @@ async function paintPushBox() {
   if (can && on && !sub && perm === "granted" && !paintPushBox._try) { paintPushBox._try = true; pushToggle(true).then(() => paintPushBox()).catch(e => { paintPushBox._why = errMsg(e); paintPushBox(); }); }
   const chip = !can ? "이 브라우저는 안 됨" : !on ? "꺼짐" : sub ? "켜짐" : perm === "denied" ? "폰에서 막힘" : "허용 대기";
   box.innerHTML = `<details class="card"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${chip}</span></summary>
-    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석·미션 초안이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 폰 알림이 모두 실패하면 메일로 알려요. 폰 알림을 켠 기기가 하나도 없으면 레슨 분석·미션 초안은 메일로, 메이크업 완성은 알림이 없어요. 레슨 브리핑·할 일 알림은 지금처럼 메일이에요.</p>
+    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석·미션 초안이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 폰 알림이 모두 실패하면 메일로 알려요. 폰 알림을 켠 기기가 하나도 없으면 레슨 분석·미션 초안은 메일로, 메이크업 완성은 알림이 없어요. 레슨 5분 전에는 AI 자동 브리핑 알림이 와요(누르면 그 수강생 브리핑이 열림 · 이름은 잠금화면에 안 나와요). 할 일 알림은 지금처럼 메일이에요.</p>
     ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label>${on && !sub && perm === "default" ? `<button type="button" class="small" id="pushAllow">🔔 알림 허용하기(한 번)</button> ` : ""}${on && !sub && perm === "denied" ? `<p class="muted" style="margin:4px 0">폰 설정 → 앱(크롬) → 알림에서 이 사이트 알림을 허용해 주세요.</p>` : ""}<span class="muted" id="pushMsg" style="font-size:.85rem">${esc(on && !sub && paintPushBox._why ? "아직 못 켰어요: " + paintPushBox._why : "")}</span>`
       : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
   const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
@@ -11339,7 +11350,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-blue";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-brief";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
