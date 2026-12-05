@@ -100,7 +100,7 @@
     return "";
   }
   function buildCss(sheets) {
-    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas{background-color:#161a20!important}`;   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
+    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas:not(#tuneFs canvas){background-color:#161a20!important}`;   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
     for (const sh of sheets) { let rules; try { rules = sh.cssRules; } catch { continue; } for (const r of Array.from(rules || [])) css += ruleCss(r); }
     return css;
   }
@@ -130,15 +130,19 @@
       .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     return true;
   }
-  function set(m) { ls.set(m === "light" ? "light" : "dark"); try { root.location.reload(); } catch {} }
+  // (12/06 사용자 '라이트 모드 고르면 보정 화면도 자동으로 밝게') 보정 화면(tune.js)의 ☀/🌙 기억 칸을 같이 맞춤 — tune.js는 그대로, 뒤에 ☀/🌙로 따로 바꾸는 것도 그대로
+  const TUNE_KEY = "tune_theme";
+  const tuneSync = (m) => { try { localStorage.setItem(TUNE_KEY, m === "light" ? "light" : "dark"); } catch {} };
+  function set(m) { ls.set(m === "light" ? "light" : "dark"); tuneSync(m); try { root.location.reload(); } catch {} }
   const LABELS = [["light", "라이트 모드"], ["dark", "다크 모드"]];   // (12/06 사용자: 이름은 '화면 모드' · 라이트 모드 · 다크 모드)
   function picker() { const m = mode(); return `<span class="themePick" role="group" aria-label="화면 모드">${LABELS.map(([v, n]) => `<button type="button" data-theme-set="${v}" aria-pressed="${v === m}" class="${v === m ? "on" : ""}">${n}</button>`).join("")}</span>`; }
   const PICK_CSS = `.themePick{display:inline-flex;border:1.5px solid #465062;border-radius:999px;overflow:hidden;vertical-align:middle}.themePick button{border:0;border-radius:0;background:transparent;color:inherit;padding:8px 12px;min-height:40px;font-size:14px;margin:0}.themePick button.on{background:#9cc3ff;color:#10141a;font-weight:700}`;
 
-  const api = { mode, isLight, set, picker, apply, mapColor, mapDecl, buildCss, prefix, P, KEY };
+  const api = { mode, isLight, set, tuneSync, picker, apply, mapColor, mapDecl, buildCss, prefix, P, KEY };
   root.Theme = api;
   if (typeof document !== "undefined" && document.documentElement) {
     document.documentElement.setAttribute("data-theme", isLight() ? "light" : "dark");
+    try { if (isLight() && localStorage.getItem(TUNE_KEY) == null) tuneSync("light"); } catch {}   // 먼저 라이트 모드를 골라 둔 폰
     if (isLight()) { const pre = document.createElement("style"); pre.textContent = `${PFX},${PFX} body{background:${P.bg}!important}`; document.head && document.head.appendChild(pre); }
     const ps = document.createElement("style"); ps.textContent = PICK_CSS; document.head && document.head.appendChild(ps);
     snapshot();
