@@ -27,7 +27,7 @@
   function clean(A) {   // 기본값과 같은 칸은 지움 → 고친 게 없는 음은 목록에서 뺌
     A.ne.notes = A.ne.notes.filter(n => {
       for (const k in N_DEF) if (k in n && Math.abs(n[k] - N_DEF[k]) < 1e-9) delete n[k];
-      if (!n.tr_ms) delete n.tr_shape;
+      if (!n.tr_ms) { delete n.tr_shape; delete n.tr_pos; }
       if (n.mute === false) delete n.mute;
       if (n.vs && !(n.vs.depth > 0)) delete n.vs;
       return Object.keys(n).some(k => k !== "t0" && k !== "t1");
@@ -85,8 +85,11 @@
     for (const n of notes) {   // 이어짐
       if (!n.tr_ms) continue;
       const after = cv.pts.find(p => p[0] > n.t1 + 0.005 && p[k] != null); if (!after || after[0] - n.t1 > 0.12) continue;
-      const tb = (n.t1 + after[0]) / 2, w = n.tr_ms / 2000, ii = idx(tb - w, tb + w); if (ii.length < 2) continue;
-      const pa = cv.pts[Math.max(0, ii[0] - 1)][k], pb = cv.pts[Math.min(cv.pts.length - 1, ii[ii.length - 1] + 1)][k];
+      const w = n.tr_ms / 2000, iB = cv.pts.indexOf(after); let iA = -1; cv.pts.forEach((p, i) => { if (p[0] <= n.t1 + 1e-6 && p[k] != null) iA = i; });
+      // (12/05 사용자 '뒤이어짐 −·앞이어짐 +') tr_pos a = 이어짐 통째로 앞 음 안(일찍 출발해 뒤 음 첫 점에서 도착) · b = 뒤 음 안(앞 음 끝 점에서 출발해 늦게 도착) — 서버 note_edits와 같은 규칙
+      const tb = n.tr_pos === "a" ? after[0] - w : n.tr_pos === "b" && iA >= 0 ? cv.pts[iA][0] + w : (n.t1 + after[0]) / 2, ii = idx(tb - w, tb + w); if (ii.length < 2) continue;
+      let pa = cv.pts[Math.max(0, ii[0] - 1)][k], pb = cv.pts[Math.min(cv.pts.length - 1, ii[ii.length - 1] + 1)][k];
+      if (n.tr_pos === "a") pb = after[k]; else if (n.tr_pos === "b" && iA >= 0) pa = cv.pts[iA][k];
       if (pa == null || pb == null) continue;
       ii.forEach(i => { const x = Math.min(1, Math.max(0, (cv.pts[i][0] - (tb - w)) / (2 * w))), s = n.tr_shape || "s";
         const kk = s === "lin" ? x : s === "step" ? (x >= 0.5 ? 1 : 0) : x * x * (3 - 2 * x); cv.pts[i][k] = pa + (pb - pa) * kk; });
@@ -503,6 +506,10 @@
     const n = noteOf(A, b, true); n[key] = v; clean(A); preview(cv, A.ne); clearTimeout(A.tm); A.tm = setTimeout(() => save(A, st), 400); }
   // (11/18 15:31 사용자 V4 팝업) 음 하나의 고급 값 하나 = { get, set } — 팝업 손잡이(scrub)에 그대로 꽂음
   function v4Param(st, cv, b, key) { const A = state(st), MUTE_DB = -25;
+    if (key === "tr_out" || key === "tr_in") {   // (12/05 사용자 '뒤이어짐 마이너스·앞이어짐 플러스') 같은 경계 하나: 양수 = 경계 가운데(예전) · 뒤이어짐 음수 = 앞 음 안에서 일찍 · 앞이어짐 음수(오른쪽으로 끎, + 표시) = 뒤 음 안으로 늦게
+      const side = key === "tr_out" ? "a" : "b";
+      return { get: () => { const n = noteOf(A, b, false) || {}; const ms = n.tr_ms || 0; return n.tr_pos === side ? -ms : ms; },
+        set: (v) => change(A, st, cv, () => { const n = noteOf(A, b, true); if (!v) { delete n.tr_ms; delete n.tr_pos; } else { n.tr_ms = Math.abs(v); if (v < 0) n.tr_pos = side; else delete n.tr_pos; } delete n.tr_shape; }) }; }
     const get = () => { const n = noteOf(A, b, false) || {}; if (key === "gain_db") return n.mute ? MUTE_DB : (n.gain_db || 0); if (key === "vib") return n.vib != null ? n.vib : (n.vs ? 0 : 1); return n[key] != null ? n[key] : (N_DEF[key] || 0); };
     const set = (v) => change(A, st, cv, () => { const n = noteOf(A, b, true);
       if (key === "gain_db") { if (v <= MUTE_DB) { n.mute = true; delete n.gain_db; } else { n.mute = false; n.gain_db = v; } }
