@@ -912,9 +912,10 @@
   function latWrap(getT, on, latFn) { if (!on) return getT; let lastRaw = null, lastMove = 0;
     return () => { const r = +getT() || 0, now = Date.now(); if (lastRaw != null && r > lastRaw + 1e-4 && r - lastRaw < 1) lastMove = now; lastRaw = r;
       let L = 0; try { if (now - lastMove < 400) { const man = G.Brand && G.Brand.outLatMode ? G.Brand.outLatMode() : "auto"; L = man !== "auto" ? man / 1000 : typeof latFn === "function" ? (+latFn() || 0) : G.Brand && G.Brand.outLat ? G.Brand.outLat() : 0; } } catch {} return L > 0 ? Math.max(0, r - L) : r; }; }   // (11/25 사용자 '폰 스피커인데 화면이 소리보다 조금 빠름') 그 화면 오디오의 실제 출력 지연(opts.latency) — 수동 설정이 있으면 그 값
+  const themeLight = () => { try { return !!(G.document && G.document.documentElement && G.document.documentElement.getAttribute("data-theme") === "light"); } catch { return false; } };
   function wire(el, cv, getT, getLv, seek, opts) {
     if (!el || !cv) return; getT = latWrap(getT, !!(opts && opts.webAudio), opts && opts.latency);
-    const st = { zoom: true, lo: null, hi: null, notes: opts && opts.notes, teacher: !!(opts && opts.teacher), lvDef: opts && opts.lvDef, noX: !!(opts && opts.tapFull) };
+    const st = { zoom: true, lo: null, hi: null, notes: opts && opts.notes, teacher: !!(opts && opts.teacher), lvDef: opts && opts.lvDef, noX: !!(opts && opts.tapFull), light: themeLight() };   // (12/06 사용자 '카드 안 음정 그래프도 라이트 모드') 앱이 라이트 모드면 전체화면 ☀와 같은 색
     const bar = document.createElement("div"); bar.className = "tuneZoom";
     // (10/30 14:20 사용자) 작은 화면은 확대(지금 음 근처)로 고정 — 버튼은 '전체화면' 하나만, 잘 보이게
     bar.innerHTML = `<button type="button" data-fs="1" class="tfOpen" aria-label="음정선 전체화면으로 크게 보기"><span class="ic" aria-hidden="true">⛶</span>전체화면으로 크게 보기</button>`;

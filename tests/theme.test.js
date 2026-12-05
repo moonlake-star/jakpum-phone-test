@@ -30,8 +30,10 @@ assert.equal(Theme.prefix(".a:is(.b,.c)"), 'html[data-theme="light"] .a:is(.b,.c
 assert.ok(J.includes('#tuneFs|\\.tuneWrap|#brSplash|#brLoad'), "규칙 제외");
 assert.ok(J.includes('const KEEP = "#tuneFs, .tuneWrap, #brSplash, #brLoad, [data-theme-keep]"'));
 assert.ok(J.includes("own.has(n) || (n.parentNode && n.parentNode !== document.head)"), "나중에 head에 붙는 tune/adv CSS 제외");
-assert.ok(J.includes('canvas:not(#tuneFs canvas){background-color:#161a20!important}') && J.includes('el.tagName === "CANVAS"'));
-assert.ok(!fs.readFileSync(root + "/tune.js", "utf8").includes("data-theme") && !fs.readFileSync(root + "/adv.js", "utf8").includes("data-theme"), "tune.js·adv.js 그대로");
+assert.ok(J.includes('canvas:not(#tuneFs canvas):not(.tuneWrap canvas){background-color:#161a20!important}') && J.includes('.tuneWrap canvas{background-color:#c9cdd3!important}') && J.includes('el.tagName === "CANVAS"'));
+assert.ok(!fs.readFileSync(root + "/adv.js", "utf8").includes("data-theme"), "adv.js 그대로");
+// 카드 안 작은 그래프: 앱이 라이트 모드면 tune.js가 전체화면 ☀와 같은 밝은 색으로 그림(12/06)
+{ const TJ = fs.readFileSync(root + "/tune.js", "utf8"); assert.ok(TJ.includes('getAttribute("data-theme") === "light"') && TJ.includes("noX: !!(opts && opts.tapFull), light: themeLight() };")); }
 // 7) 두 앱 모두 brand.js 다음에 theme.js를 싣고, 고르는 곳이 있음
 for (const H of [T, S]) assert.ok(/<script src="\.\.\/brand\.js\?v=\w+"><\/script>\n<script src="\.\.\/theme\.js\?v=\w+"><\/script>/.test(H));
 assert.ok(T.includes('<span id="themeRow"') && T.includes("Theme.picker()"), "선생님: 더보기 맨 아래 화면 모드");

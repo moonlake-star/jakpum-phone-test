@@ -100,7 +100,7 @@
     return "";
   }
   function buildCss(sheets) {
-    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas:not(#tuneFs canvas){background-color:#161a20!important}`;   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
+    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas:not(#tuneFs canvas):not(.tuneWrap canvas){background-color:#161a20!important}${PFX} .tuneWrap canvas{background-color:#c9cdd3!important}${PFX} .tuneMid{color:rgba(28,32,39,.75);background:rgba(47,111,224,.16)}`;   // 카드 안 음정 그래프 = 전체화면 ☀와 같은 연회색(12/06)   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
     for (const sh of sheets) { let rules; try { rules = sh.cssRules; } catch { continue; } for (const r of Array.from(rules || [])) css += ruleCss(r); }
     return css;
   }
