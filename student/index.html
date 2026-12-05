@@ -16,10 +16,13 @@
   body { margin:0; word-break:keep-all; overflow-wrap:anywhere; background:var(--bg); color:var(--fg); font:calc(19px * var(--fz, 1))/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   h1 .fzBtn { float:right; min-height:44px; padding:0 14px; border-radius:22px; background:transparent; color:var(--fg); border:1.5px solid #465062; font-size:16px; font-weight:700; }
   h1 .fzBtn small { font-size:12px; } h1 .fzBtn b { font-size:20px; }
-  #fzSheet { position:fixed; left:0; right:0; bottom:0; z-index:60; max-width:640px; margin:0 auto; background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0;
+  #fzSheet, #shSheet { position:fixed; left:0; right:0; bottom:0; z-index:60; max-width:640px; margin:0 auto; background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0;
     padding:16px 16px calc(20px + env(safe-area-inset-bottom)); box-shadow:0 -6px 20px #0008; font-size:16px; animation:fzUp .25s ease; }
   @keyframes fzUp { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
-  #fzShade { position:fixed; inset:0; z-index:59; background:#0009; }
+  #fzShade, #shShade { position:fixed; inset:0; z-index:59; background:#0009; }
+  #shSheet h3 { margin:0 0 8px; font-size:18px; } #shSheet p { margin:0 0 10px; } #shSheet .shLink { word-break:break-all; background:#1b1f26; border:1px solid #465062; border-radius:10px; padding:10px; font-size:14px; margin:0 0 10px; }
+  #shSheet .shRow { display:flex; gap:8px; flex-wrap:wrap; } #shSheet .shRow button { flex:1 1 140px; min-height:48px; } #shSheet .shWarn { font-size:14px; color:#f1d7cc; border-left:3px solid #f0a58f; padding:6px 10px; background:#2a1d17; border-radius:0 8px 8px 0; }
+  .shareBest { margin-top:8px; width:100%; min-height:44px; }
   #fzSheet h3 { margin:0 0 10px; font-size:18px; } #fzSheet .fzRow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
   #fzSheet .fzRow button { min-height:68px; padding:0 4px; border-radius:14px; border:1.5px solid #465062; background:#1b1f26; color:var(--fg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:13px; }
   #fzSheet .fzRow button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); } #fzSheet .fzRow b { line-height:1.1; }
@@ -450,6 +453,45 @@ function growthHtml(g) {
 }
 // (11/02 사용자 시안 ③) 같은 곡 처음 vs 지금 — 귀로 듣는 성장(20초씩, 다시 누르면 멈춤)
 let grAud = null, grBtn = null;
+// (12/05 사용자 결정 '3번 공개 링크') 오늘의 베스트 링크 공유 — 선생님이 켠 수강생만(data.share_ok). 링크는 서버가 만든 공유용 복사본(원본 아님)을 가리키고 7일 뒤 끊김
+const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";
+const shareUrl = (t) => SHARE_PAGE + "?t=" + encodeURIComponent(t);
+const shareDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+let shLy = null;
+function shClose() { if (shLy) { const l = shLy; shLy = null; l.close(); } else { $("shSheet")?.remove(); $("shShade")?.remove(); } }
+function shOpen(lesson) {
+  shClose(); shLy = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { $("shSheet")?.remove(); $("shShade")?.remove(); shLy = null; }) : null;
+  const sh = document.createElement("div"); sh.id = "shShade"; sh.onclick = shClose;
+  const d = document.createElement("div"); d.id = "shSheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "링크로 자랑하기");
+  d.innerHTML = `<h3>🔗 오늘의 베스트 링크로 자랑하기</h3>
+    <p>링크를 받은 사람은 로그인 없이 이 한 소절을 들을 수 있어요. 화면에는 ‘작품 보컬 · 오늘의 베스트’와 보정본·원음 표시만 나오고, 이름·날짜는 나오지 않아요.</p>
+    <p class="shWarn">링크는 7일 뒤 저절로 끊기고, 아래 ‘공유 취소’로 언제든 끊을 수 있어요. 다만 받은 사람이 이미 녹음하거나 저장한 것은 되돌릴 수 없어요.</p>
+    <div id="shBody"><div class="shRow"><button type="button" id="shMake">링크 만들기</button><button type="button" class="ghost" id="shNo">닫기</button></div></div>
+    <div id="shList" style="margin-top:12px"></div>`;
+  document.body.append(sh, d);
+  $("shNo").onclick = shClose;
+  const paintList = async () => { const box = $("shList"); if (!box) return;
+    try { const j = await call("share_list"); if (!$("shList")) return;
+      box.innerHTML = j.links?.length ? `<div class="muted" style="font-size:.9rem;margin-bottom:6px">공유 중인 링크 ${j.links.length}개</div>` + j.links.map(x => `<div class="shRow" style="align-items:center;margin-bottom:6px"><span style="flex:2 1 160px">${x.kind === "p" ? "보정본" : "원음"} · ${esc(shareDay(x.exp))}까지</span><button type="button" class="ghost" data-shx="${esc(x.token)}">공유 취소</button></div>`).join("") : "";
+      box.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "끊는 중…"; try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { b.disabled = false; b.textContent = "다시 시도"; } });
+    } catch {} };
+  paintList();
+  $("shMake").onclick = async () => {
+    const b = $("shMake"); b.disabled = true; b.textContent = "만드는 중… (몇 초)";
+    let j; try { j = await call("share_make", { lesson }); } catch (e) { b.disabled = false; b.textContent = "링크 만들기"; toastMsg("링크를 못 만들었어요: " + e.message); return; }
+    const url = shareUrl(j.token), body = $("shBody"); if (!body) return;
+    body.innerHTML = `<div class="shLink">${esc(url)}</div><div class="shRow"><button type="button" id="shGo">공유하기</button><button type="button" class="ghost" id="shCopy">링크 복사</button></div>
+      <p class="muted" style="font-size:.9rem;margin-top:8px">${j.kind === "p" ? "보정본" : "원음"} · ${esc(shareDay(j.exp))}까지 들을 수 있어요</p>`;
+    const copy = async () => { try { await navigator.clipboard.writeText(url); toastMsg("링크를 복사했어요 · 카톡에 붙여 넣으세요"); } catch { toastMsg("복사가 막혔어요 · 위 주소를 길게 눌러 복사해 주세요"); } };
+    $("shCopy").onclick = copy;
+    $("shGo").onclick = async () => { if (navigator.share) { try { await navigator.share({ title: "작품 보컬 · 오늘의 베스트", text: "제 오늘의 베스트 한 소절 들어 보세요 🎤", url }); return; } catch (e) { if (e && e.name === "AbortError") return; } } copy(); };
+    paintList();
+  };
+}
+function toastMsg(t) { const el = document.createElement("div"); el.textContent = t; el.setAttribute("role", "status");
+  el.style.cssText = "position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:#2a2f38;color:#fff;padding:10px 16px;border-radius:12px;max-width:90vw;font-size:15px;box-shadow:0 4px 14px #0008";
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3200); }
+if (typeof document !== "undefined") document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-share]"); if (b) shOpen(b.dataset.share); });
 if (typeof document !== "undefined") document.addEventListener("click", (e) => {
   const b = e.target.closest?.(".grPlay"); if (!b) return;
   grAud ??= new Audio(); b.dataset.lab ??= b.textContent;
@@ -1077,7 +1119,7 @@ function lessonHtml(l, prev, mode = "normal") {
   const psnd = full ? (Array.isArray(l.point_snd) ? l.point_snd : []).filter(x => x && typeof x.file_id === "string" && x.file_id && Number.isInteger(x.p) && x.p >= 0 && x.p < points.length) : [];
   const atIds = new Set(psnd.map(x => x.file_id)), peakOf = (id) => (clips.find(c => c.file_id === id) || pairs.find(c => c.file_id === id) || {}).peaks;
   const restClips = clips.filter(c => !atIds.has(c.file_id)), restPairs = pairs.filter(x => !atIds.has(x.file_id));
-  const bestBlock = l.best?.file_id ? `<div class="best"><div class="cardHead"><span class="badge">베스트</span><b>오늘의 베스트</b>${l.best.len ? `<span class="muted">${l.best.len}초</span>` : ""}</div><p class="muted" style="margin:2px 0 8px">${l.best.edited ? (l.best.joined === true ? "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요" : l.best.joined === false ? "오늘 가장 좋았던 한 번을 골랐어요" : "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요") : "오늘 부른 가창이에요"}</p>${makeupOk(l.makeup, l.best) && typeof mkWait === "function" && mkWait(l) ? mkWaitHtml(l) : makeupOk(l.makeup, l.best) ? `${has(l.makeup.msg) ? `<p style="margin:0 0 8px">${esc(l.makeup.msg.trim())}</p>` : ""}${typeof mkBoxHtml === "function" ? mkBoxHtml(l.makeup, l.best) : pill(l.makeup.file_id + "#m", "메이크업 듣기", l.makeup.peaks, "mk")}` : pill(l.best.file_id, "베스트 듣기", l.best.peaks, "open keep")}</div>` : "";   /* (10/30 11:55 사용자) 원본·메이크업 한 곡: [원음 | 보정본] */
+  const bestBlock = l.best?.file_id ? `<div class="best"><div class="cardHead"><span class="badge">베스트</span><b>오늘의 베스트</b>${l.best.len ? `<span class="muted">${l.best.len}초</span>` : ""}</div><p class="muted" style="margin:2px 0 8px">${l.best.edited ? (l.best.joined === true ? "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요" : l.best.joined === false ? "오늘 가장 좋았던 한 번을 골랐어요" : "오늘의 가장 좋았던 부분을 모아 이어붙여봤어요") : "오늘 부른 가창이에요"}</p>${makeupOk(l.makeup, l.best) && typeof mkWait === "function" && mkWait(l) ? mkWaitHtml(l) : makeupOk(l.makeup, l.best) ? `${has(l.makeup.msg) ? `<p style="margin:0 0 8px">${esc(l.makeup.msg.trim())}</p>` : ""}${typeof mkBoxHtml === "function" ? mkBoxHtml(l.makeup, l.best) : pill(l.makeup.file_id + "#m", "메이크업 듣기", l.makeup.peaks, "mk")}` : pill(l.best.file_id, "베스트 듣기", l.best.peaks, "open keep")}${typeof data !== "undefined" && data?.share_ok && l.id ? `<button type="button" class="ghost shareBest" data-share="${esc(l.id)}">🔗 링크로 자랑하기</button>` : ""}</div>` : "";   /* (10/30 11:55 사용자) 원본·메이크업 한 곡: [원음 | 보정본] */
   // (10/29 10:33 사용자 확정 시안 C) 한마디 = 편지 한 통: 글 속 '오늘 중요한 포인트' 줄 → 번호 포인트(+붙인 소리), '이번 주 연습' 줄은 글에서 빼고 응원 다음 '다음 미션' 카드로.
   // 글에 그 제목 줄이 없으면 예전처럼 따로 카드(내용이 빠지지 않게). '오늘의 순간' 문장은 그 소리 위 🔎 설명으로.
   const fbL = has(l.feedback) ? l.feedback.split("\n") : [];
