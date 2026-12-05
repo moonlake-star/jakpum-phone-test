@@ -30,7 +30,7 @@ assert.equal(Theme.prefix(".a:is(.b,.c)"), 'html[data-theme="light"] .a:is(.b,.c
 assert.ok(J.includes('#tuneFs|\\.tuneWrap|#brSplash|#brLoad'), "규칙 제외");
 assert.ok(J.includes('const KEEP = "#tuneFs, .tuneWrap, #brSplash, #brLoad, [data-theme-keep]"'));
 assert.ok(J.includes("own.has(n) || (n.parentNode && n.parentNode !== document.head)"), "나중에 head에 붙는 tune/adv CSS 제외");
-assert.ok(J.includes('canvas{background-color:#161a20!important}') && J.includes('el.tagName === "CANVAS"'));
+assert.ok(J.includes('canvas:not(#tuneFs canvas){background-color:#161a20!important}') && J.includes('el.tagName === "CANVAS"'));
 assert.ok(!fs.readFileSync(root + "/tune.js", "utf8").includes("data-theme") && !fs.readFileSync(root + "/adv.js", "utf8").includes("data-theme"), "tune.js·adv.js 그대로");
 // 7) 두 앱 모두 brand.js 다음에 theme.js를 싣고, 고르는 곳이 있음
 for (const H of [T, S]) assert.ok(/<script src="\.\.\/brand\.js\?v=\w+"><\/script>\n<script src="\.\.\/theme\.js\?v=\w+"><\/script>/.test(H));
@@ -41,9 +41,14 @@ assert.ok(J.includes('[["light", "라이트 모드"], ["dark", "다크 모드"]]
 const fake = (sel, decl) => ({ type: 1, selectorText: sel, style: Object.assign(Object.keys(decl), { getPropertyValue: (p) => decl[p], getPropertyPriority: () => "" }) });
 const css = Theme.buildCss([{ cssRules: [fake(".card", { "background-color": "#22262c", color: "#eceff3", width: "10px" }), fake("#tuneFs .x", { color: "#fff" }), { type: 4, conditionText: "(max-width:600px)", cssRules: [fake(".b", { "border-top-color": "#363c45" })] }] }]);
 assert.ok(css.includes('html[data-theme="light"] .card{background-color:#ffffff;color:#1b2230}'), css);
-assert.ok(!css.includes("tuneFs"), "보정 화면 규칙은 안 만듦");
+assert.ok(!css.includes("#tuneFs .x"), "보정 화면 규칙은 안 만듦");
 assert.ok(css.includes('@media (max-width:600px){html[data-theme="light"] .b{border-top-color:#dde3ed}}'), css);
 // 9) var(--…)만 쓰는 색 칸도 덮개 층에 다시 적어, 덜 구체적인 덮개가 더 구체적인 원래 규칙을 이기지 않게
 const css2 = Theme.buildCss([{ cssRules: [fake("#s .row button", { "background-color": "#1b1f26" }), fake("#s .row button.on", { "background-color": "var(--accent)", color: "var(--on-accent)" }), fake(".z", { width: "1px", color: "var(--fg)" })] }]);
 assert.ok(css2.includes('html[data-theme="light"] #s .row button.on{background-color:var(--accent);color:var(--on-accent)}'), css2);
+// 10) 라이트 모드를 고르면 보정 화면(tune.js ☀)도 밝게, 다크 모드면 어둡게 — tune.js가 읽는 칸과 같은 이름
+{ const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  Theme.tuneSync("light"); assert.equal(store.tune_theme, "light"); Theme.tuneSync("dark"); assert.equal(store.tune_theme, "dark"); delete global.localStorage; }
+assert.ok(fs.readFileSync(root + "/tune.js", "utf8").includes('localStorage.getItem("tune_theme") === "light"'), "tune.js가 읽는 칸 이름");
+assert.ok(J.includes("ls.set(m === \"light\" ? \"light\" : \"dark\"); tuneSync(m);"));
 console.log("theme OK");
