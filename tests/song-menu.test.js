@@ -2,7 +2,7 @@
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8"), H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
 assert.ok(T.includes('mb.textContent = "⋯ 곡 메뉴"') && T.includes("st.songMenu = () =>"), "곡 메뉴 버튼");
-for (const k of ['data-sm="mk"', 'data-sm="ph"', 'data-sm="hist"', 'data-sm="rst"', "<h4>기타 설정</h4>", "📤 수강생에게 보내기는 곡 화면"]) assert.ok(T.includes(k), "곡 메뉴 칸: " + k);
+for (const k of ['data-sm="mk"', 'data-sm="ph"', 'data-sm="hist"', 'data-sm="rst"', "<h4>기타 설정</h4>", "📤 수강생에게 보내기: 곡 화면", "tfSMtb"]) assert.ok(T.includes(k), "곡 메뉴 칸: " + k);
 assert.ok(T.includes("st.openHist = openHist;"), "작업 기록을 버튼으로도 열기");
 assert.ok(A.includes("function toolsBox(st, cv, closeFn)") && A.includes("engineBox, toolsBox, resetDetail,"), "엔진·설정 칸을 곡 메뉴에서 씀");
 const gs = A.slice(A.indexOf("function globalSheet("), A.indexOf("// ── MIDI 내보내기"));
