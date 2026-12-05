@@ -167,6 +167,7 @@
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
 <script src="../brand.js?v=f6ab37f86a"></script>
+<script src="../theme.js?v=769340a20e"></script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("student"); } catch {}
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("button, a.yt, a.btn"); if (!b || b.disabled) return; b.classList.add("tapFx"); clearTimeout(b._tapT); b._tapT = setTimeout(() => b.classList.remove("tapFx"), 320); try { navigator.vibrate && navigator.vibrate(8); } catch {} }, true);</script>
@@ -194,9 +195,9 @@ let fzLy = null;
 function fzOpen() {
   fzClose(); fzLy = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { document.getElementById("fzSheet")?.remove(); document.getElementById("fzShade")?.remove(); fzLy = null; }) : null; const now = fzApply(LS.get("sn_fz") ?? 1);
   const sh = document.createElement("div"); sh.id = "fzShade"; sh.onclick = fzClose;
-  const d = document.createElement("div"); d.id = "fzSheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "글씨 크기");
+  const d = document.createElement("div"); d.id = "fzSheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "글씨 크기·화면 밝기");
   d.innerHTML = `<h3>글씨 크기</h3><div class="fzRow">${FZ.map(([n, v, px]) => `<button type="button" data-fz="${v}" class="${v === now ? "on" : ""}" aria-pressed="${v === now}"><b style="font-size:${px}px">가</b>${n}</button>`).join("")}</div>
-    <p>고른 크기는 이 폰에 기억돼서 다음에 열어도 그대로예요. 언제든 맨 위 ‘가가’로 바꿀 수 있어요.</p><button type="button" class="ghost fzClose">닫기</button>`;
+    <p>고른 크기는 이 폰에 기억돼서 다음에 열어도 그대로예요. 언제든 맨 위 ‘가가’로 바꿀 수 있어요.</p>${typeof Theme !== "undefined" ? `<h3 style="margin-top:16px">화면 밝기</h3><div>${Theme.picker()}</div>` : ""}<button type="button" class="ghost fzClose">닫기</button>`;
   d.onclick = (e) => { const b = e.target.closest("[data-fz]"); if (b) { const v = fzApply(+b.dataset.fz); LS.set("sn_fz", v); LS.set("sn_fz_hint", 99);
       d.querySelectorAll("[data-fz]").forEach(x => { const on = +x.dataset.fz === v; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); }
     if (e.target.closest(".fzClose")) fzClose(); };
