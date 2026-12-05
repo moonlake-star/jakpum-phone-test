@@ -1983,7 +1983,7 @@
         const phW = (() => { try { const w_ = typeof o.phoneDiff === "function" ? o.phoneDiff() : ""; return w_ ? `<br><b class="tfSMw">⚠ ${String(w_).replace(/[<>&]/g, "")}</b>` : ""; } catch { return ""; } })(), hasPh = typeof o.phoneMix === "function";
         const done = typeof o.remake === "function" ? `<h4>완성본</h4><p class="tfSMst${ds.dirty === true ? " warn" : ""}">${ds.dirty === true ? "✏️ 고친 내용이 아직 완성본에 안 들어갔어요" : ds.dirty === false ? "✅ 최신 · 고친 내용이 모두 들어가 있어요" : "고친 내용을 완성본에 넣으려면 새로 만들어요"}</p>
           ${hasPh ? `<table class="tfSMtb"><tr><th></th><th>🔊 고음질</th><th>⚡ 빠른 mp3</th></tr><tr><td>만드는 곳</td><td>서버</td><td>이 폰</td></tr><tr><td>걸리는 시간</td><td>약 4분</td><td>1분 안팎</td></tr><tr><td>기다리는 동안</td><td>다른 화면 가도 돼요</td><td>이 화면에 있어야 해요</td></tr></table>` : ""}
-          <button type="button" class="tfSMb pri" data-sm="mk">🔊 고음질 완성본 만들기 <small>만드는 동안엔 고칠 수 없어요 · 다 되면 곡 화면 '완성본' 카드에 생겨요</small></button>${hasPh ? `<button type="button" class="tfSMb" data-sm="ph">⚡ 빠른 mp3 만들기 <small>지금 들리는 소리 그대로${phW}</small></button>` : ""}<p class="tfSMn">📤 수강생에게 보내기: 곡 화면 → '완성본' 카드 → 보내기</p>` : "";
+          <button type="button" class="tfSMb pri" data-sm="mk">🔊 고음질 완성본 만들기</button>${hasPh ? `<button type="button" class="tfSMb" data-sm="ph">⚡ 빠른 mp3 만들기${phW ? `<small>${phW.replace(/^<br>/, "")}</small>` : ""}</button>` : ""}<p class="tfSMn">📤 수강생에게 보내기: 곡 화면 → '완성본' 카드 → 보내기</p>` : "";
         holder.classList.add("tfSMIn"); holder.innerHTML = `${done}
           ${hist ? `<h4>작업 기록</h4><button type="button" class="tfSMb" data-sm="hist">🕘 작업 기록 보기 <small>누른 시점으로 돌아가요</small></button>` : ""}
           <button type="button" class="tfSMb" data-sm="help">💬 사용법 다시 보기 <small>처음 안내와 손짓 안내를 다시 띄워요</small></button>
