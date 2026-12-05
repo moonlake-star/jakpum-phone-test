@@ -1221,20 +1221,67 @@ async function calMoveEvent(eventId, newStartLocal) {   // newStartLocal: 'YYYY-
   if (!r.ok) throw new Error("구글 캘린더에 저장하지 못했어요(" + r.status + ")");
   return { start: iso(ns) };
 }
+const MV_QUICK = [["d1", "하루 뒤"], ["w1", "다음 주 같은 시간"], ["p30", "30분 늦게"], ["m30", "30분 일찍"]];
+function mvQuick(k, dt, tm) {   // 빠른 바꾸기 → [날짜, 시간] (한국 시각 문자열 그대로 계산)
+  const d = new Date(dt + "T" + tm + ":00Z");
+  if (k === "d1") d.setUTCDate(d.getUTCDate() + 1); else if (k === "w1") d.setUTCDate(d.getUTCDate() + 7);
+  else if (k === "p30") d.setUTCMinutes(d.getUTCMinutes() + 30); else if (k === "m30") d.setUTCMinutes(d.getUTCMinutes() - 30);
+  const iso = d.toISOString(); return [iso.slice(0, 10), iso.slice(11, 16)];
+}
+async function calCancelEvent(eventId, name) {   // 휴강: 제목 앞에 [휴강](수집기가 '합의된 휴강'으로 읽음) + 알림 끔 · 일정은 지우지 않음(출석 기록)
+  const tok = await calToken(), U = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
+  const H = { Authorization: "Bearer " + tok, "Content-Type": "application/json" };
+  const g = await fetch(U, { headers: H });
+  if (g.status === 401) { LS.set("vn_ctok", null); throw new Error("구글 권한이 만료됐어요. 한 번 더 눌러 주세요"); }
+  const ev = await g.json(); if (!g.ok) throw new Error("일정을 찾지 못했어요");
+  if (typeof isDemo === "function" && isDemo()) throw new Error("체험용 보기 전용이라 저장되지 않아요");
+  const t0 = String(ev.summary || `${name || "수강생"} 레슨`);
+  if (/휴강|취소/.test(t0)) return;   // 이미 휴강
+  const r = await fetch(U + "?sendUpdates=none", { method: "PATCH", headers: H, body: JSON.stringify({ summary: `[휴강] ${t0}`, transparency: "transparent", reminders: { useDefault: false, overrides: [] } }) });
+  if (!r.ok) throw new Error("구글 캘린더에 저장하지 못했어요(" + r.status + ")");
+}
+function nextLessonOf(sid) {   // 수강생 화면 '다음 레슨 바꾸기' — 앞으로 남은 가장 가까운 예정 레슨 하나({date,time,s,sid,name,event_id|sch})
+  const st = cfg.students?.[sid] || {}, now = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16);
+  const xs = isStaffApp() ? schDays(schCache.self?.items).filter(x => x.sid === sid)
+    : (att?.students?.[sid]?.days || []).filter(d => d.event_id).map(d => ({ ...d, sid, name: st.name }));
+  return xs.filter(x => x.s === "scheduled" && x.date + "T" + x.time > now).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
+}
+function calByAll() {   // 겹침 확인용: 모든 수강생 레슨을 날짜별로
+  const by = {};
+  if (isStaffApp()) schDays(schCache.self?.items).forEach(x => (by[x.date] ||= []).push(x));
+  else for (const [sid, s] of Object.entries(att?.students || {})) (s.days || []).forEach(d => (by[d.date] ||= []).push({ ...d, sid, name: cfg.students?.[sid]?.name || sid }));
+  return by;
+}
 function calMoveSheet(x, date, by, onCancel, onDone) {
   const d = document.createElement("div"); d.className = "attSheet";
   const clash = (dt, tm) => (by[dt] || []).filter(y => y.event_id !== x.event_id && y.time === tm && !["cancelled", "forfeit"].includes(y.s));
-  d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">레슨 일정 옮기기</h3>
+  // (12/06 사용자 '일정 변경은 카톡 등으로 직접, 앱은 고치는 것만 편하게') 자주 쓰는 바꾸기는 한 번 톡 + 휴강도 여기서
+  const canOff = !x.ro && x.s === "scheduled" && (x.sch || (x.event_id && !String(x.event_id).startsWith("sch:")));
+  d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">레슨 일정 바꾸기</h3>
     <p style="margin:0 0 8px"><b>${esc(x.name)}</b> · 지금 ${esc(calDay(x.date))} ${esc(x.time)}</p>
+    <div class="row mvQuick" style="gap:6px;flex-wrap:wrap;margin:0 0 8px">${MV_QUICK.map(([k, n]) => `<button type="button" class="small ghost" data-mvq="${k}">${n}</button>`).join("")}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><label>날짜 <input type="date" id="mvD" value="${esc(date || x.date)}"></label><label>시간 <input type="time" id="mvT" value="${esc(x.time)}" step="300"></label></div>
     <p class="muted" id="mvMsg" style="margin:8px 0 0"></p>
     <button type="button" class="full" id="mvOk" style="margin-top:10px">구글 캘린더에서 옮기기</button>
+    ${canOff ? `<button type="button" class="ghost full" id="mvOff" style="margin-top:6px">✖️ 이번 레슨 휴강(일정은 기록으로 남김)</button>` : ""}
     <button type="button" class="ghost full" id="mvNo" style="margin-top:6px">취소</button>
     <p class="muted" style="margin:8px 0 0;font-size:.8rem">원래 일정을 그대로 옮겨요(새로 만들지 않음). 처음 한 번은 구글이 ‘캘린더 일정 보기·수정’ 허용을 물어봐요.</p></div>`;
   document.body.appendChild(d);
   const paint = () => { const dt = $("mvD").value, tm = $("mvT").value, h = +tm.slice(0, 2), c = clash(dt, tm);
     $("mvMsg").textContent = dt && tm ? `→ ${calDay(dt)} ${h < 12 ? "오전" : "오후"} ${(h % 12) || 12}:${tm.slice(3)}${c.length ? ` · ⚠ 같은 시간에 ${c.map(y => y.name).join(", ")} 님 레슨이 있어요` : ""}` : "날짜와 시간을 골라 주세요"; };
   $("mvD").oninput = paint; $("mvT").oninput = paint; paint();
+  d.querySelectorAll("[data-mvq]").forEach(b => b.onclick = () => { const [dt, tm] = mvQuick(b.dataset.mvq, $("mvD").value || x.date, $("mvT").value || x.time); $("mvD").value = dt; $("mvT").value = tm; paint(); });
+  if ($("mvOff")) $("mvOff").onclick = async () => {
+    const b = $("mvOff"); b.disabled = true; b.textContent = "휴강 처리 중…";
+    try {
+      if (x.sch) await schCancel(x.sch, true); else await calCancelEvent(x.event_id, x.name);
+      const s = att?.students?.[x.sid], dd = s?.days?.find(y => y.event_id === x.event_id);
+      if (dd) dd.s = "cancelled";
+      if (s && s.next_lesson && dd && s.next_lesson.startsWith(dd.date + "T" + dd.time)) s.next_lesson = s.days.filter(y => y.s === "scheduled" && y.date + "T" + y.time > dd.date + "T" + dd.time).map(y => y.date + "T" + y.time + ":00+09:00")[0] || null;
+      try { LS.set("vn_att", att); } catch {}
+      d.remove(); toast(`휴강으로 바꿨어요 · ${calDay(x.date)} ${x.time} (구글 캘린더 반영)`); onDone?.(x.date);
+    } catch (err) { b.disabled = false; b.textContent = "✖️ 이번 레슨 휴강(일정은 기록으로 남김)"; $("mvMsg").textContent = err.message; }
+  };
   $("mvNo").onclick = () => { d.remove(); onCancel?.(); };
   d.addEventListener("click", (e) => { if (e.target === d) { d.remove(); onCancel?.(); } });
   $("mvOk").onclick = async () => {
@@ -1660,11 +1707,12 @@ async function openStudent(sid, tab) {
   const tabs = isTeacher(st) ? [["mk", "🪄 메이크업·커버"]] : [["lesson", "📋 레슨"], ["subs", "📝 과제"], ["growth", "📈 성장"], ["mk", "🪄 메이크업"]];   // (11/02 사용자 시안 승인) 성장 탭
   $("vStu").innerHTML = `<div class="card stuCard"><div class="stuHead"><h3>${esc(st.name)} <span class="muted">${esc(sid)}</span></h3>
       <div class="muted">${isTeacher(st) ? "선생님 본인 곡·작업" : pay ? `최근 결제 ${esc(pay.date)} · ${esc(pay.sessions)}회 묶음` : "결제 기록 없음"} · <a href="https://drive.google.com/drive/folders/${esc(st.folder)}" target="_blank" rel="noopener">드라이브 폴더</a></div></div></div>
-    ${isTeacher(st) ? "" : `<div class="row" style="margin:4px 0 0;gap:6px"><button type="button" class="small ghost" id="enrollBtn">${esc(enrollLabel(st))}</button>${payCanEdit() ? `<button type="button" class="small ghost" id="payBtn">💳 결제 기록</button>` : ""}${stuCanDelete(st) && payCanEdit() ? `<button type="button" class="small ghost" id="stuDelBtn" style="color:#ffb3a8;border-color:#ff8a7a">🗑 연습용 수강생 삭제</button>` : ""}</div>`}
+    ${isTeacher(st) ? "" : `<div class="row" style="margin:4px 0 0;gap:6px"><button type="button" class="small ghost" id="enrollBtn">${esc(enrollLabel(st))}</button>${payCanEdit() ? `<button type="button" class="small ghost" id="payBtn">💳 결제 기록</button>` : ""}${stuCanDelete(st) && payCanEdit() ? `<button type="button" class="small ghost" id="stuDelBtn" style="color:#ffb3a8;border-color:#ff8a7a">🗑 연습용 수강생 삭제</button>` : ""}${(() => { const nx = nextLessonOf(sid); return nx ? `<button type="button" class="small ghost" id="nxMove">📅 다음 레슨 ${esc(calDay(nx.date))} ${esc(nx.time)} · 바꾸기</button>` : ""; })()}</div>`}
     <div class="tabs">${tabs.map(([k, n]) => `<button class="small ${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>
     <div id="stuTab"><p class="muted">불러오는 중…</p></div>`;
   $("vStu").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openStudent(sid, b.dataset.tab));
   if ($("enrollBtn")) $("enrollBtn").onclick = () => enrollSheet(sid);
+  if ($("nxMove")) $("nxMove").onclick = () => { const nx = nextLessonOf(sid); if (nx) calMoveSheet(nx, null, calByAll(), null, () => openStudent(sid, stuCur?.tab)); };
   if ($("payBtn")) $("payBtn").onclick = () => paySheet(sid, { after: () => openStudent(sid, stuCur?.tab) });
   if ($("stuDelBtn")) $("stuDelBtn").onclick = () => deleteTestStudent(sid);
   if (!st._rows) {
@@ -11350,7 +11398,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-brief";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-sched";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
