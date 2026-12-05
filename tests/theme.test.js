@@ -56,3 +56,8 @@ assert.ok(J.includes("ls.set(m === \"light\" ? \"light\" : \"dark\"); tuneSync(m
 console.log("theme OK");
 // (12/06 사용자 '이런 부분은 필요없잖아') 목록 화면 맨 아래 빈칸: 레슨 화면용 120px 여백을 목록에선 뺌(미니 플레이어가 떠 있으면 그대로)
 assert.ok(T.includes("body.v2:not(.miniOn) main:has(> #vList:not(.hidden)) { padding-bottom:12px; }"));
+// (12/06 사용자 '주황을 라이트모드에선 파랑으로') 금색·주황 글자·테두리·그라데이션 → 파랑, 단색 바탕은 그대로
+{ const hue = (v) => +String(v).match(/hsla\((\d+)/)[1];
+  assert.equal(hue(Theme.mapColor("#ffd27a", "fg")), 222, "금색 글자 → 파랑"); assert.equal(hue(Theme.mapColor("#ff9f5a", "bd")), 222, "주황 테두리 → 파랑");
+  assert.equal(hue(Theme.mapDecl("background-image", "linear-gradient(90deg, rgba(255,190,90,.3), transparent)")), 222, "주황 빛 띠 → 파랑");
+  assert.notEqual(hue(Theme.mapColor("#ffaa00", "bg")), 222, "앰버 단색 바탕(범례 칸 등)은 그대로"); }

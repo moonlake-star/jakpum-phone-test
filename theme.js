@@ -31,7 +31,9 @@
   // role: bg 바탕 · fg 글자 · bd 테두리 · sh 그림자
   function mapColor(tok, role) {
     const c = parse(tok); if (!c) return tok; if (c.a === 0) return tok;
-    const x = hsl(c), a = c.a, h = x.h > 195 && x.h < 240 ? P.hue : x.h, vivid = (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)) / 255 > 0.1;   // 채도 대신 색 차이(흰색에 가까운 회색이 색으로 잘못 잡히지 않게)
+    // (12/06 사용자 '이거 주황을 라이트모드에선 파랑으로') 금색·주황(색상 18~58°) 글자·테두리·그라데이션(팁 띠 빛 등)은 파랑으로 — 단색 바탕(배지·범례 칸)은 그대로
+    const grad = role === "bgg"; if (grad) role = "bg";
+    const x = hsl(c), a = c.a, gold = x.h >= 18 && x.h <= 58 && (role !== "bg" || grad), h = (x.h > 195 && x.h < 240) || gold ? P.hue : x.h, vivid = (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)) / 255 > 0.1;   // 채도 대신 색 차이(흰색에 가까운 회색이 색으로 잘못 잡히지 않게)
     if (role === "sh") return vivid ? out(h, x.s, 0.6, a * 0.35) : `rgba(27,34,48,${+Math.min(a, 0.12).toFixed(3)})`;
     if (!vivid) {
       if (role === "bg") { if (x.l > 0.9 && a < 0.3) return `rgba(27,34,48,${+a.toFixed(3)})`;   // 어두운 바탕 위 옅은 흰 막 → 옅은 회색 막
@@ -44,7 +46,7 @@
     return out(h, Math.min(0.8, x.s), 0.62, a);
   }
   const TOK = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
-  const mapValue = (v, role) => v.replace(TOK, (t) => mapColor(t, role));
+  const mapValue = (v, role) => v.replace(TOK, (t) => mapColor(t, role === "bg" && /gradient\(/.test(v) ? "bgg" : role));
   function roleOf(prop, val) {
     if (prop.startsWith("--")) {
       const n = prop.toLowerCase();
