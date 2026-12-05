@@ -1671,6 +1671,7 @@
     return el; }
   function openFull(src, cv, getT, getLv, seek, o) {
     if (document.getElementById("tuneFs")) return;
+    if (o && typeof o.editLock === "function" && o.editLock()) return;   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 완성본을 만드는 중이면 고치기 화면을 열지 않음(안내는 부르는 쪽)
     let histUI = () => {}; const hist = typeof o.histGet === "function" && typeof o.histSet === "function" ? mkHist(o, () => histUI()) : null; if (hist) o = hist.o;   // 되돌리기·다시하기
     const wrap = document.createElement("div"); wrap.id = "tuneFs"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "음정선 전체화면");
     const hasAb = typeof o.setMode === "function";
