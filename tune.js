@@ -1979,11 +1979,10 @@
       // (11/24 사용자 '보정 설정·곡 메뉴 두 창 통합') 아래 칸 = 완성본·작업 기록·사용법 다시 보기·기타(MIDI·소리 지연)·초기화 — 보정 엔진·A/B·진동 시험·손짓 안내(사용법과 겹침) 없앰
       const songSecs = (holder, shut) => { const ds = (() => { try { return typeof o.doneState === "function" ? o.doneState() || {} : {}; } catch { return {}; } })();
         const T = typeof G.TuneAdv === "object" && G.TuneAdv ? G.TuneAdv : null;
-        // (12/06 사용자 시안 C) 두 방법 비교표 + 버튼 둘 · 상태는 눈에 띄게 · 음질 차이는 폰이 부득이 다를 때만(phoneDiff)
+        // (12/06 사용자 시안 C → '고음질 완성본(4분)·빠른 완성본(1분)으로 단순화') 버튼 둘 · 상태는 눈에 띄게 · 음질 차이는 폰이 부득이 다를 때만(phoneDiff)
         const phW = (() => { try { const w_ = typeof o.phoneDiff === "function" ? o.phoneDiff() : ""; return w_ ? `<br><b class="tfSMw">⚠ ${String(w_).replace(/[<>&]/g, "")}</b>` : ""; } catch { return ""; } })(), hasPh = typeof o.phoneMix === "function";
         const done = typeof o.remake === "function" ? `<h4>완성본</h4><p class="tfSMst${ds.dirty === true ? " warn" : ""}">${ds.dirty === true ? "✏️ 고친 내용이 아직 완성본에 안 들어갔어요" : ds.dirty === false ? "✅ 최신 · 고친 내용이 모두 들어가 있어요" : "고친 내용을 완성본에 넣으려면 새로 만들어요"}</p>
-          ${hasPh ? `<table class="tfSMtb"><tr><th></th><th>🔊 고음질</th><th>⚡ 빠른 mp3</th></tr><tr><td>만드는 곳</td><td>서버</td><td>이 폰</td></tr><tr><td>걸리는 시간</td><td>약 4분</td><td>1분 안팎</td></tr><tr><td>기다리는 동안</td><td>다른 화면 가도 돼요</td><td>이 화면에 있어야 해요</td></tr></table>` : ""}
-          <button type="button" class="tfSMb pri" data-sm="mk">🔊 고음질 완성본 만들기</button>${hasPh ? `<button type="button" class="tfSMb" data-sm="ph">⚡ 빠른 mp3 만들기${phW ? `<small>${phW.replace(/^<br>/, "")}</small>` : ""}</button>` : ""}<p class="tfSMn">📤 수강생에게 보내기: 곡 화면 → '완성본' 카드 → 보내기</p>` : "";
+          <button type="button" class="tfSMb pri" data-sm="mk">🔊 고음질 완성본 (약 4분)</button>${hasPh ? `<button type="button" class="tfSMb" data-sm="ph">⚡ 빠른 완성본 (약 1분)${phW ? `<small>${phW.replace(/^<br>/, "")}</small>` : ""}</button>` : ""}<p class="tfSMn">📤 수강생에게 보내기: 곡 화면 → '완성본' 카드 → 보내기</p>` : "";
         holder.classList.add("tfSMIn"); holder.innerHTML = `${done}
           ${hist ? `<h4>작업 기록</h4><button type="button" class="tfSMb" data-sm="hist">🕘 작업 기록 보기 <small>누른 시점으로 돌아가요</small></button>` : ""}
           <button type="button" class="tfSMb" data-sm="help">💬 사용법 다시 보기 <small>처음 안내와 손짓 안내를 다시 띄워요</small></button>

@@ -727,7 +727,7 @@
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=657d079358"></script>
+<script src="../tune.js?v=182858acc7"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -9254,7 +9254,8 @@ async function openMkJob(j, backTo) {
   mkPoll();
   { const gb0 = goBack; goBack = () => { clearTimeout(mkAutoT); clearTimeout(mkPollT); return gb0(); }; }
   r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x)));
-  $("mkFinal").onclick = async () => { const ok = await mkQueueBg("고음질 완성본을 만드는 중이에요 · 다 되면 다시 고칠 수 있어요"); if (ok) { delete r._needRebuild; r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x))); paintFixN(); } };
+  $("mkFinal").onclick = async () => { const pushOn = (() => { try { return pushOk() && pushWanted() && Notification.permission === "granted"; } catch { return false; } })();   /* (12/06 사용자 '나가도 되고 완성되면 알림이 온다고') 폰 알림을 켠 기기만 '알림이 와요' */
+    const ok = await mkQueueBg(`고음질 완성본을 만들기 시작했어요(약 ${Math.max(1, Math.round(mkEstimate(r) / 60))}분) · 이 화면을 나가도 돼요 · 다 되면 ${pushOn ? "폰 알림이 와요" : "곡 화면 완성본 카드에 표시돼요(설정에서 폰 알림을 켜면 알림도 와요)"}`); if (ok) { delete r._needRebuild; r._bakedFx = JSON.stringify((r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x))); paintFixN(); } };
   if ($("mkRebuild")) $("mkRebuild").onclick = () => mkQueueBg("완성본을 처음부터 새로 만드는 중이에요 · 몇 분 걸려요");
   window.mkForceQ = () => { if (mkJob !== j) return; r._needRebuild = true; paintFixN(); };   // 곡 정보·키·엔진처럼 '고침 지문' 밖의 설정 → 미반영 표시만(만들기는 버튼으로)   // 곡 정보·키·엔진처럼 '고침 지문' 밖의 설정을 바꿨을 때
   $("mkKey")?.addEventListener("change", () => window.mkForceQ());
