@@ -310,19 +310,6 @@
   function envCv(cv) { const e = cv && cv.env; if (!e || !e.fps || !e.v || !e.v.length) return null; if (e._ev) return e._ev; const f = new Float32Array(e.v.length); for (let i = 0; i < f.length; i++) f[i] = (e.v[i] || 0) / 99; return (e._ev = { e: f, hop: 1 / e.fps }); }
   function envAt(ev, t) { if (!ev) return 1; const i = Math.round(t / ev.hop); return i >= 0 && i < ev.e.length ? ev.e[i] : 0; }
   // (시안 C) 음정선 = 점 사이를 부드러운 곡선(카트멀-롬 → 베지어)으로. 실제 점은 그대로 지나감
-  // (12/04 사용자 '구슬 점선이 왼쪽에서 사라질 때 구슬이 굴러가듯 움직여 거슬림') 점선(setLineDash)은 보이는 첫 점부터 무늬가 시작돼
-  //   화면이 흐르며 왼쪽 끝이 잘릴 때마다 구슬이 미끄러졌음 → 구슬을 '시간'에 고정: 일정 시간 간격(약 6px)마다 하나 + 가파른 곳은 그 사이를 화면 거리로 채움
-  const DOT_PX = 6;
-  function dotPath(g, P, rad) {
-    if (P.length < 2) return; const pxs = Math.abs(P[P.length - 1][0] - P[0][0]) / Math.max(1e-6, P[P.length - 1][2] - P[0][2]);
-    if (!(pxs > 0)) return; const dt = Math.pow(2, Math.round(Math.log2(DOT_PX / pxs) * 2) / 2), sp = dt * pxs;   // 간격은 확대 단계(√2배)마다만 바뀜 — 화면이 흘러도 구슬 자리 고정
-    let j = 0, px = null, py = null; const put = (x, y_) => { g.moveTo(x + rad, y_); g.arc(x, y_, rad, 0, Math.PI * 2); };
-    for (let n = Math.ceil(P[0][2] / dt); n * dt <= P[P.length - 1][2] + 1e-9; n++) { const tt = n * dt;
-      while (j < P.length - 2 && P[j + 1][2] < tt) j++;
-      const a = P[j], b = P[j + 1], f = b[2] > a[2] ? Math.min(1, Math.max(0, (tt - a[2]) / (b[2] - a[2]))) : 0, x = a[0] + (b[0] - a[0]) * f, y_ = a[1] + (b[1] - a[1]) * f;
-      if (px != null) { const m = Math.floor(Math.hypot(x - px, y_ - py) / sp); for (let i = 1; i < m; i++) put(px + (x - px) * i / m, py + (y_ - py) * i / m); }
-      put(x, y_); px = x; py = y_; }
-  }
   function smoothPath(g, P) {
     if (!P.length) return; g.moveTo(P[0][0], P[0][1]); if (P.length === 2) { g.lineTo(P[1][0], P[1][1]); return; }
     for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2, k = 1 / 6;
@@ -802,8 +789,8 @@
     }
     // (11/14 18:37 사용자 시안 B) 두 선 사이 노랑 칠은 없앰 — 많이 고친 음에만 ▲▼ 표시(아래)
     const HI = full ? hiOf(cv) : null, BAD = badOf(cv), inBad = (tt) => { for (const r of BAD) if (tt >= r[0] - 0.02 && tt <= r[1] + 0.02) return true; return false; };   // (12/02 사용자 '청감상 안 튀는데 선이 튐') 서버가 '추적 오류(튄 점)'로 판정한 구간은 선을 끊음
-    const line = (kk, color, wd, dot) => {
-      g.strokeStyle = color; g.fillStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+    const line = (kk, color, wd) => {
+      g.strokeStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const runs = []; let cur = null, prev = null, pv = 0;
       for (const p of vis) { if (p[kk] == null || p[1] == null || (BAD.length && inBad(p[0]))) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13 || (p[0] - prev > 0.06 && Math.abs(p[1] - pv) > 250)) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; pv = p[1]; }   // (12/02 코덱스·안티그라비티 공통) 소리 끊긴 틈 양쪽 높이가 2.5반음 넘게 다르면 잇지 않음(없는 가시·경사 방지)
       // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(노트북 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
@@ -823,17 +810,17 @@
             P.push([xs(tt), y(v + sh), tt]); }
           if (P.length < 2) P = null; }
         const Q = P || r.map(p => [xs(p[0]), y(p[kk]), p[0]]);
-        if (dot) dotPath(g, Q, wd / 2); else smoothPath(g, Q); }
-      if (dot) g.fill(); else g.stroke();
+        smoothPath(g, Q); }
+      g.stroke();
     };
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
       // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
-      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ line(1, C_HALO, full ? 6 : 4.5, 1); line(1, TC(C_RAW, C_RAW_LT), full ? 3.6 : 2.6, 1);   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
+      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ line(1, TC(C_RAW, C_RAW_LT), full ? 2 : 1.5);   /* (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선 */   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
       line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
-      if (kB) { line(kB, C_HALO, full ? 6 : 4.5, 1); line(kB, C_AFTER, full ? 3.6 : 2.6, 1); } }
+      if (kB) line(kB, C_AFTER, full ? 2 : 1.5); }   // (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선
     g.restore();
     if (lane) {   // 고친 양 줄
       const top = 2, mid = top + (lane - 4) / 2, half = (lane - 6) / 2;
@@ -1301,13 +1288,13 @@
       const put_ = (k, c) => { const sl = d.querySelector(`[data-slot="${k}"]`); if (sl) sl.replaceWith(c); };
       // (11/24 사용자 C안) 전체상하 칸만 넓게 + 주황 테두리 + 굵은 아이콘
       const key_ = (c) => { c.classList.add("tfV4Key"); return c; };
-      put_("tin", off_(sc("앞이어짐", prevB ? P({ t0: prevB.t0, t1: prevB.t1 }, "tr_ms") : noop, { step: 20, min: 0, max: 800, def: 0, fmt: ms_, ico: "trin", px: 10, inv: true }), !!prevB, "바로 앞에 붙은 음이 없어요"));
+      put_("tin", off_(sc("앞이어짐", prevB ? P({ t0: prevB.t0, t1: prevB.t1 }, "tr_in") : noop, { step: 20, min: -800, max: 800, def: 0, fmt: (v) => (v < 0 ? `+${Math.round(-v)}ms` : ms_(v)), ico: "trin", px: 10, inv: true }), !!prevB, "바로 앞에 붙은 음이 없어요"));
       put_("bin", sc("앞상하", P(b, "tilt_in"), { step: 5, min: -300, max: 300, def: 0, vert: true, fmt: cents_, ico: "bin", px: 6 }));
       put_("lin", sc("앞길이", tIn, { step: 0.02, min: -0.6, max: 0.6, def: 0, fmt: sg_, ico: "lenL", px: 10 }));
       put_("fine", key_(sc("전체상하", fine, { step: 0.01, min: m0 - 12, max: m0 + 12, def: mO, vert: true, fmt: (v) => { const r = Math.round(v), c = Math.round((v - r) * 100); return noteName(r) + (c ? (c > 0 ? "+" : "") + c : ""); }, ico: "pitch", px: 4, longStep: 1, longPx: 28, longLabel: "🎹 반음 단위", onLong: () => snd(m), onStart: () => snd(m), onEnd: () => { clearTimeout(vtm); vtm = setTimeout(sndOff, 250); } })));
       put_("lout", sc("뒤길이", tOut, { step: 0.02, min: -L0 * 0.5, max: L0, def: 0, fmt: sg_, ico: "lenR", px: 10 }));
       put_("bout", sc("뒤상하", P(b, "tilt_out"), { step: 5, min: -300, max: 300, def: 0, vert: true, fmt: cents_, ico: "bout", px: 6 }));
-      put_("tout", off_(sc("뒤이어짐", nextOk ? P(b, "tr_ms") : noop, { step: 20, min: 0, max: 800, def: 0, fmt: ms_, ico: "tr", px: 10 }), nextOk, "바로 뒤에 붙은 음이 없어요"));
+      put_("tout", off_(sc("뒤이어짐", nextOk ? P(b, "tr_out") : noop, { step: 20, min: -800, max: 800, def: 0, fmt: (v) => (v < 0 ? `−${Math.round(-v)}ms` : ms_(v)), ico: "tr", px: 10 }), nextOk, "바로 뒤에 붙은 음이 없어요"));
       put_("tilt", sc("기울기", P(b, "tilt"), { step: 10, min: -300, max: 300, def: 0, vert: true, fmt: cents_, ico: "tilt", px: 8 }));
       put_("vib", sc("비브라토", P(b, "vib"), { step: 0.25, min: 0, max: 2, def: 1, vert: true, fmt: (v) => `${Math.round(v * 100)}%`, ico: "vib", px: 10 }));
       put_("fmt", sc("포먼트", P(b, "formant"), { step: 0.25, min: -3, max: 3, def: 0, vert: true, fmt: (v) => (v ? (v > 0 ? "+" : "−") + Math.abs(v) : "0"), ico: "fmt", px: 10 }));
