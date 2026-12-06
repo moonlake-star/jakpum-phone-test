@@ -12,7 +12,7 @@ const day = (n) => { const d = new Date(Date.UTC(2026, 11, 6) - n * 864e5); retu
 const pitch = { me: "u", sessions: [0, 1, 2, 3, 5].map((n, i) => ({ uid: "u", day: day(n), start: Date.UTC(2026, 11, 6 - n, 22), activeSec: 700, vms: 100, sfs: 72, st: { bestHold: 6.2, maxCombo: 22, co: [{ stage: 0, stars: i ? 3 : 1, cov: 80 }], vib: { best: 7 } } })) };
 const input = { today: "2026-12-06", lessons: [{ id: "L1", date: day(10), best: { file_id: "x" }, cheer: "잘했어요", pairs: [{}] }, { id: "L2", date: day(3), seen_at: 1 }, { id: "_growth", kind: "growth" }],
   status: { lessons_confirmed: 5, badges: ["first_lesson", "four_done"], days: [day(40), day(33), day(26), day(10), day(3)].map(d => ({ date: d, s: "done" })) },
-  growth: { n: 4, first: { v: 50 }, last: { v: 63 } }, goal: { title: "목표곡" }, seen: { L1: 1 }, pitch, play: { quiz: { n: 2, best: 5 }, misDays: [day(1)] } };
+  growth: { n: 4, first: { v: 50 }, last: { v: 63 }, same: [{ title: "곡A", first: { d: "2026-10-01", v: 55 }, last: { d: "2026-11-20", v: 67 }, n: 3 }] }, goal: { title: "목표곡" }, seen: { L1: 1 }, pitch, play: { quiz: { n: 2, best: 5 }, misDays: [day(1)] } };
 const c = B.context(input);
 assert.strictEqual(c.lessons, 5); assert.strictEqual(c.pDays, 5); assert.strictEqual(c.pRun, 4); assert.strictEqual(c.seenN, 2); assert.ok(c.night, "밤 연습");
 const items = B.list(c), got = new Set(items.filter(b => b.got).map(b => b.id));
@@ -52,3 +52,8 @@ console.log("growth-badges stage ok");
   assert.ok(T.includes('id="perfBtn"') && T.includes("async function perfSheet(sid)") && T.includes("o.performances = fn("), "선생님 앱 🎤 공연 기록");
   assert.ok(/perf: \(s\.performances \|\| \[\]\)\.map\(x => x\.date\)/.test(T), "수강생에겐 날짜만"); }
 assert.ok(!B.CATS.special && !B.B.some(b => b.cat === "special"), "특별 분류 없음");
+{ const g = (gr) => B.list(B.context({ growth: gr })).find(b => b.id === "grow_up").got;
+  assert.ok(!g({ n: 5, first: { v: 40 }, last: { v: 80 }, same: [] }), "다른 곡 비교로는 성장 배지 없음");
+  assert.ok(!g({ n: 5, same: [{ first: { d: "2026-10-01", v: 70 }, last: { d: "2026-11-01", v: 60 } }] }), "같은 곡이 낮아지면 없음");
+  assert.ok(g({ n: 5, same: [{ first: { d: "2026-10-01", v: 60 }, last: { d: "2026-11-01", v: 61 } }] }), "같은 곡이 높아지면 받음"); }
+console.log("growth-badges same-song ok");

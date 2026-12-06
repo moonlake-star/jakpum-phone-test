@@ -64,7 +64,7 @@
       bests: notes.filter((l) => l.best && l.best.file_id).length,
       pairs: notes.filter((l) => Array.isArray(l.pairs) && l.pairs.length).length,
       cheers: notes.filter((l) => l.cheer).length,
-      goal: !!o.goal, gN: g ? +g.n || 0 : 0, gUp: g && g.first && g.last ? (+g.last.v || 0) - (+g.first.v || 0) : 0,
+      goal: !!o.goal, gN: g ? +g.n || 0 : 0, gUp: g && Array.isArray(g.same) ? Math.max(0, ...g.same.filter((x) => x && x.first && x.last && x.first.d !== x.last.d).map((x) => (+x.last.v || 0) - (+x.first.v || 0))) : 0,   // (12/07 사용자) 같은 곡끼리만 — 다른 곡 비교는 난이도 차이라 성장 근거 아님
       pDays: pdays.length, pRun: runBest(pdays), pSec: Object.values(pb).reduce((a, d) => a + (+d.sec || 0), 0),
       dayMax: Math.max(0, ...Object.values(pb).map((d) => +d.sec || 0)),
       week2: Object.values(wk).some((ks) => ks.length >= 2), week3: Object.values(wk).some((ks) => ks.length >= 3),
@@ -114,8 +114,8 @@
   add("goal_song", "🎯", "목표곡 정하기", "부르고 싶은 목표곡이 생겼어요", "growth", (c) => c.goal ? 1 : 0);
   add("grow3", "🌱", "성장 기록 시작", "레슨 노래 기록이 3번 쌓였어요", "growth", (c) => c.gN, 3);
   add("grow10", "🪴", "성장 기록 10번", "레슨 노래 기록이 10번 쌓였어요", "growth", (c) => c.gN, 10);
-  add("grow_up", "📈", "정확도 올라감", "레슨 노래 기록에서 음정 정확도가 처음보다 높게 나왔어요", "growth", (c) => c.gUp > 0 ? 1 : 0);
-  add("grow_up10", "🚀", "쑥쑥 성장", "레슨 노래 기록에서 음정 정확도가 처음보다 10%p 넘게 높게 나왔어요", "growth", (c) => c.gUp >= 10 ? 1 : 0);
+  add("grow_up", "📈", "같은 곡, 더 정확하게", "같은 곡을 다시 불렀을 때 음정 정확도가 처음보다 높게 나왔어요", "growth", (c) => c.gUp > 0 ? 1 : 0);
+  add("grow_up10", "🚀", "쑥쑥 성장", "같은 곡을 다시 불렀을 때 음정 정확도가 처음보다 10%p 넘게 높게 나왔어요", "growth", (c) => c.gUp >= 10 ? 1 : 0);
   // 연습 습관
   add("first_voice", "🎤", "첫 목소리", "연습 천재에서 첫 연습을 했어요", "practice", (c) => c.pDays, 1);
   [[3, "🌼", "연습 3일"], [5, "🌷", "연습 5일"], [7, "🌻", "연습 7일"], [15, "🌺", "끊겨도 쌓이는 15일"], [30, "🌹", "연습 30일"], [50, "💐", "연습 50일"], [100, "🏵️", "연습 100일"]].forEach(([n, ic, nm]) => add("pday" + n, ic, nm, `이어서 하지 않아도 괜찮아요 — 연습한 날이 모두 ${n}일이에요`, "practice", (c) => c.pDays, n));
@@ -148,7 +148,8 @@
   [[1, "🎲", "오늘의 미션"], [7, "🃏", "미션 7번"], [30, "🎁", "미션 30번"]].forEach(([n, ic, nm]) => add("mis" + n, ic, nm, `오늘의 뽑기 미션을 ${n === 1 ? "처음" : n + "번"} 해냈어요`, "play", (c) => c.misN, n));
 
   function list(c) {
-    return B.map((b) => { let v = 0; try { v = +b.val(c) || 0; } catch (e) { v = 0; } return { id: b.id, ic: b.ic, nm: b.nm, ds: b.ds, cat: b.cat, cur: Math.min(v, b.max), max: b.max, got: v >= b.max }; });
+    const kept = ((LS.get(SEEN) || {}).ids) || {};   // 한 번 받은 배지는 자료가 바뀌어도 계속 남음(예: 성장 비교 곡이 바뀜)
+    return B.map((b) => { let v = 0; try { v = +b.val(c) || 0; } catch (e) { v = 0; } const got = v >= b.max || !!kept[b.id]; return { id: b.id, ic: b.ic, nm: b.nm, ds: b.ds, cat: b.cat, cur: got ? b.max : Math.min(v, b.max), max: b.max, got }; });
   }
   function near(items) {   // 곧 받을 배지(진행이 절반 넘은 것 중 가장 가까운 것)
     return items.filter((b) => !b.got && b.max > 1 && b.cur / b.max >= .5).sort((a, b) => (b.cur / b.max) - (a.cur / a.max))[0] || null;
