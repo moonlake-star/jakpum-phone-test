@@ -1253,10 +1253,10 @@ function renderGhostMark() {
   const f = fracOfHold(g.v); el.style.left = (f * 100).toFixed(1) + '%'; el.style.transform = f > .78 ? 'translateX(-88%)' : 'translateX(-50%)';
   el.querySelector('small').textContent = `${relDay(g.day)} ${g.v.toFixed(1)}s`;
 }
-const BREATH_MS = 1500, BREATH_GRACE = .25;   // (12/06 사용자 '숨 쉬는 여유는 2초' → 저녁 '1.5초') 자유 긴음·콤보
+const BREATH_MS = 1300, BREATH_GRACE = .25;   // (12/06 사용자 '숨 쉬는 여유는 2초' → '1.5초' → '1.3초') 자유 긴음·콤보
 /* (12/06 사용자 '숨 쉬고 이어서 낸 직후 피치가 위에서 내려오거나 아래에서 올라가는 건 봐주게') 쉬었다가 다시 낸 뒤 0.2초 동안은
    목표에서 3반음 안의 소리를 '찾아가는 중'으로 봐서 틀린 음으로 치지 않음(그 시간은 유지·점수에 더하지도 않음) */
-const SCOOP_MS = 400, SCOOP_ST = 3;   // (12/06 사용자 '0.7초는 너무 여유 → 0.2초' → '0.4초')
+const SCOOP_MS = 700, SCOOP_ST = 3;   // (12/06 사용자 0.7→0.2→0.4→ 최종 '0.7초')
 const scoopNow = (now, dSemi) => P.resumeAt && now - P.resumeAt < SCOOP_MS && Math.abs(dSemi) <= SCOOP_ST;   // 자유: 숨 쉴 시간 · 코스: 피아노가 나오고 0.25초까지는 이어 부른 것으로
 function breathLeft(now) {   // 숨 쉬는 중이면 { left, tot, combo, y } — 아니면 null
   if (C.mode === 'course') {
