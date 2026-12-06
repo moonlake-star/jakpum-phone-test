@@ -207,7 +207,7 @@
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
   #botNav button { white-space:nowrap; letter-spacing:-.02em; } /* (12/06 에이) 6칸: 줄바꿈 없이 */
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
-  .careLv { display:inline-block; font-size:.72rem; font-weight:800; padding:1px 7px; border-radius:999px; vertical-align:middle; } .careLv.c0 { background:#e7f6ec; color:#1e7a40; } .careLv.c1 { background:#fff4d6; color:#9a6700; } .careLv.c2 { background:#ffe3cc; color:#b54708; } .careLv.cp { background:#e8f0ff; color:#2f6fe0; } .careWhy { font-size:.8rem; color:var(--muted,#9fb0c3); margin-top:4px; } .careWhy:empty { display:none; } .careWhy button { min-height:30px; padding:2px 10px; margin-left:4px; font-size:.78rem; }   /* (12/06) 관리 필요도 */
+  .careLv { display:inline-block; font-size:.72rem; font-weight:800; padding:1px 7px; border-radius:999px; vertical-align:middle; } .careLv.c0 { background:#e7f6ec; color:#1e7a40; } .careLv.c1 { background:#fff4d6; color:#9a6700; } .careLv.c2 { background:#ffe3cc; color:#b54708; } .careLv.cp { background:#e8f0ff; color:#2f6fe0; } .careWhy { font-size:.8rem; color:var(--muted,#9fb0c3); margin-top:4px; } .careWhy:empty { display:none; } .careLv.cai { background:#efe6ff; color:#6a3fd1; font-size:.66rem; padding:0 5px; } .careAi { margin-top:2px; } .careWhy button { min-height:30px; padding:2px 10px; margin-left:4px; font-size:.78rem; }   /* (12/06) 관리 필요도 */
   .stuPr { font-size:.84rem; color:var(--muted,#9fb0c3); margin-top:8px; line-height:1.5; } .stuPr i { font-style:normal; opacity:.6; } .stuPr .g { color:#2fa35a; font-weight:700; } .stuPr .w { color:#e07a10; font-weight:700; }   /* (12/06 다이어트) 수강생 카드 연습 상황 한 줄 */
   #botNav .calIc { display:block; width:1.35rem; height:1.3rem; margin:0 auto 1px; border:2px solid currentColor; border-radius:5px; overflow:hidden; position:relative; box-sizing:border-box; } #botNav .calIc i { position:absolute; left:0; right:0; top:0; height:.32rem; background:#e5484d; } #botNav .calIc b { position:absolute; left:0; right:0; bottom:-1px; font-size:.7rem; line-height:1; font-weight:800; text-align:center; font-style:normal; }
   #botNav button.on { color:#7fb2ff; font-weight:700; } #botNav .dot { position:absolute; top:6px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:#ff7a7a; }
@@ -5531,10 +5531,24 @@ function careLevel(f) {   // f: {days:[{sec}]|undefined, acc: 접속 며칠 전|
   return { lv: known ? lv : -1, why, praise };
 }
 const CARE_L = [["괜찮음", "c0"], ["살펴보기", "c1"], ["챙기기", "c2"]];
+// (12/06 사용자 'AI가 레슨 대화 내용을 바탕으로 꾸준히 동향을 학습') 서버가 레슨 분석 기록으로 하루 한 번 꼴 판단한 결과(관리동향.json)와 합침
+//   단계는 둘 중 높은 쪽 · 근거는 둘 다(AI 근거엔 'AI' 표시) · 맞음/아님은 서버가 다음 판단에 넣어 기준을 다듬음
+function careMerge(r, ai) {
+  if (!ai || !(ai.level >= 0)) return { ...r, aiWhy: [], trend: "", watch: "" };
+  const lv = Math.max(r.lv, ai.level);
+  return { lv, why: r.why, aiWhy: (ai.why || []).slice(0, 3), praise: r.praise || ai.praise || "", trend: ai.trend === "up" ? "↗ 좋아지는 중" : ai.trend === "down" ? "↘ 지치거나 멀어지는 신호" : "",
+    watch: ai.watch || "", ai: ai.level, aiAt: String(ai.at || "").slice(0, 10) };
+}
+async function careAiLoad() {   // 원장: _시스템/관리동향.json(전체) · 강사: 내 _강사시스템/관리동향.json(내 수강생만) — 10분 보관
+  if (careAiLoad._m && Date.now() - careAiLoad._m.t < 6e5) return careAiLoad._m.v;
+  let v = {}; try { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0];
+    const f = par && (await list(par)).find(x => x.name === "관리동향.json"); if (f) v = (await readJSON(f.id))?.students || {}; } catch {}
+  careAiLoad._m = { t: Date.now(), v }; return v;
+}
 function careFbKey() { return "vn_care_fb"; }
-async function careFbSave(sid, r, verdict) {   // 맞음/아님 → 이 기기 + 드라이브 _시스템/관리필요도_확인.json(정확도 재기용, 처음 판정과 선생님 판단을 함께)
+async function careFbSave(sid, r, verdict) {   // r: {lv, why, ai}   // 맞음/아님 → 이 기기 + 드라이브 _시스템/관리필요도_확인.json(정확도 재기용, 처음 판정과 선생님 판단을 함께)
   const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), all = LS.get(careFbKey()) || {};
-  all[sid + "|" + day] = { sid, day, lv: r.lv, why: r.why, verdict, at: new Date().toISOString() }; LS.set(careFbKey(), all);
+  all[sid + "|" + day] = { sid, day, lv: r.lv, why: r.why, ...(r.ai != null ? { ai: r.ai } : {}), verdict, at: new Date().toISOString() }; LS.set(careFbKey(), all);
   try { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0]; if (!par) return;
     const f = (await list(par)).find(x => x.name === "관리필요도_확인.json"); let doc = { v: 1, rows: [] };
     if (f) { try { doc = await readJSON(f.id); } catch { return; } }   // 못 읽으면 덮어쓰지 않음
@@ -5544,19 +5558,21 @@ async function careFbSave(sid, r, verdict) {   // 맞음/아님 → 이 기기 +
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
   const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
-  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), fbAll = LS.get(careFbKey()) || {};
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), fbAll = LS.get(careFbKey()) || {}; let aiAll = careAiLoad._m?.v || {};
   const fill = () => els.forEach(e => { if (!e.isConnected) return; const sid = e.dataset.pr;
     const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll }); e.innerHTML = h; e.style.display = h ? "" : "none";
     const ua = use.u?.[sid]?.last_at, acc = ua && Number.isFinite(Date.parse(ua)) ? Math.floor((Date.now() - Date.parse(ua)) / 864e5) : null;
     const ll = /^\d{4}-\d{2}-\d{2}/.test(e.dataset.ll || "") ? Math.round((Date.parse(today) - Date.parse(e.dataset.ll.slice(0, 10))) / 864e5) : null;
-    const r = careLevel({ days: pitch[sid], acc, last: ll, next: !!e.dataset.nx, left: e.dataset.left === "" ? null : +e.dataset.left, pend: +(e.dataset.pend || 0) });
+    const r = careMerge(careLevel({ days: pitch[sid], acc, last: ll, next: !!e.dataset.nx, left: e.dataset.left === "" ? null : +e.dataset.left, pend: +(e.dataset.pend || 0) }), aiAll[sid]);
     const b = document.querySelector(`.careB[data-cb="${CSS.escape(sid)}"]`), w = document.querySelector(`.careWhy[data-cw="${CSS.escape(sid)}"]`); if (!b || !w) return;
     const fb = fbAll[sid + "|" + today];
     b.innerHTML = r.lv < 0 ? "" : `<span class="careLv ${CARE_L[r.lv][1]}">${CARE_L[r.lv][0]}</span>${r.praise ? ' <span class="careLv cp">칭찬 추천</span>' : ""}`;
-    w.innerHTML = r.lv > 0 || r.praise ? `<span>${esc((r.lv > 0 ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 ? " / " : "") + "칭찬 추천 · " + r.praise : ""))}</span>`
+    const aiTxt = r.aiWhy.length || r.trend || r.watch ? `<div class="careAi"><span class="careLv cai">AI</span> ${esc([r.trend, ...r.aiWhy].filter(Boolean).join(" · "))}${r.watch ? `<br>다음 레슨: ${esc(r.watch)}` : ""}${r.aiAt ? ` <span class="muted">(${esc(r.aiAt.slice(5).replace("-", "/"))} 판단)</span>` : ""}</div>` : "";
+    w.innerHTML = r.lv > 0 || r.praise || aiTxt ? `<span>${esc((r.lv > 0 && r.why.length ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 && r.why.length ? " / " : "") + "칭찬 추천 · " + r.praise : ""))}</span>${aiTxt}`
       + (r.lv > 0 ? (fb ? ` <span class="muted">· ${fb.verdict === "ok" ? "맞음" : "아님"}으로 표시함</span>` : ` <button type="button" class="small ghost" data-cfb="ok">맞음</button><button type="button" class="small ghost" data-cfb="no">아님</button>`) : "") : "";
-    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, r, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb }; fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
+    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, { lv: r.lv, why: [...r.why, ...r.aiWhy.map(t => "AI: " + t)], ai: r.ai ?? null }, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb }; fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
   fill();   // 마지막 레슨은 바로(이미 있는 자료)
+  careAiLoad().then(v => { aiAll = v || {}; fill(); }).catch(() => {});
   if (!portalUrl()) return;
   pitchAllLoad(sids).then(rows => { rows.forEach(r => { if (!r.err) pitch[r.sid] = r.days || []; }); fill(); }).catch(() => {});
   if (!isStaffApp()) usageOf().then(u => { use.u = u || {}; fill(); }).catch(() => {});
@@ -11538,7 +11554,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-push2";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-careai";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {

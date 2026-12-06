@@ -180,6 +180,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=182858acc7"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
+<script src="../play.js?v=20dabe178c"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
 const STUDENT_CLIENT_ID = "712936245254-2itl2rolhhcsq9cdqnhku4u43hpdv2mk.apps.googleusercontent.com";
@@ -540,7 +541,7 @@ function timeline() {
   // (11/16 S2) 연습 기록이 있으면 연습 카드를 위로, 없으면 목표곡·성장 아래(기존 자리)
   const hasPractice = (() => { try { return !!(typeof PitchEmbed !== "undefined" && PitchEmbed.hasRecord && PitchEmbed.hasRecord("student")); } catch { return false; } })();
   const newBar = latestNew ? `<button class="card newBar" data-l="${esc(latestNew.id)}"><b>🆕 새 레슨 노트${unseen.length > 1 ? ` ${unseen.length}개` : ""}</b><span class="muted"> · ${md(latestNew.date)} 레슨 보기 ›</span></button>` : "";
-  $("view").innerHTML = `${newBar}${statusHtml(data.status)}${hasPractice ? pitchLinkHtml() : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${growthHtml(data.growth)}${hasPractice ? "" : pitchLinkHtml()}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
+  $("view").innerHTML = `${newBar}${statusHtml(data.status)}${hasPractice ? pitchLinkHtml() : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${growthHtml(data.growth)}${hasPractice ? "" : pitchLinkHtml()}${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
       <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p>
       ${bests.length > 1 && !albumTracks(ls).length ? `<button class="ghost full" id="playAll" style="margin-top:10px">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button>` : ""}</div>
     ${albumHtml(ls)}

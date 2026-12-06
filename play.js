@@ -1,0 +1,257 @@
+/* 🎲 오늘의 놀거리(12/06) — 수강생 앱 첫 화면 카드. 장기 수강생의 성장 확인·격려·선생님과의 연결을 가볍게.
+   ① 과거의 나와 한 판: 연습 천재(../pitch/)가 이 폰에 쌓은 날짜별 요약(vn_pitch_me)의 '숫자'만 읽어 한 달 전(없으면 첫 기록) vs 최근을 막대 둘로. 녹음은 저장·비교 안 함
+   ② 귀로 푸는 10초 퀴즈: WebAudio로 두 소리(또는 세 음)를 들려주고 높은 쪽·올라감/내려감 맞히기. 5문제, 쉬운 음 차이부터. 최고 연속만 이 폰에 기억
+   ③ 오늘의 뽑기 미션: 날짜로 정해지는 15초 미니 미션 하나(기존 연습으로 바로 가기). 완료 표시는 이 폰에
+   ④ 선생님 응원 해금: 지난 레슨 뒤 연습한 날이 3일이 되면 선생님 응원이 열림(서버 칸 status.cheer_unlock 이 있으면 그것, 없으면 최근 레슨 노트의 응원)
+   서버로 보내는 것 없음 — 모두 이 폰의 localStorage(sn_play)만. */
+(function (G) {
+  "use strict";
+  const KEY = "sn_play", PKEY = "vn_pitch_me", NEED = 3;
+  const pad = (n) => String(n).padStart(2, "0");
+  const dk = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addD = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return dk(d); };
+  const isDay = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k || ""));
+  const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8, 10)}`;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LS = {
+    get(k) { try { return JSON.parse(G.localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { G.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  const st = () => { const s = LS.get(KEY); return s && typeof s === "object" ? s : {}; };
+  const save = (s) => LS.set(KEY, s);
+  function markDay(day) { const s = st(), d = Array.isArray(s.days) ? s.days : []; if (!d.includes(day)) d.push(day); s.days = d.sort().slice(-60); save(s); }
+
+  /* ── ① 과거의 나와 한 판 ── */
+  const METRICS = [
+    { k: "hold", name: "긴 음 버티기", unit: "초", dec: 1, go: "free" },
+    { k: "score", name: "음정 점수", unit: "점", dec: 0, go: "free" },
+    { k: "c0", name: "코스 1 · 한 음 유지", unit: "%", dec: 0, go: "course" },
+    { k: "c1", name: "코스 2 · 스케일", unit: "%", dec: 0, go: "course" },
+    { k: "c2", name: "코스 3 · 프레이즈", unit: "%", dec: 0, go: "course" },
+    { k: "c3", name: "발성 스케일", unit: "%", dec: 0, go: "scale" },
+    { k: "vib", name: "비브라토 연속", unit: "회", dec: 0, go: "vib" },
+  ];
+  function pitchDays(D) {   // 날짜별: 연습 초 · 최고 유지 · 점수 · 코스 단계별 최고 일치율 · 비브라토 최고 연속
+    const by = {};
+    if (!D || !Array.isArray(D.sessions)) return by;
+    const day = (k) => by[k] || (by[k] = { sec: 0, vms: 0, sfs: 0 });
+    for (const x of D.sessions) {
+      if (!x || x.uid !== D.me || !isDay(x.day)) continue;
+      const d = day(x.day); d.sec += +x.activeSec || 0; d.vms += +x.vms || 0; d.sfs += +x.sfs || 0;
+      const t = x.st; if (!t) continue;
+      if (+t.bestHold > 0) d.hold = Math.max(d.hold || 0, +t.bestHold);
+      if (t.vib && +t.vib.best > 0) d.vib = Math.max(d.vib || 0, +t.vib.best);
+      if (Array.isArray(t.co)) for (const c of t.co) { if (!c || !(c.stage >= 0 && c.stage <= 3) || !Number.isFinite(+c.cov)) continue; const k = "c" + c.stage; d[k] = d[k] == null ? +c.cov : Math.max(d[k], +c.cov); }
+    }
+    for (const k in by) if (by[k].vms > 0) by[k].score = Math.round(100 * by[k].sfs / by[k].vms);
+    const fr = D.free && typeof D.free === "object" ? D.free : {};
+    for (const k in fr) if (isDay(k) && +fr[k] > 0) day(k).sec += +fr[k] / 1000;   // 기록 도전 없이 자유 연습만 한 날도 '연습한 날'
+    return by;
+  }
+  function pastMe(D, today) {
+    const by = pitchDays(D), keys = Object.keys(by).sort(), cut = addD(today, -30);
+    const out = [];
+    for (const m of METRICS) {
+      const ks = keys.filter((k) => k <= today && by[k][m.k] != null);
+      if (!ks.length) continue;
+      const r = (v) => m.dec ? Math.round(v * 10) / 10 : Math.round(v);
+      const nowK = ks[ks.length - 1], old = ks.filter((k) => k <= cut), thenK = old.length ? old[old.length - 1] : ks[0];
+      const best = r(Math.max(...ks.map((k) => by[k][m.k]))), now = { day: nowK, v: r(by[nowK][m.k]) };
+      if (thenK === nowK) { out.push({ k: m.k, name: m.name, unit: m.unit, dec: m.dec, go: m.go, first: true, now, best }); continue; }
+      const then = { day: thenK, v: r(by[thenK][m.k]), month: old.length > 0 };
+      out.push({ k: m.k, name: m.name, unit: m.unit, dec: m.dec, go: m.go, first: false, then, now, best, diff: r(now.v - then.v) });
+    }
+    return out.sort((a, b) => (b.diff > 0) - (a.diff > 0));   // 늘어난 연습을 맨 위로(같으면 원래 순서)
+  }
+  const num = (v, dec) => dec ? (+v).toFixed(1) : String(Math.round(v));
+  function pastMsg(r, today) {   // 나빠져도 부정적인 말은 쓰지 않음
+    if (r.first) return "첫 기록이에요 — 다음에 비교해 드려요";
+    if (r.diff > 0) return `+${num(r.diff, r.dec)}${r.unit} ${r.k === "score" ? "올랐어요" : "늘었어요"} 👏`;
+    if (r.diff === 0) return "그대로 지켰어요 · 꾸준함이 실력이에요";
+    return `${r.now.day === today ? "오늘은" : "요즘은"} 컨디션 체크 · 최고 기록 ${num(r.best, r.dec)}${r.unit}`;
+  }
+  function pastRowHtml(r, today) {
+    const nowLab = r.now.day === today ? "오늘의 나" : `${md(r.now.day)}의 나`;
+    const top = Math.max(r.now.v, r.first ? 0 : r.then.v) || 1;
+    const bar = (lab, v, on) => `<div class="plBar"><span class="plBl">${esc(lab)}</span><span class="plBt"><i class="${on ? "on" : ""}" style="width:${Math.max(3, Math.min(100, v / top * 100)).toFixed(0)}%"></i></span><b>${num(v, r.dec)}${esc(r.unit)}</b></div>`;
+    const up = !r.first && r.diff > 0;
+    return `<div class="plPast"><div class="plPh"><b>${esc(r.name)}</b></div>
+      ${r.first ? "" : bar(r.then.month ? `한 달 전 ${md(r.then.day)}` : `처음 ${md(r.then.day)}`, r.then.v, false)}${bar(nowLab, r.now.v, true)}
+      <div class="plPm${up ? " up" : ""}">${esc(pastMsg(r, today))}</div></div>`;
+  }
+
+  /* ── ② 귀로 푸는 10초 퀴즈 ── */
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const PLAN = [["hi", 7, 12], ["hi", 5, 7], ["hi", 3, 4], ["dir", 3, 5], ["dir", 2, 3]];   // 쉬운 것(큰 음 차이)부터 → 뒤 두 문제는 세 음의 방향
+  function quizQs(rnd) {
+    return PLAN.map(([t, a, b]) => {
+      const iv = a + Math.floor(rnd() * (b - a + 1)), base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
+      if (t === "hi") { const firstHi = rnd() < 0.5; return { t, iv, notes: firstHi ? [base + iv, base] : [base, base + iv], ans: firstHi ? 0 : 1 }; }
+      const up = rnd() < 0.5; return { t, iv, notes: up ? [base, base + iv, base + 2 * iv] : [base + 2 * iv, base + iv, base], ans: up ? 0 : 1 };
+    });
+  }
+  const Q_TEXT = { hi: ["어느 소리가 더 높아요?", ["첫 번째", "두 번째"]], dir: ["음이 올라가요, 내려가요?", ["⬆ 올라가요", "⬇ 내려가요"]] };
+  let AC = null;
+  function playNotes(q) {   // 부드러운 시작·끝(딸깍 소리 없게), 작은 소리
+    const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return 0;
+    try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return 0; }
+    const dur = q.t === "hi" ? 0.7 : 0.5, gap = q.t === "hi" ? 0.35 : 0.12; let t = AC.currentTime + 0.06;
+    for (const m of q.notes) {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g.gain.setValueAtTime(0.25, t + dur - 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.05); t += dur + gap;
+    }
+    return (t - AC.currentTime) * 1000;
+  }
+  function quizEnd(score, bestRun, day) {   // 최고 연속·횟수 기억 + 오늘을 '연습한 날'로
+    const s = st(), q = s.quiz && typeof s.quiz === "object" ? s.quiz : {};
+    const was = +q.best || 0; q.best = Math.max(was, bestRun); q.n = (+q.n || 0) + 1; q.last = day; q.lastScore = score; s.quiz = q; save(s); markDay(day);
+    return { best: q.best, newBest: bestRun > was && bestRun > 0 };
+  }
+
+  /* ── ③ 오늘의 뽑기 미션 ── */
+  const MISSIONS = [
+    { id: "hold5", ic: "⏳", t: "긴 음 5초 버티기", d: "편한 음으로 ‘아~’ 5초, 흔들림 없이", go: "free" },
+    { id: "hum", ic: "🎵", t: "허밍으로 몸 풀기", d: "입을 다물고 ‘음~’ 15초", go: "free" },
+    { id: "siren", ic: "🚑", t: "사이렌 소리 3번", d: "낮은 음에서 높은 음으로 ‘우~’ 미끄러지기", go: "free" },
+    { id: "stairs", ic: "🪜", t: "도레미 계단 오르기", d: "발성 스케일 한 줄 따라 부르기", go: "scale" },
+    { id: "course1", ic: "🎯", t: "코스 한 판", d: "기준음을 듣고 따라 불러 별 하나 따기", go: "course" },
+    { id: "vib", ic: "🌊", t: "비브라토 물결 타기", d: "가이드 물결을 따라 15초", go: "vib" },
+    { id: "ear", ic: "👂", t: "귀 퀴즈 5문제", d: "두 소리 중 높은 쪽 맞히기", go: "quiz" },
+    { id: "hold10", ic: "🏔", t: "긴 음 10초 도전", d: "숨을 크게 마시고 한 음 10초", go: "free" },
+  ];
+  function missionOf(day) { let h = 2166136261; for (const c of "vnplay|" + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return MISSIONS[(h >>> 0) % MISSIONS.length]; }
+  function missionDone(day) { const m = st().mis; return !!(m && m.day === day && m.done); }
+  function setMissionDone(day) { const s = st(); s.mis = { day, done: true }; save(s); markDay(day); }
+
+  /* ── ④ 선생님 응원 해금 ── */
+  function cheerSrc(lessons, status) {   // 전용 칸(선생님이 '다음 레슨 전에 열릴 응원'으로 적은 글)이 있으면 그것, 없으면 최근 레슨 노트의 응원
+    const c = status && status.cheer_unlock, ct = c && typeof c === "object" ? c.text : c;
+    if (typeof ct === "string" && ct.trim()) return { text: ct.trim().slice(0, 400), from: isDay(String(c.date || "").slice(0, 10)) ? String(c.date).slice(0, 10) : "", own: true };
+    const ls = (Array.isArray(lessons) ? lessons : []).filter((l) => l && typeof l.cheer === "string" && l.cheer.trim() && isDay(String(l.date || "").slice(0, 10)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return ls[0] ? { text: ls[0].cheer.trim().slice(0, 400), from: String(ls[0].date).slice(0, 10), own: false } : null;
+  }
+  function actDays(D, s) {   // 연습한 날 = 연습 천재에서 소리 낸 날 + 놀거리(퀴즈·미션)를 한 날
+    const by = pitchDays(D), set = new Set(Object.keys(by).filter((k) => by[k].sec >= 1));
+    for (const k of (s && Array.isArray(s.days) ? s.days : [])) if (isDay(k)) set.add(k);
+    return [...set].sort();
+  }
+  function cheerProgress(lessons, days, today) {
+    const last = (Array.isArray(lessons) ? lessons : []).map((l) => String((l && l.date) || "").slice(0, 10)).filter((k) => isDay(k) && k <= today).sort().pop() || addD(today, -14);
+    const n = days.filter((k) => k > last && k <= today).length;
+    return { n: Math.min(n, NEED), need: NEED, open: n >= NEED, since: last };
+  }
+
+  /* ── 화면 ── */
+  const CSS = `.card.play h2{margin:0 0 8px}.plRow{display:flex;gap:10px;align-items:flex-start}.plIc{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:1.4rem;background:rgba(255,184,107,.14)}
+.plTx{flex:1;min-width:0}.plTx b{display:block}.plTx span{color:var(--muted);font-size:.92rem}.plBtns{display:flex;gap:8px;margin-top:8px}.plBtns button{flex:1;min-height:48px;padding:0 10px}
+.plSec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.plDone{color:var(--good);font-weight:700;margin-top:6px}
+.plLock{display:flex;align-items:center;gap:10px}.plLock .plIc{background:rgba(185,138,214,.16)}.plPips{display:flex;gap:6px;margin-top:6px}.plPips i{width:26px;height:10px;border-radius:5px;background:#2e343d;border:1px solid #465062}.plPips i.f{background:#b98ad6;border-color:#b98ad6}
+.plCheer{border:1.5px solid #b98ad6;border-radius:14px;padding:10px 12px;background:rgba(185,138,214,.08)}.plCheer p{margin:4px 0 0;white-space:pre-wrap}.plCheer.pop{animation:plPop .5s ease}@keyframes plPop{0%{transform:scale(.94);opacity:.4}100%{transform:none;opacity:1}}
+.plPast+.plPast{margin-top:12px}.plBar{display:flex;align-items:center;gap:8px;margin-top:4px}.plBl{flex:none;width:6.6em;font-size:.85rem;color:var(--muted)}.plBt{flex:1;height:12px;border-radius:6px;background:#2a2f38;overflow:hidden}
+.plBt i{display:block;height:100%;background:#6c7a8c;border-radius:6px}.plBt i.on{background:linear-gradient(90deg,#c8912e,#ffd27a)}.plBar b{flex:none;min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}.plPm{margin-top:4px;font-weight:700}.plPm.up{color:var(--good)}
+.plPast details summary{cursor:pointer;color:var(--accent);min-height:44px;display:flex;align-items:center}
+#plShade{position:fixed;inset:0;z-index:59;background:#0009}#plSheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:640px;margin:0 auto;background:var(--card);border-top:1.5px solid var(--accent);border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0008;text-align:center}
+#plSheet h3{margin:0 0 4px;font-size:1.1rem}#plSheet .plQ{font-size:1.2rem;font-weight:800;margin:12px 0 10px}#plSheet .plAns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#plSheet .plAns button{min-height:60px;font-size:1.05rem}
+#plSheet .plAns button.ok{background:var(--good);color:#10141a}#plSheet .plAns button.no{opacity:.45}#plSheet .plFb{min-height:1.6em;margin-top:10px;font-weight:700}#plSheet .plFb.ok{color:var(--good)}#plSheet .full{width:100%;margin-top:10px}`;
+  function css() { const d = G.document; if (!d || d.getElementById("playCss")) return; const s = d.createElement("style"); s.id = "playCss"; s.textContent = CSS; d.head.appendChild(s); }
+
+  let CTX = { lessons: [], status: null };
+  function cardHtml(ctx, today = dk()) {
+    css(); CTX = ctx || CTX;
+    const D = LS.get(PKEY), s = st();
+    const m = missionOf(today), done = missionDone(today);
+    const mis = `<div class="plRow"><div class="plIc" aria-hidden="true">${m.ic}</div><div class="plTx"><b>오늘의 뽑기 미션 · ${esc(m.t)}</b><span>${esc(m.d)}</span></div></div>
+      ${done ? `<div class="plDone">✅ 오늘 미션 완료! 내일 새 미션이 나와요</div>` : `<div class="plBtns"><button type="button" data-pl="mis-go">▶ 하러 가기</button><button type="button" class="ghost" data-pl="mis-done">다 했어요</button></div>`}`;
+    const src = cheerSrc(CTX.lessons, CTX.status);
+    let cheer = "";
+    if (src) {
+      const p = cheerProgress(CTX.lessons, actDays(D, s), today), key = src.from + "|" + src.text.length, fresh = p.open && s.cheerSeen !== key;
+      cheer = p.open
+        ? `<div class="plSec"><div class="plCheer${fresh ? " pop" : ""}"><b>💌 ${fresh ? "선생님 응원이 열렸어요!" : "선생님 응원"}</b><p>${esc(src.text)}</p>${src.from ? `<div class="muted" style="margin-top:4px">${md(src.from)} ${src.own ? "선생님이 남긴 응원" : "레슨 노트에서"}</div>` : ""}</div></div>`
+        : `<div class="plSec"><div class="plLock"><div class="plIc" aria-hidden="true">🔒</div><div class="plTx"><b>선생님 응원 ${p.n}/${p.need}</b><span>${p.need - p.n === 1 ? "하루만 더 연습하면 선생님 응원이 열려요" : `연습한 날이 ${p.need}일이 되면 선생님 응원이 열려요`}</span>
+          <div class="plPips" aria-label="연습한 날 ${p.n}/${p.need}">${Array.from({ length: p.need }, (_, i) => `<i${i < p.n ? ' class="f"' : ""}></i>`).join("")}</div></div></div></div>`;
+      if (fresh) { s.cheerSeen = key; save(s); }
+    }
+    const pm = pastMe(D, today);
+    const past = pm.length ? `<div class="plSec"><b>🥊 과거의 나와 한 판</b>${pastRowHtml(pm[0], today)}${pm.length > 1 ? `<div class="plPast"><details><summary>다른 연습도 비교 (${pm.length - 1})</summary>${pm.slice(1).map((r) => pastRowHtml(r, today)).join("")}</details></div>` : ""}
+      <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
+    const qb = +(s.quiz && s.quiz.best) || 0;
+    const quiz = `<div class="plSec"><button type="button" class="ghost full" data-pl="quiz" style="width:100%">👂 귀로 푸는 10초 퀴즈${qb ? ` · 최고 연속 ${qb}` : ""}</button></div>`;
+    return `<div class="card play" id="playCard" role="region" aria-label="오늘의 놀거리"><h2>🎲 오늘의 놀거리</h2>${mis}${cheer}${past}${quiz}</div>`;
+  }
+  function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
+  function toast(t) { try { if (typeof G.toastMsg === "function") return G.toastMsg(t); } catch (e) {} }
+  const todaySec = () => { const by = pitchDays(LS.get(PKEY)); return (by[dk()] || { sec: 0 }).sec; };
+  let misBase = null;
+  function openPitch(go) {
+    misBase = todaySec(); LS.set("vn_pitch_go", { go, at: Date.now() });   // 연습 화면이 열리며 30초 안의 이 표시를 읽고 그 연습으로 바로 감(한 번 쓰면 지움)
+    if (G.PitchEmbed && G.PitchEmbed.open) { G.PitchEmbed.open("student"); watchClose(); } else G.location.href = "../pitch/?from=student";
+  }
+  function watchClose() {   // 앱 안 연습 창(#pitchEmb)이 닫히면 → 미션 완료 확인
+    const d = G.document; if (!d || !G.MutationObserver) return;
+    const mo = new G.MutationObserver(() => { if (!d.getElementById("pitchEmb")) { mo.disconnect(); onPitchClosed(); } });
+    mo.observe(d.body, { childList: true });
+  }
+  function onPitchClosed() {   // 미션을 하러 갔다가 돌아왔고 그사이 소리 낸 연습이 늘었으면 → 미션 완료
+    const day = dk();
+    if (misBase != null && !missionDone(day) && todaySec() > misBase + 3) { setMissionDone(day); toast("🎉 오늘의 미션 완료! 잘하셨어요"); }
+    misBase = null; refresh();
+  }
+
+  let qLy = null;
+  function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
+  function rmSheet() { const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); }
+  function quizOpen(fromMission) {
+    const d = G.document; css(); quizClose();
+    qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
+    const sh = d.createElement("div"); sh.id = "plShade"; sh.onclick = quizClose;
+    const box = d.createElement("div"); box.id = "plSheet"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "귀로 푸는 퀴즈");
+    d.body.append(sh, box);
+    const qs = quizQs(rng(Date.now())), S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false };
+    const paint = () => {
+      if (S.i >= qs.length) {
+        const r = quizEnd(S.score, S.bestRun, dk()); if (fromMission) setMissionDone(dk());
+        box.innerHTML = `<h3>👂 퀴즈 끝!</h3><div class="plQ">${qs.length}문제 중 ${S.score}개 맞혔어요</div>
+          <div>${r.newBest ? `🏅 최고 연속 기록 ${r.best}개!` : `이번 최고 연속 ${S.bestRun}개 · 내 최고 ${r.best}개`}</div>
+          <div class="muted" style="margin-top:6px">${S.score >= 4 ? "귀가 아주 밝아요 👏" : S.score >= 2 ? "좋아요! 들을수록 귀가 밝아져요" : "처음엔 어려워요. 한 번 더 들어 보면 금방 늘어요"}</div>
+          <button type="button" class="full" data-q="again">한 번 더</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
+        return;
+      }
+      const q = qs[S.i], T = Q_TEXT[q.t];
+      box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈 <span class="muted" style="font-size:.9rem">${S.i + 1}/${qs.length}</span></h3>
+        <div class="muted">🤫 조용한 곳에서 소리를 켜고 들어 주세요${S.run >= 2 ? ` · 🔥 ${S.run}연속` : ""}</div>
+        <div class="plQ">${T[0]}</div>
+        <button type="button" class="full" data-q="play">${S.heard ? "🔊 다시 듣기" : "🔊 소리 듣기"}</button>
+        <div class="plAns">${T[1].map((t, k) => `<button type="button" class="ghost" data-q="a${k}"${S.heard ? "" : " disabled"}>${t}</button>`).join("")}</div>
+        <div class="plFb" aria-live="polite"></div>`;
+    };
+    box.onclick = (e) => {
+      const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
+      if (a === "close") return quizClose();
+      if (a === "again") { qs.splice(0, qs.length, ...quizQs(rng(Date.now()))); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false }); return paint(); }
+      if (a === "next") { S.i++; S.heard = false; S.answered = false; return paint(); }
+      const q = qs[S.i];
+      if (a === "play") { const ms = playNotes(q); if (!ms) { box.querySelector(".plFb").textContent = "이 폰에서는 소리를 낼 수 없어요"; return; } S.heard = true; b.textContent = "🔊 다시 듣기"; box.querySelectorAll("[data-q^=a]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!S.answered) x.disabled = false; }, ms); }); return; }
+      if (a[0] === "a" && !S.answered) {
+        S.answered = true; const pick = +a.slice(1), ok = pick === q.ans, fb = box.querySelector(".plFb");
+        if (ok) { S.score++; S.run++; S.bestRun = Math.max(S.bestRun, S.run); } else S.run = 0;
+        box.querySelectorAll("[data-q^=a]").forEach((x) => { const k = +x.dataset.q.slice(1); x.disabled = true; x.classList.add(k === q.ans ? "ok" : "no"); });
+        fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? (S.run >= 3 ? `정답이에요! 🔥 ${S.run}연속` : "정답이에요! 🎉") : `아깝네요 — 정답은 ‘${Q_TEXT[q.t][1][q.ans].replace(/^[⬆⬇] /, "")}’예요`;
+        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "next"; nx.textContent = S.i + 1 < qs.length ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx);
+      }
+    };
+    paint();
+  }
+
+  if (G.document && G.addEventListener) {
+    G.document.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest && e.target.closest("[data-pl]"); if (!b) return; const a = b.dataset.pl, day = dk();
+      if (a === "quiz") quizOpen(false);
+      else if (a === "mis-go") { const m = missionOf(day); if (m.go === "quiz") quizOpen(true); else openPitch(m.go); }
+      else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
+    });
+  }
+  G.Play = { cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+})(typeof window !== "undefined" ? window : this);
