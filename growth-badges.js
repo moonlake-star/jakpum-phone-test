@@ -78,12 +78,11 @@
       vib: Math.max(0, ...Object.values(pb).map((d) => +d.vib || 0)),
       quizN: +(play.quiz && play.quiz.n) || 0, quizBest: +(play.quiz && play.quiz.best) || 0,
       misN: Array.isArray(play.misDays) ? play.misDays.length : (play.mis && play.mis.done ? 1 : 0),
-      dec: pdays.some((k) => k.slice(5, 7) === "12"), newYear: pdays.some((k) => k.slice(5, 7) === "01" && +k.slice(8, 10) <= 7),
     };
   }
 
   /* ── 배지 목록: [id, 아이콘, 이름, 설명, 분류, (c) => 진행 값, 목표] ── */
-  const CATS = { lesson: "레슨", stage: "무대", note: "레슨 노트", growth: "성장", practice: "연습 습관", skill: "발성 기술", play: "놀거리", special: "특별" };
+  const CATS = { lesson: "레슨", stage: "무대", note: "레슨 노트", growth: "성장", practice: "연습 습관", skill: "발성 기술", play: "놀거리" };   // (12/07 사용자) '특별' 분류 뺌
   const B = [];
   const add = (id, ic, nm, ds, cat, val, max) => B.push({ id, ic, nm, ds, cat, val, max: max || 1 });
   // 레슨(서버 배지 id는 그대로)
@@ -147,9 +146,6 @@
   add("quiz10", "🦻", "귀 퀴즈 10판", "귀 퀴즈를 10번 했어요", "play", (c) => c.quizN, 10);
   add("quiz5", "🎼", "절대음감 꿈나무", "귀 퀴즈를 5문제 연속 맞혔어요", "play", (c) => c.quizBest, 5);
   [[1, "🎲", "오늘의 미션"], [7, "🃏", "미션 7번"], [30, "🎁", "미션 30번"]].forEach(([n, ic, nm]) => add("mis" + n, ic, nm, `오늘의 뽑기 미션을 ${n === 1 ? "처음" : n + "번"} 해냈어요`, "play", (c) => c.misN, n));
-  // 특별
-  add("year_end", "🎄", "연말에도 노래", "12월에 연습했어요", "special", (c) => c.dec ? 1 : 0);
-  add("new_year", "🎍", "새해 첫 노래", "새해 첫 주에 연습했어요", "special", (c) => c.newYear ? 1 : 0);
 
   function list(c) {
     return B.map((b) => { let v = 0; try { v = +b.val(c) || 0; } catch (e) { v = 0; } return { id: b.id, ic: b.ic, nm: b.nm, ds: b.ds, cat: b.cat, cur: Math.min(v, b.max), max: b.max, got: v >= b.max }; });
@@ -242,7 +238,7 @@
       Object.keys(CATS).map((k) => { const xs = items.filter((b) => b.cat === k); if (!xs.length) return "";
         return `<div class="gbCat">${CATS[k]} <span class="muted">${xs.filter((b) => b.got).length}/${xs.length}</span>${DEVICE.has(k) ? ` <span class="muted gbSm">· 이 기기의 연습 기록</span>` : ""}</div><div class="gbGrid">${xs.map((b) => `<div class="${b.got ? "" : "off"}" title="${esc(b.ds)}"><div class="md">${b.ic}</div>${esc(b.nm)}${!b.got && b.max > 1 && b.cur > 0 ? `<small>${fmt(b.cur)}/${fmt(b.max)}</small>` : ""}</div>`).join("")}</div>`; }).join("") + optsHtml();
   }
-  const DEVICE = new Set(["practice", "skill", "play", "special"]);
+  const DEVICE = new Set(["practice", "skill", "play"]);
   function optsHtml() { const o = opts();
     return `<div class="gbOpts" style="margin-top:14px;display:grid;gap:10px"><label style="display:flex;gap:10px;align-items:center;font-size:1.05rem;min-height:44px"><input type="checkbox" data-gbopt="quiet"${o.quiet ? " checked" : ""} style="width:24px;height:24px"> 조용히 모으기(축하 카드 띄우지 않기)</label><label style="display:flex;gap:10px;align-items:center;font-size:1.05rem;min-height:44px"><input type="checkbox" data-gbopt="vib"${o.vib ? " checked" : ""} style="width:24px;height:24px"> 배지 받을 때 진동</label><p class="muted gbSm" style="margin:0">연습·놀거리 배지는 이 폰에 남은 기록으로 셉니다. 폰을 바꾸면 처음부터 다시 셀 수 있어요.</p></div>`; }
   if (G.document && G.document.addEventListener) G.document.addEventListener("change", (e) => { const k = e.target && e.target.getAttribute && e.target.getAttribute("data-gbopt"); if (k) setOpt(k, e.target.checked); });

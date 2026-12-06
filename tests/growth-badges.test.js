@@ -16,7 +16,7 @@ const input = { today: "2026-12-06", lessons: [{ id: "L1", date: day(10), best: 
 const c = B.context(input);
 assert.strictEqual(c.lessons, 5); assert.strictEqual(c.pDays, 5); assert.strictEqual(c.pRun, 4); assert.strictEqual(c.seenN, 2); assert.ok(c.night, "밤 연습");
 const items = B.list(c), got = new Set(items.filter(b => b.got).map(b => b.id));
-for (const id of ["first_lesson", "four_done", "les2", "note1", "best1", "pair1", "cheer1", "goal_song", "grow3", "grow_up", "grow_up10", "first_voice", "pday3", "prun3", "dmin10", "phr0_5", "hold5", "score70", "combo20", "course1", "star3", "vib5", "quiz1", "quiz5", "mis1", "year_end", "mon3", "night"])
+for (const id of ["first_lesson", "four_done", "les2", "note1", "best1", "pair1", "cheer1", "goal_song", "grow3", "grow_up", "grow_up10", "first_voice", "pday3", "prun3", "dmin10", "phr0_5", "hold5", "score70", "combo20", "course1", "star3", "vib5", "quiz1", "quiz5", "mis1", "mon3", "night"])
   assert.ok(got.has(id), "받아야 함: " + id);
 for (const id of ["all_seen", "les8", "prun7", "hold10", "score80", "vib15", "ten100", "makeup1"]) assert.ok(!got.has(id), "아직: " + id);
 assert.strictEqual(B.list(B.context({})).filter(b => b.got).length, 0, "자료 없으면 배지 없음(지어내지 않음)");
@@ -51,3 +51,4 @@ console.log("growth-badges stage ok");
 { const T = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
   assert.ok(T.includes('id="perfBtn"') && T.includes("async function perfSheet(sid)") && T.includes("o.performances = fn("), "선생님 앱 🎤 공연 기록");
   assert.ok(/perf: \(s\.performances \|\| \[\]\)\.map\(x => x\.date\)/.test(T), "수강생에겐 날짜만"); }
+assert.ok(!B.CATS.special && !B.B.some(b => b.cat === "special"), "특별 분류 없음");
