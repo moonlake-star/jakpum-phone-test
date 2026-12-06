@@ -588,6 +588,23 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap">
 <script src="../brand.js?v=f6ab37f86a"></script>
 <script src="../theme.js?v=b739ac770d"></script>
+<script>
+/* (12/06 사용자 '위아래 스크롤 하려고 터치했을 때 값들이 움직이지 않게') 모든 슬라이더: 손가락이 옆으로 움직였을 때만 값이 바뀜.
+   세로로 밀거나 그냥 톡 대면 원래 값으로 되돌리고 바뀜 알림(input·change)을 막음 */
+(() => {
+  let g = null;
+  const isR = (e) => e && e.tagName === "INPUT" && e.type === "range";
+  document.addEventListener("touchstart", (e) => { const el = e.target; if (!isR(el) || e.touches.length !== 1) { g = null; return; } const t = e.touches[0]; g = { el, x: t.clientX, y: t.clientY, v: el.value, ok: false, no: false }; }, { capture: true, passive: true });
+  document.addEventListener("touchmove", (e) => { if (!g || g.ok || g.no) return; const t = e.touches[0]; if (!t) return; const dx = Math.abs(t.clientX - g.x), dy = Math.abs(t.clientY - g.y); if (dx < 8 && dy < 8) return; if (dx > dy) { g.ok = true; g.el.dispatchEvent(new Event("input", { bubbles: true })); } else { g.no = true; g.el.value = g.v; } }, { capture: true, passive: true });
+  const end = () => { if (g && !g.ok) g.el.value = g.v; const was = g; setTimeout(() => { if (g === was) g = null; }, 0); };
+  document.addEventListener("touchend", end, { capture: true, passive: true });
+  document.addEventListener("touchcancel", end, { capture: true, passive: true });
+  const guard = (e) => { if (g && e.target === g.el && !g.ok) { e.stopImmediatePropagation(); g.el.value = g.v; } };
+  document.addEventListener("input", guard, true);
+  document.addEventListener("change", guard, true);
+  const css = document.createElement("style"); css.textContent = 'input[type="range"]{touch-action:pan-y}'; document.head.appendChild(css);
+})();
+</script>
 <script src="../loudnorm.js?v=5d16510395"></script>
 <script>try { Brand.splash("teacher"); } catch {}</script>
 <main>
