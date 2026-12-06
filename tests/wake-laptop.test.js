@@ -30,6 +30,6 @@ function io(files, opt = {}) {
     assert.equal((await M.wakeLaptop(d, NOW)).ok, false); }
   // 6) 꺼져 있을 때 GitHub(kick_url)로 넘기지 않음 · 안내 문구
   assert.ok(/if \(w\.why !== "none" \|\| !cfg\?\.kick_url\) return false;/.test(src));
-  assert.ok(src.includes("집 노트북 서버가 꺼져 있어요"));
+  assert.ok(src.includes("집 서버가 꺼져 있어요"));
   console.log("wake-laptop OK");
 })().catch(e => { console.error(e); process.exit(1); });
