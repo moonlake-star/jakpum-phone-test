@@ -9,7 +9,7 @@ assert.ok(ctx.stuPrChips([], null).includes("연습 없음(7일)"));
 assert.strictEqual(ctx.stuPrChips(undefined, null), "", "못 불러오면 비움");
 assert.ok(ctx.stuPrChips(undefined, { last_at: new Date(Date.now() - 9 * 864e5).toISOString() }).includes('class="w">접속 9일 전'), "7일 넘으면 주황");
 assert.ok(ctx.stuPrChips(undefined, { last_at: new Date().toISOString() }).includes(">접속 오늘<"));
-assert.ok(T.includes('<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}"></div>') && T.includes("paintStuPractice(data)"), "카드에 자리 + 목록 그린 뒤 채움");
+assert.ok(T.includes('<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}"') && T.includes("paintStuPractice(data)"), "카드에 자리 + 목록 그린 뒤 채움");
 assert.ok(/if \(!isStaffApp\(\)\) usageOf\(\)/.test(T.slice(T.indexOf("function paintStuPractice("))), "접속은 원장만");
 const day = (n) => new Date(Date.now() + 9 * 36e5 - n * 864e5).toISOString().slice(0, 10);
 assert.ok(ctx.stuPrChips(undefined, null, { last: day(3) }).includes(">레슨 3일 전<"));

@@ -207,6 +207,7 @@
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
   #botNav button { white-space:nowrap; letter-spacing:-.02em; } /* (12/06 에이) 6칸: 줄바꿈 없이 */
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
+  .careLv { display:inline-block; font-size:.72rem; font-weight:800; padding:1px 7px; border-radius:999px; vertical-align:middle; } .careLv.c0 { background:#e7f6ec; color:#1e7a40; } .careLv.c1 { background:#fff4d6; color:#9a6700; } .careLv.c2 { background:#ffe3cc; color:#b54708; } .careLv.cp { background:#e8f0ff; color:#2f6fe0; } .careWhy { font-size:.8rem; color:var(--muted,#9fb0c3); margin-top:4px; } .careWhy:empty { display:none; } .careWhy button { min-height:30px; padding:2px 10px; margin-left:4px; font-size:.78rem; }   /* (12/06) 관리 필요도 */
   .stuPr { font-size:.84rem; color:var(--muted,#9fb0c3); margin-top:8px; line-height:1.5; } .stuPr i { font-style:normal; opacity:.6; } .stuPr .g { color:#2fa35a; font-weight:700; } .stuPr .w { color:#e07a10; font-weight:700; }   /* (12/06 다이어트) 수강생 카드 연습 상황 한 줄 */
   #botNav .calIc { display:block; width:1.35rem; height:1.3rem; margin:0 auto 1px; border:2px solid currentColor; border-radius:5px; overflow:hidden; position:relative; box-sizing:border-box; } #botNav .calIc i { position:absolute; left:0; right:0; top:0; height:.32rem; background:#e5484d; } #botNav .calIc b { position:absolute; left:0; right:0; bottom:-1px; font-size:.7rem; line-height:1; font-weight:800; text-align:center; font-style:normal; }
   #botNav button.on { color:#7fb2ff; font-weight:700; } #botNav .dot { position:absolute; top:6px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:#ff7a7a; }
@@ -1638,8 +1639,8 @@ function paintList(data, stale) {
       pend ? `<span class="chip todo">답장 전 ${pend}</span>` : "",
       act ? `<span class="chip">메이크업 진행 ${act}</span>` : "",
       (d.jobs || []).length ? `<span class="chip">메이크업 ${d.jobs.length}</span>` : ""].join("");
-    return `<div class="card stuCard tap" data-s="${esc(d.sid)}"><div class="stuHead"><h3>${esc(st.name)}${tag} <span class="muted">${esc(d.sid)}</span></h3>` +
-      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}"></div>` : ""}</div></div>`;
+    return `<div class="card stuCard tap" data-s="${esc(d.sid)}"><div class="stuHead"><h3>${esc(st.name)}${tag} <span class="careB" data-cb="${esc(d.sid)}"></span> <span class="muted">${esc(d.sid)}</span></h3>` +
+      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}" data-nx="${a?.next_lesson ? 1 : ""}" data-left="${a?.package && +a.package.need > 0 ? Math.max(0, +a.package.need - +(a.package.done || 0)) : ""}" data-pend="${pend || ""}"></div><div class="careWhy" data-cw="${esc(d.sid)}"></div>` : ""}</div></div>`;
   });
   // 가입 신청·계정 연결 카드는 맨 아래(2026-10-27 사용자: 맨 위에 늦게 생겨 아래가 밀리며 엉뚱한 게 눌림)
   // (11/16 하단 탭 4개 — 사용자 '이 구조로 고고') 한 화면에 쌓여 있던 것을 [오늘 | 수강생 | 곡·연습 | 더보기]로 나눔. 칸 전체를 한 번에 그려 두고 보이기만 바꿈(탭을 눌러도 다시 불러오지 않음 → 기존 그리기·연결 코드 그대로)
@@ -4181,7 +4182,7 @@ async function pushStep(label, fn, tries = 3) {
 async function pushToggle(on) {
   const reg = await pushStep("알림 준비", () => navigator.serviceWorker.ready, 1), P = await pushStep("설정 파일 읽기", () => pushDoc()), doc = P.doc || {}; doc.subs = Array.isArray(doc.subs) ? doc.subs : [];
   let sub = await reg.pushManager.getSubscription();
-  if (on) { if (!doc.vapid_public) throw new Error("노트북 서버가 아직 알림 키를 안 만들었어요(노트북이 켜지면 자동)");
+  if (on) { if (!doc.vapid_public) throw new Error("서버가 아직 알림 키를 안 만들었어요(서버가 켜지면 자동)");
     if ((await Notification.requestPermission()) !== "granted") throw new Error("폰에서 알림을 허용해 주세요");
     if (sub && !pushKeyEq(sub, doc.vapid_public)) { try { await sub.unsubscribe(); } catch {} sub = null; }   // (B) 서버 키가 바뀌었으면 다시 구독
     if (!sub) sub = await pushStep("폰 알림 주소 받기", () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(doc.vapid_public) }));
@@ -4207,7 +4208,7 @@ async function paintPushBox() {
       .catch(e => { paintPushBox._why = errMsg(e); paintPushBox._try = false; paintPushBox._retry ||= (() => { const again = () => { if (document.visibilityState === "visible" && $("pushBox")) paintPushBox(); }; window.addEventListener("online", again); document.addEventListener("visibilitychange", again); return 1; })(); if (/인터넷/.test(paintPushBox._why)) setTimeout(() => { if ($("pushBox")) paintPushBox(); }, 25e3); paintPushBox(); }); }   // 실패해도 연결되면·앱을 다시 보면·25초 뒤 저절로 다시
   const chip = !can ? "이 브라우저는 안 됨" : !on ? "꺼짐" : sub ? "켜짐" : perm === "denied" ? "폰에서 막힘" : "허용 대기";
   box.innerHTML = `<details class="card ownerOnly"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> ${OWN_BADGE} <span class="chip">${chip}</span></summary>
-    <p class="muted" style="margin:6px 0">모든 알림이 이 앱 알림으로 와요(앱을 닫아도): 레슨 5분 전 AI 브리핑(누르면 그 수강생 브리핑이 열림)·레슨 시작·재결제 확인·피드백·연습 점검·과제 답장·메이크업 완성·레슨 분석·미션 초안. 잠금화면엔 이름이 안 나와요. 노트북 일꾼이 약 3분마다 보내서 몇 분 늦을 수 있고, 노트북이 꺼져 있으면 안 와요. 알림을 켠 기기가 하나도 없을 때만 메일로 가요.</p>
+    <p class="muted" style="margin:6px 0">모든 알림이 이 앱 알림으로 와요(앱을 닫아도): 레슨 5분 전 AI 브리핑(누르면 그 수강생 브리핑이 열림)·레슨 시작·재결제 확인·피드백·연습 점검·과제 답장·메이크업 완성·레슨 분석·미션 초안. 잠금화면엔 이름이 안 나와요. 서버가 약 3분마다 보내서 몇 분 늦을 수 있고, 서버가 꺼져 있으면 안 와요. 알림을 켠 기기가 하나도 없을 때만 메일로 가요.</p>
     ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label>${on && !sub && perm === "default" ? `<button type="button" class="small" id="pushAllow">🔔 알림 허용하기(한 번)</button> ` : ""}${on && !sub && perm === "denied" ? `<p class="muted" style="margin:4px 0">폰 설정 → 앱(크롬) → 알림에서 이 사이트 알림을 허용해 주세요.</p>` : ""}<span class="muted" id="pushMsg" style="font-size:.85rem">${esc(on && !sub && paintPushBox._why ? "아직 못 켰어요: " + paintPushBox._why : "")}</span>`
       : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
   const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
@@ -4760,7 +4761,7 @@ function kickBar(show) {
   if (!show) { b?.remove(); return; }
   if (!b) { b = document.createElement("div"); b.id = "kickBar"; b.setAttribute("role", "alert");
     b.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:120;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#3a2a14;border:1.5px solid #ffd27a;color:#ffe9b8;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5)";
-    b.innerHTML = `<span style="flex:1">${kickWhy === "off" ? "⚠ 집 노트북 서버가 꺼져 있어요 · 요청은 저장돼 있고 노트북을 켜면 처리돼요" : "⚠ 서버를 바로 깨우지 못했어요 · 요청은 저장돼 있어요"}</span><button type="button" class="small" style="flex:none">다시 시작</button><button type="button" class="small ghost" aria-label="닫기" style="flex:none">✕</button>`;
+    b.innerHTML = `<span style="flex:1">${kickWhy === "off" ? "⚠ 집 서버가 꺼져 있어요 · 요청은 저장돼 있고 서버를 켜면 처리돼요" : "⚠ 서버를 바로 깨우지 못했어요 · 요청은 저장돼 있어요"}</span><button type="button" class="small" style="flex:none">다시 시작</button><button type="button" class="small ghost" aria-label="닫기" style="flex:none">✕</button>`;
     const [go, x] = b.querySelectorAll("button");
     go.onclick = async () => { go.disabled = true; go.textContent = "시작 중…"; const ok = await kick1(); if (ok) { kickBar(false); toast("서버 처리를 시작했어요 (보통 1~3분)"); } else { go.disabled = false; go.textContent = "다시 시작"; toast("아직 연결이 안 돼요 · 다음 자동 실행 때 처리돼요"); } };
     x.onclick = () => kickBar(false);
@@ -5176,7 +5177,7 @@ function paySheet(sid, opt = {}) {
     <label class="muted" style="display:block;margin-top:8px">금액(선택) <input id="payAmt" inputmode="numeric" placeholder="예: 400000" style="width:9em"></label>
     <button type="button" class="full" id="payOk" style="margin-top:12px">결제 기록 넣기</button>
     <div style="margin-top:12px"><b>지금까지 결제</b><div id="payList">${list()}</div></div>
-    <p class="muted" style="font-size:.85rem;margin:8px 0 0">레슨 화면의 '결제 N/M'과 '결제 확인 필요'는 노트북 서버가 다음 처리 때(보통 몇 분 안) 이 기록으로 다시 계산해요.</p>
+    <p class="muted" style="font-size:.85rem;margin:8px 0 0">레슨 화면의 '결제 N/M'과 '결제 확인 필요'는 서버가 다음 처리 때(보통 몇 분 안) 이 기록으로 다시 계산해요.</p>
     <button type="button" class="ghost full" id="payNo" style="margin-top:8px">닫기</button></div>`;
   document.body.appendChild(d);
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }, close = () => ly.close();
@@ -5515,11 +5516,50 @@ function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜}
     out.push(seg(`접속 ${ago <= 0 ? "오늘" : ago + "일 전"}`, ago >= 7 ? "w" : "")); }   // (12/06 사용자 '앱 → 접속', '미션 녹음은 빼자')
   return out.join('<i aria-hidden="true"> · </i>');
 }
+// (12/06 사용자 '에이' · 코덱스·안티그라비티 공통) 수강생별 관리 필요도 — 1단계는 규칙만(비용 0), 관찰된 사실만 근거로.
+//   3단계 괜찮음/살펴보기/챙기기 + 칭찬 추천 · 선생님 전용(수강생 화면·응답에 절대 안 나감) · 맞음/아님을 모아 정확도를 잰 뒤 AI(하루 1회)를 붙인다
+function careLevel(f) {   // f: {days:[{sec}]|undefined, acc: 접속 며칠 전|null, last: 레슨 며칠 전|null, next: 다음 레슨 있음, left: 남은 회차|null, pend: 답장 안 한 과제 수}
+  const why = [], pd = Array.isArray(f.days) ? f.days.filter(d => d.sec >= 1).length : null;
+  let lv = 0;
+  const up = (n, t) => { lv = Math.max(lv, n); why.push(t); };
+  if (f.last != null && !f.next && f.last >= 21) up(2, `레슨 ${f.last}일 전 · 다음 레슨 없음`);
+  else if (f.last != null && !f.next && f.last >= 14) up(1, `레슨 ${f.last}일 전 · 다음 레슨 없음`);
+  if (f.acc != null && f.acc >= 14) up(2, `접속 ${f.acc}일 전`);
+  else if (f.acc != null && f.acc >= 7) up(1, `접속 ${f.acc}일 전`);
+  if (pd === 0) up(f.acc != null && f.acc >= 7 ? 2 : 1, "최근 7일 연습 없음");
+  if (f.left === 0 && !f.next) up(1, "수강권 다 씀 · 다음 레슨 없음");
+  else if (f.left === 1 && !f.next) up(1, "남은 1회 · 다음 레슨 없음");
+  if (f.pend >= 2) up(1, `과제 답장 전 ${f.pend}개`);
+  const known = pd != null || f.acc != null || f.last != null;
+  const praise = pd != null && pd >= 5 ? `최근 7일 중 ${pd}일 연습` : "";
+  return { lv: known ? lv : -1, why, praise };
+}
+const CARE_L = [["괜찮음", "c0"], ["살펴보기", "c1"], ["챙기기", "c2"]];
+function careFbKey() { return "vn_care_fb"; }
+async function careFbSave(sid, r, verdict) {   // 맞음/아님 → 이 기기 + 드라이브 _시스템/관리필요도_확인.json(정확도 재기용, 처음 판정과 선생님 판단을 함께)
+  const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), all = LS.get(careFbKey()) || {};
+  all[sid + "|" + day] = { sid, day, lv: r.lv, why: r.why, verdict, at: new Date().toISOString() }; LS.set(careFbKey(), all);
+  try { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0]; if (!par) return;
+    const f = (await list(par)).find(x => x.name === "관리필요도_확인.json"); let doc = { v: 1, rows: [] };
+    if (f) { try { doc = await readJSON(f.id); } catch { return; } }   // 못 읽으면 덮어쓰지 않음
+    doc.rows = (Array.isArray(doc.rows) ? doc.rows : []).filter(x => !(x.sid === sid && x.day === day)); doc.rows.push(all[sid + "|" + day]);
+    await writeJSON(par, "관리필요도_확인.json", doc, f?.id || null); } catch {}
+}
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
   const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), fbAll = LS.get(careFbKey()) || {};
   const fill = () => els.forEach(e => { if (!e.isConnected) return; const sid = e.dataset.pr;
-    const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll }); e.innerHTML = h; e.style.display = h ? "" : "none"; });
+    const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll }); e.innerHTML = h; e.style.display = h ? "" : "none";
+    const ua = use.u?.[sid]?.last_at, acc = ua && Number.isFinite(Date.parse(ua)) ? Math.floor((Date.now() - Date.parse(ua)) / 864e5) : null;
+    const ll = /^\d{4}-\d{2}-\d{2}/.test(e.dataset.ll || "") ? Math.round((Date.parse(today) - Date.parse(e.dataset.ll.slice(0, 10))) / 864e5) : null;
+    const r = careLevel({ days: pitch[sid], acc, last: ll, next: !!e.dataset.nx, left: e.dataset.left === "" ? null : +e.dataset.left, pend: +(e.dataset.pend || 0) });
+    const b = document.querySelector(`.careB[data-cb="${CSS.escape(sid)}"]`), w = document.querySelector(`.careWhy[data-cw="${CSS.escape(sid)}"]`); if (!b || !w) return;
+    const fb = fbAll[sid + "|" + today];
+    b.innerHTML = r.lv < 0 ? "" : `<span class="careLv ${CARE_L[r.lv][1]}">${CARE_L[r.lv][0]}</span>${r.praise ? ' <span class="careLv cp">칭찬 추천</span>' : ""}`;
+    w.innerHTML = r.lv > 0 || r.praise ? `<span>${esc((r.lv > 0 ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 ? " / " : "") + "칭찬 추천 · " + r.praise : ""))}</span>`
+      + (r.lv > 0 ? (fb ? ` <span class="muted">· ${fb.verdict === "ok" ? "맞음" : "아님"}으로 표시함</span>` : ` <button type="button" class="small ghost" data-cfb="ok">맞음</button><button type="button" class="small ghost" data-cfb="no">아님</button>`) : "") : "";
+    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, r, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb }; fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
   fill();   // 마지막 레슨은 바로(이미 있는 자료)
   if (!portalUrl()) return;
   pitchAllLoad(sids).then(rows => { rows.forEach(r => { if (!r.err) pitch[r.sid] = r.days || []; }); fill(); }).catch(() => {});
@@ -7174,7 +7214,7 @@ function jamPaint() {
   const W = jam.idx?._waiting || [], busy = (jam.idx?.sessions || []).find(s => s.status !== "done" && s.status !== "failed" && s.status !== "paused");
   const hm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const wHtml = W.map((w, i) => `<div class="card" style="padding:12px 14px"><b>${esc(w.name)}</b><p class="muted" style="margin:6px 0 2px;font-size:.85rem">⏳ 서버 대기${W.length > 1 ? ` · ${i + 1}번째` : ""} · 올린 시각 ${hm(w.at)}${w.mb ? ` · ${w.mb}MB` : ""}</p>
-      <p class="muted" style="margin:0;font-size:.78rem">${busy ? `지금 ‘${esc(busy.name)}’ ${esc(busy.stage || "처리")} — ` : ""}노트북이 다음 처리 때(보통 15분 안) 시작해요 · 시작하면 단계가 여기 보여요</p></div>`).join("");   // (11/28 사용자) 올린 녹음의 현재 상황
+      <p class="muted" style="margin:0;font-size:.78rem">${busy ? `지금 ‘${esc(busy.name)}’ ${esc(busy.stage || "처리")} — ` : ""}서버가 다음 처리 때(보통 15분 안) 시작해요 · 시작하면 단계가 여기 보여요</p></div>`).join("");   // (11/28 사용자) 올린 녹음의 현재 상황
   jamTkUnlayer();   // 목록을 다시 그리면 펼친 테이크도 사라짐 → 뒤로 가기 칸도 정리
   el.innerHTML = wHtml + S.map((s) => { const si = jam.idx.sessions.indexOf(s), done = s.status === "done", fail = s.status === "failed", songs = (s.songs || []);
     // (11/27 사용자 '짜깁기 기능은 폐기 · 연습/합주 · 같은 곡은 서브 리스트로') 곡(같은 곡끼리 묶음)마다 테이크 줄 · 묶이지 않은 테이크는 '기타'
@@ -7406,13 +7446,13 @@ function songPaintList0() {
     const sb = row.querySelector("[data-sls]"); if (sb) sb.onclick = () => songShareSheet(x);
     const ob = row.querySelector("[data-slo]"); if (ob) ob.onclick = async (e) => { e.preventDefault(); e.stopPropagation();
       if (!confirm(`‘${x.d.title || "이 곡"}’을 유튜브 뮤직 공식 음원으로 다시 받을까요?\n\n· 지금 음원은 ${String(x.d.src?.title || "").slice(0, 60)}\n· 보컬·반주를 다시 나누고 코드·가사도 새 소리에 맞춰 다시 찾아요(몇 분)\n· 직접 고친 코드·가사는 지우지 않고 보관해 둬요`)) return;
-      try { x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; await songWrite(x); songPaintList(); songPollArm(); kick(); toast("공식 음원으로 바꿀게요 · 노트북 서버가 몇 분 안에"); } catch (er) { toast("저장 실패: " + er.message); } };
+      try { x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; await songWrite(x); songPaintList(); songPollArm(); kick(); toast("공식 음원으로 바꿀게요 · 서버가 몇 분 안에"); } catch (er) { toast("저장 실패: " + er.message); } };
     const rb = !x.ref && row.querySelector("[data-slr]"); if (rb) rb.onclick = async () => { rb.disabled = true; try { x.d = { ...x.d, status: "queued", error: null, updated: new Date().toISOString() }; await songWrite(x); songPaintList(); songPollArm(); kick(); toast("다시 해 볼게요"); } catch (e) { toast("실패: " + errMsg(e)); rb.disabled = false; } };
     row.querySelector("[data-sle]").onclick = async () => {   // (11/22 사용자 '젊은 미소가 어딨냐') 받을 때 제목·가수가 뒤바뀐 곡 바로잡기
       const t = prompt("곡 제목", x.d.title || ""); if (t === null) return; const a = prompt("가수", x.d.artist || ""); if (a === null) return; if (!t.trim()) { toast("제목을 비울 수 없어요"); return; }
       const sg0 = x.d.sig || (x.d.analysis && x.d.analysis.sig) || "4/4", sg = prompt("박자 (4/4 · 3/4 · 6/8 중 하나)", sg0); if (sg === null) return;   // (11/28 사용자 '빗속에서는 6/8') 박자는 4/4·3/4·6/8뿐 — 선생님이 정하면 노트북이 그 박자로 마디를 다시 맞춤
       const sig = String(sg).replace(/\s/g, "").replace("_", "/"); if (!["4/4", "3/4", "6/8"].includes(sig)) { toast("박자는 4/4 · 3/4 · 6/8 중 하나로 적어 주세요"); return; }
-      try { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, title: t.trim(), artist: a.trim(), sig }; await songWrite(x); songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 노트북이 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요"); } catch (e) { toast("고치기 실패: " + errMsg(e)); } };   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
+      try { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, title: t.trim(), artist: a.trim(), sig }; await songWrite(x); songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 서버가 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요"); } catch (e) { toast("고치기 실패: " + errMsg(e)); } };   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
     row.querySelector("[data-sld]").onclick = async () => { if (x.ref) { if (!confirm(`‘${x.d.title || "이 곡"}’ 공유를 이 곡서랍에서 뺄까요?\n(원장 원본은 그대로 · 강사가 고친 것만 휴지통)`)) return;   // 공유곡: 원본 폴더는 절대 안 지움 — 바로가기·수정 파일만
         try { const tid = isStaffApp() ? "" : songLib.who; if (tid) await songUnshare(x.folder, tid, [x.ref]); else { await api(`${DRIVE}/files/${x.ref}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); if (x.ovId) await api(`${DRIVE}/files/${x.ovId}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {}); }
           songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("공유를 뺐어요"); } catch (e) { toast("실패: " + errMsg(e)); } return; }
@@ -8799,15 +8839,15 @@ function songDeck(el, ids, o) {
     let lastCK = null; const redo0 = () => { try { build(); } catch {} };
     const webBanner = () => { const nb = document.createElement("div"); nb.className = "shWbB"; const w = o.web_chart || {}, u = o.web_user || {}, nDiff = M.filter((m, i) => webAt(m, i).length).length;
       const pend = u.at && w.user_at !== u.at, ut = (w.tried || []).find((x) => x.user);
-      if (pend) nb.append(u.url || u.text || (u.files || []).length ? "📎 넣은 악보를 노트북이 읽는 중이에요(노트북이 켜져 있으면 보통 10~20분)" : "🔎 인터넷 악보를 다시 찾는 중이에요");
+      if (pend) nb.append(u.url || u.text || (u.files || []).length ? "📎 넣은 악보를 서버가 읽는 중이에요(서버가 켜져 있으면 보통 10~20분)" : "🔎 인터넷 악보를 다시 찾는 중이에요");
       else if (WEBM) { nb.append(nDiff ? `🌐 = ${w.best && w.best.user ? "선생님이 넣은 악보" : "인터넷 악보"}에는 다른 코드가 적힌 마디(${nDiff}곳 · 참고용 · 자동으로 바꾸지 않음)` : `🌐 ${w.best && w.best.user ? "넣은 악보" : "인터넷 악보"}와 코드가 모두 같아요`);
         if (!(w.best && w.best.user) && WEBM.url) { nb.append(" · 출처: "); const a = document.createElement("a"); a.href = WEBM.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = (WEBM.title || "인터넷 악보").slice(0, 40); nb.appendChild(a); } }
       else if (ut && !ut.enough) nb.append("📎 넣은 악보에서 코드를 읽지 못했어요 · 코드 글로 붙여 넣으면 가장 정확해요");
       else if (w.v) nb.append("🔎 인터넷에서 맞는 악보를 못 찾았어요 · 찾은 악보가 있으면 넣어 주세요");
-      else nb.append("🔎 인터넷 악보를 찾는 중이에요(노트북이 켜져 있을 때)");
+      else nb.append("🔎 인터넷 악보를 찾는 중이에요(서버가 켜져 있을 때)");
       const b = document.createElement("button"); b.type = "button"; b.className = "shWbAdd"; b.textContent = "📎 악보 넣기"; b.onclick = (e) => { e.stopPropagation(); openWebAdd(); }; nb.appendChild(b); return nb; };
     const openWebAdd = () => { if (!o.onWebUser) { toast("이 화면에서는 넣을 수 없어요"); return; } const old = d.querySelector(".shWa"); if (old) old.remove(); const u = o.web_user || {};
-      const w = document.createElement("div"); w.className = "shWa"; w.innerHTML = `<div class="shWaB"><b>📎 찾은 악보 넣기</b><p>셋 중 하나만 넣어도 돼요. 노트북이 읽어서 자동 악보와 다른 마디에 🌐 표시를 해요(무료 · 자동으로 바꾸지 않음).</p>
+      const w = document.createElement("div"); w.className = "shWa"; w.innerHTML = `<div class="shWaB"><b>📎 찾은 악보 넣기</b><p>셋 중 하나만 넣어도 돼요. 서버가 읽어서 자동 악보와 다른 마디에 🌐 표시를 해요(무료 · 자동으로 바꾸지 않음).</p>
         <label>① 악보가 있는 주소(블로그·카페·그림 주소)<input type="url" id="shWaU" placeholder="https://…" autocomplete="off"></label>
         <label>② 악보 사진·PDF 올리기(여러 장 가능)<input type="file" id="shWaF" accept="image/*,application/pdf" multiple></label>
         <label>③ 코드 글 붙여넣기(가장 정확)<textarea id="shWaT" rows="5" placeholder="A  F#m  D  E&#10;환상 속에 있어&#10;…"></textarea></label>
@@ -8816,7 +8856,7 @@ function songDeck(el, ids, o) {
       const close = () => w.remove(); w.querySelector("#shWaX").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
       const save = async (clear) => { const sb = w.querySelector("#shWaS"); sb.disabled = true; sb.textContent = "올리는 중…";
         try { const files = [...(F.files || [])].slice(0, 6); if (!clear && !U.value.trim() && !T.value.trim() && !files.length) { toast("주소·사진·코드 글 중 하나를 넣어 주세요"); sb.disabled = false; sb.textContent = "넣기"; return; }
-          o.web_user = await o.onWebUser({ url: U.value, text: T.value, files, clear }); close(); build(); toast(clear ? "지웠어요 · 인터넷에서 다시 찾아요" : "넣었어요 · 노트북이 읽으면 🌐 표시가 생겨요"); }
+          o.web_user = await o.onWebUser({ url: U.value, text: T.value, files, clear }); close(); build(); toast(clear ? "지웠어요 · 인터넷에서 다시 찾아요" : "넣었어요 · 서버가 읽으면 🌐 표시가 생겨요"); }
         catch (e) { toast("넣기 실패: " + (e && e.message || e)); sb.disabled = false; sb.textContent = "넣기"; } };
       w.querySelector("#shWaS").onclick = () => save(false); { const cb = w.querySelector("#shWaC"); if (cb) cb.onclick = () => { if (confirm("넣은 악보를 지우고 인터넷에서 다시 찾을까요?")) save(true); }; } };
 
@@ -11502,7 +11542,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-pushonly";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-care1";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
