@@ -3,6 +3,7 @@
 //   1) 이 파일이 실린 순간 저장된 모드를 읽어 <html data-theme> 를 정함(기본 'dark' = 지금 그대로)
 //   2) 밝은 화면이면: 화면의 CSS 규칙을 읽어 색만 밝은 팔레트로 옮긴 '덮개 규칙'을 html[data-theme="light"] 아래에 만듦
 //   3) 글 안에 직접 적힌 색(style="color:…")도 같은 규칙으로 옮김
+// data-lt 캔버스(곡서랍 플레이어·들어보기·합주 테이크 파형)는 자기 라이트 색으로 그림(12/06)
 // 손대지 않는 것(위험): 음정 그래프·보정 화면(tune.js·adv.js가 붙이는 CSS와 #tuneFs·.tuneWrap 안), 캔버스 그림, 첫 화면 로고(#brSplash·#brLoad)
 (function (root) {
   const KEY = "app_theme";                        // 'dark' | 'light'
@@ -82,6 +83,7 @@
   function ruleCss(rule) {
     if (rule.type === 1) {   // 일반 규칙
       if (/#tuneFs|\.tuneWrap|#brSplash|#brLoad/.test(rule.selectorText)) return "";
+      if (/\[data-theme=/.test(rule.selectorText)) return "";   // 이미 라이트 전용으로 적은 규칙은 그대로(다시 옮기면 흰색이 회색으로 바뀌던 것 — 12/06)
       const st = rule.style, decls = [];
       let changed = false;
       const push = (p, v, imp) => { const m = mapDecl(p, v); if (m != null && m !== v) { decls.push(`${p}:${m}${imp}`); changed = true; } else decls.push(`${p}:${v}${imp}`); };
@@ -102,7 +104,7 @@
     return "";
   }
   function buildCss(sheets) {
-    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas:not(#tuneFs canvas):not(.tuneWrap canvas){background-color:#161a20!important}${PFX} .tuneWrap canvas{background-color:#c9cdd3!important}${PFX} .tuneMid{color:rgba(28,32,39,.75);background:rgba(47,111,224,.16)}`;   // 카드 안 음정 그래프 = 전체화면 ☀와 같은 연회색(12/06)   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
+    let css = `${PFX}{color-scheme:light}${PFX},${PFX} body{background-color:${P.bg}}${PFX} canvas:not(#tuneFs canvas):not(.tuneWrap canvas):not([data-lt]){background-color:#161a20!important}${PFX} .tuneWrap canvas{background-color:#c9cdd3!important}${PFX} .tuneMid{color:rgba(28,32,39,.75);background:rgba(47,111,224,.16)}`;   // 카드 안 음정 그래프 = 전체화면 ☀와 같은 연회색(12/06)   // 그래프·파형 캔버스는 어두운 판 그대로(밝은 그래프는 시안 단계)
     for (const sh of sheets) { let rules; try { rules = sh.cssRules; } catch { continue; } for (const r of Array.from(rules || [])) css += ruleCss(r); }
     return css;
   }
