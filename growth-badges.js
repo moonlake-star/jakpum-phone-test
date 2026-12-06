@@ -2,7 +2,7 @@
    자료: 이 앱이 이미 받은 레슨 노트·출석 현황(status) + 이 폰의 연습 천재 기록(vn_pitch_me) + 놀거리 기록(sn_play) + 노트 열어 본 기록(sn_seen).
    원칙(장기 수강생 원칙·에이): 남과 비교 없음 · 실패·못 한 것을 말하지 않음 · 근거 있는 숫자만(허위 성장 주장 없음) · 한 번 받은 배지는 계속 남음.
    알림(에이 12/06 반영): 새 배지는 한 번에 카드 한 장(여러 개면 대표 1개 + "외 N개"), 하루 2장까지(그 뒤는 배지함에만 두고 다음 날 한 장으로 요약) · 처음 켤 땐 '지금까지 N개' 한 장 · 받을 게 없으면 하루 한 번 '조금만 더' 안내.
-   소리·진동 기본 끔, '조용히 모으기'(축하 카드 끄기) 선택 가능 — 배지함 아래 스위치.
+   진동 기본 켬(사용자 12/06), '조용히 모으기'(축하 카드 끄기)·진동 끄기 선택 가능 — 배지함 아래 스위치.
    서버로 보내는 것 없음 — 받은 배지 기록도 이 폰(sn_badges)에만. */
 (function (G) {
   "use strict";
@@ -53,6 +53,9 @@
       today,
       lessons: Math.max(+st.lessons_confirmed || 0, lessonDays.length),
       server: new Set(Array.isArray(st.badges) ? st.badges : []),
+      perf: (Array.isArray(st.perf) ? st.perf : []).filter(isDay).length,
+      perfDec: (Array.isArray(st.perf) ? st.perf : []).some((k) => isDay(k) && k.slice(5, 7) === "12"),
+      perfYears: new Set((Array.isArray(st.perf) ? st.perf : []).filter(isDay).map((k) => k.slice(0, 4))).size,
       makeups: days.filter((d) => d && d.s === "makeup_done").length,
       monthRun: monthRun(lessonDays), fullMonth: Object.values(perMonth).some((n) => n >= 4),
       tenure: lessonDays.length ? dnum(today) - dnum(lessonDays[0]) : 0, lessonBack,
@@ -80,7 +83,7 @@
   }
 
   /* ── 배지 목록: [id, 아이콘, 이름, 설명, 분류, (c) => 진행 값, 목표] ── */
-  const CATS = { lesson: "레슨", note: "레슨 노트", growth: "성장", practice: "연습 습관", skill: "발성 기술", play: "놀거리", special: "특별" };
+  const CATS = { lesson: "레슨", stage: "무대", note: "레슨 노트", growth: "성장", practice: "연습 습관", skill: "발성 기술", play: "놀거리", special: "특별" };
   const B = [];
   const add = (id, ic, nm, ds, cat, val, max) => B.push({ id, ic, nm, ds, cat, val, max: max || 1 });
   // 레슨(서버 배지 id는 그대로)
@@ -95,6 +98,12 @@
   [[3, "🗓️", "석 달 동행"], [6, "🌸", "반년 동행"], [12, "🎆", "일 년 내내"]].forEach(([n, ic, nm]) => add("mon" + n, ic, nm, `${n}달 연속으로 레슨을 들었어요`, "lesson", (c) => c.monthRun, n));
   [[100, "💯", "함께한 100일"], [200, "🌿", "함께한 200일"], [365, "🎂", "함께한 1년"], [730, "🎉", "함께한 2년"]].forEach(([n, ic, nm]) => add("ten" + n, ic, nm, `첫 레슨부터 ${n}일이 지났어요`, "lesson", (c) => c.tenure, n));
   add("welcome_back", "🤗", "다시 만나 반가워요", "쉬었다가 다시 레슨에 돌아왔어요", "lesson", (c) => c.lessonBack ? 1 : 0);
+  // 무대(선생님이 적은 공연 참여 — 12/06 사용자)
+  add("stage1", "🎤", "첫 무대", "처음으로 공연 무대에 섰어요", "stage", (c) => c.perf, 1);
+  [[2, "🎙️", "두 번째 무대"], [3, "🎭", "무대 세 번"], [5, "🌟", "무대 다섯 번"], [10, "🏟️", "무대 열 번"], [20, "👑", "무대의 주인공"]]
+    .forEach(([n, ic, nm]) => add("stage" + n, ic, nm, `공연 무대에 ${n}번 섰어요`, "stage", (c) => c.perf, n));
+  add("stage_dec", "🎄", "연말 무대", "12월 공연 무대에 섰어요", "stage", (c) => c.perfDec ? 1 : 0);
+  add("stage_2y", "📸", "해마다 무대", "두 해에 걸쳐 공연 무대에 섰어요", "stage", (c) => c.perfYears, 2);
   // 레슨 노트
   add("note1", "📖", "첫 노트 읽기", "레슨 노트를 처음 열어 봤어요", "note", (c) => c.seenN, 1);
   [[5, "📚", "노트 5번 읽기"], [10, "🗂️", "노트 10번 읽기"], [30, "🏫", "노트 30번 읽기"]].forEach(([n, ic, nm]) => add("note" + n, ic, nm, `레슨 노트를 ${n}개 열어 봤어요`, "note", (c) => c.seenN, n));
@@ -211,7 +220,7 @@
     ov.querySelector(".gbBtn").onclick = close;
     ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
   }
-  function opts() { const s = LS.get(SEEN) || {}; return Object.assign({ vib: false, quiet: false }, s.opt || {}); }   // 소리·진동 기본 끔(에이)
+  function opts() { const s = LS.get(SEEN) || {}; return Object.assign({ vib: true, quiet: false }, s.opt || {}); }   // 진동 기본 켬(12/06 사용자 — 에이는 끔 권장, 사용자 결정 우선)
   function setOpt(k, v) { const s = LS.get(SEEN) || { v: 1 }; s.opt = Object.assign({}, s.opt || {}, { [k]: !!v }); LS.set(SEEN, s); }
   let last = null;
   function check(o, opt) {   // 수강생 앱이 첫 화면·연습 뒤·다시 볼 때 부름

@@ -36,7 +36,7 @@ assert.strictEqual(p5.cards.length, 0, "하루 2장 넘으면 배지함에만");
 const p6 = B.plan(fake.concat([one("y"), one("z")]), p5.seen, "2026-12-08");
 assert.deepStrictEqual(p6.cards.map(x => x.kind), ["one"], "다음 날 미뤄 둔 배지 한 장"); assert.strictEqual(p6.cards[0].items[0].id, "z"); assert.deepStrictEqual(p6.seen.pend, []);
 assert.strictEqual(B.DAY_CAP, 2);
-assert.strictEqual(B.opts().vib, false, "진동 기본 끔"); assert.strictEqual(B.opts().quiet, false);
+assert.strictEqual(B.opts().vib, true, "진동 기본 켬(사용자 12/06)"); assert.strictEqual(B.opts().quiet, false);
 assert.ok(B.cardHtml(p.cards[0]).includes("지금까지 배지") && B.gridHtml(input).includes("모은 배지"));
 // 수강생 앱 연결
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
@@ -44,3 +44,10 @@ assert.ok(S.includes('<script src="../growth-badges.js?v=') && S.includes("Growt
 assert.ok(P.includes("G.badgeCheck()") && P.includes("s.misDays"), "퀴즈 닫을 때·미션 완료 때도 확인, 미션 횟수 기록");
 const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"); assert.ok(!T.includes("growth-badges.js"), "선생님 앱엔 없음");
 console.log("growth-badges ok");
+
+{ const c = B.context({ status: { perf: ["2025-12-20", "2026-06-01", "x"] }, today: "2026-12-06" }), L = B.list(c), g = (id) => L.find(b => b.id === id);
+  assert.strictEqual(c.perf, 2); assert.ok(g("stage1").got && g("stage2").got && !g("stage3").got && g("stage_dec").got && g("stage_2y").got); }
+console.log("growth-badges stage ok");
+{ const T = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
+  assert.ok(T.includes('id="perfBtn"') && T.includes("async function perfSheet(sid)") && T.includes("o.performances = fn("), "선생님 앱 🎤 공연 기록");
+  assert.ok(/perf: \(s\.performances \|\| \[\]\)\.map\(x => x\.date\)/.test(T), "수강생에겐 날짜만"); }
