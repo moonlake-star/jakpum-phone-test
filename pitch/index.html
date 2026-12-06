@@ -795,20 +795,23 @@ function pianoWave(ctx, f) {
   for (let k = 1; k <= N; k++) { let a = Math.pow(k, -1.15); if (k === 1) a *= 1 - .75 * low; else if (k <= 6) a *= 1 + 1.6 * low; if (f * k > 7000) a = 0; im[k] = a; }
   return ctx.createPeriodicWave(re, im);
 }
+const refEndAt = (ctx, at) => performance.now() + (at - ctx.currentTime) * 1000 + 120;   // (12/06 사용자 '가이드 피아노가 멈춘 직후부터 인식') 피아노가 실제로 꺼지는 시각(+꼬리 0.12초)
+function refEndSet(ctx, at) { const e = refEndAt(ctx, at); P.refEnd = P.refEnd === Infinity || !P.refEnd || performance.now() > P.refEnd ? e : Math.max(P.refEnd, e); }
 function pianoVoice(ctx, f, t0, o) {
   o = o || {};
+  if (!o.dur) P.refEnd = Infinity;   // 누르고 있는 건반: 뗄 때(stop) 끝 시각이 정해짐
   { const m = 69 + 12 * Math.log2(f / 440), b = smpNear(Math.round(m));
     if (b != null) {   // 녹음 피아노
       const s = ctx.createBufferSource(), g = ctx.createGain(), vol = (o.vol || .5) * 2.4; s.buffer = PSMP[b]; s.playbackRate.value = Math.pow(2, (m - b) / 12);
       g.gain.setValueAtTime(vol, t0); s.connect(g); g.connect(pianoOut(ctx)); s.start(t0);
-      const v = { f, stop(at) { at = Math.max(at, ctx.currentTime); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .05); s.stop(at + .4); } catch (e) {} setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (at - ctx.currentTime) * 1000 + 600); } };
+      const v = { f, stop(at) { at = Math.max(at, ctx.currentTime); refEndSet(ctx, at); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .05); s.stop(at + .4); } catch (e) {} setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (at - ctx.currentTime) * 1000 + 600); } };
       if (o.dur) v.stop(t0 + o.dur);
       return v;
     } } const g = ctx.createGain(), w = pianoWave(ctx, f), vol = o.vol || .5, A = .006, hold = !!o.hold;
   const oscs = [0, 4].map(c => { const s = ctx.createOscillator(); s.setPeriodicWave(w); s.frequency.value = f; s.detune.value = c; s.connect(g); s.start(t0); return s; });
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + A); g.gain.setTargetAtTime(vol * (hold ? .5 : .14), t0 + A, hold ? .4 : .22);
   g.connect(pianoOut(ctx));
-  const v = { f, stop(at) { at = Math.max(at, ctx.currentTime); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .035); oscs.forEach(s => s.stop(at + .3)); } catch (e) {} setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (at - ctx.currentTime + .5) * 1000); } };
+  const v = { f, stop(at) { at = Math.max(at, ctx.currentTime); refEndSet(ctx, at); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .035); oscs.forEach(s => s.stop(at + .3)); } catch (e) {} setTimeout(() => { try { g.disconnect(); } catch (e) {} }, (at - ctx.currentTime + .5) * 1000); } };
   if (o.dur) v.stop(t0 + o.dur);
   return v;
 }
@@ -1620,6 +1623,7 @@ function refStep(now, rms) {
     }
   }
   if (pk <= REF_ON) return { on: false, E: 0 };
+  if (P.refEnd && P.refEnd !== Infinity && now > P.refEnd + L + 40) return { on: false, E: 0 };   // (12/06 사용자 '피아노 멈춘 직후부터 인식') 피아노가 꺼지고 스피커→마이크 지연(L)이 지나면 남은 잔향 기록으로 목소리를 막지 않음
   const kk = P.earphone ? 0 : (P.k != null ? P.k : Infinity);   // 이어폰이면 되돌림 없음(코드 구간에 낸 내 목소리를 되돌림으로 잘못 배우지 않게)
   return { on: true, E: kk === Infinity ? Infinity : kk * pk };
 }
