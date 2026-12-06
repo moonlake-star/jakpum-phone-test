@@ -122,7 +122,7 @@
   ];
   function missionOf(day) { let h = 2166136261; for (const c of "vnplay|" + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return MISSIONS[(h >>> 0) % MISSIONS.length]; }
   function missionDone(day) { const m = st().mis; return !!(m && m.day === day && m.done); }
-  function setMissionDone(day) { const s = st(); s.mis = { day, done: true }; save(s); markDay(day); }
+  function setMissionDone(day) { const s = st(); s.mis = { day, done: true }; const md = Array.isArray(s.misDays) ? s.misDays : []; if (!md.includes(day)) md.push(day); s.misDays = md.sort().slice(-400); save(s); markDay(day); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 400); } catch (e) {} }   // 미션 횟수(배지)
 
   /* ── ④ 선생님 응원 해금 ── */
   function cheerSrc(lessons, status) {   // 전용 칸(선생님이 '다음 레슨 전에 열릴 응원'으로 적은 글)이 있으면 그것, 없으면 최근 레슨 노트의 응원
@@ -202,7 +202,7 @@
 
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
-  function rmSheet() { const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); }
+  function rmSheet() { const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)

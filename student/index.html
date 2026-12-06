@@ -180,7 +180,8 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=182858acc7"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
-<script src="../play.js?v=20dabe178c"></script>
+<script src="../play.js?v=2b7d1347a3"></script>
+<script src="../growth-badges.js?v=dc4dd28cc2"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
 const STUDENT_CLIENT_ID = "712936245254-2itl2rolhhcsq9cdqnhku4u43hpdv2mk.apps.googleusercontent.com";
@@ -395,6 +396,15 @@ addEventListener("popstate", (e) => {
   if (typeof data === "undefined" || !data) return;   // 로그인 전 화면
   snHomeAt = Date.now(); snToast("한 번 더 뒤로 밀면 닫혀요"); try { Brand.backToBase(); } catch {}   // (11/09) 뒤로 가기 처리 중엔 새 칸을 만들지 않음
 });
+// (12/06 사용자 '성장응원 배지 최대한 많이 · 수강생 페이지에 배지 알림이 수시로') growth-badges.js — 이 앱 자료 + 이 폰 연습 기록만(서버 전송 없음)
+function badgeInput() { return { lessons: data?.lessons || [], status: data?.status || {}, growth: data?.growth, goal: data?.goal, seen: seenLocal(), pitch: LS.get("vn_pitch_me"), play: LS.get("sn_play") || {} }; }
+function badgeCheck(opt) { try { if (typeof GrowthBadges === "undefined" || typeof data === "undefined" || !data) return; if (document.querySelector(".gbOv, #plSheet")) return; GrowthBadges.check(badgeInput(), opt); } catch (e) { console.warn("배지", e); } }
+function badgeCardHtml() {   // 첫 화면 한 줄: 모은 수 + 곧 받을 배지
+  if (typeof GrowthBadges === "undefined") return ""; const m = GrowthBadges.summary(badgeInput());
+  return `<button class="card gbHome" id="gbHome" style="display:block;width:100%;text-align:left"><b>🏆 나의 배지 ${m.got}개</b><span class="muted"> / ${m.total}</span>${m.near ? `<div class="muted" style="margin-top:4px">곧 받을 배지: ${m.near.ic} ${esc(m.near.nm)} (${Math.round(m.near.cur * 10) / 10}/${m.near.max})</div>` : ""}</button>`;
+}
+let badgeT = 0;
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { clearTimeout(badgeT); badgeT = setTimeout(() => badgeCheck(), 1200); } });   // 연습 천재·다른 앱에 갔다 오면
 function myLessons(ym) { snSub();   // '나의 레슨': 이번 달 달력 + 그 달 레슨 목록(누르면 노트) + 배지
   const s = data.status || {}, days = Array.isArray(s.days) ? s.days : [];
   ym = ym || calYm(new Date());
@@ -405,8 +415,8 @@ function myLessons(ym) { snSub();   // '나의 레슨': 이번 달 달력 + 그 
     ${calGrid(ym, by, null, false)}
     ${mine.length ? mine.map(d => `<div class="calRow${d.lesson_id && has.has(d.lesson_id) ? " tap" : ""}"${d.lesson_id && has.has(d.lesson_id) ? ` data-nl="${esc(d.lesson_id)}" role="button" tabindex="0"` : ""}><span class="w">${calDay(d.date)} ${esc(d.time)} · ${CAL_S[d.s]?.[0] || ""} ${d.s === "moved" && d.to ? `${calDay(d.to)}로 이동` : CAL_S[d.s]?.[1] || ""}</span>${d.lesson_id && has.has(d.lesson_id) ? `<button class="ghost" data-nl="${esc(d.lesson_id)}">노트 보기</button>` : ""}</div>`).join("")
       : `<p class="muted" style="margin:10px 0 0">이 달에는 레슨 기록이 없어요.</p>`}</div>
-    <div class="card"><h2 style="margin:0">🏆 나의 배지</h2><p class="muted" style="margin:2px 0 0">다른 분과 비교하지 않아요. 한 번 받은 배지는 계속 남아요.</p>
-    <div class="medalRow">${S_BADGES.map(([id, ic, nm]) => `<div class="${got.has(id) ? "" : "off"}"><div class="md">${ic}</div>${esc(nm)}</div>`).join("")}</div></div>`;
+    <div class="card" id="myBadges"><h2 style="margin:0">🏆 나의 배지</h2>${typeof GrowthBadges !== "undefined" ? GrowthBadges.gridHtml(badgeInput()) : `<p class="muted" style="margin:2px 0 0">다른 분과 비교하지 않아요. 한 번 받은 배지는 계속 남아요.</p>
+    <div class="medalRow">${S_BADGES.map(([id, ic, nm]) => `<div class="${got.has(id) ? "" : "off"}"><div class="md">${ic}</div>${esc(nm)}</div>`).join("")}</div>`}</div>`;
   $("back").onclick = () => timeline();
   $("cPrev").onclick = () => myLessons(calShift(ym, -1)); $("cNext").onclick = () => myLessons(calShift(ym, 1));
   document.querySelectorAll("[data-nl]").forEach(b => b.onclick = (e) => { e.stopPropagation(); openLesson(b.dataset.nl); });   // 줄 전체·버튼 모두 그날 노트로
@@ -541,7 +551,7 @@ function timeline() {
   // (11/16 S2) 연습 기록이 있으면 연습 카드를 위로, 없으면 목표곡·성장 아래(기존 자리)
   const hasPractice = (() => { try { return !!(typeof PitchEmbed !== "undefined" && PitchEmbed.hasRecord && PitchEmbed.hasRecord("student")); } catch { return false; } })();
   const newBar = latestNew ? `<button class="card newBar" data-l="${esc(latestNew.id)}"><b>🆕 새 레슨 노트${unseen.length > 1 ? ` ${unseen.length}개` : ""}</b><span class="muted"> · ${md(latestNew.date)} 레슨 보기 ›</span></button>` : "";
-  $("view").innerHTML = `${newBar}${statusHtml(data.status)}${hasPractice ? pitchLinkHtml() : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${growthHtml(data.growth)}${hasPractice ? "" : pitchLinkHtml()}${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
+  $("view").innerHTML = `${newBar}${statusHtml(data.status)}${hasPractice ? pitchLinkHtml() : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${growthHtml(data.growth)}${hasPractice ? "" : pitchLinkHtml()}${badgeCardHtml()}${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
       <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p>
       ${bests.length > 1 && !albumTracks(ls).length ? `<button class="ghost full" id="playAll" style="margin-top:10px">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button>` : ""}</div>
     ${albumHtml(ls)}
@@ -552,6 +562,8 @@ function timeline() {
     <audio id="allAu" class="hidden" controls></audio>`;
   document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => openLesson(b.dataset.l));
   if ($("myLes")) $("myLes").onclick = () => myLessons();
+  if ($("gbHome")) $("gbHome").onclick = () => { myLessons(); setTimeout(() => $("myBadges")?.scrollIntoView({ block: "start" }), 50); };
+  clearTimeout(badgeT); badgeT = setTimeout(() => badgeCheck(), 900);   // 첫 화면이 그려진 뒤 새 배지 알림
   wirePlayers(); wireAlbum(ls);
   if ($("playAll")) $("playAll").onclick = () => playSeries(bests.slice().reverse().map(l => l.best.file_id), $("allAu"), $("playAll"));
 }
