@@ -183,7 +183,7 @@ console.log("pitch-page ok");
   const fs = require("fs"), assert = require("assert"), src = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
   const ks = [...src.slice(src.indexOf("const SCALES = ["), src.indexOf("STAGES.push(['발성 스케일'")).matchAll(/k: '(\w+)'/g)].map(m => m[1]);
   assert.deepStrictEqual(ks, ["tri", "five", "arp"], "스케일 버튼 순서");
-  assert.ok(src.includes("(isFinite(v) && v > 0 ? v : .55)") && src.includes("SPD_MIN = .4, SPD_MAX = 1.2") && src.includes("F = 1 / spdNow()"), "속도 기본 55%(70%의 80%), 40~120%, 음 길이·간격에 반영");
+  assert.ok(src.includes("(isFinite(v) && v > 0 ? v : .75)") && src.includes("SPD_MIN = .4, SPD_MAX = 1.2") && src.includes("F = 1 / spdNow()"), "속도 기본 75%(12/06), 40~120%, 음 길이·간격에 반영");
   assert.ok(src.includes("function qkHtml()") && src.includes("L.scale ? qkHtml() : ''") && src.includes("id=\"pqk\""), "일시정지 화면엔 스케일·속도 UI(대기 화면은 위쪽 버튼으로 옮김)");
   assert.ok(src.includes('id="pauseBtn"') && src.includes("performance.now() - (P.pauseAt || 0) < 600"), "⏸ 버튼 + 탭 직후 click 으로 곧바로 풀리지 않게");
   console.log("pitch-page: 속도·스케일 빠른 전환·일시정지 ok");
@@ -366,4 +366,18 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
   A.ok(s4.includes("$('#pResume').onclick = e => { e.stopPropagation(); pauseResume(); }") && s4.includes("if (C.pqDirty) { C.pqDirty = false; setPause(false); abortCourse(); loadStage(3); startStage(); }"), "계속을 누르면 바뀐 속도로 시작");
   A.ok(s4.includes("e.stopPropagation(); C.pqDirty = false; setPause(false); abortCourse();"), "그만하기는 다시 시작 안 함");
   console.log("pause speed ok");
+}
+
+// (12/06 사용자) 숨 쉬고 이어 부르면 콤보 유지 + 남은 시간 고리 · 자유 긴음도 · 기본 속도 75% · 부르는 중 속도 조절
+{
+  const s5 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8"), A = require("assert");
+  A.ok(s5.includes("const rested = key === 'miss' && st.combo > 0 && n.vm - n.on < .3;"), "틀린 음이 아니라 쉬어서 놓친 음만 숨으로");
+  A.ok(s5.includes("C.brDue = nx ? nx.t0 + BREATH_GRACE : null") && s5.includes("else if (c.t > c.brDue) { c.brDue = null; P.st.combo = 0; }"), "다음 피아노(+0.25초) 전에 다시 부르면 콤보 유지, 넘기면 끊김");
+  A.ok(s5.includes("c.brDue = Math.max(c.brDue, c.t + .3)"), "피아노로 마이크를 쉬는 동안은 시간을 멈춤");
+  A.ok(s5.includes("h.gap > (h.ms >= 1000 ? BREATH_MS : 250)") && s5.includes("now - P.lastVoiceT > BREATH_MS) { st.combo = 0;"), "자유: 1초 넘은 긴음·콤보는 3초 안에 이어서");
+  A.ok(s5.includes("if (h.bad > 250) { endHold(); return; }"), "다른 음을 계속 내면 이어 가기 끝");
+  A.ok(s5.includes("drawCourseTop(W, H); drawBreath(now, nowX);") && s5.includes("숨 쉬고 이어서 · 콤보 ${b.combo}"), "줄어드는 고리와 남은 초");
+  A.ok(s5.includes("if (busy) {") && s5.includes("CFG.spd = v; saveCfg(); spdLive();"), "부르는 중 속도 −/＋");
+  A.ok(s5.includes("let i0 = L.notes.findIndex(n => n.rep === r);"), "속도 바꾸면 지금 회차(키)부터 새 속도로");
+  console.log("breath combo ok");
 }

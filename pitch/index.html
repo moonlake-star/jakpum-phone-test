@@ -781,7 +781,7 @@ function draw(now) {
   }
   const dts = Math.min(.05, (now - (P.pT || now)) / 1000); P.pT = now;
   for (let i = P.parts.length - 1; i >= 0; i--) { const q = P.parts[i]; q.life += dts; if (q.life > q.max) { P.parts.splice(i, 1); continue; } q.x += q.vx * dts; q.y += q.vy * dts; q.vy += 360 * dts; g2.globalAlpha = 1 - q.life / q.max; g2.fillStyle = q.c; g2.fillRect(q.x, q.y, q.s, q.s); }
-  g2.globalAlpha = 1; drawCourseTop(W, H);
+  g2.globalAlpha = 1; drawCourseTop(W, H); drawBreath(now, nowX);
   // piano
   for (let m = m0; m <= m1; m++) {
     const y = yMid(m) - rh / 2, black = isBlack(m), down = P.pressed === m;
@@ -1061,7 +1061,7 @@ function freeFlush() {
 }
 /* (11/05 사용자) 스케일 속도: 기본 55%(70%의 80% — 더 느리게), +/- 로 5%씩 40~120%. 음 길이·간격만 늘이고 짧은 피아노 '핑'은 그대로 */
 const SPD_MIN = .4, SPD_MAX = 1.2;
-const spdNow = () => { const v = Number(CFG.spd); return clamp(Math.round((isFinite(v) && v > 0 ? v : .55) * 20) / 20, SPD_MIN, SPD_MAX); };
+const spdNow = () => { const v = Number(CFG.spd); return clamp(Math.round((isFinite(v) && v > 0 ? v : .75) * 20) / 20, SPD_MIN, SPD_MAX); };   // (12/06 사용자 '75%를 디폴트로') 기본 55% → 75%
 const scaleSig = sc => { const c = scaleCfg(sc), sp = spdNow(); return [c.k, c.g, c.off, c.zs, c.ze].join('-') + (sp === 1 ? '' : '-s' + Math.round(sp * 100)); };
 /* 박자: 코드 '짠' → 2박 쉬고 첫 음 → 1박(0.465초×속도) 간격으로 한 음씩 → 마지막 음은 길게 → 마지막 음 2박 뒤 다음 키(+1반음)의 코드
    (11/11 사용자) 코드 들은 뒤 바로 첫 음이 나와 성급했음 → 코드~첫 음, 마지막 음~다음 코드를 모두 박자(2박)에 맞춰 뒤로 미룸 */
@@ -1164,9 +1164,22 @@ function qkHtml() {
 }
 /* (11/05 사용자) 발성 화면 위쪽 버튼: 스케일(음 모양을 가로 막대 여러 개로) + 속도 −/＋ */
 function scIcon(S) { const iv = S.iv, mx = Math.max(...iv), W = 76, H = 22, bw = (W - (iv.length - 1) * 1) / iv.length; return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${iv.map((d, i) => `<rect x="${(i * (bw + 1)).toFixed(1)}" y="${(H - 3 - d / mx * (H - 3)).toFixed(1)}" width="${bw.toFixed(1)}" height="3" rx="1" fill="currentColor"/>`).join('')}</svg>`; }
+function spdLive() {   // 부르는 중 속도 바꾸기: 같은 스케일을 새 속도로 다시 만들고, 지금 회차(키)의 코드 직전부터 이어서
+  const L0 = C.line; if (!L0 || !L0.scale || !(C.phase === 'play' || C.phase === 'count')) { loadStage(3); return; }
+  const cur = L0.notes[Math.min(C.i, L0.notes.length - 1)], r = cur ? cur.rep : 0, L = genScaleLine(CFG.sc, CFG.diff);
+  let i0 = L.notes.findIndex(n => n.rep === r); if (i0 < 0) i0 = 0;
+  L.notes.forEach((n, k) => { n.on = 0; n.vm = 0; n.es = 0; n.ok = false; n.ratio = 0; n.mute = 0; n.bins = new Uint8Array(Math.ceil(n.d / .05)); n.fin = k < i0; n.guided = k < i0; });
+  C.line = L; C.i = i0; C.act = null; if (C.phase === 'play') C.t = Math.max(0, L.notes[i0].t0 - (L.notes[i0].pre || 0) - .3);
+  courseFollow(C.t, true); renderScBar();
+}
 function renderScBar() {
   const el = $('#scBar'); if (!el) return; const sv = C.mode === 'course' && C.stage === 3, busy = C.phase === 'play' || C.phase === 'count';
-  el.classList.toggle('hid', !sv || busy); if (!sv || busy) return;
+  el.classList.toggle('hid', !sv); if (!sv) return;
+  if (busy) {   // (12/06 사용자 '연습 도중에도 속도 조절') 부르는 중엔 속도 −/＋만 — 바꾸면 지금 키(회차)의 코드부터 새 속도로 이어서
+    el.innerHTML = `<div class="scSp qsp"><button type="button" data-d="-1" aria-label="느리게">−</button><b>속도 ${Math.round(spdNow() * 100)}%</b><button type="button" data-d="1" aria-label="빠르게">＋</button></div>`;
+    el.querySelectorAll('.scSp button').forEach(b => b.onclick = e => { e.stopPropagation(); const v = clamp(Math.round((spdNow() + (+b.dataset.d) * .05) * 100) / 100, SPD_MIN, SPD_MAX); if (v === spdNow()) return; CFG.spd = v; saveCfg(); spdLive(); });
+    return;
+  }
   const sc = scaleCfg(CFG.sc);
   el.innerHTML = `<div class="scBt">${SCALES.map(x => `<button type="button" data-v="${x.k}" class="${x.k === sc.k ? 'on' : ''}" aria-label="${x.t}">${scIcon(x)}<span>${x.n}</span></button>`).join('')}</div><div class="scSp qsp"><button type="button" data-d="-1" aria-label="느리게">−</button><b>속도 ${Math.round(spdNow() * 100)}%</b><button type="button" data-d="1" aria-label="빠르게">＋</button></div>`;
   el.querySelectorAll('.scBt button').forEach(b => b.onclick = () => { CFG.sc = CFG.sc || {}; if (CFG.sc.k === b.dataset.v) return; CFG.sc.k = b.dataset.v; scRep = 0; saveCfg(); loadStage(3); });
@@ -1233,6 +1246,29 @@ function renderGhostMark() {
   const f = fracOfHold(g.v); el.style.left = (f * 100).toFixed(1) + '%'; el.style.transform = f > .78 ? 'translateX(-88%)' : 'translateX(-50%)';
   el.querySelector('small').textContent = `${relDay(g.day)} ${g.v.toFixed(1)}s`;
 }
+const BREATH_MS = 3000, BREATH_GRACE = .25;   // 자유: 숨 쉴 시간 · 코스: 피아노가 나오고 0.25초까지는 이어 부른 것으로
+function breathLeft(now) {   // 숨 쉬는 중이면 { left, tot, combo, y } — 아니면 null
+  if (C.mode === 'course') {
+    if (C.phase !== 'play' || C.paused || voMode() || !(P.st.combo > 0) || now - (P.lastVoiceT || 0) < 300 || now < P.toneUntil || P.echoNow) return null;   // 피아노 소리로 마이크를 쉬는 동안은 숨으로 안 봄
+    const L = C.line; let due = C.brDue; if (due == null) { const nx = L.notes.find(n => n.t0 > C.t); if (!nx) return null; due = nx.t0 + BREATH_GRACE; }
+    const nx2 = L.notes.find(n => n.t0 + BREATH_GRACE >= due - .01) || L.notes[L.notes.length - 1], gap = Math.max(.5, due - (C.t - (now - (P.lastVoiceT || now)) / 1000));
+    return { left: Math.max(0, due - C.t), tot: gap, combo: P.st.combo, y: yMid(nx2.m) };
+  }
+  if (C.mode !== 'free') return null;
+  const h = P.hd; if (h && h.note != null && h.gap > 250 && h.ms >= 1000) return { left: Math.max(0, (BREATH_MS - h.gap) / 1000), tot: BREATH_MS / 1000, hold: h.ms / 1000, y: cursorXY().y };
+  if (P.st.combo > 0 && P.lastVoiceT && now - P.lastVoiceT > 300 && now - P.lastVoiceT < BREATH_MS) return { left: (BREATH_MS - (now - P.lastVoiceT)) / 1000, tot: BREATH_MS / 1000, combo: P.st.combo, y: cursorXY().y };
+  return null;
+}
+function drawBreath(now, x) {   // (12/06 사용자 '숨 쉬는 도중엔 이어가야 하는 카운트다운이 시각적으로') 줄어드는 고리 + 남은 초
+  const b = breathLeft(now); if (!b) return;
+  const f = clamp(b.left / b.tot, 0, 1), y = clamp(b.y, 46, P.H - 46), r = 26, col = f > .35 ? '#8fd3ff' : '#ffb43a';
+  g2.save(); g2.globalAlpha = .92; g2.fillStyle = 'rgba(14,18,22,.78)'; g2.beginPath(); g2.arc(x, y, r + 8, 0, 6.2832); g2.fill();
+  g2.lineWidth = 5; g2.strokeStyle = 'rgba(255,255,255,.14)'; g2.beginPath(); g2.arc(x, y, r, 0, 6.2832); g2.stroke();
+  g2.strokeStyle = col; g2.lineCap = 'round'; g2.beginPath(); g2.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * f); g2.stroke();
+  g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = '800 17px system-ui,sans-serif'; g2.fillText(b.left.toFixed(1), x, y);
+  g2.font = '700 12px system-ui,sans-serif'; g2.fillStyle = col; g2.fillText(b.hold != null ? `숨 쉬고 이어서 · ${b.hold.toFixed(1)}초` : `숨 쉬고 이어서 · 콤보 ${b.combo}`, x, y + r + 20);
+  g2.restore();
+}
 function cursorXY() { return { x: PIANO_W + (P.W - PIANO_W) * .72, y: yMid(P.curM != null ? P.curM : (P.lastM != null ? P.lastM : 57)) }; }
 function burst(x, y, n, cols) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.2832, sp = 60 + Math.random() * 200; P.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, life: 0, max: .7 + Math.random() * .7, c: cols[i % cols.length], s: 2 + Math.random() * 3 }); } }
 function popBanner(t, sub, col, small) {
@@ -1267,12 +1303,13 @@ function updateHold(now, dt, sm, dev) {
       if (Math.abs(dev) <= D().enter) { h.note = P.target != null ? mod(P.target, 12) : Math.round(sm); h.tgt = P.target; h.ms = 0; h.gap = 0; h.reached = 0; h.pbDone = false; h.lastM = sm; h.lastT = now; ok = true; }
     } else {
       const dd = P.target != null ? dev : sm - h.note, jump = now - h.lastT < 300 && Math.abs(sm - h.lastM) > 3;
-      if (Math.abs(dd) <= D().stay && !jump) { ok = true; h.ms += dt; h.gap = 0; h.lastM = sm; h.lastT = now; }
+      if (Math.abs(dd) <= D().stay && !jump) { ok = true; h.ms += dt; h.gap = 0; h.bad = 0; h.lastM = sm; h.lastT = now; }
+      else { h.bad = (h.bad || 0) + dt; if (h.bad > 250) { endHold(); return; } }   // 다른 음을 계속 내면 이어 가기 끝
     }
   }
   if (!ok && h.note != null) {
     if (now < P.toneUntil || P.echoNow) { h.ms += dt; h.gap = 0; h.lastT = now; }     // guide tone playing through the speaker: the mic is muted, assume the note is still held
-    else { h.gap += dt; if (h.gap > 250) { endHold(); return; } }
+    else { h.gap += dt; if (h.gap > (h.ms >= 1000 ? BREATH_MS : 250)) { endHold(); return; } }   // (12/06 사용자) 1초 넘게 낸 긴음은 숨 쉴 시간(3초) 안에 같은 음으로 다시 내면 이어서 쌓임(쉬는 동안은 안 늘어남)
   }
   if (h.note != null) {
     const sec = h.ms / 1000; st.bestHold = Math.max(st.bestHold, sec);
@@ -1299,7 +1336,7 @@ function gameTick(now, dt, sm, dev) {
         if ([10, 20, 30, 50, 100].includes(st.combo)) { sfx('combo'); flash('#7fe3ff'); if (now > (P.bannerUntil || 0)) popBanner(`COMBO ${st.combo}!`, '정확한 소리가 이어지고 있어요', '#7fe3ff'); burst(cursorXY().x, cursorXY().y, 30, ['#7fe3ff', '#ffffff']); } }
       P.judge = { t: now, text, col };
     }
-  } else if (P.lastVoiceT && now - P.lastVoiceT > 2000) { st.combo = 0; P.tick.ms = 0; P.tick.err = 0; }
+  } else if (P.lastVoiceT && now - P.lastVoiceT > BREATH_MS) { st.combo = 0; P.tick.ms = 0; P.tick.err = 0; }   // (12/06 사용자 '자유 긴음도 숨 쉬고 이어서') 2초 → 숨 쉴 시간(3초)
   updateHold(now, dt, sm, dev);
 }
 function updateTrack(hs) {
@@ -1687,6 +1724,7 @@ function guideNote(n, first, now) {
 }
 const courseRef = () => { const L = C.line, n = L.notes[Math.min(C.i, L.notes.length - 1)]; return n.m; };
 async function startStage(loop) {
+  C.brDue = null;
   setPause(false);
   if (!P.mon && !(await startMonitor(true))) return;
   C.warm = !P.running;   // 연습: 기록 도전(세션)이 켜져 있지 않으면 기록 없이 진행
@@ -1711,6 +1749,7 @@ function courseAdvance(dt) {
 function courseTick(now, dt, sm) {
   const c = C; if (sm != null) P.lastVoiceT = now; voStep(now, dt, sm);
   if (c.phase !== 'play') return;
+  if (c.brDue != null) { if (sm != null) c.brDue = null; else if (now < P.toneUntil || P.echoNow) c.brDue = Math.max(c.brDue, c.t + .3); else if (c.t > c.brDue) { c.brDue = null; P.st.combo = 0; } }   // 숨: 피아노 전에 다시 부르면 콤보 그대로 · 넘기면 끊김
   const k = Math.floor(c.t * 10); while (c.rec.length <= k) c.rec.push(sm != null ? Math.round(sm * 10) : 0);
   const n = c.act; if (!n || sm == null) return;
   const err = Math.abs(sm - n.m), ds = dt / 1000; n.vm += ds; n.es += err * ds;
@@ -1725,7 +1764,11 @@ function finalizeNote(n) {
   if (ratio >= .9) { key = 'perfect'; text = 'PERFECT'; col = '#ffd27a'; } else if (ratio >= .75) { key = 'great'; text = 'GREAT'; col = '#ff9f43'; }
   else if (ratio >= .6) { key = 'good'; text = 'GOOD'; col = '#e8ecf1'; } else { key = 'miss'; text = 'MISS'; col = '#8a95a1'; }
   st[key]++;
-  if (key === 'miss') st.combo = 0;
+  /* (12/06 사용자 '숨 쉬느라 멈췄다가 피아노 소리 나오기 전에 이어서 부르면 콤보가 이어지게') 틀린 음이 아니라 쉬어서 놓친 음은 콤보를 바로 끊지 않고,
+     다음 음(피아노)이 나오기 전까지 다시 소리를 내면 이어 감 — 그 사이엔 남은 시간을 화면에 보여 줌(breathLeft) */
+  const rested = key === 'miss' && st.combo > 0 && n.vm - n.on < .3;
+  if (rested) { text = '숨'; col = '#8fd3ff'; const nx = C.line.notes[C.line.notes.indexOf(n) + 1]; if (now - (P.lastVoiceT || 0) < 200) C.brDue = null; else C.brDue = nx ? nx.t0 + BREATH_GRACE : null; if (C.brDue == null && now - (P.lastVoiceT || 0) >= 200) st.combo = 0; }
+  else if (key === 'miss') st.combo = 0;
   else {
     st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); P.comboPulse = now; C.cleared++;
     if ([10, 20, 30, 50, 100].includes(st.combo)) { sfx('combo'); flash('#7fe3ff'); if (now > (P.bannerUntil || 0)) popBanner(`COMBO ${st.combo}!`, '음이 계속 맞고 있어요', '#7fe3ff'); }
@@ -2532,7 +2575,7 @@ markVisit();   // 앱 안 창이 닫히거나 화면을 나가면 진행 중이�
 if (SN || TM) { pitchSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { freeFlush(); } catch (e) {} pitchSync(); } }); }
 if (C.mode === 'vib' && !vibUnlocked()) C.mode = 'free';
 resize(); if (C.mode === 'course') loadStage(0); else renderCourseUI(); P.raf = requestAnimationFrame(loop); setTimeout(checkReminder, 1500);
-window.__vn = { freeStep, freeFlush, markVisit, pitchSum, recAll, recSubmit, recPaint, RC, vibCue, vibRoot, vibPickRoot, vibRange, pianoVoice, pianoOut, mFreq, guideNote, setVW, VLV, follow: courseFollow, genScaleLine, scaleCfg, P, C, CFG, V, VR, genLine, loadStage, startStage, setMode, DB: () => DB, go, switchUser, badgeList, daysOf, streakInfo, stopSession, startSession, pitchSync };
+window.__vn = { _t: { C, P, loadStage, startStage, spdNow, breathLeft, finalizeNote }, freeStep, freeFlush, markVisit, pitchSum, recAll, recSubmit, recPaint, RC, vibCue, vibRoot, vibPickRoot, vibRange, pianoVoice, pianoOut, mFreq, guideNote, setVW, VLV, follow: courseFollow, genScaleLine, scaleCfg, P, C, CFG, V, VR, genLine, loadStage, startStage, setMode, DB: () => DB, go, switchUser, badgeList, daysOf, streakInfo, stopSession, startSession, pitchSync };
 })();
 </script>
 </body>
