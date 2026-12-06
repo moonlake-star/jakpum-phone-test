@@ -96,7 +96,7 @@ console.log("pitch-page ok");
 
 // 음 검출 안정화(옥타브 튐 방지) · 그래프 둔감화 · 상하 드래그 스크롤 · 프리뷰 구간 색
 {
-  assert.ok(src.includes("function octFix(") && src.includes("m = octFix(m, now);") && src.includes("OCT_MS = 320"), "옥타브 점프 필터");
+  assert.ok(src.includes("function octFix(") && src.includes("m = onsetGate(octFix(m, now), now);") && src.includes("OCT_MS = 320"), "옥타브 점프 필터");
   assert.ok(src.includes("function calm(") && src.includes("sm = calm(sm, now, dt)"), "표시 피치 완화");
   assert.ok(src.includes("const canScroll =") && src.includes("SCR.id == null && now > SCR.hold"), "드래그 스크롤 + 자동 따라가기 보류");
   assert.ok(src.includes("function pvOf(") && src.includes("rgba(176,150,255"), "프리뷰 구간 색");
@@ -338,4 +338,32 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
   require("assert").ok(s2.includes("now > P.refEnd + L + 40) return { on: false, E: 0 }"), "피아노가 꺼지고 지연이 지나면 바로 인식");
   require("assert").ok(s2.indexOf("now > P.refEnd + L + 40") > s2.indexOf("P.chordM = null;"), "되돌림 비율(k) 배우기는 그대로");
   console.log("guide-end recognition ok");
+}
+
+// (12/06 사용자 '초반 2~3음은 엉뚱한 위치에서 그래프가 시작') 소리 낸 첫 0.8초는 목표 음에서 2.5반음 넘게 벗어난 값을 빼요
+{
+  const s3 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8"), A = require("assert");
+  A.ok(s3.includes("m = onsetGate(octFix(m, now), now);"), "음 잡는 줄에 시작 거르기");
+  const code = s3.slice(s3.indexOf("const ONS = {"), s3.indexOf("function octReset()"));
+  const f = new Function("C", "CFG", "vibRoot", "courseRef", "voMode", "mod", code + "; return { onsetGate, ONS };");
+  const mod = (a, n) => ((a % n) + n) % n;
+  const C = { mode: "course", line: {}, phase: "play" }, g = f(C, { vw: 2 }, () => 57, () => 61, () => false, mod);
+  A.equal(g.onsetGate(66, 0), null, "시작 순간 목표(C#)에서 5반음 벗어난 값은 빼요");
+  A.equal(g.onsetGate(73.2, 30), 73.2, "옥타브만 다른 같은 음은 그대로");
+  A.equal(g.onsetGate(66, 900), 66, "0.8초가 지나면 다른 음도 그대로 보여요");
+  A.equal(g.onsetGate(null, 1300), null); A.equal(g.ONS.on, null, "0.25초 넘게 쉬면 다시 시작으로 봄");
+  const V = { mode: "vib" }, h = f(V, { vw: 2 }, () => 57, () => 0, () => false, mod);
+  A.equal(h.onsetGate(62.5, 0), null, "비브라토: 기준음 A~B 밖으로 멀리 잡힌 시작 값은 빼요");
+  A.equal(h.onsetGate(57.3, 20), 57.3, "기준음 근처는 바로");
+  console.log("onset gate ok");
+}
+
+// (12/06 사용자 '일시정지 화면에서 속도 −/＋를 누르면 퍽 소리가 나며 화면이 사라짐') 멈춘 채로 값만 바꾸고, '계속'에서 새 값으로 시작
+{
+  const s4 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8"), A = require("assert");
+  A.ok(s4.includes("qkWire(q, () => { C.pqDirty = true; pqPaint(); })"), "일시정지 중 속도 버튼은 다시 시작하지 않고 숫자만 바꿈");
+  A.ok(!s4.includes("qkWire(q, () => { setPause(false); abortCourse();"), "예전처럼 바로 다시 시작(소리·화면 사라짐)하지 않음");
+  A.ok(s4.includes("$('#pResume').onclick = e => { e.stopPropagation(); pauseResume(); }") && s4.includes("if (C.pqDirty) { C.pqDirty = false; setPause(false); abortCourse(); loadStage(3); startStage(); }"), "계속을 누르면 바뀐 속도로 시작");
+  A.ok(s4.includes("e.stopPropagation(); C.pqDirty = false; setPause(false); abortCourse();"), "그만하기는 다시 시작 안 함");
+  console.log("pause speed ok");
 }
