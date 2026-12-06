@@ -360,7 +360,7 @@ summary{cursor:pointer;color:var(--ink2)}
           <div class="sx"><span class="sk">최고 유지</span><b id="sBest">0.0s</b></div>
           <div class="sx"><span class="sk">연습 시간</span><b id="liveTime">0:00</b></div>
         </div>
-        <div class="ctrack" id="ctrack" aria-label="유지 챌린지 3초 5초 10초 15초 20초 30초"><div class="cline"><i id="cfill"></i></div></div>
+        <div class="ctrack" id="ctrack" aria-label="유지 챌린지 5초 10초 15초 20초 25초 30초 35초"><div class="cline"><i id="cfill"></i></div></div>
         <div class="ctrack" id="cprog" style="display:none"><div class="cline"><i id="cpfill"></i></div><div class="cptxt" id="cptxt"></div></div>
         <div id="vibHud"><div class="vgrid">
           <div><div class="vk">속도 <b id="vRate">--</b></div><div class="vtrack"><i class="vzone" id="vRz"></i><u id="vRd"></u></div></div>
@@ -456,7 +456,7 @@ const relDay = k => { const n = dayDiff(k, dayKey()); return n === 0 ? '오늘' 
 const weekKey = k => { const d = dOf(k); d.setDate(d.getDate() - mod(d.getDay() + 6, 7)); return dayKey(d); };
 
 /* ============ storage ============ */
-const HOLD_KEYS = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30];           // success times: every 3 s
+const HOLD_KEYS = [5, 10, 15, 20, 25, 30, 35];           // success times: every 5 s (12/06 사용자 '3초마다 피아노 → 5초')
 const holdZero = () => Object.fromEntries(HOLD_KEYS.map(k => [k, 0]));
 const KEY = SN ? 'vn_pitch_me' : TM ? 'vn_pitch_teacher' : 'vn_pitch_v1';
 let DB = null;
@@ -1231,9 +1231,9 @@ function renderCOv() {
 P.onCfg = () => { if (C.mode === 'course' && C.phase !== 'play' && C.phase !== 'count') loadStage(C.stage); if (C.mode === 'vib') renderVibZones(); };
 
 /* ============ game layer: hold challenge, judgements, combo ============ */
-const MILE = [3, 6, 9, 12, 15, 18, 21];
-const MILE_FX = { 3: ['3초 유지!', 'NICE ✨', '#ffffff'], 6: ['6초 유지!', 'GREAT 👍', '#ffe3a3'], 9: ['9초!', 'GREAT 👍', '#ffd27a'], 12: ['12초!', 'EXCELLENT 🔥', '#ff9f43'], 15: ['15초!!', 'AMAZING ⭐', '#ffd23f'], 18: ['18초!!', 'AMAZING ⭐', '#ffd23f'], 21: ['21초!!!', 'PERFECT HOLD 💎', '#7fe3ff'] };
-const thrAt = i => 3 * (i + 1);                          // success times: every 3 s (3, 6, 9, ...)
+const MILE = [5, 10, 15, 20, 25, 30, 35];   // (12/06 사용자 '3초마다 나오는 피아노를 5초로')
+const MILE_FX = { 5: ['5초 유지!', 'NICE ✨', '#ffffff'], 10: ['10초 유지!', 'GREAT 👍', '#ffe3a3'], 15: ['15초!', 'GREAT 👍', '#ffd27a'], 20: ['20초!', 'EXCELLENT 🔥', '#ff9f43'], 25: ['25초!!', 'AMAZING ⭐', '#ffd23f'], 30: ['30초!!', 'AMAZING ⭐', '#ffd23f'], 35: ['35초!!!', 'PERFECT HOLD 💎', '#7fe3ff'] };
+const thrAt = i => 5 * (i + 1);                          // success times: every 5 s (5, 10, 15, ...)
 const segBounds = hs => { let i = 0; while (thrAt(i) <= hs) i++; return [i ? thrAt(i - 1) : 0, thrAt(i)]; };
 const newSt = () => ({ perfect: 0, great: 0, good: 0, miss: 0, combo: 0, maxCombo: 0, bestHold: 0, holdMs: 0, hold: holdZero() });
 const newHold = () => ({ note: null, ms: 0, gap: 0, lastM: null, lastT: 0, reached: 0, tgt: null, pbDone: false });
@@ -1253,7 +1253,7 @@ function renderGhostMark() {
   const f = fracOfHold(g.v); el.style.left = (f * 100).toFixed(1) + '%'; el.style.transform = f > .78 ? 'translateX(-88%)' : 'translateX(-50%)';
   el.querySelector('small').textContent = `${relDay(g.day)} ${g.v.toFixed(1)}s`;
 }
-const BREATH_MS = 3000, BREATH_GRACE = .25;
+const BREATH_MS = 2000, BREATH_GRACE = .25;   // (12/06 사용자 '숨 쉬는 여유는 2초') 자유 긴음·콤보
 /* (12/06 사용자 '숨 쉬고 이어서 낸 직후 피치가 위에서 내려오거나 아래에서 올라가는 건 봐주게') 쉬었다가 다시 낸 뒤 0.7초 동안은
    목표에서 3반음 안의 소리를 '찾아가는 중'으로 봐서 틀린 음으로 치지 않음(그 시간은 유지·점수에 더하지도 않음) */
 const SCOOP_MS = 700, SCOOP_ST = 3;
@@ -1289,7 +1289,7 @@ function popBanner(t, sub, col, small) {
   fx.appendChild(d); P.bannerUntil = performance.now() + 1500; setTimeout(() => d.remove(), 1600);
 }
 function fireMilestone(T, rec, gm) {
-  if (P.running) { const k = Math.min(30, T); P.st.hold[k] = (P.st.hold[k] || 0) + 1; }
+  if (P.running) { const k = Math.min(35, T); P.st.hold[k] = (P.st.hold[k] || 0) + 1; }
   const fx = MILE_FX[T] || [`${T}초!`, 'LEGEND 👑', '#ffd27a'];
   popBanner(fx[0], fx[1], fx[2], rec ? `🏅 유지 시간 개인 최고 갱신! (이전 ${P.pbHold.toFixed(1)}초)` : (!P.running && !P.warnedMon ? '지금은 연습 중이에요 · ‘기록 도전’을 눌러야 기록돼요' : ''));
   if (!P.running) P.warnedMon = true;
@@ -1321,7 +1321,7 @@ function updateHold(now, dt, sm, dev) {
   }
   if (!ok && h.note != null) {
     if (now < P.toneUntil || P.echoNow) { h.ms += dt; h.gap = 0; h.lastT = now; }     // guide tone playing through the speaker: the mic is muted, assume the note is still held
-    else { h.gap += dt; if (h.gap > (h.ms >= 1000 ? BREATH_MS : 250)) { endHold(); return; } }   // (12/06 사용자) 1초 넘게 낸 긴음은 숨 쉴 시간(3초) 안에 같은 음으로 다시 내면 이어서 쌓임(쉬는 동안은 안 늘어남)
+    else { h.gap += dt; if (h.gap > (h.ms >= 1000 ? BREATH_MS : 250)) { endHold(); return; } }   // (12/06 사용자) 1초 넘게 낸 긴음은 숨 쉴 시간(2초) 안에 같은 음으로 다시 내면 이어서 쌓임(쉬는 동안은 안 늘어남)
   }
   if (h.note != null) {
     const sec = h.ms / 1000; st.bestHold = Math.max(st.bestHold, sec);
@@ -1349,7 +1349,7 @@ function gameTick(now, dt, sm, dev) {
         if ([10, 20, 30, 50, 100].includes(st.combo)) { sfx('combo'); flash('#7fe3ff'); if (now > (P.bannerUntil || 0)) popBanner(`COMBO ${st.combo}!`, '정확한 소리가 이어지고 있어요', '#7fe3ff'); burst(cursorXY().x, cursorXY().y, 30, ['#7fe3ff', '#ffffff']); } }
       P.judge = { t: now, text, col };
     }
-  } else if (P.lastVoiceT && now - P.lastVoiceT > BREATH_MS) { st.combo = 0; P.tick.ms = 0; P.tick.err = 0; }   // (12/06 사용자 '자유 긴음도 숨 쉬고 이어서') 2초 → 숨 쉴 시간(3초)
+  } else if (P.lastVoiceT && now - P.lastVoiceT > BREATH_MS) { st.combo = 0; P.tick.ms = 0; P.tick.err = 0; }   // (12/06 사용자 '자유 긴음도 숨 쉬고 이어서') 숨 쉴 시간(2초)
   updateHold(now, dt, sm, dev);
 }
 function updateTrack(hs) {
@@ -1889,7 +1889,7 @@ function loop(ts) {
     else if (!tone && rms > Math.max(P.sens, P.gate)) { const vbm = C.mode === 'vib', sr = P.ctx.sampleRate; let r = yin(P.buf, sr, vbm ? .24 : .22);
       if (!r && !vbm && P.lastM != null && now - P.lastMT < 250) { const r2 = yin(P.buf, sr, .38); if (r2 && mod(freqM(r2.freq) - P.lastM + 6, 12) - 6 <= 1.5 && mod(freqM(r2.freq) - P.lastM + 6, 12) - 6 >= -1.5) r = r2; }   // 기식음(숨소리) 섞인 목소리: 방금까지 잡히던 음(±150센트) 근처면 더 후하게 인정
       if (r && r.clarity > (vbm ? .68 : .55)) m = freqM(r.freq); }
-    else if (tone && P.pressed == null && C.mode === 'free' && P.hd.note != null && P.lastM != null && now - P.lastMT < 700) m = P.lastM;   // 3초 성공 피아노 음이 나는 동안: 목소리 선이 끊기지 않게 마지막 음을 이어 줘요(유지 시간도 그대로 이어짐)
+    else if (tone && P.pressed == null && C.mode === 'free' && P.hd.note != null && P.lastM != null && now - P.lastMT < 700) m = P.lastM;   // 5초 성공 피아노 음이 나는 동안: 목소리 선이 끊기지 않게 마지막 음을 이어 줘요(유지 시간도 그대로 이어짐)
     /* (11/05 사용자) 연습 중에도 계속: 소리가 안 잡힌 조용한 순간들의 크기(하위 25%)로 배경 소음 기준을 천천히 갱신해요(올라갈 땐 한 번에 25%까지만) */
     if (m == null && !tone && !P.cal && now >= P.sfxUntil && rms < .06) { const q = P.nq || (P.nq = []); q.push(rms); if (q.length >= 90) { const v = q.slice().sort((x, y) => x - y), fl = v[Math.floor(v.length * .25)], want = Math.min(fl * 3, .04); P.noise = fl; P.gate = clamp(want, (P.gate || 0) * .75, Math.max((P.gate || 0) * 1.25, .004)); P.nq = []; } }
   }
@@ -2257,7 +2257,7 @@ function showReport(uid, ctx) {
       <div class="sp"><div class="note2">오늘 평균 점수</div><div><span class="rep-avg">${avg}</span><span style="font-size:16px;color:var(--ink2)">점</span>${dChip}</div>
       <div class="bar"><i style="width:${rp.toFixed(0)}%"></i></div><div class="note2" style="margin-top:3px">${nr ? `다음 랭크 ${nr[0]}까지 ${nr[1] - avg}점` : '최고 랭크예요!'}</div></div></div>
     <div class="sgrid">${tiles.map(t => `<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2] || '&nbsp;'}</div></div>`).join('')}</div>
-    <div class="card"><b>오늘의 유지 챌린지</b><div class="cchips" style="margin-top:8px">${[3, 6, 9, 12, 15, 18, 21].map(t => td.hold[t] ? `<span class="cchip on">${t}초 ×${td.hold[t]}</span>` : `<span class="cchip">${t}초</span>`).join('')}</div></div>
+    <div class="card"><b>오늘의 유지 챌린지</b><div class="cchips" style="margin-top:8px">${[5, 10, 15, 20, 25, 30, 35].map(t => td.hold[t] ? `<span class="cchip on">${t}초 ×${td.hold[t]}</span>` : `<span class="cchip">${t}초</span>`).join('')}</div></div>
     ${vsCard}${vibCard}${coCard}
     ${jt ? `<div class="card"><b>판정</b><div class="jbar" style="margin-top:8px">${[['p', '#ffd27a'], ['g', '#e48d16'], ['o', '#b6bfca'], ['m', '#4a5560']].map(([k, c]) => J[k] ? `<i style="width:${(J[k] / jt * 100).toFixed(1)}%;background:${c}"></i>` : '').join('')}</div>
       <div class="jl"><span><i style="background:#ffd27a"></i>PERFECT ${J.p}</span><span><i style="background:#e48d16"></i>GREAT ${J.g}</span><span><i style="background:#b6bfca"></i>GOOD ${J.o}</span><span><i style="background:#4a5560"></i>아깝다 ${J.m}</span></div></div>` : ''}
