@@ -30,7 +30,7 @@ assert.equal(Theme.prefix(".a:is(.b,.c)"), 'html[data-theme="light"] .a:is(.b,.c
 assert.ok(J.includes('#tuneFs|\\.tuneWrap|#brSplash|#brLoad'), "규칙 제외");
 assert.ok(J.includes('const KEEP = "#tuneFs, .tuneWrap, #brSplash, #brLoad, [data-theme-keep]"'));
 assert.ok(J.includes("own.has(n) || (n.parentNode && n.parentNode !== document.head)"), "나중에 head에 붙는 tune/adv CSS 제외");
-assert.ok(J.includes('canvas:not(#tuneFs canvas):not(.tuneWrap canvas){background-color:#161a20!important}') && J.includes('.tuneWrap canvas{background-color:#c9cdd3!important}') && J.includes('el.tagName === "CANVAS"'));
+assert.ok(J.includes('canvas:not(#tuneFs canvas):not(.tuneWrap canvas):not([data-lt]){background-color:#161a20!important}') && J.includes('.tuneWrap canvas{background-color:#c9cdd3!important}') && J.includes('el.tagName === "CANVAS"'));
 assert.ok(!fs.readFileSync(root + "/adv.js", "utf8").includes("data-theme"), "adv.js 그대로");
 // 카드 안 작은 그래프: 앱이 라이트 모드면 tune.js가 전체화면 ☀와 같은 밝은 색으로 그림(12/06)
 { const TJ = fs.readFileSync(root + "/tune.js", "utf8"); assert.ok(TJ.includes('getAttribute("data-theme") === "light"') && TJ.includes("noX: !!(opts && opts.tapFull), light: themeLight() };")); }
@@ -66,3 +66,13 @@ assert.ok(T.includes("body.v2:not(.miniOn) main:has(> #vList:not(.hidden)) { pad
 { const S2 = require("fs").readFileSync(require("path").join(__dirname, "..", "student", "index.html"), "utf8");
   assert.ok(S2.includes('html[data-theme="light"] .grDots i:not(.f):not(.f0) { background:#ffffff; border:1.5px solid #8f9bb0; }'), "빈 점 테두리");
   console.log("grDots light ok"); }
+
+// (12/06 사용자 '이것도 라이트모드 · 들어보기 웨이브파형도') 곡서랍 플레이어·들어보기·합주 테이크 파형은 라이트에서 흰 판 + 파랑
+{
+  const T = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
+  require("assert").ok(T.includes('<canvas id="dkCv" data-lt>') && (T.match(/class="tpWave" data-lt/g) || []).length === 4 && T.includes("<canvas data-lt></canvas>"), "세 파형 캔버스는 어두운 판 강제에서 빠짐");
+  require("assert").ok(T.includes('html[data-theme="light"] .dk .dkWv{background:#fff!important}') && T.includes('LT ? "#2f6fe0" : "#ffb86b"') && T.includes('(LT ? "#2f6fe0" : "#9cc3ff")'), "라이트 파형 색");
+  console.log("light wave ok");
+}
+{ const Th = require("../theme.js"); const fake = { cssRules: [{ type: 1, selectorText: 'html[data-theme="light"] .x', style: Object.assign(["background"], { getPropertyValue: () => "#fff", getPropertyPriority: () => "important" }) }] };
+  require("assert").ok(!Th.buildCss([fake]).includes(".x"), "라이트 전용 규칙은 다시 옮기지 않음"); console.log("light-only rule kept ok"); }

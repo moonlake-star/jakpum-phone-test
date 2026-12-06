@@ -23,7 +23,7 @@ console.log('waveform ok');
 // 파형을 누르면 그 자리부터 바로 재생
 { const fs2 = require('fs'), t2 = fs2.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
   require('assert')(/\.tpSeek"\)\.onchange = \(e\) => \{[^]*?player\.currentTime = player\.duration \* value \/ 1000; if \(player\.paused\) \{ pauseOthers\(player\); await player\.play\(\);/.test(t2), '파형 탭 → 재생');
-  require('assert')(/if \(!peaks\) \{ g\.fillStyle = "#3a414b"; g\.fillRect\(0, h \/ 2 - 1, w, 2\); return; \}/.test(t2), '받기 전엔 가짜 파형 없음');
+  require('assert')(/if \(!peaks\) \{ g\.fillStyle = LT \? "#c9d2e0" : "#3a414b"; g\.fillRect\(0, h \/ 2 - 1, w, 2\); return; \}/.test(t2), '받기 전엔 가짜 파형 없음');
   console.log('waveform tap ok'); }
 // (10/29 사용자) 미리보기·수강생: 실제 소리 파형, 받기 전·없을 땐 가는 선(가짜 파형 없음), 좋았던 순간·전→후도 파형 싣기, 버튼은 둥근 네모
 { const fs3 = require('fs'), A = require('assert'), t3 = fs3.readFileSync(__dirname + '/../teacher/index.html', 'utf8'), s3 = fs3.readFileSync(__dirname + '/../student/index.html', 'utf8');
