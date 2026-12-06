@@ -205,6 +205,7 @@
   #vList:not(.hidden) ~ #botNav { display:flex; } #vList:not(.hidden) { padding-bottom:70px; }
   body.navTab #botNav { display:flex; } body.navTab .mini { bottom:calc(57px + env(safe-area-inset-bottom)); } body.navTab #vCal:not(.hidden), body.navTab #vSongs:not(.hidden) { padding-bottom:70px; }   /* (12/06) 캘린더·곡서랍도 하단 칸 */
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
+  #botNav button { white-space:nowrap; letter-spacing:-.02em; } /* (12/06 에이) 6칸: 줄바꿈 없이 */
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
   .stuPr { font-size:.84rem; color:var(--muted,#9fb0c3); margin-top:8px; line-height:1.5; } .stuPr i { font-style:normal; opacity:.6; } .stuPr .g { color:#2fa35a; font-weight:700; } .stuPr .w { color:#e07a10; font-weight:700; }   /* (12/06 다이어트) 수강생 카드 연습 상황 한 줄 */
   #botNav .calIc { display:block; width:1.35rem; height:1.3rem; margin:0 auto 1px; border:2px solid currentColor; border-radius:5px; overflow:hidden; position:relative; box-sizing:border-box; } #botNav .calIc i { position:absolute; left:0; right:0; top:0; height:.32rem; background:#e5484d; } #botNav .calIc b { position:absolute; left:0; right:0; bottom:-1px; font-size:.7rem; line-height:1; font-weight:800; text-align:center; font-style:normal; }
@@ -1414,6 +1415,11 @@ function calScrollDay() {   // (12/06 사용자 '수강생 리스트가 많으�
   const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.scrollBy({ top: dy, behavior: calm ? "auto" : "smooth" });
 }
+function calFromTag(x, by) {   // (12/06 에이 공통) 옮겨 온 레슨: 새 칸에 '12/10(목)에서 이동 · 1회'
+  if (x.s === "moved" || !x.sid) return "";
+  const f = Object.values(by || {}).flat().find(y => y.s === "moved" && y.to === x.date && y.sid === x.sid);
+  return f ? ` <span class="muted">· ${calDay(f.date)}에서 이동 · 1회</span>` : "";
+}
 function calDedup(xs) {   // 같은 수강생·같은 날짜·같은 시각 = 같은 레슨. 먼저 들어온 것(구글 달력·출석 연결된 쪽)을 남기고, 휴강↔예정처럼 상태가 다르면 둘 다 둠
   const seen = new Map(), out = [], kOf = (x) => (x.sid || x.name) && x.time ? `${x.sid || x.name}|${x.date}|${x.time}` : null;
   const live = new Set((xs || []).filter(x => x.s !== "moved").map(kOf).filter(Boolean));
@@ -1450,7 +1456,7 @@ function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 
     ${tf !== "all" ? `<p class="calFlt" style="margin:6px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#ffcf99;font-weight:700">👤 ${esc(tf === "own" ? "원장" : (stf[tf]?.name || "강사"))} 수강생만 보는 중${calHid ? ` · 가려진 레슨 ${calHid}개` : ""}<button type="button" class="ghost" id="calAll" style="min-height:30px;padding:2px 12px">전체 보기</button></p>` : ""}
     ${calMiss ? `<p class="muted" style="margin:6px 0 0;color:#ff9a9a">⚠ 이번 달 레슨 ${calMiss}개가 수강생 목록과 안 맞아 못 그렸어요(수강생 정보를 다시 불러오면 나아질 수 있어요)</p>` : ""}
     ${calGrid(ym, by, sel, true)}</div>
-    ${day ? `<div class="card" id="calDay"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${calDay(sel)}</h3>${day.some(y => ["scheduled", "review"].includes(y.s)) ? `<span class="muted" style="font-size:.85rem">레슨을 길게 눌러 끌면 날짜 이동</span>` : ""}</div>${day.map((x, n) => { const li = calLessonIdx(x); return `<div class="calRow${li >= 0 ? " tap" : ""}"${["scheduled", "review"].includes(x.s) && !x.ro ? ` data-mv="${n}"` : ""}${li >= 0 ? ` data-cl="${n}" role="button" tabindex="0"` : ""}><span class="w">${x.color ? `<i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${x.color};margin-right:6px;vertical-align:0"></i>` : ""}${esc(x.time)} ${esc(x.name)} · ${x.s === "scheduled" ? "" : CAL_S[x.s]?.[0] || ""} ${x.s === "moved" && x.to ? `${calDay(x.to)}로 이동` : CAL_S[x.s]?.[1] || ""}${x.tname ? ` <span class="muted">· ${esc(x.tname)}</span>` : ""}</span>${x.sch && !x.ro ? `<button class="ghost" data-se="${n}">고치기</button>` : x.ro ? "" : x.q && ATT_KIND[x.q.kind] && !loc[x.q.event_id] ? `<button data-cq="${n}">확인하기</button>` : li >= 0 ? `<button class="ghost" data-cl="${n}">레슨 보기 ›</button>` : ["scheduled", "review"].includes(x.s) ? `<button class="ghost" data-mvb="${n}">옮기기</button>` : ""}</div>`; }).join("")}</div>`
+    ${day ? `<div class="card" id="calDay"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${calDay(sel)}</h3>${day.some(y => ["scheduled", "review"].includes(y.s)) ? `<span class="muted" style="font-size:.85rem">레슨을 길게 눌러 끌면 날짜 이동</span>` : ""}</div>${day.map((x, n) => { const li = calLessonIdx(x); return `<div class="calRow${li >= 0 ? " tap" : ""}"${["scheduled", "review"].includes(x.s) && !x.ro ? ` data-mv="${n}"` : ""}${li >= 0 ? ` data-cl="${n}" role="button" tabindex="0"` : ""}><span class="w">${x.color ? `<i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${x.color};margin-right:6px;vertical-align:0"></i>` : ""}${esc(x.time)} ${esc(x.name)} · ${x.s === "scheduled" ? "" : CAL_S[x.s]?.[0] || ""} ${x.s === "moved" && x.to ? `${calDay(x.to)}로 이동` : CAL_S[x.s]?.[1] || ""}${calFromTag(x, by)}${x.since ? ` <span class="chip" title="반복 일정이 이날부터 바뀌었어요">↻ 이날부터 매주 ${"일월화수목금토"[new Date(Date.parse(x.date + "T00:00:00Z")).getUTCDay()]} ${esc(x.time)}</span>` : ""}${x.tname ? ` <span class="muted">· ${esc(x.tname)}</span>` : ""}</span>${x.sch && !x.ro ? `<button class="ghost" data-se="${n}">고치기</button>` : x.ro ? "" : x.q && ATT_KIND[x.q.kind] && !loc[x.q.event_id] ? `<button data-cq="${n}">확인하기</button>` : li >= 0 ? `<button class="ghost" data-cl="${n}">레슨 보기 ›</button>` : ["scheduled", "review"].includes(x.s) ? `<button class="ghost" data-mvb="${n}">옮기기</button>` : ""}</div>`; }).join("")}</div>`
       : staffApp ? SCH_GUIDE
       : `<p class="muted" style="line-height:1.8">· 날짜를 누르면 그날 레슨이 보여요<br>· 좌우로 밀면 지난달·다음 달<br>· 레슨 있는 칸을 길게 눌러 다른 날짜로 끌어 놓으면 옮기기${att?.updated_at ? `<br>(구글 캘린더 반영: ${esc(attWhen(att.updated_at))} 기준)` : ""}</p>`}`;   /* (11/02 01:42 사용자) 안내 문구 줄바꿈 */
   $("cPrev").onclick = () => openCal(calShift(ym, -1)); $("cNext").onclick = () => openCal(calShift(ym, 1));
@@ -11487,7 +11493,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-prac3";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-regchg";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
