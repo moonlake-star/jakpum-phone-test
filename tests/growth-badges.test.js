@@ -9,7 +9,7 @@ const B = G.GrowthBadges;
 assert.ok(B.B.length >= 90 && new Set(B.B.map(b => b.id)).size === B.B.length, "배지 90개 넘게 · id 겹침 없음");
 assert.ok(B.B.every(b => !/못|실패|부족|꼴찌|순위/.test(b.nm + b.ds)), "실패·비교 말 없음");
 const day = (n) => { const d = new Date(Date.UTC(2026, 11, 6) - n * 864e5); return d.toISOString().slice(0, 10); };
-const pitch = { me: "u", sessions: [0, 1, 2, 3, 5].map((n, i) => ({ uid: "u", day: day(n), start: Date.UTC(2026, 11, 6 - n, 22), activeSec: 700, vms: 100, sfs: 72, st: { bestHold: 6.2, maxCombo: 22, co: [{ stage: 0, stars: i ? 3 : 1, cov: 80 }], vib: { best: 7 } } })) };
+const pitch = { me: "u", sessions: [0, 1, 2, 3, 5].map((n, i) => ({ uid: "u", day: day(n), start: new Date(2026, 11, 6 - n, 22).getTime(), activeSec: 700, vms: 100, sfs: 72, st: { bestHold: 6.2, maxCombo: 22, co: [{ stage: 0, stars: i ? 3 : 1, cov: 80 }], vib: { best: 7 } } })) };
 const input = { today: "2026-12-06", lessons: [{ id: "L1", date: day(10), best: { file_id: "x" }, cheer: "잘했어요", pairs: [{}] }, { id: "L2", date: day(3), seen_at: 1 }, { id: "_growth", kind: "growth" }],
   status: { lessons_confirmed: 5, badges: ["first_lesson", "four_done"], days: [day(40), day(33), day(26), day(10), day(3)].map(d => ({ date: d, s: "done" })) },
   growth: { n: 4, first: { v: 50 }, last: { v: 63 }, same: [{ title: "곡A", first: { d: "2026-10-01", v: 55 }, last: { d: "2026-11-20", v: 67 }, n: 3 }] }, goal: { title: "목표곡" }, seen: { L1: 1 }, pitch, play: { quiz: { n: 2, best: 5 }, misDays: [day(1)] } };
