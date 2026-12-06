@@ -381,3 +381,16 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
   A.ok(s5.includes("let i0 = L.notes.findIndex(n => n.rep === r);"), "속도 바꾸면 지금 회차(키)부터 새 속도로");
   console.log("breath combo ok");
 }
+
+// (12/06 사용자 '업데이트될 때마다 성별 선택이 리셋') 선생님 앱(vn_cfg)과 칸을 나눠 연습 설정은 vn_pitch_cfg에만
+{
+  const s6 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8"), A = require("assert");
+  A.ok(!s6.includes("localStorage.setItem('vn_cfg'"), "연습 화면은 선생님 앱 칸에 쓰지 않음");
+  const code = s6.slice(s6.indexOf("const CFG_KEY ="), s6.indexOf("const CFG = Object.assign"));
+  const mk = (store) => { const ls = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }; return new Function("localStorage", code + "; return cfgLoad();")(ls); };
+  A.deepEqual(mk({ vn_cfg: JSON.stringify({ role: "owner", students: { S1: { name: "홍길순" } }, vset: 1, sc: { g: "f" } }) }), { vset: 1, sc: { g: "f" } }, "처음엔 예전 칸에서 연습 설정만 옮기고 선생님 설정은 안 가져옴");
+  A.deepEqual(mk({ vn_cfg: JSON.stringify({ role: "owner" }), vn_pitch_cfg: JSON.stringify({ vset: 1, sc: { g: "m" } }) }), { vset: 1, sc: { g: "m" } }, "그 뒤엔 선생님 앱이 칸을 바꿔도 성별 그대로");
+  const used = [...new Set((s6.match(/CFG\.[a-zA-Z_]+/g) || []).map(x => x.slice(4)))], keys = JSON.parse(code.match(/CFG_KEYS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  for (const k of used) A.ok(keys.includes(k), "저장 목록에 빠진 설정: " + k);
+  console.log("pitch cfg key ok");
+}
