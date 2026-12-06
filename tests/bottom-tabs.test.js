@@ -39,3 +39,4 @@ console.log("bottom-tabs OK");
   assert.ok(T.includes("openCal._last = { ym, sel, t: Date.now() }"), "달력 보던 날짜 기억");
   console.log("tab state ok");
 }
+{ const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`["prac", "📈", "연습천재"]`), "연습천재 = 성장 그래프 아이콘"); console.log("prac icon ok"); }

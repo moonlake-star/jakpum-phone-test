@@ -1560,7 +1560,7 @@ const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); ret
 // (11/05 사용자) 선생님도 발성 연습 화면으로 들어갈 수 있게 목록 맨 위에 입구 — 선생님 계정으로 열면 기록은 저장하지 않고 연습 도구로만 써요
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──
-const BOT_TABS = [["today", "🏠", "홈"], ["cal", "", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "🎤", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
+const BOT_TABS = [["today", "🏠", "홈"], ["cal", "", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "📈", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 밤 사용자 "연습천재 아이콘 성장그래프") (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
 const BOT_VIEW = { cal: "vCal", songs: "vSongs" };   // 이 두 칸은 목록 안 칸이 아니라 자기 화면을 엶(하단 바는 그대로 보임)
 function botNavMark(view) { const t = view === "vCal" ? "cal" : view === "vSongs" ? "songs" : view === "vList" ? ($("vList")?.dataset.tab || "today") : "";
   if (typeof document !== "undefined" && document.body) document.body.classList.toggle("navTab", view === "vCal" || view === "vSongs");
@@ -11557,7 +11557,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-mvq";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-pracic";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
