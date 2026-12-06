@@ -1484,6 +1484,7 @@ async function pushStatuses() {   // 수강생 화면 맨 위 카드용(바뀐 �
     const st = cfg.students[sid]; if (!st || isTeacher(st) || st.status === "test" || st.consent_withdrawn) continue;
     const note = { kind: "status", line: s.line || null, next_lesson: s.next_lesson || null, lessons_confirmed: s.lessons_confirmed || 0,
                    badges: s.badges || [], streak: s.streak || 0, updated_at: att.updated_at || null,
+                   perf: (s.performances || []).map(x => x.date),   // 🎤 공연 참여 날짜만(공연 이름은 안 보냄)
                    days: (s.days || []).map(d => ({ date: d.date, time: d.time, s: d.s, lesson_id: d.lesson_id || null, ...(d.to ? { to: d.to } : {}) })) };
     const h = JSON.stringify({ ...note, updated_at: null }); if (sent[sid] === h) continue;
     try { await portal("t_note", { sid, lesson_id: "_status", date: "", published_at: note.updated_at || new Date().toISOString(), note, _nb: true }); sent[sid] = h; LS.set("vn_att_pushed", sent); }
@@ -1772,7 +1773,7 @@ async function openStudent(sid, tab) {
   const tabs = isTeacher(st) ? [["mk", "🪄 메이크업·커버"]] : [["lesson", "📋 레슨"], ["subs", "📝 과제"], ["growth", "📈 성장"], ["mk", "🪄 메이크업"]];   // (11/02 사용자 시안 승인) 성장 탭
   $("vStu").innerHTML = `<div class="card stuCard"><div class="stuHead"><h3>${esc(st.name)} <span class="muted">${esc(sid)}</span></h3>
       <div class="muted">${isTeacher(st) ? "선생님 본인 곡·작업" : pay ? `최근 결제 ${esc(pay.date)} · ${esc(pay.sessions)}회 묶음` : "결제 기록 없음"} · <a href="https://drive.google.com/drive/folders/${esc(st.folder)}" target="_blank" rel="noopener">드라이브 폴더</a></div></div></div>
-    ${isTeacher(st) ? "" : `<div class="row" style="margin:4px 0 0;gap:6px"><button type="button" class="small ghost" id="enrollBtn">${esc(enrollLabel(st))}</button>${payCanEdit() ? `<button type="button" class="small ghost" id="payBtn">💳 결제 기록</button>` : ""}${stuCanDelete(st) && payCanEdit() ? `<button type="button" class="small ghost" id="stuDelBtn" style="color:#ffb3a8;border-color:#ff8a7a">🗑 연습용 수강생 삭제</button>` : ""}${(() => { const nx = nextLessonOf(sid); return nx ? `<button type="button" class="small ghost" id="nxMove">📅 다음 레슨 ${esc(calDay(nx.date))} ${esc(nx.time)} · 바꾸기</button>` : ""; })()}</div>`}
+    ${isTeacher(st) ? "" : `<div class="row" style="margin:4px 0 0;gap:6px"><button type="button" class="small ghost" id="enrollBtn">${esc(enrollLabel(st))}</button>${payCanEdit() ? `<button type="button" class="small ghost" id="payBtn">💳 결제 기록</button>` : ""}<button type="button" class="small ghost" id="perfBtn">🎤 공연 ${perfCount(sid)}회</button>${stuCanDelete(st) && payCanEdit() ? `<button type="button" class="small ghost" id="stuDelBtn" style="color:#ffb3a8;border-color:#ff8a7a">🗑 연습용 수강생 삭제</button>` : ""}${(() => { const nx = nextLessonOf(sid); return nx ? `<button type="button" class="small ghost" id="nxMove">📅 다음 레슨 ${esc(calDay(nx.date))} ${esc(nx.time)} · 바꾸기</button>` : ""; })()}</div>`}
     <div class="tabs">${tabs.map(([k, n]) => `<button class="small ${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>
     <div id="stuTab"><p class="muted">불러오는 중…</p></div>`;
   $("vStu").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openStudent(sid, b.dataset.tab));
@@ -1780,6 +1781,7 @@ async function openStudent(sid, tab) {
   if ($("nxMove")) $("nxMove").onclick = () => { const nx = nextLessonOf(sid); if (nx) calMoveSheet(nx, null, calByAll(), null, () => openStudent(sid, stuCur?.tab)); };
   if ($("payBtn")) $("payBtn").onclick = () => paySheet(sid, { after: () => openStudent(sid, stuCur?.tab) });
   if ($("stuDelBtn")) $("stuDelBtn").onclick = () => deleteTestStudent(sid);
+  if ($("perfBtn")) $("perfBtn").onclick = () => perfSheet(sid);
   if (!st._rows) {
     try { attach(await studentData(sid)); }
     catch (e) { $("stuTab").innerHTML = `<div class="card"><p class="muted">불러오기 실패: ${esc(errMsg(e))}</p><button class="small" id="stuRetry">다시 시도</button></div>`;
@@ -1856,6 +1858,50 @@ function paintGrowth4(rec, st) {
       `<div style="margin:3px 0">🎵 ${esc(x.t)} <span class="muted">${x.n}회 레슨 · ${esc(x.first || "")} ~ ${esc(x.last || "")}</span></div>`).join("")}</div>` : ""}
   </details></div>`;
   $("g4Copy").onclick = async () => { try { await navigator.clipboard.writeText($("g4Text").value); toast("복사했어요. 카톡에 붙여넣기 하세요."); } catch { $("g4Text").select(); toast("길게 눌러 복사해 주세요"); } };
+}
+// ── 🎤 공연 참여 기록(12/06 사용자 '뱃지에 공연참여 횟수도') — 출석_설정.json students[sid].performances=[{date,name}] → 수집 때 수강생 출석현황에 실려 수강생 앱 배지로 ──
+const perfLocal = () => LS.get("vn_perf") || {};
+function perfCount(sid) { const l = perfLocal()[sid]; return Array.isArray(l) ? l.length : (att?.students?.[sid]?.performances || []).length; }
+async function perfLoad() {
+  const db = att?._db; if (!db) throw new Error("출석 현황을 아직 못 불러왔어요 · 잠시 뒤 다시 눌러 주세요");
+  const fs = await list(db), sf = fs.find(f => f.name === ATT_SET);
+  const s = sf ? await (await api(`${DRIVE}/files/${sf.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json().catch(() => ({})) : {};
+  return { db, sf, s };
+}
+async function perfSave(sid, fn) {
+  const { db, sf, s } = await perfLoad(); const o = ((s.students ||= {})[sid] ||= {});
+  o.performances = fn(Array.isArray(o.performances) ? o.performances : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+  await writeJSON(db, ATT_SET, s, sf?.id);
+  const loc = perfLocal(); loc[sid] = o.performances; LS.set("vn_perf", loc);
+  return o.performances;
+}
+async function perfSheet(sid) {
+  const st = cfg.students[sid]; if (!st) return;
+  const d = document.createElement("div"); d.className = "attSheet"; let ly = null;
+  const close = () => { d.remove(); ly = null; };
+  ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(close) : null;
+  const shut = () => { if (ly && ly.close) ly.close(); else close(); openStudent(sid, stuCur?.tab); };
+  const draw = (items, msg) => {
+    d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 4px">🎤 ${esc(st.name)} 님 공연 참여</h3>
+      <p class="muted" style="margin:0 0 8px">정기 공연·버스킹·발표회처럼 무대에 선 날을 적어 두면, 다음 자동 수집 뒤 수강생 앱에 공연 배지가 생겨요.</p>
+      ${msg ? `<p class="muted">${esc(msg)}</p>` : items.length ? items.map((x, i) => `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${esc(x.date)} · ${esc(x.name || "공연")}</span><button type="button" class="small ghost" data-del="${i}">✕</button></div>`).join("") : `<p class="muted">아직 적은 공연이 없어요</p>`}
+      <div style="display:grid;gap:6px;margin-top:10px"><input type="date" id="pfDate" value="${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}"><input id="pfName" maxlength="40" placeholder="공연 이름(예: 연말 정기 공연)"><button type="button" id="pfAdd">＋ 공연 추가</button></div>
+      <button type="button" class="ghost full" id="pfClose" style="margin:10px 0 0">닫기</button></div>`;
+    d.querySelector("#pfClose").onclick = shut;
+    d.querySelector("#pfAdd").onclick = async () => {
+      const date = d.querySelector("#pfDate").value, name = d.querySelector("#pfName").value.trim().slice(0, 40);
+      if (!date) { toast("날짜를 골라 주세요"); return; }
+      try { draw(await perfSave(sid, (l) => [...l, { date, name }])); toast("저장했어요 · 다음 자동 수집 뒤 수강생 앱에 반영돼요"); } catch (e) { toast(errMsg(e)); }
+    };
+    d.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const i = +b.dataset.del; if (!confirm(`${items[i].date} ${items[i].name || "공연"} 기록을 지울까요?`)) return;
+      try { draw(await perfSave(sid, (l) => l.filter((x) => !(x.date === items[i].date && (x.name || "") === (items[i].name || ""))))); } catch (e) { toast(errMsg(e)); }
+    });
+  };
+  document.body.appendChild(d);
+  d.onclick = (e) => { if (e.target === d) shut(); };
+  draw([], "불러오는 중…");
+  try { const { s } = await perfLoad(); draw(((s.students || {})[sid] || {}).performances || []); } catch (e) { draw([], errMsg(e)); }
 }
 // ── 수강생 개인 노트(#44): 가입 승인 · 레슨 노트 게시 · 카톡 안내 멘트 ──
 const NOTE = "수강생노트.json";
@@ -11557,7 +11603,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-more2";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261207-perf";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
