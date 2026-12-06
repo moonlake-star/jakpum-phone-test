@@ -40,3 +40,4 @@ console.log("bottom-tabs OK");
   console.log("tab state ok");
 }
 { const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`["prac", "📈", "연습천재"]`), "연습천재 = 성장 그래프 아이콘"); console.log("prac icon ok"); }
+{ const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>`), "(12/06 밤 사용자) 더보기: 강사 관리가 알림 시간·활동창 위"); console.log("more order ok"); }
