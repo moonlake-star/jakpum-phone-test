@@ -330,3 +330,12 @@ console.log("pitch-page ok");
 assert.ok(js.includes("function markVisit(") && js.includes("markVisit();") && js.includes("freeStep(now, dt, sm);"), "접속·자유 연습 기록");
 assert.ok(/if \(P\.running \|\| voMode\(\)/.test(js), "기록 도전·발성 스케일 시간은 자유 연습에 두 번 세지 않음");
 assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날도 요약을 보냄");
+
+// (12/06 사용자 '가이드 피아노 소리가 멈춘 직후부터 음정 인식이 되어야') 피아노가 꺼지는 시각 + 소리 지연만 지나면 되돌림 막기를 끝냄
+{
+  const s2 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8");
+  require("assert").ok(s2.includes("refEndSet(ctx, at); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .05)") && s2.includes("refEndSet(ctx, at); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .035)"), "두 피아노 소리 모두 끝 시각을 남김");
+  require("assert").ok(s2.includes("now > P.refEnd + L + 40) return { on: false, E: 0 }"), "피아노가 꺼지고 지연이 지나면 바로 인식");
+  require("assert").ok(s2.indexOf("now > P.refEnd + L + 40") > s2.indexOf("P.chordM = null;"), "되돌림 비율(k) 배우기는 그대로");
+  console.log("guide-end recognition ok");
+}
