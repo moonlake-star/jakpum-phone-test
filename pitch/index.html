@@ -1253,7 +1253,11 @@ function renderGhostMark() {
   const f = fracOfHold(g.v); el.style.left = (f * 100).toFixed(1) + '%'; el.style.transform = f > .78 ? 'translateX(-88%)' : 'translateX(-50%)';
   el.querySelector('small').textContent = `${relDay(g.day)} ${g.v.toFixed(1)}s`;
 }
-const BREATH_MS = 3000, BREATH_GRACE = .25;   // 자유: 숨 쉴 시간 · 코스: 피아노가 나오고 0.25초까지는 이어 부른 것으로
+const BREATH_MS = 3000, BREATH_GRACE = .25;
+/* (12/06 사용자 '숨 쉬고 이어서 낸 직후 피치가 위에서 내려오거나 아래에서 올라가는 건 봐주게') 쉬었다가 다시 낸 뒤 0.7초 동안은
+   목표에서 3반음 안의 소리를 '찾아가는 중'으로 봐서 틀린 음으로 치지 않음(그 시간은 유지·점수에 더하지도 않음) */
+const SCOOP_MS = 700, SCOOP_ST = 3;
+const scoopNow = (now, dSemi) => P.resumeAt && now - P.resumeAt < SCOOP_MS && Math.abs(dSemi) <= SCOOP_ST;   // 자유: 숨 쉴 시간 · 코스: 피아노가 나오고 0.25초까지는 이어 부른 것으로
 function breathLeft(now) {   // 숨 쉬는 중이면 { left, tot, combo, y } — 아니면 null
   if (C.mode === 'course') {
     if (C.phase !== 'play' || C.paused || voMode() || !(P.st.combo > 0) || now - (P.lastVoiceT || 0) < 300 || now < P.toneUntil || P.echoNow) return null;   // 피아노 소리로 마이크를 쉬는 동안은 숨으로 안 봄
@@ -1311,6 +1315,7 @@ function updateHold(now, dt, sm, dev) {
     } else {
       const dd = P.target != null ? dev : sm - h.note, jump = now - h.lastT < 300 && Math.abs(sm - h.lastM) > 3;
       if (Math.abs(dd) <= D().stay && !jump) { ok = true; h.ms += dt; h.gap = 0; h.bad = 0; h.lastM = sm; h.lastT = now; }
+      else if (scoopNow(now, dd)) { h.gap = 0; h.lastT = now; ok = true; }   // 숨 뒤 음 찾아가는 중: 끊지 않음(시간은 안 더함)
       else { h.bad = (h.bad || 0) + dt; if (h.bad > 250) { endHold(); return; } }   // 다른 음을 계속 내면 이어 가기 끝
     }
   }
@@ -1331,6 +1336,7 @@ function updateHold(now, dt, sm, dev) {
 }
 function gameTick(now, dt, sm, dev) {
   const st = P.st;
+  if (sm != null && scoopNow(now, dev)) { P.lastVoiceT = now; P.tick.ms = 0; P.tick.err = 0; updateHold(now, dt, sm, dev); return; }   // 숨 뒤 음 찾아가는 중: 콤보 판정 쉼
   if (sm != null) {
     P.lastVoiceT = now; P.tick.ms += dt; P.tick.err += Math.abs(dev) * 100 * dt;
     if (P.tick.ms >= 300) {
@@ -1759,7 +1765,7 @@ function courseTick(now, dt, sm) {
   if (c.brDue != null) { if (sm != null) c.brDue = null; else if (now < P.toneUntil || P.echoNow) c.brDue = Math.max(c.brDue, c.t + .3); else if (c.t > c.brDue) { c.brDue = null; P.st.combo = 0; } }   // 숨: 피아노 전에 다시 부르면 콤보 그대로 · 넘기면 끊김
   const k = Math.floor(c.t * 10); while (c.rec.length <= k) c.rec.push(sm != null ? Math.round(sm * 10) : 0);
   const n = c.act; if (!n || sm == null) return;
-  const err = Math.abs(sm - n.m), ds = dt / 1000; n.vm += ds; n.es += err * ds;
+  const err = Math.abs(sm - n.m), ds = dt / 1000; if (err > D().tol && scoopNow(now, err)) return; n.vm += ds; n.es += err * ds;
   if (err <= D().tol) { n.on += ds; const b = Math.floor((c.t - n.t0) / .05); if (b >= 0 && b < n.bins.length) n.bins[b] = 1; }
 }
 function finalizeNote(n) {
@@ -1877,7 +1883,7 @@ function loop(ts) {
     P.an.getFloatTimeDomainData(P.buf);
     let rms = 0; for (let i = 0; i < P.buf.length; i++) rms += P.buf[i] * P.buf[i]; rms = Math.sqrt(rms / P.buf.length); P.rmsNow = rms;
     const ec = refStep(now, rms), echo = ec.on && (ec.E === Infinity || rms <= ec.E * ECHO_X + ECHO_ADD);
-    const tone = P.pressed != null || now < P.toneUntil || echo; P.echoNow = echo;
+    const tone = P.pressed != null || now < P.toneUntil || echo; P.echoNow = echo; P.toneOn = tone;
     if (P.cal) calStep(now, rms, tone || now < P.sfxUntil);
     if (!tone && now < P.sfxUntil) { if (P.lastM != null && now - P.lastMT < 600) m = P.lastM; }   // chime playing through speakers: carry the last pitch
     else if (!tone && rms > Math.max(P.sens, P.gate)) { const vbm = C.mode === 'vib', sr = P.ctx.sampleRate; let r = yin(P.buf, sr, vbm ? .24 : .22);
@@ -1908,6 +1914,7 @@ function loop(ts) {
     // auto-follow (not while a course stage is running: the lane is fixed)
     if (!cp && !vb && SCR.id == null && now > SCR.hold && (sm < P.low + 3 || sm > P.low + P.rows - 4)) { if (!P.shiftT) P.shiftT = now; else if (now - P.shiftT > 120) { P.low = clamp(Math.round(sm - P.rows / 2), 12, 108 - P.rows); P.shiftT = 0; } } else P.shiftT = 0;
   } else if (now - P.lastMT > 400) P.shiftT = 0;
+  if (sm == null) { if (P.toneOn) P.lastMuteT = now; } else if (P.lastVoiceT && now - P.lastVoiceT > 300 && now - (P.lastMuteT || 0) > 400) P.resumeAt = now;   // 숨 쉬고 다시 낸 순간(피아노로 마이크를 쉰 뒤는 제외)
   if (cp) courseTick(now, dt, sm); else if (vb) { if (sm != null) P.lastVoiceT = now; } else gameTick(now, dt, sm, dev);
   freeStep(now, dt, sm);
   if (P.running && now - P.lastVoiced < 4000 && document.visibilityState === 'visible') P.activeMs += dt;
