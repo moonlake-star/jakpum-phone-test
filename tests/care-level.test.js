@@ -2,7 +2,7 @@
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
 const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
 const ctx = { Date, Math, Number, Array };
-vm.createContext(ctx); vm.runInContext(T.slice(T.indexOf("function careLevel("), T.indexOf("const CARE_L")), ctx);
+vm.createContext(ctx); vm.runInContext(T.slice(T.indexOf("function careLevel("), T.indexOf("const CARE_L")) + T.slice(T.indexOf("function careMerge("), T.indexOf("async function careAiLoad(")), ctx);
 const L = (f) => ctx.careLevel(Object.assign({ days: undefined, acc: null, last: null, next: false, left: null, pend: 0 }, f));
 const wk = (n) => Array.from({ length: 7 }, (_, i) => ({ sec: i < n ? 120 : 0 }));
 assert.strictEqual(L({}).lv, -1, "자료 없으면 판단 보류(배지 없음)");
@@ -17,6 +17,13 @@ assert.strictEqual(L({ days: wk(2), left: 1, next: true }).lv, 0);
 assert.strictEqual(L({ days: wk(2), pend: 2 }).lv, 1, "답장 안 한 과제 2개");
 r = L({ days: wk(5), acc: 0 }); assert.strictEqual(r.lv, 0); assert.ok(r.praise.includes("7일 중 5일"), "칭찬 추천");
 assert.ok(!r.why.some(w => /AI|점수|위험/.test(w)), "근거는 사실만");
+// (12/06) AI 동향과 합치기 — 높은 쪽 단계, AI 근거·추세·다음 레슨 확인
+let m = ctx.careMerge(L({ days: wk(3), acc: 1 }), { level: 1, trend: "down", why: ["12/3 레슨: 바쁘다고 말함"], watch: "연습 시간 물어보기", at: "2026-12-06T22:00" });
+assert.strictEqual(m.lv, 1); assert.ok(m.trend.includes("↘") && m.aiWhy[0].includes("바쁘다") && m.watch && m.aiAt === "2026-12-06");
+assert.strictEqual(ctx.careMerge(L({ days: wk(0), acc: 15 }), { level: 0, trend: "up" }).lv, 2, "규칙이 더 높으면 규칙");
+assert.strictEqual(ctx.careMerge(L({}), { level: 1 }).lv, 1, "규칙 자료가 없어도 AI 판단");
+assert.strictEqual(ctx.careMerge(L({ days: wk(3) }), { level: -1 }).aiWhy.length, 0, "AI 판단 보류는 무시");
+assert.ok(T.includes('"관리동향.json"') && T.includes("careAiLoad().then("), "서버 판단 읽기");
 // 화면·저장
 assert.ok(T.includes('<span class="careB" data-cb="${esc(d.sid)}"></span>') && T.includes('class="careWhy" data-cw='), "카드 이름 옆 배지 + 근거 줄");
 assert.ok(T.includes('data-cfb="ok">맞음') && T.includes('data-cfb="no">아님') && T.includes("ev.stopPropagation(); careFbSave("), "맞음/아님(카드 열림 막음)");
