@@ -9029,9 +9029,9 @@ async function openMkJob(j, backTo) {
         <!-- (11/18 11:26 사용자 '왜 서버에 올려야 하는지·버튼이 여러 개인지·용도가 뭐가 다른지 모르겠다') 할 일 세 가지만: 듣기 · 보내기 · 내 폰에 받기. 서버·폰 같은 속사정은 숨김 -->
         <!-- (11/18 11:48 사용자 시안 A 고) 버튼 하나 + 이유 한 줄 · 듣기·보내기 · 내 폰에 받기 -->
         <button class="full" id="mkFinal" style="margin-top:10px">✨ 고음질 완성본 만들기</button>
-        <p class="muted" id="mkdNote" style="font-size:.82rem;margin:6px 0 12px;line-height:1.5">서버의 원본 WAV로 다시 처리해 음질이 가장 좋아요. 서버에서 처리하는 동안에도 계속 수정할 수 있어요.</p>
+        <p class="muted" id="mkdNote" style="font-size:.82rem;margin:6px 0 12px;line-height:1.5">서버의 원본 WAV로 다시 처리해 음질이 가장 좋아요 · 누른 뒤 이 화면을 나가도 돼요(다 되면 알려 드려요) · 만드는 동안엔 고칠 수 없어요</p>
         <div class="row mkdAct" style="flex-wrap:nowrap"><button class="ghost" id="mkMix" style="flex:1;margin:0">▶ 듣기</button><button id="mkShare" style="flex:1;margin:0">📤 수강생에게 보내기</button></div>
-        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span class="muted"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button><div class="muted" id="mkPhoneT"></div></div>
+        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span style="opacity:.5"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button><div class="muted" id="mkPhoneT"></div></div>
         <button class="hidden" id="mkPhoneMix"></button>
         <audio id="mkMixAu" controls class="hidden" style="width:100%;margin-top:6px"></audio>
         <div class="muted mkdWho" id="mkdWho"></div>
@@ -9105,7 +9105,7 @@ async function openMkJob(j, backTo) {
       : `${parts ? "고친 내용(" + parts + ") 모두 들어가 있어요" : "자동 보정 그대로"}${meas.mix_lufs_out != null ? " · " + meas.mix_lufs_out + " LUFS" : ""}`;
     $("mkdNote")?.classList.toggle("hidden", !d);   // (11/09 23:33 사용자 '완성본 새로 만들기가 어디 있냐') 최신일 때도 버튼은 늘 보이게(서버 개선 반영용) — 최신이면 작은 회색 버튼
     const stale = busyR || d || !!r._needRebuild, sh = $("mkShare");
-    const fb = $("mkFinal"); if (fb) { const mins = Math.max(1, Math.round(mkEstimate(r) / 60)); fb.textContent = busyR ? `⏳ 고음질로 만드는 중${pp ? " " + pp + "%" : ""}` : `✨ 고음질 완성본 만들기 · 약 ${mins}분`; fb.disabled = busyR; fb.classList.toggle("ghost", !stale || busyR); } if (sh) { sh.textContent = stale && !phoneFresh() ? "⏳ 다 되면 보낼 수 있어요" : "📤 수강생에게 보내기"; sh.classList.toggle("ghost", stale && !phoneFresh()); }   // (11/13 22:44 사용자 '두 버튼 매번 헷갈림') 곡 메뉴 버튼과 이름·기능 똑같이(같은 버튼) — 최신이면 회색만
+    const fb = $("mkFinal"); if (fb) { const mins = Math.max(1, Math.round(mkEstimate(r) / 60)); fb.textContent = busyR ? `⏳ 고음질로 만드는 중${pp ? " " + pp + "%" : ""}` : `✨ 고음질 완성본 만들기 (약 ${mins}분)`; fb.disabled = busyR; fb.classList.toggle("ghost", !stale || busyR); } if (sh) { sh.textContent = stale && !phoneFresh() ? "⏳ 다 되면 보내기" : "📤 수강생에게 보내기"; sh.classList.toggle("ghost", stale && !phoneFresh()); }   // (11/13 22:44 사용자 '두 버튼 매번 헷갈림') 곡 메뉴 버튼과 이름·기능 똑같이(같은 버튼) — 최신이면 회색만
     if ($("mkMix")) $("mkMix").textContent = stale ? "▶ 지금 고친 소리 듣기" : "▶ 듣기";
     $("mkdWho").innerHTML = ""; };
   paintFixN(); for (const id of ["mkVol", "mkMr", "mkRev"]) $(id)?.addEventListener("input", () => { try { paintFixN(); } catch {} });
