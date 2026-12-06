@@ -206,6 +206,8 @@
   body.navTab #botNav { display:flex; } body.navTab .mini { bottom:calc(57px + env(safe-area-inset-bottom)); } body.navTab #vCal:not(.hidden), body.navTab #vSongs:not(.hidden) { padding-bottom:70px; }   /* (12/06) 캘린더·곡서랍도 하단 칸 */
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
+  .stuPr { font-size:.84rem; color:var(--muted,#9fb0c3); margin-top:8px; line-height:1.5; } .stuPr i { font-style:normal; opacity:.6; } .stuPr .g { color:#2fa35a; font-weight:700; } .stuPr .w { color:#e07a10; font-weight:700; }   /* (12/06 다이어트) 수강생 카드 연습 상황 한 줄 */
+  #botNav .calIc { display:block; width:1.35rem; height:1.3rem; margin:0 auto 1px; border:2px solid currentColor; border-radius:5px; overflow:hidden; position:relative; box-sizing:border-box; } #botNav .calIc i { position:absolute; left:0; right:0; top:0; height:.32rem; background:#e5484d; } #botNav .calIc b { position:absolute; left:0; right:0; bottom:-1px; font-size:.7rem; line-height:1; font-weight:800; text-align:center; font-style:normal; }
   #botNav button.on { color:#7fb2ff; font-weight:700; } #botNav .dot { position:absolute; top:6px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:#ff7a7a; }
   #vList .pane { display:none; } #vList[data-tab="today"] .pane[data-p="today"], #vList[data-tab="stu"] .pane[data-p="stu"], #vList[data-tab="prac"] .pane[data-p="prac"], #vList[data-tab="more"] .pane[data-p="more"] { display:block; }
   .tabRow { display:flex; width:100%; justify-content:space-between; align-items:center; cursor:pointer; } .tabH { margin:14px 4px 4px; font-size:.95rem; color:var(--muted,#9fb0c3); }
@@ -1549,7 +1551,7 @@ const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); ret
 // (11/05 사용자) 선생님도 발성 연습 화면으로 들어갈 수 있게 목록 맨 위에 입구 — 선생님 계정으로 열면 기록은 저장하지 않고 연습 도구로만 써요
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──
-const BOT_TABS = [["today", "🏠", "홈"], ["cal", "📅", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "🎤", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
+const BOT_TABS = [["today", "🏠", "홈"], ["cal", "", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "🎤", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
 const BOT_VIEW = { cal: "vCal", songs: "vSongs" };   // 이 두 칸은 목록 안 칸이 아니라 자기 화면을 엶(하단 바는 그대로 보임)
 function botNavMark(view) { const t = view === "vCal" ? "cal" : view === "vSongs" ? "songs" : view === "vList" ? ($("vList")?.dataset.tab || "today") : "";
   if (typeof document !== "undefined" && document.body) document.body.classList.toggle("navTab", view === "vCal" || view === "vSongs");
@@ -1558,10 +1560,12 @@ function botGo(t) { if (t === "cal") return openCal(); if (t === "songs") return
   if ($("vList")?.classList.contains("hidden")) { LS.set("vn_tab", t); return typeof goBack === "function" ? goBack() : renderList(); }   // 캘린더·곡서랍에서 다른 칸 → 그 화면 정리하고 목록으로
   setBotTab(t); }
 function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t) || BOT_VIEW[t]) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
+// (12/06 사용자 '캘린더 아이콘 날짜(JUL 17)가 실제와 달라 헷갈림') 오늘 날짜(한국 시각)를 그려 넣은 달력 아이콘
+const calTodayIc = (t = Date.now()) => `<span class="calIc" aria-hidden="true"><i></i><b>${+new Date(t + 9 * 36e5).toISOString().slice(8, 10)}</b></span>`;
 function ensureBotNav(tab, bells) {
   let n = $("botNav");
   if (!n) { n = document.createElement("nav"); n.id = "botNav"; n.setAttribute("aria-label", "하단 메뉴"); $("vList").after(n); n.addEventListener("click", (e) => { const b = e.target.closest("[data-bt]"); if (!b) return; if (b.dataset.bt === "today" && $("vList")?.dataset.tab === "today" && b.querySelector(".dot") && $("oneLine")) { $("oneLine").click(); return; } botGo(b.dataset.bt); }); }   // (11/24) 오늘 화면에서 빨간 점 있는 '오늘'을 또 누르면 확인 대기 열기
-  n.innerHTML = BOT_TABS.map(([k, ic, nm]) => `<button type="button" data-bt="${k}" class="${k === tab ? "on" : ""}" aria-current="${k === tab ? "page" : "false"}"><span class="ic">${ic}</span>${nm}${k === "today" && bells ? `<i class="dot" aria-label="확인 대기 ${bells}건"></i>` : ""}</button>`).join("");
+  n.innerHTML = BOT_TABS.map(([k, ic, nm]) => (k === "cal" && (ic = calTodayIc()), 0) || `<button type="button" data-bt="${k}" class="${k === tab ? "on" : ""}" aria-current="${k === tab ? "page" : "false"}"><span class="ic">${ic}</span>${nm}${k === "today" && bells ? `<i class="dot" aria-label="확인 대기 ${bells}건"></i>` : ""}</button>`).join("");
 }
 function paintList(data, stale) {
   data.forEach(attach);
@@ -1629,7 +1633,7 @@ function paintList(data, stale) {
       act ? `<span class="chip">메이크업 진행 ${act}</span>` : "",
       (d.jobs || []).length ? `<span class="chip">메이크업 ${d.jobs.length}</span>` : ""].join("");
     return `<div class="card stuCard tap" data-s="${esc(d.sid)}"><div class="stuHead"><h3>${esc(st.name)}${tag} <span class="muted">${esc(d.sid)}</span></h3>` +
-      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="sum stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}" data-sb="${esc((d.subs || []).map(x => String(x.received_on || "").slice(0, 10)).sort().pop() || "")}"></div>` : ""}</div></div>`;
+      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}" data-sb="${esc((d.subs || []).map(x => String(x.received_on || "").slice(0, 10)).sort().pop() || "")}"></div>` : ""}</div></div>`;
   });
   // 가입 신청·계정 연결 카드는 맨 아래(2026-10-27 사용자: 맨 위에 늦게 생겨 아래가 밀리며 엉뚱한 게 눌림)
   // (11/16 하단 탭 4개 — 사용자 '이 구조로 고고') 한 화면에 쌓여 있던 것을 [오늘 | 수강생 | 곡·연습 | 더보기]로 나눔. 칸 전체를 한 번에 그려 두고 보이기만 바꿈(탭을 눌러도 다시 불러오지 않음 → 기존 그리기·연결 코드 그대로)
@@ -5485,18 +5489,18 @@ function pitchAllHtml(rows) {
 }
 // (12/06 사용자 '수강생 카드에 연습 상황') 카드 아래 줄: 🎤 최근 7일 발성 연습 · 📱 수강생 앱 마지막 접속(원장). 서버가 있을 때만, 5분 보관
 function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜, sub: 카톡 과제 마지막 받은 날, rec: 앱 미션 녹음 마지막 제출 날}
-  const out = [], mm = (x) => x >= 60 ? `${Math.round(x / 60)}분` : `${Math.round(x)}초`;
-  if (Array.isArray(days)) { const pd = days.filter(d => d.sec >= 1), tot = pd.reduce((a, d) => a + d.sec, 0);
-    out.push(pd.length ? `<span class="chip ok">🎤 7일 중 ${pd.length}일 연습 · ${mm(tot)}</span>` : `<span class="chip">🎤 이번 주 연습 없음</span>`); }
-  if (u && u.last_at && Number.isFinite(Date.parse(u.last_at))) { const ago = Math.floor((Date.now() - Date.parse(u.last_at)) / 864e5);
-    out.push(ago >= 7 ? `<span class="chip todo">📱 ${ago}일째 앱 안 열어 봄</span>` : `<span class="chip">📱 앱 ${ago <= 0 ? "오늘" : ago + "일 전"} 접속</span>`); }
-  // (12/06 사용자 '이거 좋다') 마지막 레슨 뒤 지난 날수 · 그 뒤 미션 녹음(카톡 과제·앱 미션 제출) 냈는지
+  // (12/06 사용자 '다이어트') 칩 4개 → 짧은 글 한 줄. 좋은 건 초록, 챙길 건 주황, 나머지는 흐리게. 날짜가 박힌 이모지(📅=JUL 17)는 안 씀
+  const out = [], mm = (x) => x >= 60 ? `${Math.round(x / 60)}분` : `${Math.round(x)}초`, seg = (t, c) => `<span${c ? ` class="${c}"` : ""}>${t}</span>`;
   const kd = (x) => /^\d{4}-\d{2}-\d{2}/.test(x || "") ? String(x).slice(0, 10) : "", last = kd(o.last), sub = [kd(o.sub), kd(o.rec)].filter(Boolean).sort().pop() || "";
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-  if (last) { const n = Math.round((Date.parse(today) - Date.parse(last)) / 864e5); out.unshift(`<span class="chip${n >= 14 ? " todo" : ""}">📅 마지막 레슨 ${n <= 0 ? "오늘" : n + "일 전"}</span>`); }
-  if (sub && (!last || sub >= last)) out.push(`<span class="chip ok">🎙 미션 제출 ✓ ${md(sub)}</span>`);
-  else if (last && (o.rec !== undefined || o.sub)) out.push(`<span class="chip">🎙 레슨 뒤 미션 녹음 아직</span>`);
-  return out.join("");
+  if (last) { const n = Math.round((Date.parse(today) - Date.parse(last)) / 864e5); out.push(seg(`레슨 ${n <= 0 ? "오늘" : n + "일 전"}`, n >= 14 ? "w" : "")); }
+  if (Array.isArray(days)) { const pd = days.filter(d => d.sec >= 1), tot = pd.reduce((a, d) => a + d.sec, 0);
+    out.push(pd.length ? seg(`연습 ${pd.length}/7일 ${mm(tot)}`, "g") : seg("연습 없음(7일)")); }
+  if (u && u.last_at && Number.isFinite(Date.parse(u.last_at))) { const ago = Math.floor((Date.now() - Date.parse(u.last_at)) / 864e5);
+    out.push(ago >= 7 ? seg(`앱 ${ago}일째 안 열어 봄`, "w") : seg(`앱 ${ago <= 0 ? "오늘" : ago + "일 전"}`)); }
+  if (sub && (!last || sub >= last)) out.push(seg(`미션 ✓ ${md(sub)}`, "g"));
+  else if (last && (o.rec !== undefined || o.sub)) out.push(seg("미션 녹음 아직"));
+  return out.join('<i aria-hidden="true"> · </i>');
 }
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
@@ -9525,7 +9529,7 @@ const APP_TIPS = [   // (12/02 사용자 '하단 탭에 맞춰 팁도 세분화'
   { v: ["vList"], tab: ["more"], text: "🎸 연습/합주 = 녹음에서 대화는 빼고 곡별 테이크로 묶어요", need: "녹음에서 대화는 빼고 테이크별로" },
   { v: ["vList"], tab: ["prac"], text: "🎤 연습·발성 도구에서 수강생 연습 기록을 볼 수 있어요", need: "<b>🎤 연습·발성 도구</b>" },
   { v: ["vList"], tab: ["prac"], text: "🎤 수강생 발성 연습을 열면 오늘 접속·연습 시간이 수강생별로 보여요", need: "<b>🎤 수강생 발성 연습</b>" },
-  { v: ["vList"], tab: ["prac"], text: "수강생 카드 아래 🎤 줄 = 최근 7일 연습한 날과 시간이에요", need: "7일 중 ${pd.length}일 연습" },
+  { v: ["vList"], tab: ["prac"], text: "수강생 카드 아래 ‘연습 3/7일’ = 최근 7일 중 연습한 날과 시간이에요", need: "연습 ${pd.length}/7일" },
   { v: ["vList"], tab: ["more"], text: "⏰ 알림 시간·활동창에서 쉬는 날·알림 끄기를 정해요", need: "<b>⏰ 알림 시간·활동창</b>" },
   { v: ["vList"], tab: ["more"], text: "🔔 레슨 알림을 켜면 앱이 열려 있을 때 5분 전 브리핑이 떠요", need: "5분 전 브리핑" },
   { v: ["vList"], tab: ["more"], text: "🗑 휴지통에서 지운 곡·연습용 수강생을 30일 안에 되살려요", need: "되살리기(30일 안)" },
@@ -11487,7 +11491,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-prac2";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-calic";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
