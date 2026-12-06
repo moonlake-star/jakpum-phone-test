@@ -203,10 +203,11 @@
   .tabs button:not(.on) { background:transparent; color:var(--accent); border:2px solid var(--accent); }
   #botNav { display:none; position:fixed; left:0; right:0; bottom:0; z-index:40; max-width:760px; margin:0 auto; background:#171c23; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   #vList:not(.hidden) ~ #botNav { display:flex; } #vList:not(.hidden) { padding-bottom:70px; }
+  body.navTab #botNav { display:flex; } body.navTab .mini { bottom:calc(57px + env(safe-area-inset-bottom)); } body.navTab #vCal:not(.hidden), body.navTab #vSongs:not(.hidden) { padding-bottom:70px; }   /* (12/06) 캘린더·곡서랍도 하단 칸 */
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
   #botNav button.on { color:#7fb2ff; font-weight:700; } #botNav .dot { position:absolute; top:6px; left:calc(50% + 8px); width:9px; height:9px; border-radius:50%; background:#ff7a7a; }
-  #vList .pane { display:none; } #vList[data-tab="today"] .pane[data-p="today"], #vList[data-tab="stu"] .pane[data-p="stu"], #vList[data-tab="songs"] .pane[data-p="songs"], #vList[data-tab="more"] .pane[data-p="more"] { display:block; }
+  #vList .pane { display:none; } #vList[data-tab="today"] .pane[data-p="today"], #vList[data-tab="stu"] .pane[data-p="stu"], #vList[data-tab="prac"] .pane[data-p="prac"], #vList[data-tab="more"] .pane[data-p="more"] { display:block; }
   .tabRow { display:flex; width:100%; justify-content:space-between; align-items:center; cursor:pointer; } .tabH { margin:14px 4px 4px; font-size:.95rem; color:var(--muted,#9fb0c3); }
   .oneLine { display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px; text-align:left; color:var(--fg); font-weight:400; margin:6px 0 8px; }
   .todo-item { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:9px 0; border-top:1px solid var(--line); cursor:pointer; }
@@ -813,7 +814,7 @@ window.addEventListener("popstate", (e) => {
     homeBackAt = Date.now(); toast("한 번 더 뒤로 밀면 앱이 닫혀요"); try { Brand.backToBase(); } catch {}
   }
 });
-function show(view) { syncBackHistory(view); if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
+function show(view) { syncBackHistory(view); try { botNavMark(view); } catch {} if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
   try { Brand.bar(); } catch {} for (const v of VIEWS) $(v).classList.toggle("hidden", v !== view); try { $("v2Dock")?.classList.add("hidden"); document.body.classList.remove("v2send"); document.getElementById("v2Ai")?.remove(); } catch {} $("btnBack").classList.toggle("hidden", ["vLogin","vList"].includes(view)); if (view !== "vMkJob") { mkStop?.(); stopProg?.(); } if (view !== "vSongs" && view !== "vMkJob") { try { songDestroy(); } catch {} try { if (songLy) { const l = songLy; songLy = null; l.close(); } } catch {} } if (view !== "vJam") { try { jamStop(); clearTimeout(jam.poll); } catch {} } window.scrollTo(0,0); }
 
 // ── 구글 로그인 · 드라이브 ───────────────────────────────
@@ -1411,6 +1412,15 @@ function calScrollDay() {   // (12/06 사용자 '수강생 리스트가 많으�
   const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.scrollBy({ top: dy, behavior: calm ? "auto" : "smooth" });
 }
+function calDedup(xs) {   // 같은 수강생·같은 날짜·같은 시각 = 같은 레슨. 먼저 들어온 것(구글 달력·출석 연결된 쪽)을 남기고, 휴강↔예정처럼 상태가 다르면 둘 다 둠
+  const seen = new Map(), out = [], kOf = (x) => (x.sid || x.name) && x.time ? `${x.sid || x.name}|${x.date}|${x.time}` : null;
+  const live = new Set((xs || []).filter(x => x.s !== "moved").map(kOf).filter(Boolean));
+  xs = (xs || []).filter(x => !(x.s === "moved" && x.to === x.date && live.has(kOf(x))));   // 반복 일정을 새로 만든 것: 같은 날·같은 시각 '이동'은 이동이 아님
+  for (const x of xs) { const who = x.sid || x.name || "", k = who && x.time ? `${who}|${x.date}|${x.time}` : null;
+    if (k && seen.has(k)) { const y = seen.get(k); if (y.s === x.s || x.ro || (x.s === "past" && ["done", "makeup_done", "review"].includes(y.s))) continue; }
+    if (k && !seen.has(k)) seen.set(k, x); out.push(x); }
+  return out;
+}
 function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 한 달 + 날짜 누르면 그날 레슨·확인 필요
   goBack = () => renderList(); show("vCal");
   ym = ym || calYm(new Date());
@@ -1428,6 +1438,7 @@ function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 
     schDays(schCache[tid]?.items, { ro: true, tid, color: staffColor(tid), tname: s.name }).filter(x => !(x.ev && seen.has(x.ev))).forEach(x => (by[x.date] ||= []).push(x)); }
   if (!openCal._ld && (staffApp || Object.keys(stf).length)) { openCal._ld = 1; schLoad().then(ch => { openCal._ld = 0; if (ch && !$("vCal").classList.contains("hidden") && openCal._cur === ym + "|" + (sel || "")) openCal(ym, sel); }).catch(() => { openCal._ld = 0; }); }
   openCal._cur = ym + "|" + (sel || "");
+  for (const d of Object.keys(by)) by[d] = calDedup(by[d]);   // (12/06 사용자 '윤지선이 같은 시간 2개씩') 달력 일정 + 강사 앱 일정이 같은 레슨을 두 번 그리던 것
   Object.values(by).forEach(xs => xs.sort((a, b) => a.time.localeCompare(b.time)));
   const day = sel && by[sel] ? by[sel] : null, loc = attLocal();
   const cnt = (k) => Object.entries(by).filter(([d]) => d.startsWith(ym)).reduce((n, [, xs]) => n + xs.filter(x => x.s === k).length, 0);
@@ -1538,11 +1549,18 @@ const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); ret
 // (11/05 사용자) 선생님도 발성 연습 화면으로 들어갈 수 있게 목록 맨 위에 입구 — 선생님 계정으로 열면 기록은 저장하지 않고 연습 도구로만 써요
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──
-const BOT_TABS = [["today", "🏠", "오늘"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡·연습"], ["more", "⋯", "더보기"]];
-function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t)) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
+const BOT_TABS = [["today", "🏠", "홈"], ["cal", "📅", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "🎤", "연습"], ["more", "⋯", "더보기"]];   // (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
+const BOT_VIEW = { cal: "vCal", songs: "vSongs" };   // 이 두 칸은 목록 안 칸이 아니라 자기 화면을 엶(하단 바는 그대로 보임)
+function botNavMark(view) { const t = view === "vCal" ? "cal" : view === "vSongs" ? "songs" : view === "vList" ? ($("vList")?.dataset.tab || "today") : "";
+  if (typeof document !== "undefined" && document.body) document.body.classList.toggle("navTab", view === "vCal" || view === "vSongs");
+  document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); }
+function botGo(t) { if (t === "cal") return openCal(); if (t === "songs") return openSongs();
+  if ($("vList")?.classList.contains("hidden")) { LS.set("vn_tab", t); return typeof goBack === "function" ? goBack() : renderList(); }   // 캘린더·곡서랍에서 다른 칸 → 그 화면 정리하고 목록으로
+  setBotTab(t); }
+function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t) || BOT_VIEW[t]) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
 function ensureBotNav(tab, bells) {
   let n = $("botNav");
-  if (!n) { n = document.createElement("nav"); n.id = "botNav"; n.setAttribute("aria-label", "하단 메뉴"); $("vList").after(n); n.addEventListener("click", (e) => { const b = e.target.closest("[data-bt]"); if (!b) return; if (b.dataset.bt === "today" && $("vList")?.dataset.tab === "today" && b.querySelector(".dot") && $("oneLine")) { $("oneLine").click(); return; } setBotTab(b.dataset.bt); }); }   // (11/24) 오늘 화면에서 빨간 점 있는 '오늘'을 또 누르면 확인 대기 열기
+  if (!n) { n = document.createElement("nav"); n.id = "botNav"; n.setAttribute("aria-label", "하단 메뉴"); $("vList").after(n); n.addEventListener("click", (e) => { const b = e.target.closest("[data-bt]"); if (!b) return; if (b.dataset.bt === "today" && $("vList")?.dataset.tab === "today" && b.querySelector(".dot") && $("oneLine")) { $("oneLine").click(); return; } botGo(b.dataset.bt); }); }   // (11/24) 오늘 화면에서 빨간 점 있는 '오늘'을 또 누르면 확인 대기 열기
   n.innerHTML = BOT_TABS.map(([k, ic, nm]) => `<button type="button" data-bt="${k}" class="${k === tab ? "on" : ""}" aria-current="${k === tab ? "page" : "false"}"><span class="ic">${ic}</span>${nm}${k === "today" && bells ? `<i class="dot" aria-label="확인 대기 ${bells}건"></i>` : ""}</button>`).join("");
 }
 function paintList(data, stale) {
@@ -1615,15 +1633,14 @@ function paintList(data, stale) {
   });
   // 가입 신청·계정 연결 카드는 맨 아래(2026-10-27 사용자: 맨 위에 늦게 생겨 아래가 밀리며 엉뚱한 게 눌림)
   // (11/16 하단 탭 4개 — 사용자 '이 구조로 고고') 한 화면에 쌓여 있던 것을 [오늘 | 수강생 | 곡·연습 | 더보기]로 나눔. 칸 전체를 한 번에 그려 두고 보이기만 바꿈(탭을 눌러도 다시 불러오지 않음 → 기존 그리기·연결 코드 그대로)
-  const tab0 = LS.get("vn_tab"), tabNow = ["today", "stu", "songs", "more"].includes(tab0) ? tab0 : "today";
+  const tab0 = LS.get("vn_tab") === "songs" ? "prac" : LS.get("vn_tab"), tabNow = ["today", "stu", "prac", "more"].includes(tab0) ? tab0 : "today";   // 예전 '곡·연습' 칸 → 연습
   $("vList").dataset.tab = tabNow;
-  const songRow1 = `<div class="card tabRow" id="songBtn" role="button"><div><b>🎵 곡 서랍</b><small class="muted" style="display:block">수업용 곡 자료 · 보컬·반주 분리, 키·속도 조절</small></div><span>›</span></div>`;
-  const songRows = isStaffApp() ? songRow1 : songRow1 + `<div class="card tabRow" id="jamBtn" role="button"><div><b>🎸 연습/합주</b><small class="muted" style="display:block">녹음에서 대화는 빼고 테이크별로 · 같은 곡끼리 묶어서</small></div><span>›</span></div>`;
+  const jamRow = isStaffApp() ? "" : `<div class="card tabRow" id="jamBtn" role="button"><div><b>🎸 연습/합주</b><small class="muted" style="display:block">녹음에서 대화는 빼고 테이크별로 · 같은 곡끼리 묶어서</small></div><span>›</span></div>`;   // (12/06 사용자) 원장 개인 기능 → 더보기
   $("vList").innerHTML =
     `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap;justify-content:flex-end"><button class="ghost topBtn" id="calBtn" style="max-width:190px">${IC_CAL} 레슨 캘린더</button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
     `<div class="pane" data-p="stu">` + segHtml + blocks.join("") + (isStaffApp() ? "" : `<button class="ghost" id="nsBtn" style="width:100%;margin:4px 0 8px">＋ 신규 수강생 등록</button>`) + `<div id="joinReq">${lastJoinHtml}</div><div id="retBox"></div></div>` +
-    `<div class="pane" data-p="songs">${songRows ? `<h3 class="tabH">${isStaffApp() ? "곡 서랍" : "곡 서랍 · 연습/합주"}</h3>` + songRows : ""}<h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
-    `<div class="pane" data-p="more"><div class="card tabRow" id="calBtn2" role="button"><div><b>${IC_CAL} 레슨 캘린더</b><small class="muted" style="display:block">‘오늘’ 화면에서도 바로 열려요</small></div><span>›</span></div>${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="prefsBox"></div><div id="advPermBox"></div><div id="pushBox"></div><div id="laBox"></div>` +
+    `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
+    `<div class="pane" data-p="more">${jamRow}${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="prefsBox"></div><div id="advPermBox"></div><div id="pushBox"></div><div id="laBox"></div>` +
     `<p class="muted">${stale ? "최신 내용 확인 중…" : "최신 상태"} · <a href="#" id="reload">새로고침</a> · 앱 버전 ${typeof BUILD === "string" ? BUILD : ""}</p></div>`;
   ensureBotNav(tabNow, bells);
   $("reload").onclick = (e) => { e.preventDefault(); renderList(true); };
@@ -9484,7 +9501,7 @@ function busy(on, msg = "불러오는 중…") {
 }
 // (11/03 13:39 사용자) '불러오는 중' 로고 창에도 지금 화면에서 쓸 수 있는 기능 팁(선생님 화면 전용 — 수강생 화면은 따로)
 // ⚠ 기능을 바꾸거나 없애면 문구도 같이 — need = 그 기능 코드 조각(tests/app-tips.test.js가 팁 목록 밖 코드에 있는지 확인)
-const APP_TIPS = [   // (12/02 사용자 '하단 탭에 맞춰 팁도 세분화') vList는 tab(오늘·수강생·곡·연습·더보기)별로 · tab 없으면 모든 탭
+const APP_TIPS = [   // (12/02 사용자 '하단 탭에 맞춰 팁도 세분화') vList는 tab(홈·수강생·연습·더보기)별로 · 캘린더·곡서랍은 자기 화면 팁 · tab 없으면 모든 탭
   { v: ["vList"], tab: ["today"], text: "‘오늘 할 일’ 🔔 검토 대기 = 확인을 기다리는 AI 초안·보정이에요", need: '<span class="chip todo">🔔 검토 대기 ${bN}</span>' },
   { v: ["vList"], tab: ["today"], text: "‘게시됨 · 카톡 전’ = 피드백은 올렸고 카톡으로는 아직 안 보낸 레슨", need: '(r.pub ? "게시됨 · 카톡 전" : "피드백 전")' },
   { v: ["vList"], tab: ["today"], text: "‘⏰ N일째’ = 레슨 후 이틀 넘게 피드백 전 · 아침 10:30 메일도", need: '` · ⏰ ${n}일째`' },
@@ -9495,9 +9512,10 @@ const APP_TIPS = [   // (12/02 사용자 '하단 탭에 맞춰 팁도 세분화'
   { v: ["vList"], tab: ["stu"], text: "수강생 카드를 길게 누르면 수강 상태 바꾸기·삭제가 나와요", need: "longPress(el, () => { el._long = true; stuMenu(el.dataset.s); })" },
   { v: ["vList"], tab: ["stu"], text: "📊 수강 유지 = 재등록률·평균 수강 기간·그만둔 이유", need: "<b>📊 수강 유지</b>" },
   { v: ["vList"], tab: ["stu"], text: "첫 레슨 전이면 맨 아래 ‘＋ 신규 수강생 등록’으로 미리 등록", need: "＋ 신규 수강생 등록" },
-  { v: ["vList"], tab: ["songs"], text: "🎵 곡 서랍 = 원곡을 보컬·반주로 나눠 키·속도를 바꿔 써요", need: "보컬·반주 분리, 키·속도 조절" },
-  { v: ["vList"], tab: ["songs"], text: "🎸 연습/합주 = 녹음에서 대화는 빼고 곡별 테이크로 묶어요", need: "녹음에서 대화는 빼고 테이크별로" },
-  { v: ["vList"], tab: ["songs"], text: "🎤 연습·발성 도구에서 수강생 연습 기록을 볼 수 있어요", need: "<b>🎤 연습·발성 도구</b>" },
+  { v: ["vList"], tab: ["more"], text: "🎸 연습/합주 = 녹음에서 대화는 빼고 곡별 테이크로 묶어요", need: "녹음에서 대화는 빼고 테이크별로" },
+  { v: ["vList"], tab: ["prac"], text: "🎤 연습·발성 도구에서 수강생 연습 기록을 볼 수 있어요", need: "<b>🎤 연습·발성 도구</b>" },
+  { v: ["vList"], tab: ["prac"], text: "🎤 수강생 발성 연습을 열면 오늘 접속·연습 시간이 수강생별로 보여요", need: "<b>🎤 수강생 발성 연습</b>" },
+  { v: ["vList"], tab: ["prac"], text: "수강생 카드 아래 🎤 줄 = 최근 7일 연습한 날과 시간이에요", need: "7일 중 ${pd.length}일 연습" },
   { v: ["vList"], tab: ["more"], text: "⏰ 알림 시간·활동창에서 쉬는 날·알림 끄기를 정해요", need: "<b>⏰ 알림 시간·활동창</b>" },
   { v: ["vList"], tab: ["more"], text: "🔔 레슨 알림을 켜면 앱이 열려 있을 때 5분 전 브리핑이 떠요", need: "5분 전 브리핑" },
   { v: ["vList"], tab: ["more"], text: "🗑 휴지통에서 지운 곡·연습용 수강생을 30일 안에 되살려요", need: "되살리기(30일 안)" },
@@ -11459,7 +11477,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-stupr";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-tabs6";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
