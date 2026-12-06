@@ -50,6 +50,7 @@
   .lesson { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:10px 0; border-top:1px solid var(--line); cursor:pointer; }
   .lesson:first-of-type { border-top:0; }
   .chip { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--chip); font-size:.82rem; }
+  /* (12/06 사용자) 원장 전용 메뉴는 테두리 + '원장 전용' 표시 */ details.card.ownerOnly, .card.ownerOnly { border:2px solid #9b6bff !important; box-shadow:0 0 0 3px #9b6bff22; } .ownBadge { display:inline-block; padding:1px 8px; border-radius:999px; background:#6a2fc0 !important; color:#fff !important; font-size:.78rem; font-weight:800; margin-left:4px; vertical-align:middle; }
   .chip.ok { color:var(--ok); } .chip.todo { color:var(--bad); }
   .card.jobs { background:#1e2a35; border-color:#2f4a5e; border-left:4px solid #6fc3d9; }
   .card.habit { background:#262236; border-color:#41395c; border-left:4px solid #b9a2ff; }
@@ -3962,6 +3963,7 @@ async function staffVerify(tid, fix) {   // (11/05) 강사 앱 설정(_강사시
   if (await has()) return true; if (!fix) return false;
   await writeJSON(null, "config.json", staffConfigFor(cfg, tid), s.cfg_id); return await has();
 }
+const OWN_BADGE = `<span class="ownBadge" title="원장 앱에만 보이는 메뉴">👑 원장 전용</span>`;
 const selfSlotOf = (tid) => Object.entries(cfg?.students || {}).find(([, st]) => st.status === "teacher" && st.teacher_id === tid) || null;
 async function createSelfSlot(tid) {   // (11/05 사용자) 강사 계정에서 음원 올려 보정해 보려면 본인 작업칸이 필요 → 그 강사 폴더 안에 만들고 강사 설정에 반영
   const s = staffOf()[tid]; if (!s) throw new Error("강사를 찾지 못했어요"); if (selfSlotOf(tid)) return;
@@ -3972,7 +3974,7 @@ function paintAdvPerm() {
   const box = $("advPermBox"); if (!box) return;
   if (isStaffApp() || isDemo()) { box.innerHTML = ""; return; }   // (11/05 사용자) 강사가 아직 없어도 원장 화면엔 늘 보이게 + 여기서 바로 강사 추가
   const S = Object.entries(staffOf());
-  box.innerHTML = `<details class="card" ${S.length ? "" : "open"}><summary><b>👥 강사 관리</b> <span class="chip">${S.length ? `강사 ${S.length}명` : "아직 강사 없음"}</span></summary>
+  box.innerHTML = `<details class="card ownerOnly" ${S.length ? "" : "open"}><summary><b>👥 강사 관리</b> ${OWN_BADGE} <span class="chip">${S.length ? `강사 ${S.length}명` : "아직 강사 없음"}</span></summary>
     <p class="muted" style="margin:6px 0">디테일 보정은 원장·강사 모두 쓸 수 있어요. 음정선 전체화면의 '🎛 디테일 보정' 버튼을 눌러야 켜지고, 평소엔 기본 보정이에요.</p>
     ${S.length ? "" : `<p class="muted">등록된 강사가 없어요. 아래에서 강사를 추가하면 그 구글 계정에 강사 폴더가 공유되고, 그 계정으로 이 앱에 들어오면 강사 화면이 보여요.</p>`}
     <p class="muted" style="margin:10px 0 4px">🪄 강사 본인 작업칸 — 강사가 자기 음원을 올려 보정해 보는 칸이에요(수강생으로 안 세어요). 없으면 강사 앱에서 메이크업·보정으로 들어갈 곳이 없어요.</p>
@@ -4133,17 +4135,23 @@ async function pushDoc() { const par = (await (await api(`${DRIVE}/files/${cfg._
 const pushDev = () => { let d = LS.get("vn_push_dev"); if (!d) { d = Math.random().toString(36).slice(2, 12); LS.set("vn_push_dev", d); } return String(d); };   // (D) 기기 식별자
 const pushKeyEq = (sub, k) => { try { const a = new Uint8Array(sub.options.applicationServerKey || []), b = b64u(k); return a.length === b.length && a.every((x, i) => x === b[i]); } catch { return false; } };
 const b64u = (s) => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+// (12/06 낮 사용자 화면 'Failed to fetch') 연결이 잠깐 끊겨 실패하면 몇 번 다시 하고, 그래도 안 되면 어느 단계인지 쉬운 말로
+const pushNet = (e) => e && (e.name === "TypeError" || /Failed to fetch|NetworkError|network|Load failed/i.test(String(e.message || e)));
+async function pushStep(label, fn, tries = 3) {
+  for (let n = 0; ; n++) { try { return await fn(); }
+    catch (e) { if (pushNet(e) && n < tries - 1) { await new Promise(r => setTimeout(r, 1500 * (n + 1))); continue; }
+      const m = pushNet(e) ? "인터넷 연결이 잠깐 끊겼어요 — 연결되면 저절로 다시 해요" : errMsg(e); throw new Error(`${label}: ${m}`); } } }
 async function pushToggle(on) {
-  const reg = await navigator.serviceWorker.ready, P = await pushDoc(), doc = P.doc || {}; doc.subs = Array.isArray(doc.subs) ? doc.subs : [];
+  const reg = await pushStep("알림 준비", () => navigator.serviceWorker.ready, 1), P = await pushStep("설정 파일 읽기", () => pushDoc()), doc = P.doc || {}; doc.subs = Array.isArray(doc.subs) ? doc.subs : [];
   let sub = await reg.pushManager.getSubscription();
   if (on) { if (!doc.vapid_public) throw new Error("노트북 서버가 아직 알림 키를 안 만들었어요(노트북이 켜지면 자동)");
     if ((await Notification.requestPermission()) !== "granted") throw new Error("폰에서 알림을 허용해 주세요");
     if (sub && !pushKeyEq(sub, doc.vapid_public)) { try { await sub.unsubscribe(); } catch {} sub = null; }   // (B) 서버 키가 바뀌었으면 다시 구독
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(doc.vapid_public) });
+    if (!sub) sub = await pushStep("폰 알림 주소 받기", () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(doc.vapid_public) }));
     const j = sub.toJSON(), dev = pushDev(); doc.subs = doc.subs.filter(x => x.endpoint !== j.endpoint && x.dev !== dev);
     doc.subs.push({ endpoint: j.endpoint, keys: j.keys, who: "owner", dev, ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() });
   } else { const dev = pushDev(); doc.subs = doc.subs.filter(x => x.dev !== dev && (!sub || x.endpoint !== sub.endpoint)); if (sub) { try { await sub.unsubscribe(); } catch {} } }   // (D) 브라우저 구독이 없어졌어도 이 기기 것은 지움
-  await writeJSON(P.par, PUSH_FILE, doc, P.id); LS.set("vn_push_on", on ? 1 : 0); LS.set("vn_push_sub", on ? 1 : 0); pushReal._v = null; return doc;
+  await pushStep("드라이브에 저장", () => writeJSON(P.par, PUSH_FILE, doc, P.id)); LS.set("vn_push_on", on ? 1 : 0); LS.set("vn_push_sub", on ? 1 : 0); pushReal._v = null; return doc;
 }
 // (C) '켜짐'은 실제 브라우저 구독 + 파일에 이 구독이 있는지로 판단(한 번 읽어 둠)
 async function pushReal() { if (pushReal._v != null) return pushReal._v;
@@ -4157,10 +4165,12 @@ async function paintPushBox() {
   if (can && pushReal._v == null && !paintPushBox._chk) { paintPushBox._chk = true; pushReal().then(v => { LS.set("vn_push_sub", v ? 1 : 0); paintPushBox._chk = false; paintPushBox(); }); }
   const sub = can && pushReal._v != null ? pushReal._v : !!LS.get("vn_push_sub");
   // 기본 켜짐: 허용돼 있으면 저절로 연결(한 번), 아직 허용 전이면 '알림 허용' 한 번 누르기(폰이 사람 손길을 요구함)
-  if (can && on && !sub && perm === "granted" && !paintPushBox._try) { paintPushBox._try = true; pushToggle(true).then(() => paintPushBox()).catch(e => { paintPushBox._why = errMsg(e); paintPushBox(); }); }
+  if (can && on && !sub && perm === "granted" && !paintPushBox._try && Date.now() - (paintPushBox._at || 0) > 20e3) { paintPushBox._try = true; paintPushBox._at = Date.now();
+    pushToggle(true).then(() => { paintPushBox._why = ""; paintPushBox._try = false; pushReal._v = true; paintPushBox(); })
+      .catch(e => { paintPushBox._why = errMsg(e); paintPushBox._try = false; paintPushBox._retry ||= (() => { const again = () => { if (document.visibilityState === "visible" && $("pushBox")) paintPushBox(); }; window.addEventListener("online", again); document.addEventListener("visibilitychange", again); return 1; })(); if (/인터넷/.test(paintPushBox._why)) setTimeout(() => { if ($("pushBox")) paintPushBox(); }, 25e3); paintPushBox(); }); }   // 실패해도 연결되면·앱을 다시 보면·25초 뒤 저절로 다시
   const chip = !can ? "이 브라우저는 안 됨" : !on ? "꺼짐" : sub ? "켜짐" : perm === "denied" ? "폰에서 막힘" : "허용 대기";
-  box.innerHTML = `<details class="card"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> <span class="chip">${chip}</span></summary>
-    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석·미션 초안이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 폰 알림이 모두 실패하면 메일로 알려요. 폰 알림을 켠 기기가 하나도 없으면 레슨 분석·미션 초안은 메일로, 메이크업 완성은 알림이 없어요. 레슨 5분 전에는 AI 자동 브리핑 알림이 와요(누르면 그 수강생 브리핑이 열림 · 이름은 잠금화면에 안 나와요). 할 일 알림은 지금처럼 메일이에요.</p>
+  box.innerHTML = `<details class="card ownerOnly"${can && on && !sub ? " open" : ""}><summary><b>📲 폰 알림(앱 닫아도)</b> ${OWN_BADGE} <span class="chip">${chip}</span></summary>
+    <p class="muted" style="margin:6px 0">메이크업 완성·레슨 분석·미션 초안이 끝나면 앱을 닫아 둬도 이 폰에 알림이 와요. 폰 알림이 모두 실패하면 메일로 알려요. 폰 알림을 켠 기기가 하나도 없으면 레슨 분석·미션 초안은 메일로, 메이크업 완성은 알림이 없어요. 레슨 5분 전 AI 자동 브리핑(누르면 그 수강생 브리핑이 열림)·레슨 시작·재결제 확인·피드백·연습 점검·과제 답장 같은 할 일 알림도 모두 폰으로 와요(이름은 잠금화면에 안 나와요). 노트북 일꾼이 약 3분마다 확인해 보내므로 몇 분 늦을 수 있고, 노트북이 꺼져 있으면 안 와요.</p>
     ${can ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="pushOn"${on ? " checked" : ""}> <b>이 기기에서 폰 알림 받기</b></label>${on && !sub && perm === "default" ? `<button type="button" class="small" id="pushAllow">🔔 알림 허용하기(한 번)</button> ` : ""}${on && !sub && perm === "denied" ? `<p class="muted" style="margin:4px 0">폰 설정 → 앱(크롬) → 알림에서 이 사이트 알림을 허용해 주세요.</p>` : ""}<span class="muted" id="pushMsg" style="font-size:.85rem">${esc(on && !sub && paintPushBox._why ? "아직 못 켰어요: " + paintPushBox._why : "")}</span>`
       : `<p class="muted">아이폰은 사파리에서 ‘홈 화면에 추가’로 설치한 뒤 열면 켤 수 있어요(iOS 16.4 이상). 안드로이드는 크롬에서 돼요.</p>`}</details>`;
   const cb = $("pushOn"), m = $("pushMsg"); if (!cb) return;
@@ -11431,7 +11441,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-calscroll";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-pushall";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
