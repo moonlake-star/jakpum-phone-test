@@ -23,3 +23,18 @@ assert.strictEqual(r.behavior, "auto", "움직임 줄이기 설정 존중");
 r = run({ top: -200, bottom: 100, height: 300 });
 assert.strictEqual(r.top, -208, "카드 머리가 위로 숨어 있으면 내려 보여 줌");
 console.log("cal-scroll ok");
+// (12/06 사용자 '윤지선이 같은 시간 2개씩') 같은 수강생·날짜·시각 일정은 한 번만
+{ const ctx2 = {}; vm.createContext(ctx2); vm.runInContext(T.slice(T.indexOf("function calDedup("), T.indexOf("function openCal(")), ctx2);
+  const d = "2026-12-08", r = ctx2.calDedup([
+    { date: d, time: "18:30", s: "scheduled", sid: "S2", name: "김가명", event_id: "g1" },
+    { date: d, time: "18:30", s: "scheduled", sid: "S2", name: "김가명", ro: true, ev: "x" },
+    { date: d, time: "18:30", s: "scheduled", sid: "S2", name: "김가명", event_id: "g2" },
+    { date: d, time: "18:30", s: "cancelled", sid: "S2", name: "김가명", event_id: "g3" },
+    { date: d, time: "19:30", s: "scheduled", sid: "S2", name: "김가명", event_id: "g4" },
+    { date: d, time: "18:30", s: "scheduled", sid: "S3", name: "이가명", event_id: "g5" }]);
+  assert.strictEqual(JSON.stringify(r.map(x => x.event_id)), JSON.stringify(["g1", "g3", "g4", "g5"]), "강사 앱 일정·같은 상태 중복은 빼고, 휴강/다른 시각/다른 수강생은 남김"); }
+{ const ctx3 = {}; vm.createContext(ctx3); vm.runInContext(T.slice(T.indexOf("function calDedup("), T.indexOf("function openCal(")), ctx3);
+  const r = ctx3.calDedup([{ date: "2026-12-03", time: "18:30", s: "review", sid: "S2", event_id: "n" }, { date: "2026-12-03", time: "18:30", s: "moved", to: "2026-12-03", sid: "S2", event_id: "o" },
+    { date: "2026-12-10", time: "18:30", s: "moved", to: "2026-12-08", sid: "S2", event_id: "m" }]);
+  assert.strictEqual(r.map(x => x.event_id).join(), "n,m", "같은 날 이동(반복 일정 새로 만듦)은 숨기고 진짜 이동은 남김"); }
+console.log("cal-dedup ok");
