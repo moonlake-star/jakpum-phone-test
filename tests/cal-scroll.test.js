@@ -38,3 +38,10 @@ console.log("cal-scroll ok");
     { date: "2026-12-10", time: "18:30", s: "moved", to: "2026-12-08", sid: "S2", event_id: "m" }]);
   assert.strictEqual(r.map(x => x.event_id).join(), "n,m", "같은 날 이동(반복 일정 새로 만듦)은 숨기고 진짜 이동은 남김"); }
 console.log("cal-dedup ok");
+// (12/06 에이) 옮겨 온 레슨 표시 · 정기 변경 표시
+{ const c4 = { calDay: (d) => d.slice(5).replace("-", "/") }; vm.createContext(c4); vm.runInContext(T.slice(T.indexOf("function calFromTag("), T.indexOf("function calDedup(")), c4);
+  const by = { "2026-12-10": [{ date: "2026-12-10", s: "moved", to: "2026-12-08", sid: "S2" }], "2026-12-08": [{ date: "2026-12-08", s: "scheduled", sid: "S2" }] };
+  assert.ok(c4.calFromTag(by["2026-12-08"][0], by).includes("12/10에서 이동 · 1회"));
+  assert.strictEqual(c4.calFromTag({ date: "2026-12-08", s: "scheduled", sid: "S3" }, by), "");
+  assert.ok(T.includes("↻ 이날부터 매주 ") && T.includes("x.since ?"), "정기 변경 첫 회차 표시"); }
+console.log("cal-move-tags ok");
