@@ -11,7 +11,10 @@ console.log("push-teacher ok");
 {
   const src = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
   const assert = require("assert");
-  assert.ok(/const pushWanted = \(\) => LS\.get\("vn_push_on"\) !== 0;/.test(src));
+  assert.ok(/const pushWanted = \(\) => true;/.test(src) && !src.includes('id="pushOn"') && !src.includes("이 기기에서 폰 알림 받기"), "(12/06) 체크 없이 기본 켜짐");
+  const box = src.slice(src.indexOf("async function paintPushBox("), src.indexOf("function paintLaBox("));
+  assert.ok(!box.includes("OWN_BADGE") && !box.includes("ownerOnly") && !box.includes("isStaffApp()) { box.innerHTML"), "(12/06) 원장 전용 아님");
+  assert.ok(src.includes('who: typeof isStaffApp === "function" && isStaffApp() ? "staff" : "owner"'), "강사 기기는 staff로(서버가 그 강사 수강생 알림만)");
   assert.ok(/id="pushAllow"/.test(src) && /perm === "granted"/.test(src));
   console.log("push default-on ok");
 }
