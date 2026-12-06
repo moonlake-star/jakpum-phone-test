@@ -889,9 +889,16 @@ setSens(+$('#sens').value);
 const DF = {
   normal: { name: '기본', enter: .25, stay: .35, j: [8, 15, 25],  tol: .35, grace: .30, bpm: 72, stars: [.50, .70, .85], hint: '목표음 ±35센트 안에서, 길게 흔들림 없이 유지하는 연습이에요.' }
 };
-const CFG = Object.assign({ diff: 'normal', sfx: 'auto', rc: 55 }, (() => { try { return JSON.parse(localStorage.getItem('vn_cfg') || '{}'); } catch (e) { return {}; } })());
+/* (12/06 사용자 '앱이 업데이트될 때마다 성별 선택이 리셋') 선생님 앱도 같은 'vn_cfg' 칸에 자기 설정을 써서 연습 설정(성별·속도 등)을 덮어썼음
+   → 연습 설정은 따로 'vn_pitch_cfg'에. 처음 한 번은 예전 칸에서 연습 설정만 골라 옮겨 옴(선생님 앱 설정은 가져오지 않음) */
+const CFG_KEY = 'vn_pitch_cfg', CFG_KEYS = ['diff', 'earHintOff', 'freeHint', 'guide', 'mode', 'out', 'rc', 'rcMe', 'sc', 'sfx', 'spd', 'vgd', 'vgr', 'vibOpen', 'vset', 'vst', 'vstv', 'vw'];
+function cfgLoad() {
+  try { const v = localStorage.getItem(CFG_KEY); if (v) return JSON.parse(v) || {}; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem('vn_cfg') || '{}') || {}, out = {}; for (const k of CFG_KEYS) if (o[k] !== undefined) out[k] = o[k]; return out; } catch (e) { return {}; }
+}
+const CFG = Object.assign({ diff: 'normal', sfx: 'auto', rc: 55 }, cfgLoad());
 CFG.diff = 'normal';   // 난이도는 한 가지(예전 쉬움 설정은 무시)
-const saveCfg = () => { try { localStorage.setItem('vn_cfg', JSON.stringify(CFG)); } catch (e) {} };
+const saveCfg = () => { try { const o = {}; for (const k of CFG_KEYS) if (CFG[k] !== undefined) o[k] = CFG[k]; localStorage.setItem(CFG_KEY, JSON.stringify(o)); } catch (e) {} };   // 선생님 앱 칸(vn_cfg)은 건드리지 않음
 const D = () => DF.normal;
 P.earphone = false; P.earKnown = false; P.earDet = false; P.earSess = null; P.sfxUntil = 0; P.onCfg = () => {};
 /* (11/11 사용자) 듣는 기기: 자동 감지는 폰마다 잘 안 될 때가 많아서 직접 고를 수 있게. 이어폰이면 피아노가 나는 동안에도 마이크를 쉬지 않고 계속 재요 */
