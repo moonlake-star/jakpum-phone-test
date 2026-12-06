@@ -32,3 +32,10 @@ console.log("bottom-tabs OK");
   assert.ok(f2(Date.parse("2026-12-06T10:00:00Z")).includes("<b>6</b>"));
   assert.ok(!T.includes('["cal", "📅"') && T.includes('k === "cal" && (ic = calTodayIc())'), "아이콘은 그릴 때마다 오늘 날짜");
   console.log("cal icon OK"); }
+// (12/06 에이 공통) 탭을 오가도 스크롤·보던 달력 날짜 유지
+{
+  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), assert = require("assert");
+  assert.ok(T.includes("(setBotTab._y ||= {})[was] = window.scrollY") && T.includes("window.scrollTo(0, was === t ? 0 : (setBotTab._y?.[t] || 0))"), "탭별 스크롤 기억(같은 탭 다시 누르면 맨 위)");
+  assert.ok(T.includes("openCal._last = { ym, sel, t: Date.now() }"), "달력 보던 날짜 기억");
+  console.log("tab state ok");
+}
