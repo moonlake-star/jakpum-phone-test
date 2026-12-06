@@ -2589,6 +2589,11 @@ markVisit();   // 앱 안 창이 닫히거나 화면을 나가면 진행 중이�
 if (SN || TM) { pitchSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { freeFlush(); } catch (e) {} pitchSync(); } }); }
 if (C.mode === 'vib' && !vibUnlocked()) C.mode = 'free';
 resize(); if (C.mode === 'course') loadStage(0); else renderCourseUI(); P.raf = requestAnimationFrame(loop); setTimeout(checkReminder, 1500);
+function goFromPlay() {   // (12/06) 수강생 앱 '오늘의 뽑기 미션' → 그 연습(자유·코스·비브라토·발성)으로 바로. 수강생 앱이 30초 안에 남긴 표시(vn_pitch_go)만, 한 번 쓰면 지움
+  let g = null; try { g = JSON.parse(localStorage.getItem('vn_pitch_go') || 'null'); localStorage.removeItem('vn_pitch_go'); } catch (e) {}
+  return g && SN && /^(free|course|vib|scale)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
+}
+{ const GO = goFromPlay(); if (GO && cur === 'practice') setMode(GO); }
 window.__vn = { _t: { C, P, loadStage, startStage, spdNow, breathLeft, finalizeNote }, freeStep, freeFlush, markVisit, pitchSum, recAll, recSubmit, recPaint, RC, vibCue, vibRoot, vibPickRoot, vibRange, pianoVoice, pianoOut, mFreq, guideNote, setVW, VLV, follow: courseFollow, genScaleLine, scaleCfg, P, C, CFG, V, VR, genLine, loadStage, startStage, setMode, DB: () => DB, go, switchUser, badgeList, daysOf, streakInfo, stopSession, startSession, pitchSync };
 })();
 </script>

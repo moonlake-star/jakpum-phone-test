@@ -1,0 +1,86 @@
+// (12/06) 🎲 오늘의 놀거리(play.js): 과거의 나와 한 판 · 귀 퀴즈 · 뽑기 미션 · 선생님 응원 해금 — 실제 함수 실행
+const fs = require("fs"), vm = require("vm"), assert = require("assert");
+const src = fs.readFileSync(__dirname + "/../play.js", "utf8");
+const store = {};
+const ctx = { localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } }, Date, Math, JSON, Set, Number, String, Array, Object };
+ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
+const P = ctx.Play, J = (x) => JSON.stringify(x);
+assert.ok(P && P.cardHtml && P.pastMe && P.quizQs && P.missionOf && P.cheerSrc);
+// 공개 저장소 안전: 서버 전송·녹음 없음
+assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|MediaRecorder|getUserMedia/.test(src), "놀거리는 이 폰 안에서만(전송·녹음 없음)");
+
+// ① 과거의 나와 한 판
+const today = "2026-12-06";
+const S = (day, o) => ({ uid: "me", day, activeSec: 60, vms: 10000, sfs: o.sc * 100, st: { bestHold: o.h, co: o.co || [], vib: o.vib ? { best: o.vib } : undefined } });
+const D = { me: "me", sessions: [S("2026-10-20", { sc: 50, h: 3.2 }), S("2026-11-04", { sc: 60, h: 4.0, co: [{ stage: 0, cov: 40 }] }), S("2026-11-20", { sc: 70, h: 9.9 }),
+  S(today, { sc: 65, h: 6.5, co: [{ stage: 0, cov: 55 }, { stage: 0, cov: 61 }], vib: 4 }), { uid: "other", day: today, activeSec: 9, vms: 1, sfs: 1, st: { bestHold: 99 } }], free: { "2026-12-01": 20000 } };
+const pm = P.pastMe(D, today), by = Object.fromEntries(pm.map((r) => [r.k, r]));
+assert.strictEqual(by.hold.then.day, "2026-11-04", "30일 전 이전의 가장 가까운 기록과 비교");
+assert.ok(by.hold.then.month && by.hold.now.v === 6.5 && Math.abs(by.hold.diff - 2.5) < 1e-9 && by.hold.best === 9.9, "다른 사람(uid) 기록은 안 섞임");
+assert.strictEqual(P.pastMsg(by.hold, today), "+2.5초 늘었어요 👏");
+assert.strictEqual(by.c0.then.day, "2026-11-04"); assert.strictEqual(by.c0.now.v, 61, "같은 날 코스는 최고 일치율");
+assert.ok(by.vib.first && P.pastMsg(by.vib, today) === "첫 기록이에요 — 다음에 비교해 드려요", "기록이 하루뿐이면 첫 기록 안내");
+assert.ok(pm[0].diff > 0, "늘어난 연습이 맨 위");
+// 나빠졌을 때: 부정적인 말 없이 '컨디션 체크 · 최고 기록'
+const D2 = { me: "me", sessions: [S("2026-12-01", { sc: 80, h: 8 }), S(today, { sc: 70, h: 5 })] };
+const w = P.pastMe(D2, today).find((r) => r.k === "hold");
+assert.ok(!w.then.month && w.then.day === "2026-12-01", "30일 전 기록이 없으면 첫 기록과 비교");
+assert.strictEqual(P.pastMsg(w, today), "오늘은 컨디션 체크 · 최고 기록 8.0초");
+assert.ok(!/떨어|낮아|못했|실패|▼/.test(P.pastMsg(w, today)));
+assert.strictEqual(J(P.pastMe(null, today)), "[]", "연습 기록 없으면 비교 안 보임");
+// 자유 연습만 한 날도 연습한 날
+assert.ok(P.pitchDays(D)["2026-12-01"].sec === 20);
+
+// ② 귀 퀴즈: 5문제, 쉬운 음 차이부터, 앞 3문제는 높은 쪽 · 뒤 2문제는 방향, 정답이 실제 음과 맞음
+for (let seed = 1; seed < 300; seed++) {
+  const qs = P.quizQs(P.rng(seed));
+  assert.strictEqual(qs.length, 5);
+  assert.ok(J(qs.map((q) => q.t)) === J(["hi", "hi", "hi", "dir", "dir"]));
+  assert.ok(qs[0].iv >= 7 && qs[1].iv >= 5 && qs[2].iv >= 3 && qs[2].iv <= 4 && qs[4].iv <= 3, "음 차이가 점점 작아짐");
+  for (const q of qs) {
+    if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1);
+    else { assert.strictEqual(q.notes.length, 3); assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 0 : 1); }
+    assert.ok(q.notes.every((m) => m >= 48 && m <= 72), "편한 음역");
+  }
+}
+assert.strictEqual(J(P.quizQs(P.rng(7))), J(P.quizQs(P.rng(7))), "같은 씨앗 같은 문제");
+const r1 = P.quizEnd(3, 2, today), r2 = P.quizEnd(5, 5, today), r3 = P.quizEnd(1, 1, today);
+assert.ok(r1.newBest && r2.newBest && r2.best === 5 && !r3.newBest && r3.best === 5, "최고 연속만 기억(내려가지 않음)");
+assert.strictEqual(JSON.parse(store.sn_play).quiz.n, 3);
+
+// ③ 뽑기 미션: 날짜마다 같은 미션, 여러 날이면 골고루, 기존 연습으로 연결
+assert.strictEqual(P.missionOf(today).id, P.missionOf(today).id);
+const seen = new Set(); for (let i = 0; i < 60; i++) { const d = new Date(2026, 11, 1 + i); seen.add(P.missionOf(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`).id); }
+assert.ok(seen.size >= 5, "여러 미션이 돌아가며 나옴: " + seen.size);
+assert.ok(P.MISSIONS.every((m) => /^(free|course|vib|scale|quiz)$/.test(m.go) && m.t && m.d && m.d.length < 30), "미션은 기존 연습으로");
+assert.ok(!P.missionDone(today)); P.setMissionDone(today); assert.ok(P.missionDone(today) && !P.missionDone("2026-12-07"), "완료는 그날만");
+
+// ④ 선생님 응원 해금
+const lessons = [{ id: "L2", date: "2026-11-29", cheer: "  고음이 편해졌어요!  " }, { id: "L1", date: "2026-11-22", cheer: "좋아요" }, { id: "L3", date: "2026-12-03", cheer: "" }];
+assert.strictEqual(J(P.cheerSrc(lessons, null)), J({ text: "고음이 편해졌어요!", from: "2026-11-29", own: false }), "최근 레슨 노트의 응원");
+assert.ok(P.cheerSrc(lessons, { cheer_unlock: { text: "다음 레슨에서 만나요", date: "2026-12-04" } }).own, "전용 칸이 있으면 우선");
+assert.strictEqual(P.cheerSrc([], {}), null, "응원 글이 없으면 카드 없음");
+let p = P.cheerProgress(lessons, ["2026-12-02", "2026-12-04"], today);
+assert.ok(p.since === "2026-12-03" && p.n === 1 && !p.open, "마지막 레슨 뒤 연습한 날만 셈");
+p = P.cheerProgress(lessons, ["2026-12-04", "2026-12-05", today], today); assert.ok(p.open && p.n === 3);
+assert.ok(J(P.actDays(D, { days: ["2026-12-02"] })).includes("2026-12-02") && J(P.actDays(D, {})).includes("2026-12-01"), "퀴즈·미션 한 날 + 자유 연습한 날");
+
+// 카드 화면
+store.vn_pitch_me = JSON.stringify(D); delete store.sn_play;
+let h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-05", cheer: "숨이 길어졌어요" }], status: null }, today);
+assert.ok(h.includes("오늘의 놀거리") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="quiz"'), "미션·퀴즈");
+assert.ok(h.includes("선생님 응원 1/3") && h.includes("plPips") && !h.includes("숨이 길어졌어요"), "잠긴 응원은 글이 안 보임(오늘 연습 1일)");
+assert.ok(h.includes("과거의 나와 한 판") && h.includes("한 달 전 11/4") && h.includes("오늘의 나") && h.includes("+2.5초"), "과거의 나 막대");
+assert.ok(!/undefined|NaN|null/.test(h), "빈 값 없음");
+store.sn_play = JSON.stringify({ days: ["2026-12-04", "2026-12-05"], mis: { day: today, done: true } });
+h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-03", cheer: "숨이 길어졌어요" }], status: null }, today);
+assert.ok(h.includes("숨이 길어졌어요") && h.includes("선생님 응원이 열렸어요") && h.includes("오늘 미션 완료"), "3일 채우면 응원 열림 + 미션 완료 표시");
+assert.ok(!P.cardHtml({ lessons: [], status: null }, today).includes("선생님 응원"), "응원 글 없으면 칸 숨김");
+
+// 연결: 수강생 첫 화면 카드 · 연습 화면이 미션 표시를 받아 그 연습으로
+const stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), pit = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
+assert.ok(/<script src="\.\.\/play\.js\?v=[\w]+"><\/script>/.test(stu) && stu.includes('Play.cardHtml({ lessons: ls, status: data.status })'), "수강생 첫 화면");
+assert.ok(stu.indexOf("Play.cardHtml(") < stu.indexOf("님의 레슨 노트</h2>"), "레슨 노트 목록 위");
+assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("if (GO && cur === 'practice') setMode(GO);"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
+assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.includes("G.Brand.layer("), "미션 → 연습 연결 · 퀴즈 창은 뒤로 가기 규칙");
+console.log("play ok");
