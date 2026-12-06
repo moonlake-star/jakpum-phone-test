@@ -4,6 +4,8 @@
 // 아래 줄 = 고친 양(위 = 올림 · 아래 = 내림, 끝까지 = 반음 ½ 이상). 확대(기본): 지금 음 근처 ±4반음, 전체: 곡 전체 음역.
 // 음정 인식은 AI 추정(숨소리·자음에서 선이 튈 수 있음) — 참고용.
 (function (G) {
+  /* (12/06 사용자 '보정 페이지 피아노도 발성연습 피아노 톤으로') 발성연습(pitch/)과 같은 실제 피아노 녹음 16개를 씀 — 위치는 tune.js 옆 pitch/piano/ */
+  const PIANO_BASE = (() => { try { return new URL("pitch/piano/", document.currentScript.src).href; } catch { return "../pitch/piano/"; } })();
   const BAR_GAP = 0.5;   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
   const HANDLE_R = 15;
@@ -999,12 +1001,33 @@
     toneStart(m, 0);
   }
   let toneWant = null;
+  /* 녹음 피아노(발성연습과 같은 파일: C·D#·F#·A, 2~5옥타브, 단3도마다 1개) — 가까운 녹음을 ±2반음 안에서 높이·낮춰 씀. 다 받기 전·범위 밖은 예전 합성음.
+     소리 크기: 0~0.6초 세기가 합성음보다 약 4dB 작아 1.2배(봉우리 약 0.8 < 제한기 −1dB) · 녹음 앞 무음 약 25ms는 건너뜀(누르자마자 소리) */
+  const SMP_PC = { C: 0, Ds: 3, Fs: 6, A: 9 }, SMP = {}, SMP_G = 1.2, SMP_SKIP = 0.02;
+  let smpAsk = false;
+  function smpLoad(c) {
+    if (smpAsk || !c || !G.fetch) return; smpAsk = true;
+    for (let o = 2; o <= 5; o++) for (const k in SMP_PC) { const mm = 12 * (o + 1) + SMP_PC[k];
+      fetch(PIANO_BASE + k + o + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(buf => { SMP[mm] = buf; }).catch(() => {}); }
+  }
+  function smpNear(m) { let b = null; for (const k in SMP) { const km = +k; if (b == null || Math.abs(km - m) < Math.abs(b - m)) b = km; } return b != null && Math.abs(b - m) <= 2 ? b : null; }
+  function tonePre() { try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); smpLoad(toneCtx); } catch {} }   /* 보정 화면을 열 때 미리 받아 둠(첫 건반부터 녹음 피아노) */
   function toneStart(m, lead) {
     const c = toneCtx; if (!c) return;
     if (!toneOut) { try { toneOut = c.createDynamicsCompressor(); toneOut.threshold.value = -1; toneOut.knee.value = 0; toneOut.ratio.value = 20; toneOut.attack.value = 0.002; toneOut.release.value = 0.1; toneOut.connect(c.destination); } catch { toneOut = c.destination; } }
     let now = c.currentTime + 0.005 + (lead || 0);
     if (toneNow) { const o_ = toneNow; toneNow = null; try { holdAt(o_.g.gain, now); o_.g.gain.linearRampToValueAtTime(0, now + 0.018); o_.os.forEach(o => o.stop(now + 0.04)); } catch {} now += 0.02; }   // 앞 소리를 먼저 다 끈 뒤 새 소리
     const f = 440 * 2 ** ((m - 69) / 12), g = c.createGain();
+    smpLoad(c);
+    const sb = smpNear(m);
+    if (sb != null) {   /* 녹음 피아노 + 길게 누를 때만 1초 뒤부터 합성음을 작게 깔아 계속 들리게(녹음은 실제 피아노처럼 3초 안에 사라짐) */
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + 0.003); g.connect(toneOut);
+      const s_ = c.createBufferSource(), gs = c.createGain(); s_.buffer = SMP[sb]; s_.playbackRate.value = 2 ** ((m - sb) / 12); gs.gain.value = SMP_G; s_.connect(gs); gs.connect(g); s_.start(now, SMP_SKIP);
+      const gl = c.createGain(); gl.gain.setValueAtTime(0, now); gl.gain.setValueAtTime(0, now + 1.0); gl.gain.linearRampToValueAtTime(0.09, now + 2.4); gl.connect(g);
+      const os = [[1, 1], [2, 0.25]].map(([k, a]) => { const o = c.createOscillator(), ga = c.createGain(); o.type = "sine"; o.frequency.value = f * k; ga.gain.value = a; o.connect(ga); ga.connect(gl); o.start(now); return o; });
+      toneNow = { g, os: [s_, ...os], m, at: performance.now() };
+      return;
+    }
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(TONE_PK, now + 0.01); g.gain.exponentialRampToValueAtTime(TONE_SUS, now + 0.6);   /* (11/23) 제한기 문턱 −1(안전용만) · (11/16) +5dB · (12/02) +3dB */ g.connect(toneOut);
     const os = [[1, 1], [2, 0.3], [3, 0.12]].map(([k, a]) => { const o = c.createOscillator(), ga = c.createGain(); o.type = "sine"; o.frequency.value = f * k; ga.gain.value = a; o.connect(ga); ga.connect(g); o.start(now); return o; });
     toneNow = { g, os, m, at: performance.now() };
@@ -1670,6 +1693,7 @@
     watch(); setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
     return el; }
   function openFull(src, cv, getT, getLv, seek, o) {
+    tonePre();
     if (document.getElementById("tuneFs")) return;
     if (o && typeof o.editLock === "function" && o.editLock()) return;   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 완성본을 만드는 중이면 고치기 화면을 열지 않음(안내는 부르는 쪽)
     let histUI = () => {}; const hist = typeof o.histGet === "function" && typeof o.histSet === "function" ? mkHist(o, () => histUI()) : null; if (hist) o = hist.o;   // 되돌리기·다시하기
