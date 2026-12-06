@@ -4,7 +4,7 @@ const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const a = S.indexOf("function timeline() {"), b = S.indexOf("\n}\n", a) + 3;
 const view = { innerHTML: "" };
 const ctx = { Brand: { bar() {} }, history: { replaceState() {}, state: null }, location: { pathname: "/x" }, seenLocal: () => ctx.__seen, esc: (x) => String(x), md: (x) => String(x || ""),
-  statusHtml: () => "<S>", goalHtml: () => "<G>", monthHtml: () => "<M>", growthHtml: () => "<R>", pitchLinkHtml: () => "<P>", albumHtml: () => "", albumTracks: () => [], fullSongsHtml: () => "", storyHtml: () => "", wirePlayers() {}, wireAlbum() {}, openLesson() {}, myLessons() {}, playSeries() {},
+  statusHtml: () => "<S>", goalHtml: () => "<G>", monthHtml: () => "<M>", growthHtml: () => "<R>", badgeCardHtml: () => "", badgeCheck() {}, clearTimeout() {}, setTimeout() {}, badgeT: 0, pitchLinkHtml: () => "<P>", albumHtml: () => "", albumTracks: () => [], fullSongsHtml: () => "", storyHtml: () => "", wirePlayers() {}, wireAlbum() {}, openLesson() {}, myLessons() {}, playSeries() {},
   $: (id) => (id === "view" ? view : null), document: { querySelectorAll: () => [] }, PitchEmbed: { hasRecord: () => ctx.__prac }, data: null };
 vm.createContext(ctx); vm.runInContext(S.slice(a, b), ctx);
 const L = (id, date, extra = {}) => ({ id, date, highlight: "h" + id, ...extra });
