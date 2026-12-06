@@ -1633,7 +1633,7 @@ function paintList(data, stale) {
       act ? `<span class="chip">메이크업 진행 ${act}</span>` : "",
       (d.jobs || []).length ? `<span class="chip">메이크업 ${d.jobs.length}</span>` : ""].join("");
     return `<div class="card stuCard tap" data-s="${esc(d.sid)}"><div class="stuHead"><h3>${esc(st.name)}${tag} <span class="muted">${esc(d.sid)}</span></h3>` +
-      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}" data-sb="${esc((d.subs || []).map(x => String(x.received_on || "").slice(0, 10)).sort().pop() || "")}"></div>` : ""}</div></div>`;
+      `<div class="muted">${sub}</div></div><div class="stuBody"><div class="sum">${chips || `<span class="muted">아직 기록 없음</span>`}</div>${!isTeacher(st) && enrollOf(st) === "active" && st.status !== "test" ? `<div class="stuPr" data-pr="${esc(d.sid)}" data-ll="${esc(lastD || "")}"></div>` : ""}</div></div>`;
   });
   // 가입 신청·계정 연결 카드는 맨 아래(2026-10-27 사용자: 맨 위에 늦게 생겨 아래가 밀리며 엉뚱한 게 눌림)
   // (11/16 하단 탭 4개 — 사용자 '이 구조로 고고') 한 화면에 쌓여 있던 것을 [오늘 | 수강생 | 곡·연습 | 더보기]로 나눔. 칸 전체를 한 번에 그려 두고 보이기만 바꿈(탭을 눌러도 다시 불러오지 않음 → 기존 그리기·연결 코드 그대로)
@@ -5488,31 +5488,27 @@ function pitchAllHtml(rows) {
     <span class="muted">${r.err ? "불러오지 못함" : r.t ? (r.t.sec >= 1 ? `오늘 연습 ${mm(r.t.sec)}${r.t.score != null ? ` · ${Math.round(r.t.score)}점` : ""}` : "오늘 접속만") : "오늘 안 들어옴"}${!r.err ? ` · 최근 7일 ${r.n}일 접속` : ""}</span></div>`).join("") + (bad ? `<p class="muted" style="margin:6px 0 0;font-size:.85rem">${bad}명은 불러오지 못했어요(서버가 새 버전이 아니거나 담당이 아닌 수강생)</p>` : "") };
 }
 // (12/06 사용자 '수강생 카드에 연습 상황') 카드 아래 줄: 🎤 최근 7일 발성 연습 · 📱 수강생 앱 마지막 접속(원장). 서버가 있을 때만, 5분 보관
-function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜, sub: 카톡 과제 마지막 받은 날, rec: 앱 미션 녹음 마지막 제출 날}
+function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜}
   // (12/06 사용자 '다이어트') 칩 4개 → 짧은 글 한 줄. 좋은 건 초록, 챙길 건 주황, 나머지는 흐리게. 날짜가 박힌 이모지(📅=JUL 17)는 안 씀
   const out = [], mm = (x) => x >= 60 ? `${Math.round(x / 60)}분` : `${Math.round(x)}초`, seg = (t, c) => `<span${c ? ` class="${c}"` : ""}>${t}</span>`;
-  const kd = (x) => /^\d{4}-\d{2}-\d{2}/.test(x || "") ? String(x).slice(0, 10) : "", last = kd(o.last), sub = [kd(o.sub), kd(o.rec)].filter(Boolean).sort().pop() || "";
-  const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  const kd = (x) => /^\d{4}-\d{2}-\d{2}/.test(x || "") ? String(x).slice(0, 10) : "", last = kd(o.last);
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
   if (last) { const n = Math.round((Date.parse(today) - Date.parse(last)) / 864e5); out.push(seg(`레슨 ${n <= 0 ? "오늘" : n + "일 전"}`, n >= 14 ? "w" : "")); }
   if (Array.isArray(days)) { const pd = days.filter(d => d.sec >= 1), tot = pd.reduce((a, d) => a + d.sec, 0);
     out.push(pd.length ? seg(`연습 ${pd.length}/7일 ${mm(tot)}`, "g") : seg("연습 없음(7일)")); }
   if (u && u.last_at && Number.isFinite(Date.parse(u.last_at))) { const ago = Math.floor((Date.now() - Date.parse(u.last_at)) / 864e5);
-    out.push(ago >= 7 ? seg(`앱 ${ago}일째 안 열어 봄`, "w") : seg(`앱 ${ago <= 0 ? "오늘" : ago + "일 전"}`)); }
-  if (sub && (!last || sub >= last)) out.push(seg(`미션 ✓ ${md(sub)}`, "g"));
-  else if (last && (o.rec !== undefined || o.sub)) out.push(seg("미션 녹음 아직"));
+    out.push(seg(`접속 ${ago <= 0 ? "오늘" : ago + "일 전"}`, ago >= 7 ? "w" : "")); }   // (12/06 사용자 '앱 → 접속', '미션 녹음은 빼자')
   return out.join('<i aria-hidden="true"> · </i>');
 }
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
-  const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null }, recs = { m: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
+  const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
   const fill = () => els.forEach(e => { if (!e.isConnected) return; const sid = e.dataset.pr;
-    const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll, sub: e.dataset.sb, rec: recs.m ? (recs.m[sid] || "") : undefined }); e.innerHTML = h; e.style.display = h ? "" : "none"; });
-  fill();   // 마지막 레슨·카톡 과제는 바로(이미 있는 자료)
+    const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll }); e.innerHTML = h; e.style.display = h ? "" : "none"; });
+  fill();   // 마지막 레슨은 바로(이미 있는 자료)
   if (!portalUrl()) return;
   pitchAllLoad(sids).then(rows => { rows.forEach(r => { if (!r.err) pitch[r.sid] = r.days || []; }); fill(); }).catch(() => {});
   if (!isStaffApp()) usageOf().then(u => { use.u = u || {}; fill(); }).catch(() => {});
-  if (!isStaffApp()) (paintStuPractice._rec && Date.now() - paintStuPractice._rec.at < 300000 ? Promise.resolve(paintStuPractice._rec.m) : portal("t_pitch_rec_all", { _nb: true }).then(j => { const m = {}; (j.students || []).forEach(r => m[r.sid] = String(r.last || "").slice(0, 10)); paintStuPractice._rec = { at: Date.now(), m }; return m; }))
-    .then(m => { recs.m = m; fill(); }).catch(() => {});   // 앱 '미션 제출' 녹음 마지막 날(원장만, 5분 보관)
 }
 function paintPitchAll(data) {
   const box = $("pitchAll"); if (!box || !portalUrl()) return;
@@ -11491,7 +11487,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-calic";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-prac3";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
