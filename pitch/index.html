@@ -1265,6 +1265,7 @@ function breathLeft(now) {   // 숨 쉬는 중이면 { left, tot, combo, y } —
     const nx2 = L.notes.find(n => n.t0 + BREATH_GRACE >= due - .01) || L.notes[L.notes.length - 1], gap = Math.max(.5, due - (C.t - (now - (P.lastVoiceT || now)) / 1000));
     return { left: Math.max(0, due - C.t), tot: gap, combo: P.st.combo, y: yMid(nx2.m) };
   }
+  if (C.mode === 'vib') return V.brT && V.streak > 0 && now - V.brT > 300 && now - V.brT < BREATH_MS ? { left: (BREATH_MS - (now - V.brT)) / 1000, tot: BREATH_MS / 1000, combo: V.streak, y: vibXY().y } : null;
   if (C.mode !== 'free') return null;
   const h = P.hd; if (h && h.note != null && h.gap > 250 && h.ms >= 1000) return { left: Math.max(0, (BREATH_MS - h.gap) / 1000), tot: BREATH_MS / 1000, hold: h.ms / 1000, y: cursorXY().y };
   if (P.st.combo > 0 && P.lastVoiceT && now - P.lastVoiceT > 300 && now - P.lastVoiceT < BREATH_MS) return { left: (BREATH_MS - (now - P.lastVoiceT)) / 1000, tot: BREATH_MS / 1000, combo: P.st.combo, y: cursorXY().y };
@@ -1410,11 +1411,21 @@ const newVs = () => ({ cyc: 0, ok: 0, best: 0, sR: 0, sE: 0, lv: {} });
 const V = { root: null, lastRoot: null, cueUntil: 0, cueArm: false, voicedMs: 0, silMs: 0, lastAn: 0, cyc: 0, lastExtT: 0, buf: [], ctr: null, base: null, lastT: 0, fz: 0, tr: [], dir: 0, hi: null, lo: null, ext: [], streak: 0, rate: null, extent: null, verdict: '', out: 0, pd: null, s: newVs() };
 const vpc = () => (P.H / 2 - 14) / VR().max;
 function vibUnlocked() { return true; }   // 비브라토 모드는 항상 열려 있어요
-function vibReset() { V.buf = []; V.ctr = null; V.base = null; V.dir = 0; V.hi = V.lo = null; V.ext = []; V.rate = null; V.extent = null; V.streak = 0; V.badT = null; V.verdict = ''; V.slow = false; V.pd = null; V.out = 0; V.lastExtT = 0; V.cyc = 0; V.anch = null; V.fit = null; }
+function vibReset() { V.buf = []; V.ctr = null; V.base = null; V.dir = 0; V.hi = V.lo = null; V.ext = []; V.rate = null; V.extent = null; V.streak = 0; V.badT = null; V.verdict = ''; V.slow = false; V.pd = null; V.out = 0; V.lastExtT = 0; V.cyc = 0; V.anch = null; V.fit = null; V.brT = 0; V.resumeAt = 0; V.protUntil = 0; }
+/* (12/06 사용자 '비브라토 연습에서도 숨쉬기, 첫음정 봐주기') 자유 긴음과 같은 규칙:
+   ① 연속 중에 소리가 끊겨도 BREATH_MS(1.3초) 안에 다시 내면 연속을 이어 감(쉬는 동안은 세지 않음, 물결 분석만 새로)
+   ② 다시 낸 뒤 SCOOP_MS(0.7초)는 음을 찾아가는 중으로 보고 분석에 넣지 않음 + 분석이 다시 잡힐 때까지는 '틀림'으로 연속을 끊지 않음 */
+function vibPause(now) { const k = V.streak, br = V.brT || V.lastT || now; vibReset(); V.streak = k; V.brT = br; }
+const vibProtect = (now) => V.protUntil && now < V.protUntil;
 function vibTick(now, dt, m) {
   vibBreath(now, dt, m);
   if (now < P.sfxUntil) { V.fz = now; V.lastExtT = now; V.ext = []; V.dir = 0; V.hi = V.lo = null; V.pd = null; return; }      // chime playing through speakers
-  if (m == null) { if (V.lastT && now - V.lastT > 200 && (V.buf.length || V.streak)) vibReset(); return; }
+  if (m == null) { if (V.lastT && now - V.lastT > 200 && (V.buf.length || V.streak)) { if (V.streak > 0 && now - V.lastT < BREATH_MS) vibPause(now); else { vibReset(); V.brT = 0; } } return; }
+  if (V.brT) {   // 숨 쉬고 다시 냄 → 첫 0.7초는 찾아가는 중
+    if (!V.resumeAt) V.resumeAt = now;
+    if (now - V.resumeAt < SCOOP_MS) { V.lastT = now; return; }
+    V.brT = 0; V.resumeAt = 0; V.protUntil = now + Math.max(1000, VR().win);   // 물결 분석 창이 다시 찰 때까지 연속 보호
+  }
   let l = V.buf[V.buf.length - 1];
   if (l && now - Math.max(l.t, V.fz) > 200) { vibReset(); l = null; }
   if (l && Math.abs(m - l.m) > 2) { if (++V.out < 6) return; vibReset(); }
@@ -1430,7 +1441,7 @@ function vibTick(now, dt, m) {
   if (V.rate != null && V.verdict && V.verdict !== 'none') {           // count finished cycles at the measured speed
     V.cyc += V.rate * dt / 1000;
     while (V.cyc >= 1) { V.cyc -= 1; V.s.cyc++; V.s.sR += V.rate; V.s.sE += V.extent; const lq = V.s.lv[CFG.vw] = V.s.lv[CFG.vw] || { cyc: 0, ok: 0 }; lq.cyc++;
-      if (V.verdict === 'ok') { V.streak++; if (V.streak % 5 === 0) vibPass(V.rate); /* 5연속마다 한 번 */ V.s.ok++; lq.ok++; if (V.slow) V.s.slowOk = (V.s.slowOk || 0) + 1; V.s.best = Math.max(V.s.best, V.streak); fireVib(V.streak); } else if (V.badT != null && now - V.badT >= VIB_GRACE) V.streak = 0; }
+      if (V.verdict === 'ok') { V.streak++; if (V.streak % 5 === 0) vibPass(V.rate); /* 5연속마다 한 번 */ V.s.ok++; lq.ok++; if (V.slow) V.s.slowOk = (V.s.slowOk || 0) + 1; V.s.best = Math.max(V.s.best, V.streak); fireVib(V.streak); } else if (V.badT != null && now - V.badT >= VIB_GRACE && !vibProtect(now)) V.streak = 0; }
   }
 }
 /* Speed/width come from a 1.2 s (wider levels: up to 2 s) spectrum of the pitch track (robust against jitter), not from raw peaks. */
@@ -1551,8 +1562,8 @@ function vibStep(now) {
     V.eOkMs = eOk ? (V.eOkMs || 0) + 100 : 0;
     V.verdict = rOk && eOk || slowOk ? 'ok' : !rOk ? (V.rate < R.rate[0] ? 'slow' : 'fast') : (V.extent < R.ext[0] ? 'narrow' : 'wide');
     /* (11/05 사용자) 한 번 삐끗해도 콤보가 바로 0이 되지 않게: 'ok'가 아닌 상태가 VIB_GRACE(0.6초) 넘게 이어질 때만 끊어요 */
-    if (V.verdict === 'ok') V.badT = null; else { if (V.badT == null) V.badT = now; if (now - V.badT >= VIB_GRACE) V.streak = 0; }
-  } else if (V.verdict && now - V.lastExtT > 500) { V.badT = null; V.streak = 0; V.verdict = ''; V.rate = null; V.extent = null; V.cyc = 0; V.eOkMs = 0; }     // steady tone (or silence): no vibrato
+    if (V.verdict === 'ok') V.badT = null; else { if (V.badT == null) V.badT = vibProtect(now) ? V.protUntil : now; if (now - V.badT >= VIB_GRACE) V.streak = 0; }
+  } else if (V.verdict && now - V.lastExtT > 500 && !vibProtect(now)) { V.badT = null; V.streak = 0; V.verdict = ''; V.rate = null; V.extent = null; V.cyc = 0; V.eOkMs = 0; }     // steady tone (or silence): no vibrato
   vibGuideStep(now);
 }
 const VM = { 3: ['3연속', 'NICE ✨', '#ffffff'], 5: ['비브라토 성공!', 'GREAT 👍', '#ffd27a'], 10: ['10연속!', 'EXCELLENT 🔥', '#ff9f43'], 20: ['20연속!!', 'AMAZING ⭐', '#ffd23f'] };
@@ -1664,6 +1675,7 @@ function drawVib(now) {
   if (live && P.lastM != null && now - P.lastMT < 350) { g2.save(); g2.textAlign = 'center'; g2.textBaseline = 'middle'; const nn = Math.round(P.lastM), good = Math.abs(Math.round(P.lastDev * 20) * 5) <= 10, by = clamp(vibXY().y, 52, H - 16); g2.fillStyle = good ? '#e48d16' : '#44505a'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, by - 12, L - 4, 24, 12) : g2.rect(2, by - 12, L - 4, 24); g2.fill(); g2.fillStyle = good ? '#1a1000' : '#fff'; g2.font = '700 13px system-ui,sans-serif'; g2.fillText(midiName(nn), L / 2, by + 1); g2.restore(); }
   g2.textAlign = 'center'; g2.font = '700 11px system-ui,sans-serif'; g2.fillText('🔊', L / 2, 14); g2.font = '500 10px system-ui,sans-serif'; g2.fillText('기준음', L / 2, 28);
   g2.fillStyle = '#12161a'; g2.fillRect(L, 0, 1, H);
+  drawBreath(now, nowX);   // (12/06 사용자 '비브라토에도 숨쉬기') 숨 쉬는 동안 남은 시간 고리
 }
 
 /* ============ course engine ============ */
