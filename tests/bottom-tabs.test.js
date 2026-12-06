@@ -26,3 +26,9 @@ ctx.setBotTab("cal"); assert.strictEqual(list.dataset.tab, "today", "캘린더�
 assert.ok(T.includes("body.navTab #botNav { display:flex; }") && T.includes("try { botNavMark(view); } catch {}") && T.includes('if (t === "cal") return openCal(); if (t === "songs") return openSongs();'), "캘린더·곡서랍 화면에서도 하단 바");
 assert.ok(T.includes('LS.get("vn_tab") === "songs" ? "prac"'), "예전 곡·연습 칸 → 연습");
 console.log("bottom-tabs OK");
+// (12/06 사용자) 캘린더 칸 아이콘 = 오늘 날짜(한국 시각) — 고정 날짜 그림 이모지 안 씀
+{ const i2 = T.indexOf("const calTodayIc"), f2 = new Function("return " + T.slice(T.indexOf("=", i2) + 1, T.indexOf("\n", i2)).trim().replace(/;$/, ""))();
+  assert.ok(f2(Date.parse("2026-12-06T16:00:00Z")).includes("<b>7</b>"), "한국 자정 넘으면 다음 날");
+  assert.ok(f2(Date.parse("2026-12-06T10:00:00Z")).includes("<b>6</b>"));
+  assert.ok(!T.includes('["cal", "📅"') && T.includes('k === "cal" && (ic = calTodayIc())'), "아이콘은 그릴 때마다 오늘 날짜");
+  console.log("cal icon OK"); }
