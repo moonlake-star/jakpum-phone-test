@@ -398,13 +398,13 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
 // (12/06 사용자 '숨 쉬고 이어서 낸 직후 위에서 내려오거나 아래에서 올라가는 피치는 봐주게')
 {
   const s7 = require("fs").readFileSync(require("path").join(__dirname, "../pitch/index.html"), "utf8"), A = require("assert");
-  A.ok(s7.includes("const SCOOP_MS = 700, SCOOP_ST = 3;"), "다시 낸 뒤 0.7초 · 3반음 안");
+  A.ok(s7.includes("const SCOOP_MS = 200, SCOOP_ST = 3;"), "다시 낸 뒤 0.2초 · 3반음 안");
   A.ok(s7.includes("else if (P.lastVoiceT && now - P.lastVoiceT > 300 && now - (P.lastMuteT || 0) > 400) P.resumeAt = now;"), "숨 뒤 다시 낸 순간(피아노로 쉰 뒤는 제외)");
   A.ok(s7.includes("else if (scoopNow(now, dd)) { h.gap = 0; h.lastT = now; ok = true; }"), "자유 긴음: 찾아가는 소리로 끊지 않음(시간은 안 더함)");
   A.ok(s7.includes("if (sm != null && scoopNow(now, dev)) {"), "자유 콤보: 찾아가는 동안 판정 쉼");
   A.ok(s7.includes("if (err > D().tol && scoopNow(now, err)) return; n.vm += ds;"), "코스: 찾아가는 소리는 틀린 음 시간으로 안 셈");
   const P = { resumeAt: 1000 }, line = s7.match(/const scoopNow = [^\n]+/)[0];
-  const SC = new Function("P", "const SCOOP_MS = 700, SCOOP_ST = 3;\n" + line + "\nreturn scoopNow;")(P);
-  A.ok(SC(1300, -1.8) && !SC(1300, -4) && !SC(1800, -1), "0.7초 안·3반음 안만 봐줌");
+  const SC = new Function("P", "const SCOOP_MS = 200, SCOOP_ST = 3;\n" + line + "\nreturn scoopNow;")(P);
+  A.ok(SC(1150, -1.8) && !SC(1150, -4) && !SC(1300, -1), "0.2초 안·3반음 안만 봐줌");
   console.log("scoop grace ok");
 }
