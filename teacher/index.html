@@ -1107,6 +1107,7 @@ const ATT_KIND = {
   same_day_cancel: { t: "오늘 레슨 취소됨", btn: [["makeup", "보강일 잡기", 1], ["forfeit", "소멸로 처리", 0]] },
   missing_recording: { t: "레슨 녹음이 없어요", btn: [["done", "✅ 했어요(녹음 없음)", 1], ["makeup", "보강 잡기", 0], ["absent", "결석", 0], ["forfeit", "소멸", 0]] },
   adhoc_lesson: { t: "캘린더에 없는 레슨 녹음", btn: [["lesson", "✅ 레슨 맞아요", 1], ["not_lesson", "레슨 아니에요", 0]] },
+  move_unsure: { t: "레슨 이동 확인", btn: [["move_ok", "↪ 이동 맞아요", 1], ["move_no", "취소 + 따로 추가된 레슨", 0]] },   // (12/06 에이) 후보가 여럿일 때만
 };
 // ── 레슨 일정 점검(#197, 사용자 2026-10-30): 이름 오타·오전/오후 뒤바뀜·같은 주 두 번 등 '제안'만. 일정은 선생님이 구글 캘린더에서 고침 ──
 const ATT_SET = "출석_설정.json";
@@ -1183,7 +1184,7 @@ function attSheet(x) {
   const k = ATT_KIND[x.q.kind]; if (!k) return;
   const d = document.createElement("div"); d.className = "attSheet";
   d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">${esc(x.t.replace(/^❓ /, ""))}</h3>
-    <p class="muted" style="margin:0 0 10px">${x.q.kind === "same_day_cancel" ? "안내 원칙은 소멸이지만, 보강일을 잡아 이번 달 회차를 채우는 게 기본이에요." : x.q.kind === "adhoc_lesson" ? "녹음은 있는데 캘린더에 일정이 없어요." : "일정은 지났는데 녹음이 없어요."}</p>
+    <p class="muted" style="margin:0 0 10px">${x.q.kind === "same_day_cancel" ? "안내 원칙은 소멸이지만, 보강일을 잡아 이번 달 회차를 채우는 게 기본이에요." : x.q.kind === "adhoc_lesson" ? "녹음은 있는데 캘린더에 일정이 없어요." : x.q.kind === "move_unsure" ? `${attWhen(x.q.at || "")} 레슨이 ${attWhen(x.q.to_at || "")}로 옮겨진 건가요? 근처에 새 일정이 여럿이라 자동으로 정하지 않았어요. ‘취소 + 따로 추가’면 원래 레슨은 휴강, 새 일정은 따로 1회로 세요.` : "일정은 지났는데 녹음이 없어요."}</p>
     ${k.btn.map(([v, l, main]) => `<button type="button" class="${main ? "" : "ghost"} full" data-v="${v}" style="margin:4px 0">${esc(l)}</button>`).join("")}
     <button type="button" class="ghost full" data-v="" style="margin:10px 0 0">닫기</button></div>`;
   document.body.appendChild(d);
@@ -1432,7 +1433,8 @@ function calDedup(xs) {   // 같은 수강생·같은 날짜·같은 시각 = �
 }
 function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 한 달 + 날짜 누르면 그날 레슨·확인 필요
   goBack = () => renderList(); show("vCal");
-  ym = ym || calYm(new Date());
+  if (!ym && openCal._last && Date.now() - openCal._last.t < 30 * 6e4) ({ ym, sel } = openCal._last);   // (12/06 에이 공통) 다른 탭 갔다 와도 보던 달·날짜 그대로(30분 안)
+  ym = ym || calYm(new Date()); openCal._last = { ym, sel, t: Date.now() };
   const by = {}, staffApp = isStaffApp(), stf = staffApp ? {} : staffOf(), tf0 = LS.get("vn_tfilter") || "all", tf = tf0 === "own" || stf[tf0] ? tf0 : "all", seen = new Set();
   let calHid = 0, calMiss = 0;   // (11/09 08:11 사용자 '달력이 텅텅') 강사별 거르기에 가려진 레슨 · 수강생 정보와 안 맞아 못 그린 레슨 — 화면에 알려 줌
   if (!staffApp) for (const [sid, s] of Object.entries(att?.students || {})) {
@@ -1457,7 +1459,7 @@ function openCal(ym, sel) {   // 선생님 '레슨 캘린더': 전체 수강생 
     ${tf !== "all" ? `<p class="calFlt" style="margin:6px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#ffcf99;font-weight:700">👤 ${esc(tf === "own" ? "원장" : (stf[tf]?.name || "강사"))} 수강생만 보는 중${calHid ? ` · 가려진 레슨 ${calHid}개` : ""}<button type="button" class="ghost" id="calAll" style="min-height:30px;padding:2px 12px">전체 보기</button></p>` : ""}
     ${calMiss ? `<p class="muted" style="margin:6px 0 0;color:#ff9a9a">⚠ 이번 달 레슨 ${calMiss}개가 수강생 목록과 안 맞아 못 그렸어요(수강생 정보를 다시 불러오면 나아질 수 있어요)</p>` : ""}
     ${calGrid(ym, by, sel, true)}</div>
-    ${day ? `<div class="card" id="calDay"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${calDay(sel)}</h3>${day.some(y => ["scheduled", "review"].includes(y.s)) ? `<span class="muted" style="font-size:.85rem">레슨을 길게 눌러 끌면 날짜 이동</span>` : ""}</div>${day.map((x, n) => { const li = calLessonIdx(x); return `<div class="calRow${li >= 0 ? " tap" : ""}"${["scheduled", "review"].includes(x.s) && !x.ro ? ` data-mv="${n}"` : ""}${li >= 0 ? ` data-cl="${n}" role="button" tabindex="0"` : ""}><span class="w">${x.color ? `<i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${x.color};margin-right:6px;vertical-align:0"></i>` : ""}${esc(x.time)} ${esc(x.name)} · ${x.s === "scheduled" ? "" : CAL_S[x.s]?.[0] || ""} ${x.s === "moved" && x.to ? `${calDay(x.to)}로 이동` : CAL_S[x.s]?.[1] || ""}${calFromTag(x, by)}${x.since ? ` <span class="chip" title="반복 일정이 이날부터 바뀌었어요">↻ 이날부터 매주 ${"일월화수목금토"[new Date(Date.parse(x.date + "T00:00:00Z")).getUTCDay()]} ${esc(x.time)}</span>` : ""}${x.tname ? ` <span class="muted">· ${esc(x.tname)}</span>` : ""}</span>${x.sch && !x.ro ? `<button class="ghost" data-se="${n}">고치기</button>` : x.ro ? "" : x.q && ATT_KIND[x.q.kind] && !loc[x.q.event_id] ? `<button data-cq="${n}">확인하기</button>` : li >= 0 ? `<button class="ghost" data-cl="${n}">레슨 보기 ›</button>` : ["scheduled", "review"].includes(x.s) ? `<button class="ghost" data-mvb="${n}">옮기기</button>` : ""}</div>`; }).join("")}</div>`
+    ${day ? `<div class="card" id="calDay"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${calDay(sel)}</h3>${day.some(y => ["scheduled", "review"].includes(y.s)) ? `<span class="muted" style="font-size:.85rem">레슨을 길게 눌러 끌면 날짜 이동</span>` : ""}</div>${day.map((x, n) => { const li = calLessonIdx(x); return `<div class="calRow${li >= 0 ? " tap" : ""}"${["scheduled", "review"].includes(x.s) && !x.ro ? ` data-mv="${n}"` : ""}${li >= 0 ? ` data-cl="${n}" role="button" tabindex="0"` : ""}><span class="w">${x.color ? `<i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${x.color};margin-right:6px;vertical-align:0"></i>` : ""}${esc(x.time)} ${esc(x.name)} · ${x.s === "scheduled" ? "" : CAL_S[x.s]?.[0] || ""} ${x.s === "moved" && x.to ? `${calDay(x.to)}로 이동${x.unsure ? ' <span class="chip todo">확인 필요</span>' : ""}` : CAL_S[x.s]?.[1] || ""}${calFromTag(x, by)}${x.since ? ` <span class="chip" title="반복 일정이 이날부터 바뀌었어요">↻ 이날부터 매주 ${"일월화수목금토"[new Date(Date.parse(x.date + "T00:00:00Z")).getUTCDay()]} ${esc(x.time)}</span>` : ""}${x.tname ? ` <span class="muted">· ${esc(x.tname)}</span>` : ""}</span>${x.sch && !x.ro ? `<button class="ghost" data-se="${n}">고치기</button>` : x.ro ? "" : x.q && ATT_KIND[x.q.kind] && !loc[x.q.event_id] ? `<button data-cq="${n}">확인하기</button>` : li >= 0 ? `<button class="ghost" data-cl="${n}">레슨 보기 ›</button>` : ["scheduled", "review"].includes(x.s) ? `<button class="ghost" data-mvb="${n}">옮기기</button>` : ""}</div>`; }).join("")}</div>`
       : staffApp ? SCH_GUIDE
       : `<p class="muted" style="line-height:1.8">· 날짜를 누르면 그날 레슨이 보여요<br>· 좌우로 밀면 지난달·다음 달<br>· 레슨 있는 칸을 길게 눌러 다른 날짜로 끌어 놓으면 옮기기${att?.updated_at ? `<br>(구글 캘린더 반영: ${esc(attWhen(att.updated_at))} 기준)` : ""}</p>`}`;   /* (11/02 01:42 사용자) 안내 문구 줄바꿈 */
   $("cPrev").onclick = () => openCal(calShift(ym, -1)); $("cNext").onclick = () => openCal(calShift(ym, 1));
@@ -1566,7 +1568,8 @@ function botNavMark(view) { const t = view === "vCal" ? "cal" : view === "vSongs
 function botGo(t) { if (t === "cal") return openCal(); if (t === "songs") return openSongs();
   if ($("vList")?.classList.contains("hidden")) { LS.set("vn_tab", t); return typeof goBack === "function" ? goBack() : renderList(); }   // 캘린더·곡서랍에서 다른 칸 → 그 화면 정리하고 목록으로
   setBotTab(t); }
-function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t) || BOT_VIEW[t]) t = "today"; LS.set("vn_tab", t); const v = $("vList"); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, 0); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
+function setBotTab(t) { if (!BOT_TABS.some(x => x[0] === t) || BOT_VIEW[t]) t = "today"; const v = $("vList"), was = v?.dataset.tab; if (was && was !== t) (setBotTab._y ||= {})[was] = window.scrollY;   // (12/06 에이 공통) 탭을 오가도 스크롤 위치 기억
+  LS.set("vn_tab", t); if (v) v.dataset.tab = t; document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); window.scrollTo(0, was === t ? 0 : (setBotTab._y?.[t] || 0)); try { if (typeof Brand !== "undefined" && Brand.tipsNow) Brand.tipsNow(); } catch {} }   // (12/02) 탭을 바꾸면 아래 팁도 그 탭 것으로
 // (12/06 사용자 '캘린더 아이콘 날짜(JUL 17)가 실제와 달라 헷갈림') 오늘 날짜(한국 시각)를 그려 넣은 달력 아이콘
 const calTodayIc = (t = Date.now()) => `<span class="calIc" aria-hidden="true"><i></i><b>${+new Date(t + 9 * 36e5).toISOString().slice(8, 10)}</b></span>`;
 function ensureBotNav(tab, bells) {
@@ -11554,7 +11557,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261206-careai";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261206-mvq";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
