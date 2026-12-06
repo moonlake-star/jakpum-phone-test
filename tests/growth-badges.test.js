@@ -26,9 +26,17 @@ let s = p.seen, p2 = B.plan(items, s, "2026-12-06"); assert.deepStrictEqual(p2.c
 assert.strictEqual(B.plan(items, p2.seen, "2026-12-06").cards.length, 0, "안내는 하루 한 번");
 const fake = Array.from({ length: 8 }, (_, i) => ({ id: "x" + i, nm: "배지" + i, ic: "⭐", ds: "", got: true, cur: 1, max: 1 }));
 const p3 = B.plan(fake, { v: 1, ids: {}, shown: {} }, "2026-12-07");
-assert.deepStrictEqual(p3.cards.map(x => x.kind), ["one", "one", "one", "one", "one", "bundle"]); assert.strictEqual(p3.cards[5].items.length, 3, "6개째부터 한 장에 묶음");
-const p4 = B.plan(fake.concat([{ id: "y", nm: "새", ic: "🎵", ds: "", got: true, cur: 1, max: 1 }]), p3.seen, "2026-12-07");
-assert.deepStrictEqual(p4.cards.map(x => x.kind), ["bundle"], "그날 5개 넘게 보였으면 묶음으로만");
+assert.deepStrictEqual(p3.cards.map(x => x.kind), ["bundle"], "한 번에 카드 한 장(대표 + 외 N개)"); assert.strictEqual(p3.cards[0].items.length, 8);
+assert.ok(B.cardHtml(p3.cards[0]).includes("외 7개"));
+const one = (id) => ({ id, nm: "새" + id, ic: "🎵", ds: "", got: true, cur: 1, max: 1 });
+const p4 = B.plan(fake.concat([one("y")]), p3.seen, "2026-12-07");
+assert.deepStrictEqual(p4.cards.map(x => x.kind), ["one"], "하루 두 번째 카드");
+const p5 = B.plan(fake.concat([one("y"), one("z")]), p4.seen, "2026-12-07");
+assert.strictEqual(p5.cards.length, 0, "하루 2장 넘으면 배지함에만"); assert.deepStrictEqual(p5.seen.pend, ["z"]); assert.ok(p5.seen.ids.z);
+const p6 = B.plan(fake.concat([one("y"), one("z")]), p5.seen, "2026-12-08");
+assert.deepStrictEqual(p6.cards.map(x => x.kind), ["one"], "다음 날 미뤄 둔 배지 한 장"); assert.strictEqual(p6.cards[0].items[0].id, "z"); assert.deepStrictEqual(p6.seen.pend, []);
+assert.strictEqual(B.DAY_CAP, 2);
+assert.strictEqual(B.opts().vib, false, "진동 기본 끔"); assert.strictEqual(B.opts().quiet, false);
 assert.ok(B.cardHtml(p.cards[0]).includes("지금까지 배지") && B.gridHtml(input).includes("모은 배지"));
 // 수강생 앱 연결
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
