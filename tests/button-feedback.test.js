@@ -7,5 +7,7 @@ const btnDone = new Function("setTimeout", "clearTimeout", fn + "; return btnDon
 const cls = new Set(), b = { innerHTML: "저장", set textContent(v) { this.innerHTML = v; }, classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c) } };
 btnDone(b, true); assert.strictEqual(b.innerHTML, "✓ 저장됨"); assert.ok(cls.has("doneOk"));
 const c = { innerHTML: "취소", set textContent(v) { this.innerHTML = v; }, classList: { add: () => {}, remove: () => {} } }; btnDone(c, "back"); assert.strictEqual(c.innerHTML, "↩ 취소됨");
-for (const k of ['doneAt(`[data-pvsave="${id}"]`, ok)', "btnDone(b, \"back\")", 'btnDone(b, ok, ok ? "✓ 임시저장됨"', "btnDone(b2, true)"]) assert.ok(T.includes(k), k);
+// (12/07) 미리보기 칸 저장은 결과를 기다리지 않고 바로 ✓, 실패하면 같은 버튼에 실패 표시
+assert.ok(T.includes('const sel = `[data-pvsave="${id}"]`') && T.includes("doneAt(sel, true);") && T.includes("pr.then((ok) => { if (!ok && cur === me) doneAt(sel, false); });"), "미리보기 저장: 즉시 ✓ + 실패 표시");
+for (const k of [ "btnDone(b, \"back\")", 'btnDone(b, ok, ok ? "✓ 임시저장됨"', "btnDone(b2, true)"]) assert.ok(T.includes(k), k);
 console.log("button-feedback OK");

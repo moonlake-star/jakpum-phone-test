@@ -487,7 +487,9 @@ function shOpen(lesson) {
   const paintList = async () => { const box = $("shList"); if (!box) return;
     try { const j = await call("share_list"); if (!$("shList")) return;
       box.innerHTML = j.links?.length ? `<div class="muted" style="font-size:.9rem;margin-bottom:6px">공유 중인 링크 ${j.links.length}개</div>` + j.links.map(x => `<div class="shRow" style="align-items:center;margin-bottom:6px"><span style="flex:2 1 160px">${x.kind === "p" ? "보정본" : "원음"} · ${esc(shareDay(x.exp))}까지</span><button type="button" class="ghost" data-shx="${esc(x.token)}">공유 취소</button></div>`).join("") : "";
-      box.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "끊는 중…"; try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { b.disabled = false; b.textContent = "다시 시도"; } });
+      box.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => {   // (12/07 '수정하면 바로 화면에') 줄을 먼저 빼고 서버는 뒤에서 · 실패하면 다시 보이고 알림
+        const row = b.closest(".shRow"); if (row) row.style.display = "none"; toastMsg("링크를 끊었어요");
+        try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { if (row) row.style.display = ""; b.disabled = false; b.textContent = "다시 시도"; toastMsg("링크를 못 끊었어요 · 다시 눌러 주세요"); } });
     } catch {} };
   paintList();
   $("shMake").onclick = async () => {

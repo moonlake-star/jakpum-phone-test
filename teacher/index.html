@@ -1129,8 +1129,14 @@ function anoButtons(c) {   // [값, 글자, 강조]
   if (["double_week", "duplicate_student", "overlap"].includes(c.kind)) return [["fix", "구글 캘린더에서 하나 지울게요", 1], ["ok", "둘 다 맞아요", 0], ["later", "나중에", 0]];
   return [["ok", "그대로 맞아요", 1], ["fix", "구글 캘린더 열기", 0], ["later", "나중에", 0]];
 }
-async function anoDecide(c, v) {
+function anoDecide(c, v) {   // (12/07) 이 폰 기록 먼저(할 일에서 바로 빠짐) → 출석_설정 저장은 뒤에서 · 실패하면 되돌림
   const db = att?._db; if (!db) throw new Error("출석 현황을 아직 못 불러왔어요");
+  const k = "ano:" + c.dedupe_key, loc = attLocal(), had = Object.prototype.hasOwnProperty.call(loc, k), old = loc[k]; loc[k] = v; LS.set("vn_att_dec", loc);
+  if (v === "fix") window.open(calDayUrl(c.at), "_blank");
+  toast(v === "alias" ? "기억했어요 · 다음 자동 수집부터 이 이름도 알아봐요" : v === "fix" ? "캘린더에서 고치시면 다음 수집 때 반영돼요" : "저장했어요");
+  return bgWrite(() => anoSave(db, c, v)).catch((e) => { const l2 = attLocal(); if (had) l2[k] = old; else delete l2[k]; LS.set("vn_att_dec", l2); throw e; });
+}
+async function anoSave(db, c, v) {
   const fs = await list(db), sf = fs.find(f => f.name === ATT_SET);
   const s = sf ? await (await api(`${DRIVE}/files/${sf.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json().catch(() => ({})) : {};
   const m = s.anomaly_memory ||= {}; m.accepted_events ||= []; m.accepted_times ||= {}; m.dismissed ||= []; m.wrong_counts ||= {};
@@ -1141,9 +1147,6 @@ async function anoDecide(c, v) {
     if (sid && c.typed) { const o = ((s.students ||= {})[sid] ||= {}); o.aliases = [...new Set([...(o.aliases || []), c.typed])]; }
   }
   await writeJSON(db, ATT_SET, s, sf?.id);
-  const loc = attLocal(); loc["ano:" + c.dedupe_key] = v; LS.set("vn_att_dec", loc);
-  if (v === "fix") window.open(calDayUrl(c.at), "_blank");
-  toast(v === "alias" ? "기억했어요 · 다음 자동 수집부터 이 이름도 알아봐요" : v === "fix" ? "캘린더에서 고치시면 다음 수집 때 반영돼요" : "저장했어요");
 }
 function anoSheet(x) {
   const c = x.c, d = document.createElement("div"); d.className = "attSheet";
@@ -1155,7 +1158,7 @@ function anoSheet(x) {
   d.onclick = async (e) => {
     const b = e.target.closest("button[data-v]"); if (!b && e.target !== d) return;
     const v = b?.dataset.v; d.remove(); if (!v) return;
-    try { await anoDecide(c, v); renderList(); } catch (err) { toast(err.message); }
+    try { anoDecide(c, v).catch((err) => { renderList(); toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(err)); }); renderList(); } catch (err) { toast(err.message); }   // (12/07) 화면 먼저
   };
 }
 function attTodos() {
@@ -1169,18 +1172,22 @@ function attTodos() {
   }
   return out;
 }
-async function attDecide(x, val) {
+// (12/07 사용자 '캘린더에서도 그래') 확인 필요 결정: 이 폰 기록(vn_att_dec)을 먼저 바꿔 목록·달력에서 바로 빠지게 → 드라이브 저장은 뒤에서
+// 반환값 = 저장 약속(실패하면 이 폰 기록을 되돌린 뒤 오류)
+function attDecide(x, val) {
   const db = att?._db; if (!db) throw new Error("출석 현황을 아직 못 불러왔어요");
-  const fs = await list(db), df = fs.find(f => f.name === ATT_DEC);
-  const cur = df ? await (await api(`${DRIVE}/files/${df.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json().catch(() => ({})) : {};
-  cur[x.key] = val;
-  await writeJSON(db, ATT_DEC, cur, df?.id);
-  const loc = attLocal(); loc[x.key] = val; LS.set("vn_att_dec", loc);
-  if (val === "makeup") {   // 선생님 구글 캘린더에 '보강 레슨' 새 일정 화면 열기(제목에 '보강'이 있으면 원래 레슨과 자동으로 짝지어짐)
+  const loc = attLocal(), had = Object.prototype.hasOwnProperty.call(loc, x.key), old = loc[x.key]; loc[x.key] = val; LS.set("vn_att_dec", loc);
+  if (val === "makeup") {   // 선생님 구글 캘린더에 '보강 레슨' 새 일정 화면 열기(제목에 '보강'이 있으면 원래 레슨과 자동으로 짝지어짐) — 누른 즉시 열어야 팝업이 안 막힘
     const nm = cfg.students[x.sid]?.name || "";
     window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(nm + " 보강 레슨")}`, "_blank");
   }
   toast("저장했어요 · 다음 자동 수집 때 반영돼요");
+  return bgWrite(async () => {
+    const fs = await list(db), df = fs.find(f => f.name === ATT_DEC);
+    const cur = df ? await (await api(`${DRIVE}/files/${df.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json().catch(() => ({})) : {};
+    cur[x.key] = val;
+    await writeJSON(db, ATT_DEC, cur, df?.id);
+  }).catch((e) => { const l2 = attLocal(); if (had) l2[x.key] = old; else delete l2[x.key]; LS.set("vn_att_dec", l2); throw e; });
 }
 function attSheet(x) {
   const k = ATT_KIND[x.q.kind]; if (!k) return;
@@ -1193,7 +1200,8 @@ function attSheet(x) {
   d.onclick = async (e) => {
     const b = e.target.closest("button[data-v]"); if (!b && e.target !== d) return;
     const v = b?.dataset.v; d.remove(); if (!v) return;
-    try { await attDecide(x, v); (x.onDone || renderList)(); } catch (err) { toast(err.message); }
+    const redraw = x.onDone || renderList;
+    try { attDecide(x, v).catch((err) => { redraw(); toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(err)); }); redraw(); } catch (err) { toast(err.message); }   // (12/07) 화면 먼저
   };
 }
 // ── 레슨 캘린더 공통(#182, 2026-10-29) ──
@@ -1299,33 +1307,37 @@ function calMoveSheet(x, date, by, onCancel, onDone) {
     $("mvMsg").textContent = dt && tm ? `→ ${calDay(dt)} ${h < 12 ? "오전" : "오후"} ${(h % 12) || 12}:${tm.slice(3)}${c.length ? ` · ⚠ 같은 시간에 ${c.map(y => y.name).join(", ")} 님 레슨이 있어요` : ""}` : "날짜와 시간을 골라 주세요"; };
   $("mvD").oninput = paint; $("mvT").oninput = paint; paint();
   d.querySelectorAll("[data-mvq]").forEach(b => b.onclick = () => { const [dt, tm] = mvQuick(b.dataset.mvq, $("mvD").value || x.date, $("mvT").value || x.time); $("mvD").value = dt; $("mvT").value = tm; paint(); });
-  if ($("mvOff")) $("mvOff").onclick = async () => {
-    const b = $("mvOff"); b.disabled = true; b.textContent = "휴강 처리 중…";
-    try {
-      if (x.sch) await schCancel(x.sch, true); else await calCancelEvent(x.event_id, x.name);
-      const s = att?.students?.[x.sid], dd = s?.days?.find(y => y.event_id === x.event_id);
-      if (dd) dd.s = "cancelled";
-      if (s && s.next_lesson && dd && s.next_lesson.startsWith(dd.date + "T" + dd.time)) s.next_lesson = s.days.filter(y => y.s === "scheduled" && y.date + "T" + y.time > dd.date + "T" + dd.time).map(y => y.date + "T" + y.time + ":00+09:00")[0] || null;
-      try { LS.set("vn_att", att); } catch {}
-      d.remove(); toast(`휴강으로 바꿨어요 · ${calDay(x.date)} ${x.time} (구글 캘린더 반영)`); onDone?.(x.date);
-    } catch (err) { b.disabled = false; b.textContent = "✖️ 이번 레슨 휴강(일정은 기록으로 남김)"; $("mvMsg").textContent = err.message; }
+  // (12/07 사용자 '캘린더에서도 그래') 휴강·옮기기: 그날 칸(출석 캐시·강사 일정 캐시)을 먼저 고쳐 바로 다시 그리고 창을 닫음
+  // 구글 캘린더 PATCH는 뒤에서 · 실패하면 칸을 원래대로 돌리고 다시 그린 뒤 알림
+  const fail = (what, back) => (err) => { back?.(); onDone?.(x.date); toast(`${what} 실패 · 원래대로 돌렸어요: ${errMsg(err)}`); };
+  if ($("mvOff")) $("mvOff").onclick = () => {
+    if (x.sch) { try { schFind(x.sch); } catch (err) { $("mvMsg").textContent = errMsg(err); return; }
+      const p = schCancel(x.sch, true); d.remove(); toast(`휴강으로 바꿨어요 · ${calDay(x.date)} ${x.time}`); onDone?.(x.date); p.catch(fail("휴강")); return; }
+    const undo = calAttEdit(x, (s, dd) => { dd.s = "cancelled";
+      if (s.next_lesson && s.next_lesson.startsWith(dd.date + "T" + dd.time)) s.next_lesson = s.days.filter(y => y.s === "scheduled" && y.date + "T" + y.time > dd.date + "T" + dd.time).map(y => y.date + "T" + y.time + ":00+09:00")[0] || null; });
+    const p = bgWrite(() => calCancelEvent(x.event_id, x.name));
+    d.remove(); toast(`휴강으로 바꿨어요 · ${calDay(x.date)} ${x.time}`); onDone?.(x.date);
+    p.catch(fail("휴강", undo));
   };
   $("mvNo").onclick = () => { d.remove(); onCancel?.(); };
   d.addEventListener("click", (e) => { if (e.target === d) { d.remove(); onCancel?.(); } });
-  $("mvOk").onclick = async () => {
+  $("mvOk").onclick = () => {
     const dt = $("mvD").value, tm = $("mvT").value; if (!dt || !tm) return;
     if (dt === x.date && tm === x.time) { d.remove(); return onCancel?.(); }
-    const b = $("mvOk"); b.disabled = true; b.textContent = "옮기는 중…";
-    try {
-      if (x.sch) { await schMove(x.sch, dt, tm); d.remove(); toast(`옮겼어요 · ${calDay(dt)} ${tm} (구글 캘린더 반영)`); return onDone?.(dt); }
-      await calMoveEvent(x.event_id, `${dt}T${tm}`);
-      const s = att?.students?.[x.sid], dd = s?.days?.find(y => y.event_id === x.event_id);
-      if (dd) { dd.date = dt; dd.time = tm; dd.moved = true; s.days.sort((a, c) => (a.date + a.time).localeCompare(c.date + c.time)); }
-      if (s && x.s === "scheduled" && dt + "T" + tm > new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16)) s.next_lesson = s.days.filter(y => y.s === "scheduled").map(y => y.date + "T" + y.time + ":00+09:00").sort()[0] || s.next_lesson;
-      try { LS.set("vn_att", att); } catch {}
-      d.remove(); toast(`옮겼어요 · ${calDay(dt)} ${tm} (구글 캘린더 반영)`); onDone?.(dt);
-    } catch (err) { b.disabled = false; b.textContent = "구글 캘린더에서 옮기기"; $("mvMsg").textContent = err.message; }
+    if (x.sch) { try { schFind(x.sch); } catch (err) { $("mvMsg").textContent = errMsg(err); return; }
+      const p = schMove(x.sch, dt, tm); d.remove(); toast(`옮겼어요 · ${calDay(dt)} ${tm}`); onDone?.(dt); p.catch(fail("옮기기")); return; }
+    const undo = calAttEdit(x, (s, dd) => { dd.date = dt; dd.time = tm; dd.moved = true; s.days.sort((a, c) => (a.date + a.time).localeCompare(c.date + c.time));
+      if (x.s === "scheduled" && dt + "T" + tm > new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16)) s.next_lesson = s.days.filter(y => y.s === "scheduled").map(y => y.date + "T" + y.time + ":00+09:00").sort()[0] || s.next_lesson; });
+    const p = bgWrite(() => calMoveEvent(x.event_id, `${dt}T${tm}`));
+    d.remove(); toast(`옮겼어요 · ${calDay(dt)} ${tm}`); onDone?.(dt);
+    p.catch(fail("옮기기", undo));
   };
+}
+function calAttEdit(x, fn) {   // (12/07) 출석 캐시(att)의 그 레슨 한 칸을 먼저 고침 → 되돌리기 함수(구글 캘린더 저장이 실패하면 부름)
+  const s = att?.students?.[x.sid], dd = s?.days?.find(y => y.event_id === x.event_id); if (!s || !dd) return () => {};
+  const snapD = (s.days || []).map(y => ({ ...y })), snapN = s.next_lesson;
+  fn(s, dd); try { LS.set("vn_att", att); } catch {}
+  return () => { const s2 = att?.students?.[x.sid]; if (!s2) return; s2.days = snapD; s2.next_lesson = snapN; try { LS.set("vn_att", att); } catch {} };
 }
 function calDragWire(root, day, drop) {   // 레슨 줄 길게 누름(0.45초) → 손가락 따라 이름표 → 날짜 칸에 놓으면 drop(x, 날짜)
   root.querySelectorAll("[data-mv]").forEach(row => {
@@ -1870,9 +1882,11 @@ async function perfLoad() {
   const s = sf ? await (await api(`${DRIVE}/files/${sf.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json().catch(() => ({})) : {};
   return { db, sf, s };
 }
+const perfNorm = (l) => (l || []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+let perfQ = Promise.resolve();   // 공연 기록 저장 줄(연달아 눌러도 하나씩 — 서로 덮지 않게)
 async function perfSave(sid, fn) {
   const { db, sf, s } = await perfLoad(); const o = ((s.students ||= {})[sid] ||= {});
-  o.performances = fn(Array.isArray(o.performances) ? o.performances : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+  o.performances = fn(Array.isArray(o.performances) ? o.performances : []); o.performances = perfNorm(o.performances);
   await writeJSON(db, ATT_SET, s, sf?.id);
   const loc = perfLocal(); loc[sid] = o.performances; LS.set("vn_perf", loc);
   return o.performances;
@@ -1893,12 +1907,19 @@ async function perfSheet(sid) {
     d.querySelector("#pfAdd").onclick = async () => {
       const date = d.querySelector("#pfDate").value, name = d.querySelector("#pfName").value.trim().slice(0, 40);
       if (!date) { toast("날짜를 골라 주세요"); return; }
-      try { draw(await perfSave(sid, (l) => [...l, { date, name }])); toast("저장했어요 · 다음 자동 수집 뒤 수강생 앱에 반영돼요"); } catch (e) { toast(errMsg(e)); }
+      perfOpt(items, (l) => [...l, { date, name }]); toast("저장했어요 · 다음 자동 수집 뒤 수강생 앱에 반영돼요");
     };
-    d.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    d.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
       const i = +b.dataset.del; if (!confirm(`${items[i].date} ${items[i].name || "공연"} 기록을 지울까요?`)) return;
-      try { draw(await perfSave(sid, (l) => l.filter((x) => !(x.date === items[i].date && (x.name || "") === (items[i].name || ""))))); } catch (e) { toast(errMsg(e)); }
+      perfOpt(items, (l) => l.filter((x) => !(x.date === items[i].date && (x.name || "") === (items[i].name || ""))));
     });
+  };
+  // (12/07 사용자 '수정하면 바로 화면에') 목록을 먼저 고쳐 그리고 · 출석_설정 저장은 뒤에서 차례로 · 실패하면 원래 목록으로 되돌림
+  const perfOpt = (items, fn) => {
+    const loc = perfLocal(), had = Object.prototype.hasOwnProperty.call(loc, sid), old = loc[sid];
+    const next = perfNorm(fn(items.slice())); loc[sid] = next; LS.set("vn_perf", loc); draw(next);
+    const p = perfQ = perfQ.catch(() => {}).then(() => bgWrite(() => perfSave(sid, fn)));
+    p.then((l) => { if (d.isConnected && perfQ === p) draw(l); }).catch((e) => { const l2 = perfLocal(); if (had) l2[sid] = old; else delete l2[sid]; LS.set("vn_perf", l2); if (d.isConnected) draw(items); toast("저장 못 했어요 · 원래대로 돌렸어요: " + errMsg(e)); });
   };
   document.body.appendChild(d);
   d.onclick = (e) => { if (e.target === d) shut(); };
@@ -2218,27 +2239,51 @@ async function schCalFetch(path, opt = {}) {
 const schEvBody = (name, startLocal, len) => { const s = new Date(startLocal + ":00+09:00"), e = new Date(s.getTime() + len * 6e4);
   return { summary: `${name} 레슨`, description: `보컬노트 · ${cfg?.name || ""} 강사`, start: { dateTime: schIso(s), timeZone: "Asia/Seoul" }, end: { dateTime: schIso(e), timeZone: "Asia/Seoul" },
     reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 60 }, { method: "popup", minutes: 0 }] } }; };
-async function schAdd(sid, starts, len) {   // starts: ['YYYY-MM-DDTHH:MM'] → 구글 캘린더에 하나씩 + 일정 파일에 한 번에
-  const name = cfg.students?.[sid]?.name || "수강생", made = [];
-  for (const l of starts) { const ev = await schCalFetch("?sendUpdates=none", { method: "POST", body: JSON.stringify(schEvBody(name, l, len)) });
-    made.push({ id: "L" + Date.now().toString(36) + made.length, sid, name, start: schIso(new Date(l + ":00+09:00")), len, event_id: ev.id || null, s: "scheduled", at: new Date().toISOString() }); }
-  await schMutate(items => { items.push(...made); }); return made.length;
+// (12/07 사용자 '캘린더에서도 그래 · 수정하면 바로 화면에') 강사 일정: 화면용 캐시(schCache.self)를 먼저 고쳐 바로 그리고,
+// 구글 캘린더·일정 파일 저장은 뒤에서(bgWrite) · 실패하면 캐시를 원래대로 돌린 뒤 오류를 그대로 던짐(부른 쪽이 다시 그리고 알림)
+function schLocalEdit(fn) {
+  const c = schCache.self; if (!c) return () => {};
+  const snap = (c.items || []).map(x => ({ ...x })); fn(c.items ||= []); c.at = Date.now();
+  return () => { if (schCache.self) { schCache.self.items = snap; schCache.self.at = Date.now(); } };
 }
-async function schMove(id, dt, tm) {
+function schFind(id) {
+  if (typeof isDemo === "function" && isDemo()) throw new Error("체험용 보기 전용이라 저장되지 않아요");
   const it = (schCache.self?.items || []).find(x => x.id === id); if (!it) throw new Error("일정을 찾지 못했어요");
-  if (it.event_id) { if (typeof calMoveEvent === "function") await calMoveEvent(it.event_id, `${dt}T${tm}`); }
-  await schMutate(items => { const x = items.find(y => y.id === id); if (x) { x.start = schIso(new Date(`${dt}T${tm}:00+09:00`)); x.moved_at = new Date().toISOString(); } });
+  if (it._tmp) throw new Error("아직 등록하는 중이에요 · 몇 초 뒤 다시 눌러 주세요"); return it;
 }
-async function schCancel(id, on) {   // 휴강: 구글 캘린더 제목에 [휴강] + 알림 끔(일정은 남겨 기록) · 다시 누르면 되돌림
-  const it = (schCache.self?.items || []).find(x => x.id === id); if (!it) throw new Error("일정을 찾지 못했어요");
-  const name = cfg.students?.[it.sid]?.name || it.name || "수강생";
-  if (it.event_id) await schCalFetch(`/${encodeURIComponent(it.event_id)}?sendUpdates=none`, { method: "PATCH", body: JSON.stringify(on ? { summary: `[휴강] ${name} 레슨`, transparency: "transparent", reminders: { useDefault: false, overrides: [] } } : { summary: `${name} 레슨`, transparency: "opaque", reminders: schEvBody(name, "2026-01-01T00:00", 50).reminders }) });
-  await schMutate(items => { const x = items.find(y => y.id === id); if (x) x.s = on ? "cancelled" : "scheduled"; });
+function schBg(undo, job) { return bgWrite(job).catch((e) => { undo(); throw e; }); }
+function schAdd(sid, starts, len) {   // starts: ['YYYY-MM-DDTHH:MM'] → 화면에 임시 칸 먼저 · 구글 캘린더에 하나씩(받은 일정 id 채움) + 일정 파일에 한 번에
+  if (typeof isDemo === "function" && isDemo()) return Promise.reject(new Error("체험용 보기 전용이라 저장되지 않아요"));
+  const name = cfg.students?.[sid]?.name || "수강생", t0 = Date.now().toString(36);
+  const made = starts.map((l, k) => ({ id: "L" + t0 + k, sid, name, start: schIso(new Date(l + ":00+09:00")), len, event_id: null, s: "scheduled", at: new Date().toISOString(), _tmp: true }));
+  const undo = schLocalEdit(items => { items.push(...made); });
+  const p = schBg(undo, async () => {
+    const ok = [];
+    try { for (const [k, l] of starts.entries()) { const ev = await schCalFetch("?sendUpdates=none", { method: "POST", body: JSON.stringify(schEvBody(name, l, len)) }); made[k].event_id = ev.id || null; ok.push(made[k]); } }
+    catch (e) { if (ok.length) { await schMutate(items => { items.push(...ok.map(({ _tmp, ...x }) => x)); }).catch(() => {}); e.message = `${ok.length}개만 등록했어요 · ` + errMsg(e); } throw e; }   // 이미 캘린더에 생긴 것은 일정 파일에도(고아 일정 방지)
+    await schMutate(items => { items.push(...made.map(({ _tmp, ...x }) => x)); }); return made.length; });
+  p.count = made.length; return p;
 }
-async function schDelete(id) {
-  const it = (schCache.self?.items || []).find(x => x.id === id); if (!it) throw new Error("일정을 찾지 못했어요");
-  if (it.event_id) await schCalFetch(`/${encodeURIComponent(it.event_id)}?sendUpdates=none`, { method: "DELETE" });
-  await schMutate(items => { const i = items.findIndex(y => y.id === id); if (i >= 0) items.splice(i, 1); });
+function schMove(id, dt, tm) {
+  let it; try { it = schFind(id); } catch (e) { return Promise.reject(e); }
+  const ev = it.event_id, start = schIso(new Date(`${dt}T${tm}:00+09:00`)), at = new Date().toISOString();
+  const undo = schLocalEdit(items => { const x = items.find(y => y.id === id); if (x) { x.start = start; x.moved_at = at; } });
+  return schBg(undo, async () => { if (ev && typeof calMoveEvent === "function") await calMoveEvent(ev, `${dt}T${tm}`);
+    await schMutate(items => { const x = items.find(y => y.id === id); if (x) { x.start = start; x.moved_at = at; } }); });
+}
+function schCancel(id, on) {   // 휴강: 구글 캘린더 제목에 [휴강] + 알림 끔(일정은 남겨 기록) · 다시 누르면 되돌림
+  let it; try { it = schFind(id); } catch (e) { return Promise.reject(e); }
+  const name = cfg.students?.[it.sid]?.name || it.name || "수강생", ev = it.event_id;
+  const undo = schLocalEdit(items => { const x = items.find(y => y.id === id); if (x) x.s = on ? "cancelled" : "scheduled"; });
+  return schBg(undo, async () => {
+    if (ev) await schCalFetch(`/${encodeURIComponent(ev)}?sendUpdates=none`, { method: "PATCH", body: JSON.stringify(on ? { summary: `[휴강] ${name} 레슨`, transparency: "transparent", reminders: { useDefault: false, overrides: [] } } : { summary: `${name} 레슨`, transparency: "opaque", reminders: schEvBody(name, "2026-01-01T00:00", 50).reminders }) });
+    await schMutate(items => { const x = items.find(y => y.id === id); if (x) x.s = on ? "cancelled" : "scheduled"; }); });
+}
+function schDelete(id) {
+  let it; try { it = schFind(id); } catch (e) { return Promise.reject(e); }
+  const ev = it.event_id, undo = schLocalEdit(items => { const i = items.findIndex(y => y.id === id); if (i >= 0) items.splice(i, 1); });
+  return schBg(undo, async () => { if (ev) await schCalFetch(`/${encodeURIComponent(ev)}?sendUpdates=none`, { method: "DELETE" });
+    await schMutate(items => { const i = items.findIndex(y => y.id === id); if (i >= 0) items.splice(i, 1); }); });
 }
 function schAddSheet(onDone, date) {
   const opts = Object.entries(cfg.students || {}).filter(([, s]) => !isTeacher(s) && s.status !== "closed").map(([k, s]) => `<option value="${esc(k)}">${esc(s.name)}</option>`).join("");
@@ -2261,9 +2306,11 @@ function schAddSheet(onDone, date) {
   d.querySelector("#saNo").onclick = close; d.onclick = (e) => { if (e.target === d) close(); };
   d.querySelector("#saOk").onclick = async () => {
     const sid = d.querySelector("#saS").value, dt = d.querySelector("#saD").value, tm = d.querySelector("#saT").value, n = +d.querySelector("#saR").value, len = Math.max(10, Math.min(180, +d.querySelector("#saL").value || 50));
-    if (!sid || !dt || !tm) return; const b = d.querySelector("#saOk"); b.disabled = true; b.textContent = "등록하는 중…";
-    try { const k = await schAdd(sid, schWeekly(dt, tm, n), len); close(); toast(`${k}개 등록했어요 · 구글 캘린더에도 넣었어요`); onDone?.(dt); }
-    catch (e) { b.disabled = false; b.textContent = "등록 (구글 캘린더에도)"; msg.textContent = errMsg(e); }
+    if (!sid || !dt || !tm) return;
+    // (12/07) 달력에 먼저 그리고 창을 닫음 · 구글 캘린더 일정 id는 뒤에서 받아 채움 · 실패하면 임시 칸을 빼고 알림
+    const p = schAdd(sid, schWeekly(dt, tm, n), len); if (p.count == null) return p.catch((e) => { msg.textContent = errMsg(e); });
+    close(); onDone?.(dt); toast(`${p.count}개 등록했어요 · 구글 캘린더에 넣는 중`);
+    p.then((k) => toast(`구글 캘린더에도 ${k}개 넣었어요`)).catch((e) => { onDone?.(dt); toast("등록 실패 · 원래대로 돌렸어요: " + errMsg(e)); });
   };
 }
 function schEditSheet(x, by, onDone) {   // 강사 앱: 레슨 한 줄 → 시간 바꾸기·휴강·지우기
@@ -2279,9 +2326,11 @@ function schEditSheet(x, by, onDone) {   // 강사 앱: 레슨 한 줄 → 시�
     if (!a) return d.remove();
     if (a === "mv") { d.remove(); return calMoveSheet(x, null, by, null, onDone); }
     if (a === "rm" && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "한 번 더 누르면 지워요(구글 캘린더에서도)"; return; }
-    b.disabled = true; d.querySelector("#seMsg").textContent = "저장하는 중…";
-    try { if (a === "cx") await schCancel(x.sch, !cx); else await schDelete(x.sch); d.remove(); toast(a === "rm" ? "지웠어요" : cx ? "다시 레슨으로 돌렸어요" : "휴강으로 표시했어요 · 구글 캘린더 제목에도 [휴강]"); onDone?.(x.date); }
-    catch (err) { b.disabled = false; d.querySelector("#seMsg").textContent = errMsg(err); } };
+    // (12/07 사용자 '캘린더에서도 그래') 달력을 먼저 바꾸고 창을 닫음 · 구글 캘린더·일정 파일은 뒤에서 · 실패하면 되돌리고 알림
+    try { schFind(x.sch); } catch (err) { d.querySelector("#seMsg").textContent = errMsg(err); return; }
+    const p = a === "cx" ? schCancel(x.sch, !cx) : schDelete(x.sch);
+    d.remove(); toast(a === "rm" ? "지웠어요" : cx ? "다시 레슨으로 돌렸어요" : "휴강으로 표시했어요 · 구글 캘린더 제목에도 [휴강]"); onDone?.(x.date);
+    p.catch((err) => { onDone?.(x.date); toast((a === "rm" ? "지우기" : "휴강 표시") + " 실패 · 원래대로 돌렸어요: " + errMsg(err)); }); };
 }
 let lastJoinHtml = "";   // (2026-10-27 사용자: 목록이 늦게 밀려 엉뚱한 곳이 눌림) 지난번 가입 카드를 바로 그려 자리를 유지
 async function paintJoinRequests() {
@@ -3135,9 +3184,10 @@ function pvWireCards(me) {
     if (!c) return toast("‘소리 없음’을 골랐어요 · 위 칸에서 소리를 고르면 들어 볼 수 있어요"); playShared(b, c.file_id); });
   document.querySelectorAll("[data-pvsnd]").forEach(x => x.onchange = () => { if (cur !== me) return; (me.review.point_snd ??= {})[x.dataset.pvsnd] = x.value; if (typeof paintDeliver === "function") paintDeliver(); });   // 포인트에 소리 붙이기(선생님이 고른 게 우선)
   const q = (sel) => (typeof document !== "undefined" && document.querySelectorAll) ? [...document.querySelectorAll(sel)] : [];
-  const save = async (msg) => { if (typeof markDirty === "function") markDirty(); const ok = await saveReview(true); if (cur !== me) return ok;
-    if (typeof renderPoints === "function") { try { renderPoints(); } catch {} } paintDeliver();
-    const m = $("previewSaveMsg"); if (m) m.textContent = ok ? msg : "저장하지 못했어요. 다시 눌러 주세요."; return ok; };
+  // (12/07 사용자 '수정하면 바로 화면에') 저장을 시작만 하고 화면은 바로 다시 그림 · 결과(성공/실패)는 약속으로 · 실패하면 안내 글만 바꿈(고친 글은 화면에 그대로)
+  const save = (msg) => { if (typeof markDirty === "function") markDirty(); const p = saveReview(true).catch(() => false);
+    if (cur === me) { if (typeof renderPoints === "function") { try { renderPoints(); } catch {} } paintDeliver(); const m = $("previewSaveMsg"); if (m) m.textContent = msg; }
+    return p.then((ok) => { if (cur === me && !ok) { const m = $("previewSaveMsg"); if (m) m.textContent = "저장하지 못했어요. 다시 눌러 주세요."; } return ok; }); };
   const doneAt = (sel, ok, label) => { const b = document.querySelector(sel); if (b) btnDone(b, ok, label); if (ok === true) toast(label && label !== "✓ 저장됨" ? label.replace(/^✓\s*/, "") : "저장했어요"); };   // 다시 그린 뒤의 같은 버튼에 결과 표시 + 알림
   for (const id of Object.keys(PV_EDS)) { const el = $(id); if (!el) continue;
     el.onfocus = () => { if (el.readOnly) return; pvSetH(el, true); }; el.onpointerdown = null; }   // (10/29 사용자) 손가락을 대는 순간이 아니라 톡 눌렀다 뗄 때(포커스)만 펼침 — 끌어서 스크롤할 땐 그대로(긴 글은 칸 안에서 넘어감)
@@ -3145,9 +3195,11 @@ function pvWireCards(me) {
     if (id === "pvSong") { const v = (k) => ($(k)?.value || "").trim(); const u = v("pvSongU"), ytOk = typeof svYt === "function" ? svYt(u) : u;
       if (u && !ytOk) return toast("유튜브 주소가 아니에요 · youtube.com 이나 youtu.be 주소를 붙여 넣어 주세요");   // (10/29 11:36 사용자) 유튜브만
       me.review.song = v("pvSongT") ? { title: v("pvSongT"), artist: v("pvSongA"), why: v("pvSongW"), ...(ytOk ? { url: ytOk } : {}) } : null;
-      const ok = await save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); return doneAt('[data-pvsave="pvSong"]', ok); }
+      const sel = '[data-pvsave="pvSong"]', pr = save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); doneAt(sel, true);
+      return pr.then((ok) => { if (!ok && cur === me) doneAt(sel, false); }); }
     const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value);
-    const ok = await save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (ok && el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(`[data-pvsave="${id}"]`, ok); });
+    const sel = `[data-pvsave="${id}"]`, pr = save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(sel, true);   // (12/07) 결과를 기다리지 않고 바로 접고 ✓
+    pr.then((ok) => { if (!ok && cur === me) doneAt(sel, false); }); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
   { const sOn = $("pvSongOn"); if (sOn) sOn.onchange = () => { if (sOn.checked) delete me.review.no_song; else me.review.no_song = true; save(sOn.checked ? "추천 곡을 넣어요" : "이번 노트엔 추천 곡을 안 넣어요"); }; }   // (12/02 사용자) 추천 곡은 안 넣을 수도
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
@@ -3578,13 +3630,16 @@ function wireFeedbackPreview(me) {
   };
   button.onclick = async () => {
     if (cur !== me || me.sched?.busy || button.disabled) return;
-    button.disabled = true; field.disabled = true;
-    const saved = await saveReview(true);
-    if (cur !== me) return;
-    if (saved) { sc().pvBase = undefined; sc().pvExpanded = false; }   // 저장되면 5줄로 접힘(고친 글은 그대로)
+    // (12/07 사용자 '수정하면 바로 화면에') 저장을 시작하고 바로 접어 그림 · 실패하면 안내만(고친 글은 그대로 남음)
+    const sp = saveReview(true).catch(() => false), base0 = sc().pvBase;
+    sc().pvBase = undefined; sc().pvExpanded = false;   // 저장되면 5줄로 접힘(고친 글은 그대로)
     paintDeliver();
     const msg = $("previewSaveMsg");
-    if (msg) msg.textContent = saved ? "고친 문구를 저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요." : "저장하지 못했어요. 수정 내용은 이 화면에 남아 있으니 다시 저장해 주세요.";
+    if (msg) msg.textContent = "고친 문구를 저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요.";
+    const saved = await sp; if (saved || cur !== me) return;
+    if (sc().pvBase === undefined) sc().pvBase = base0;   // 되돌리기 기준도 원래대로
+    sc().pvExpanded = true; paintDeliver();                 // 펼친 채로 되돌림(수정 내용 보존)
+    const m2 = $("previewSaveMsg"); if (m2) m2.textContent = "저장하지 못했어요. 수정 내용은 이 화면에 남아 있으니 다시 저장해 주세요.";
   };
 }
 // (11/02 사용자 시안 ⑤) 수강생 노트 계정이 없으면: 구글 계정 요청 카톡 복사 → 받은 주소 적기 → 바로 연결(강사는 담당 수강생만)
@@ -4713,11 +4768,11 @@ async function mqPaint(card, sid, fid, msg) {
   });
 }
 let subsCur = null;
-async function openSubs(sid, box) {
+async function openSubs(sid, box, pre) {   // pre: 이미 받아 둔 제출 기록(답장 저장 뒤 바로 다시 그릴 때 — 네트워크 없이)
   if (!box) return openStudent(sid, "subs");
   const st = cfg.students[sid];
   box.innerHTML = `<p class="muted">제출 다음 날까지 짧게라도 답장해 주는 게 목표예요. 보낸 답장은 여기 그대로 남아 수강생 기록이 됩니다. 카톡에서 받은 녹음은 ‘공유 → 보컬노트’로 넣어요.</p><div id="subsList"></div>`;
-  const subs = await loadSubs(st); subsCur = { sid, st, ...subs };
+  const subs = pre && pre.sid === sid ? pre : await loadSubs(st); subsCur = subs === pre ? pre : { sid, st, ...subs };
   const recs = [...subs.recs].sort((a, b) => (b.saved_at || "").localeCompare(a.saved_at || ""));
   $("subsList").innerHTML = recs.map(r => `<div class="card" data-id="${esc(r.id)}">
       <div class="row"><b>${esc(r.received_on)}</b>${r.memo ? `<span class="muted">${esc(r.memo)}</span>` : ""}
@@ -4738,10 +4793,15 @@ async function openSubs(sid, box) {
   $("subsList").querySelectorAll(".card").forEach(card => {
     const rec = subsCur.recs.find(x => x.id === card.dataset.id);
     card.querySelector(".reply").oninput = (e) => { rec.reply = e.target.value; };
-    const persist = async (msg) => { rec.reply = card.querySelector(".reply").value.trim();
-      try { await writeJSON(subsCur.folder, SUBS, subsCur.recs, subsCur.recId);
-        try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, subs: subsCur.recs.map(r => ({ received_on: r.received_on, replied_at: r.replied_at, memo: r.memo })) } : x)); } catch {}   // (11/24) 답장하면 홈 할 일에서 바로 빠지게
-        toast(msg); openStudent(sid, "subs"); } catch (e) { toast(e.message); } };
+    // (12/07 사용자 '수정하면 바로 화면에') 답장 기록: 목록을 먼저 다시 그리고(네트워크 없이) 저장은 뒤에서 · 실패하면 그 기록을 되돌림
+    const persist = (msg, before) => { rec.reply = card.querySelector(".reply").value.trim();
+      const sc = subsCur, snap = before || { ...rec, reply: rec.reply };
+      try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, subs: subsCur.recs.map(r => ({ received_on: r.received_on, replied_at: r.replied_at, memo: r.memo })) } : x)); } catch {}   // (11/24) 답장하면 홈 할 일에서 바로 빠지게
+      toast(msg); const box = $("stuTab"); if (box && stuCur?.sid === sid) openSubs(sid, box, sc);
+      return (sc.wq = (sc.wq || Promise.resolve()).catch(() => {}).then(() => bgWrite(() => writeJSON(sc.folder, SUBS, sc.recs, sc.recId)))).then((id) => { if (id) sc.recId = id; })   // 연달아 눌러도 차례로
+        .catch((e) => { Object.assign(rec, snap); for (const k of Object.keys(rec)) if (!(k in snap)) delete rec[k];
+          try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, subs: sc.recs.map(r => ({ received_on: r.received_on, replied_at: r.replied_at, memo: r.memo })) } : x)); } catch {}
+          const b2 = $("stuTab"); if (b2 && stuCur?.sid === sid && subsCur === sc) openSubs(sid, b2, sc); toast("저장 못 했어요 · 원래대로 돌렸어요: " + errMsg(e)); }); };
     mqPaint(card, sid, rec.id);
     card.querySelector("[data-aimock]")?.addEventListener("click", () => {
       const box = card.querySelector(".msmock"), mk = msMock(rec);
@@ -4756,11 +4816,11 @@ async function openSubs(sid, box) {
     card.querySelector("[data-send]")?.addEventListener("click", async () => {
       const t = card.querySelector(".reply").value.trim();
       try { await navigator.clipboard.writeText(t); } catch { return toast("복사가 안 됐어요. 길게 눌러 복사한 뒤 ‘카톡에 직접 썼어요’를 눌러 주세요"); }
-      rec.replied_at = new Date().toISOString(); { const m = msOnSent(rec, sid, t); if (m) rec.ai_sent = m; } await persist("복사했어요. 카톡에 붙여넣기 하세요 (답장 기록됨)");
+      const before = { ...rec }; rec.replied_at = new Date().toISOString(); { const m = msOnSent(rec, sid, t); if (m) rec.ai_sent = m; } persist("복사했어요. 카톡에 붙여넣기 하세요 (답장 기록됨)", before);
     });
-    card.querySelector("[data-mark]")?.addEventListener("click", async () => { rec.replied_at = new Date().toISOString(); { const m = msOnSent(rec, sid, card.querySelector(".reply").value); if (m) rec.ai_sent = m; } await persist("답장 기록됨"); });
+    card.querySelector("[data-mark]")?.addEventListener("click", () => { const before = { ...rec }; rec.replied_at = new Date().toISOString(); { const m = msOnSent(rec, sid, card.querySelector(".reply").value); if (m) rec.ai_sent = m; } persist("답장 기록됨", before); });
     card.querySelector("[data-save]")?.addEventListener("click", () => persist("저장됨"));
-    card.querySelector("[data-undo]")?.addEventListener("click", async () => { rec.replied_at = null; await persist("보냄 취소됨"); });
+    card.querySelector("[data-undo]")?.addEventListener("click", () => { const before = { ...rec }; rec.replied_at = null; persist("보냄 취소됨", before); });
   });
 }
 
@@ -5158,9 +5218,10 @@ async function shareOkWire(sid) {
     const st = cfg.students[sid], want = !on;
     if (want && !confirm(`‘${st?.name || sid}’ 님이 오늘의 베스트를 공개 링크로 보낼 수 있게 할까요?\n\n· 링크를 받은 누구나 7일 동안 들을 수 있어요(로그인 없음)\n· 화면에 이름·날짜는 안 나오고 ‘보정본/원음’ 표시가 붙어요\n· 수강생이 언제든 취소할 수 있고, 여기서 끄면 모두 끊겨요\n· 받은 사람이 저장한 사본은 회수할 수 없어요\n· 미성년자라면 보호자 동의를 먼저 확인해 주세요`)) return;
     if (!want && !confirm("링크 공유를 끌까요? 이 수강생이 보낸 링크가 모두 바로 끊겨요")) return;
-    b.disabled = true; lab.textContent = "(저장 중…)";
-    try { const j = await portal("t_share_ok", { sid, on: want }); on = j.on === true; toast(on ? "🔗 링크 공유를 켰어요" : `링크 공유를 껐어요${j.cut ? ` · 링크 ${j.cut}개 끊음` : ""}`); }
-    catch (e) { toast("저장 실패: " + errMsg(e)); }
+    // (12/07 사용자 '수정하면 바로 화면에') 켜짐/꺼짐을 먼저 바꾸고 서버 저장은 뒤에서 · 실패하면 되돌림
+    const was = on; on = want; paint(); toast(on ? "🔗 링크 공유를 켰어요" : "링크 공유를 껐어요");
+    try { const j = await bgWrite(() => portal("t_share_ok", { sid, on: want })); on = j.on === true; if (!want && j.cut) toast(`링크 ${j.cut}개 끊었어요`); }
+    catch (e) { on = was; toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(e)); }
     if ($("smShare")) paint();
   };
 }
@@ -5766,25 +5827,30 @@ function mkSelBar(sid) {   // 고르기 중 화면 아래 막대: N곡 · 숨기
   $("mkBHide").onclick = () => mkBatch(sid, hid ? "show" : "hide", done);
   $("mkBDel").onclick = () => mkBatch(sid, "trash", done);
 }
-async function mkBatch(sid, act, done) {
+async function mkBatch(sid, act, done) {   // (12/07 사용자 '수정하면 바로 화면에') 목록을 먼저 바꾸고(숨기기·보이기·휴지통) 저장은 뒤에서 · 실패한 곡만 되돌림
   const st = cfg.students[sid], { ok, busy } = mkBatchPlan(st._jobs, st._mkSel || new Set());
   if (!ok.length) return toast(busy.length ? "만드는 중인 곡은 처리할 수 없어요" : "고른 곡이 없어요");
   if (act === "trash" && !confirm(`고른 ${ok.length}곡의 모든 파일을 지울까요?\n\n곡 폴더째 구글 드라이브 휴지통으로 가고, 30일 안에는 드라이브 휴지통에서 복구할 수 있어요.`)) return;
-  document.querySelectorAll("#mkSelBar button").forEach(x => { x.disabled = true; });
-  let good = 0; const fail = [];
-  for (const j of ok) {
-    try {
-      if (act === "trash") { await api(`${DRIVE}/files/${j.folder.id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
-        st._jobs = (st._jobs || []).filter(x => x.folder?.id !== j.folder.id); }
-      else { const r = { ...j.req }; if (act === "show") delete r.hidden_at; else r.hidden_at = new Date().toISOString(); await writeJSON(j.folder.id, MKREQ, r, j.reqId); j.req = r; }
-      good++;
-    } catch (e) { fail.push(j.req.title || j.folder.name); }
-  }
-  if (act === "trash") trashLogAdd(ok.filter(j => !fail.includes(j.req.title || j.folder.name)).map(j => ({ kind: "mk", id: j.folder.id, sid, name: j.req.title || j.folder.name }))).catch(() => {});
-  if (act === "trash") try { const gone = new Set(ok.map(j => j.folder.id)); const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, jobs: (x.jobs || []).filter(y => !gone.has(y.folder?.id)) } : x)); } catch {}
+  const at = new Date().toISOString(), prev = new Map(ok.map(j => [j, { ...j.req }])), jobs0 = (st._jobs || []).slice();
+  const listPatch = (gone) => { try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, jobs: (x.jobs || []).filter(y => !gone.has(y.folder?.id)) } : x)); } catch {} };
+  if (act === "trash") { const gone = new Set(ok.map(j => j.folder.id)); st._jobs = (st._jobs || []).filter(x => !gone.has(x.folder?.id)); listPatch(gone); }
+  else for (const j of ok) { if (act === "show") delete j.req.hidden_at; else j.req.hidden_at = at; }
   const what = { trash: "휴지통으로 보냈어요(30일 안엔 드라이브에서 복구 가능)", hide: "목록에서 숨겼어요", show: "다시 보이게 했어요" }[act];
-  toast(`${good}곡 ${what}` + (fail.length ? ` · ${fail.length}곡 실패: ${fail.slice(0, 2).join(", ")}` : "") + (busy.length ? ` · 만드는 중 ${busy.length}곡은 그대로` : ""));
+  toast(`${ok.length}곡 ${what}` + (busy.length ? ` · 만드는 중 ${busy.length}곡은 그대로` : ""));
   done();
+  const fail = [];
+  await bgWrite(async () => { for (const j of ok) {
+    try {
+      if (act === "trash") await api(`${DRIVE}/files/${j.folder.id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+      else await writeJSON(j.folder.id, MKREQ, { ...j.req }, j.reqId);
+    } catch (e) { fail.push(j); }
+  } }).catch(() => {});
+  if (act === "trash") trashLogAdd(ok.filter(j => !fail.includes(j)).map(j => ({ kind: "mk", id: j.folder.id, sid, name: j.req.title || j.folder.name }))).catch(() => {});
+  if (!fail.length) return;
+  if (act === "trash") { const back = new Set(fail.map(j => j.folder.id)); st._jobs = jobs0.filter(x => back.has(x.folder?.id) || (st._jobs || []).includes(x)); }   // 못 지운 곡은 목록에 다시
+  else for (const j of fail) j.req = prev.get(j);
+  try { if (stuCur?.sid === sid) paintMakeupTab(sid); } catch {}
+  toast(`${fail.length}곡 실패 · 원래대로 돌렸어요: ${fail.slice(0, 2).map(j => j.req.title || j.folder.name).join(", ")}`);
 }
 function mkDelSheet(sid, j) {
   if (!j) return; document.getElementById("mkDel")?.remove();
@@ -5813,15 +5879,17 @@ function mkDelSheet(sid, j) {
     const at = new Date().toISOString(), prev = { ...j.req }; if (hidden) delete j.req.hidden_at; else j.req.hidden_at = at;
     after(hidden ? "다시 보이게 했어요" : "목록에서 숨겼어요 · 파일은 그대로예요");
     mkReqSaveBg(j, (r) => { if (hidden) delete r.hidden_at; else r.hidden_at = at; }, () => { j.req = prev; try { paintMakeupTab(sid); } catch {} }, "숨기기 저장 실패 — 되돌렸어요").catch(() => {}); };
-  if ($("mkTrash")) $("mkTrash").onclick = async () => {
+  if ($("mkTrash")) $("mkTrash").onclick = () => {   // (12/07 사용자 '수정하면 바로 화면에') 목록에서 먼저 빼고 휴지통 보내기는 뒤에서 · 실패하면 다시 넣음
     if (!confirm(`‘${title}’의 모든 파일을 지울까요?\n\n구글 드라이브 휴지통으로 가고, 30일 안에는 드라이브 휴지통에서 복구할 수 있어요.`)) return;
-    const b = $("mkTrash"); b.disabled = true; b.textContent = "지우는 중…";
-    try { await api(`${DRIVE}/files/${j.folder.id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
-      const st = cfg.students[sid]; st._jobs = (st._jobs || []).filter(x => x !== j && x.folder?.id !== j.folder.id);
-      trashLogAdd([{ kind: "mk", id: j.folder.id, sid, name: title }]).catch(() => {});
-      try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, jobs: (x.jobs || []).filter(y => y.folder?.id !== j.folder.id) } : x)); } catch {}
-      after("모든 파일을 휴지통으로 보냈어요 · 30일 안엔 드라이브에서 복구 가능"); }
-    catch (e) { b.disabled = false; b.textContent = "모든 파일 삭제"; toast(errMsg(e)); } };
+    const st = cfg.students[sid], jobs0 = (st._jobs || []).slice(), lsPatch = (fn) => { try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, jobs: fn(x.jobs || []) } : x)); } catch {} };
+    let lsJob = null; try { lsJob = ((LS.get("vn_list") || []).find(x => x.sid === sid)?.jobs || []).find(y => y.folder?.id === j.folder.id) || null; } catch {}
+    st._jobs = (st._jobs || []).filter(x => x !== j && x.folder?.id !== j.folder.id);
+    lsPatch(js => js.filter(y => y.folder?.id !== j.folder.id));
+    after("모든 파일을 휴지통으로 보냈어요 · 30일 안엔 드라이브에서 복구 가능");
+    bgWrite(() => api(`${DRIVE}/files/${j.folder.id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }))
+      .then(() => trashLogAdd([{ kind: "mk", id: j.folder.id, sid, name: title }]).catch(() => {}))
+      .catch((e) => { const cur_ = st._jobs || []; st._jobs = jobs0.filter(x => x === j || cur_.includes(x)); if (lsJob) lsPatch(js => js.some(y => y.folder?.id === j.folder.id) ? js : [...js, lsJob]);
+        try { if (stuCur?.sid === sid) paintMakeupTab(sid); } catch {} toast("지우기 실패 · 다시 넣어 뒀어요: " + errMsg(e)); }); };
 }
 // 음정 습관 카드: 메이크업한 곡들에서 서버가 찾은 습관(음정성향.json). 레슨 피드백 참고용 + 보정에 반영되는 값
 // ── 음정 습관 + 성장 기록(곡·레슨 노래마다 쌓인 음정 기록 비교) ──
@@ -6087,10 +6155,14 @@ function mkRunPaint(sid) {
   if (allFin && !b.done) { b.done = true; mkBatchSet(sid, b); const msg = `메이크업 ${nDone}곡 완료${js.length - nDone ? ` · ${js.length - nDone}곡은 실패·취소` : ""}`; toast("🪄 " + msg);
     try { if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("보컬 메이크업 다 끝났어요", { body: msg }); } catch {} }
 }
-async function mkJobSet(sid, j, patch, wake) {
-  try { const cur = await readJSON(j.reqId), nx = { ...cur, ...patch }; if (patch.status === "canceled" && !["queued", "waiting_download"].includes(cur.status)) return toast("이미 시작했거나 끝난 곡이에요");
-    if (nx.error === null) delete nx.error; if (nx.progress === null) delete nx.progress; await writeJSON(j.folder.id, MKREQ, nx, j.reqId); j.req = nx; mkRunPaint(sid); if (wake) kick(); }
-  catch (e) { toast("바꾸지 못했어요: " + errMsg(e)); }
+async function mkJobSet(sid, j, patch, wake) {   // (12/07 사용자 '수정하면 바로 화면에') 진행 목록을 먼저 바꾸고 · 최신 상태 확인·저장은 뒤에서 · 안 되면 되돌림
+  const prev = j.req, clean = (o) => { if (o.error === null) delete o.error; if (o.progress === null) delete o.progress; return o; };
+  j.req = clean({ ...prev, ...patch }); mkRunPaint(sid);
+  try { await bgWrite(async () => { const cur = await readJSON(j.reqId), nx = clean({ ...cur, ...patch });
+      if (patch.status === "canceled" && !["queued", "waiting_download"].includes(cur.status)) { j.req = cur; const e = new Error("이미 시작했거나 끝난 곡이에요"); e.soft = true; throw e; }
+      await writeJSON(j.folder.id, MKREQ, nx, j.reqId); j.req = nx; });
+    mkRunPaint(sid); if (wake) kick(); }
+  catch (e) { if (!e.soft) j.req = prev; mkRunPaint(sid); toast(e.soft ? e.message : "바꾸지 못했어요 · 원래대로 돌렸어요: " + errMsg(e)); }
 }
 // ── 진행 막대: 서버가 기록하는 단계·퍼센트 + 예상 시간으로 부드럽게 ──
 const STAGE_CAP = [[0, 5], [6, 11], [12, 19], [20, 75], [76, 79], [80, 91], [92, 99], [100, 100]];
@@ -7642,8 +7714,9 @@ function songPaint(j, r, by) {
     onVol: (v) => { if (r.song && ["done", "error"].includes(r.status)) { r.song.voc_vol = v; quietSave(() => writeJSON(j.folder.id, MKREQ, r, j.reqId)); } },
     wire: (Q) => { Q("sgStu").onchange = async () => {
       const on = Q("sgStu").checked; r.song = { ...(r.song || {}), stu_stems: on };
-      try { await writeJSON(j.folder.id, MKREQ, r, j.reqId); toast(on ? "다음에 레슨 노트를 게시하면 수강생에게도 보여요" : "수강생 노트에 안 실어요(이미 게시한 노트는 다시 게시하면 빠져요)"); }
-      catch (e) { Q("sgStu").checked = !on; toast("저장 실패: " + errMsg(e)); } }; } });
+      toast(on ? "다음에 레슨 노트를 게시하면 수강생에게도 보여요" : "수강생 노트에 안 실어요(이미 게시한 노트는 다시 게시하면 빠져요)");   // (12/07) 알림 먼저 · 저장은 뒤에서
+      try { await bgWrite(() => writeJSON(j.folder.id, MKREQ, r, j.reqId)); }
+      catch (e) { r.song = { ...(r.song || {}), stu_stems: !on }; try { Q("sgStu").checked = !on; } catch {} toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(e)); } }; } });
 }
 // <stem-engine> (11/08 사용자 재현 버그: 보컬 0%→켜면 끊기고 MR보다 뒤처짐) — 선생님 앱·수강생 앱 똑같은 코드(tests/stem-engine.test.js가 두 파일이 같은지 검사)
 // 하나의 AudioContext 시계에서 MR·보컬 두 AudioBufferSourceNode를 같은 시각·같은 위치로 시작 → 볼륨은 GainNode만 움직임(재탐색·재요청·재시작 없음)
@@ -9848,8 +9921,9 @@ async function bestSinglePick(fid, over) {
   cur.review.bestSingle = fid ? { file_id: fid, at: new Date().toISOString(), ...(over ? { over: true } : {}) } : null;
   if (typeof markDirty === "function") markDirty();
   try { tpDetach(); } catch {} renderToday();
-  await saveReview(true);
+  const sp = saveReview(true);   // (12/07) 알림 먼저 · 저장은 뒤에서(실패하면 saveReview가 '저장 실패'를 알림)
   toast(fid ? (over ? "이 테이크로 바꿨어요 · 보정본을 새로 만들어요(10~15분) · 다 되면 ‘오늘 할 일’에 🔔로 알려 드려요" : "오늘의 베스트로 정했어요 · 메이크업본도 자동으로 만들어요") : "선택을 풀었어요");
+  await sp;
 }
 function bestSourceTakes() {   // 하이라이트 기준 테이크 등 내부용. 화면의 선택지가 아님
   const b = cur.best; if (b?.status !== "ok") return [];
@@ -10423,15 +10497,15 @@ function paintSpkState(live) {   // live=선생님이 조작 중: 카드 위치�
   if (ok) {
     const done = !!cur.review.speakers_confirmed_at;
     ok.textContent = done ? "✓ 화자 확인됨" : "✓ 화자 확인"; ok.classList.toggle("ghost", done);
-    ok.onclick = async () => {
+    ok.onclick = async () => {   // (12/07 사용자 '수정하면 바로 화면에') ✓확인됨을 먼저 그리고 저장은 뒤에서 · 실패하면 확인 전으로
       const me = cur; if (!me) return;
-      me.review.speakers_confirmed_at = new Date().toISOString(); me.spkSaved = true;
-      ok.disabled = true; ok.textContent = "저장하는 중…";
-      const saved = await saveReview(true).catch(() => false);
-      ok.disabled = false; if (cur !== me) return;
-      if (saved === false) { me.review.speakers_confirmed_at = null; toast("저장하지 못했어요. 다시 눌러 주세요"); }
-      else { toast("화자를 확인했어요"); try { $("spkWrap").open = false; } catch {} }
-      cur.aiSpkIssues = speakerIssues(cur.ai); paintSpkState(false);
+      const was = me.review.speakers_confirmed_at ?? null; me.review.speakers_confirmed_at = new Date().toISOString(); me.spkSaved = true;
+      const sp = saveReview(true).catch(() => false);
+      toast("화자를 확인했어요"); try { $("spkWrap").open = false; } catch {}
+      me.aiSpkIssues = speakerIssues(me.ai); paintSpkState(false);
+      const saved = await sp; if (saved !== false) return;
+      me.review.speakers_confirmed_at = was; toast("저장하지 못했어요 · 확인 전으로 돌렸어요. 다시 눌러 주세요");
+      if (cur === me) { cur.aiSpkIssues = speakerIssues(cur.ai); paintSpkState(false); }
     };
   }
 }
@@ -10506,7 +10580,14 @@ function paintReport(box, sid, rec, st) {
   const html = reportHTML(rec, st?.name), wasOpen = !!box.querySelector("details.rpWrap")?.open;
   // (11/20) 레슨 탭에서는 접어서(한 줄) 레슨 목록 아래에 — 펼친 상태는 다시 그려도 유지
   box.innerHTML = html && box.id === "stuReport" ? `<details class="card rpWrap"${wasOpen ? " open" : ""}><summary><b>🧾 수강생 리포트</b><span class="muted">나이·취향·하고 싶은 것·고민</span></summary>${html}</details>` : html;
-  const save = async (edits, msg) => { try { const after = await setReportTeacher(sid, edits); if (stuCur?.sid === sid) paintReport(box, sid, after, st); toast(msg); const b2 = box.querySelector("#rpSave"); if (b2 && edits && Object.keys(edits).length) btnDone(b2, true); } catch (e) { toast(errMsg(e)); const b2 = box.querySelector("#rpSave"); if (b2) { b2.disabled = false; btnDone(b2, false); } } };
+  // (12/07 사용자 '수정하면 바로 화면에') 고친 칸을 먼저 그려 보이고 · 최신본 다시 읽어 그 칸만 쓰는 저장은 뒤에서 · 실패하면 원래 리포트로 되돌리고 고친 글은 입력칸에 다시 넣어 둠
+  const save = async (edits, msg) => { const on = () => stuCur?.sid === sid && box.isConnected;
+    if (on()) paintReport(box, sid, { ...rec, report_teacher: { ...(rec.report_teacher || {}), ...edits } }, st); toast(msg);
+    { const b2 = box.querySelector("#rpSave"); if (b2) btnDone(b2, true); }
+    try { const after = await bgWrite(() => setReportTeacher(sid, edits)); if (on()) paintReport(box, sid, after, st); }
+    catch (e) { toast("저장 못 했어요 · 원래대로 돌렸어요: " + errMsg(e)); if (!on()) return; paintReport(box, sid, rec, st);
+      for (const [k, t] of Object.entries(edits)) { const i = box.querySelector(`[data-rped="${k}"]`); if (i) { i.value = t; const dd = i.closest("details"); if (dd) dd.open = true; } }
+      const b2 = box.querySelector("#rpSave"); if (b2) { b2.disabled = false; btnDone(b2, false); } } };
   box.querySelectorAll("[data-rpok]").forEach(b => b.onclick = () => { const k = b.dataset.rpok, t = reportView(rec)[k]?.text; if (!t) return;
     const badge = b.previousElementSibling, old = badge?.textContent;   // (12/01) 누르는 즉시 '선생님'으로 · 저장은 배경(실패하면 되돌림)
     b.disabled = true; b.textContent = "✓ 확인됨"; if (badge) { badge.textContent = REPORT_BASIS.teacher; badge.classList.remove("g"); }
@@ -10796,11 +10877,12 @@ function renderGrowth() {
 // 선생님 확인 → 서버가 다음 실행 때 학습에 반영(대기 파일). 같은 곳에 이미 대기 파일이 있으면 덮어씀
 async function sendPitchReview(sid, folderId, songId, body, label) {
   try {
+    if (label) label.textContent = " 저장했어요 · 다음 자동 실행 때 반영";   // (12/07) 글자는 누르자마자 · 실패하면 아래에서 바꿈
     const fs = await list(folderId), old = fs.find(f => f.name === "음정검수_대기.json");
     await writeJSON(folderId, "음정검수_대기.json", { sid, song_id: songId, ...body, at: new Date().toISOString() }, old?.id);
-    if (label) label.textContent = " 저장했어요 · 다음 자동 실행 때 반영"; kick?.();
+    kick?.();
     return true;
-  } catch (e) { toast(e.message); return false; }   // (12/04 야간점검) 실패를 호출한 쪽이 알 수 있게 false 반환(전엔 삼켜서 '확정됨'으로 보였음)
+  } catch (e) { if (label) label.textContent = " 저장 실패 · 다시 눌러 주세요"; toast(e.message); return false; }   // (12/04 야간점검) 실패를 호출한 쪽이 알 수 있게 false 반환(전엔 삼켜서 '확정됨'으로 보였음)
 }
 
 const player = new Audio(); player._noLoud = true; let playingBtn = null, playSharedSeq = 0;   // 크기 맞춤은 아래 loudRoute가 따로(앱 전체 자동 맞춤에서 제외)
@@ -11612,7 +11694,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261207-fast1";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261207-fast2";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
@@ -11812,11 +11894,13 @@ async function npCalSync(sid, plan) {   // plan: {lesson, date, lines}. 결과: 
 const npKey = (sid) => "vn_np_" + sid;
 async function npAddToLatest(sid, text, btn) {   // (11/02 성장 탭) 코칭 제안 → 가장 최근 레슨의 '📌 다음 레슨에 할 것'에 한 줄(확인 전으로)
   const st = cfg.students[sid], r = (st?._rows || []).find(x => !x.err); if (!r || !text) return toast("레슨을 찾지 못했어요");
-  try { const f = (r.files || []).find(x => x.name === REVIEW); if (!f) return toast("그 레슨은 아직 검수 화면을 한 번 열어 주세요");
-    const rv = await (await api(`${DRIVE}/files/${f.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json();
-    rv.next_plan = [...(Array.isArray(rv.next_plan) ? rv.next_plan : []), { text: String(text).slice(0, 80), t: null, src: "coach" }].slice(0, NP_MAX); rv.next_plan_ok_at = null;
-    await writeJSON(null, REVIEW, rv, f.id); if (btn) { btn.textContent = "✓ 넣었어요"; btn.disabled = true; } toast(`${r.l.name.slice(5, 10).replace("-", "/")} 레슨의 ‘다음 레슨에 할 것’에 넣었어요 · 레슨 화면에서 ✓확인해 주세요`);
-  } catch (e) { toast(errMsg(e)); }
+  const f = (r.files || []).find(x => x.name === REVIEW); if (!f) return toast("그 레슨은 아직 검수 화면을 한 번 열어 주세요");
+  // (12/07 사용자 '수정하면 바로 화면에') ✓넣었어요를 먼저 · 최신 검수 파일을 다시 읽어 한 줄 붙이는 저장은 뒤에서 · 실패하면 버튼 되돌림
+  const lab = btn?.textContent; if (btn) { btn.textContent = "✓ 넣었어요"; btn.disabled = true; } toast(`${r.l.name.slice(5, 10).replace("-", "/")} 레슨의 ‘다음 레슨에 할 것’에 넣었어요 · 레슨 화면에서 ✓확인해 주세요`);
+  try { await bgWrite(async () => { const rv = await (await api(`${DRIVE}/files/${f.id}?alt=media&_=${Date.now()}`, { cache: "no-store" })).json();
+      rv.next_plan = [...(Array.isArray(rv.next_plan) ? rv.next_plan : []), { text: String(text).slice(0, 80), t: null, src: "coach" }].slice(0, NP_MAX); rv.next_plan_ok_at = null;
+      await writeJSON(null, REVIEW, rv, f.id); }); }
+  catch (e) { if (btn) { btn.textContent = lab; btn.disabled = false; } toast("넣지 못했어요 · 원래대로 돌렸어요: " + errMsg(e)); }
 }
 function renderNextPlan() {
   const el = typeof document !== "undefined" && document.getElementById("npCard"); if (!el || !cur) return;
@@ -11837,18 +11921,22 @@ function renderNextPlan() {
   el.querySelectorAll(".npPl").forEach(b => b.onclick = () => playAt(Math.max(0, +b.dataset.t - 2)).catch(e => toast(e.message)));
   el.querySelectorAll(".npDel").forEach(b => b.onclick = () => { list = read(); list.splice(+b.dataset.i, 1); rv.next_plan = list; rv.next_plan_ok_at = null; markDirty(); renderNextPlan(); });
   el.querySelector("#npAdd").onclick = () => { list = read(); if (list.length >= NP_MAX) return toast(`최대 ${NP_MAX}줄이에요`); list.push({ text: "", t: null, src: "teacher" }); rv.next_plan = list; rv.next_plan_ok_at = null; renderNextPlan(); const ins = el.querySelectorAll(".npTx"); ins[ins.length - 1]?.focus(); };
-  el.querySelector("#npOk").onclick = async () => {
-    const b = el.querySelector("#npOk"); list = read().filter(x => x.text); if (!list.length) return toast("적힌 내용이 없어요");
-    rv.next_plan = list; rv.next_plan_ok_at = new Date().toISOString(); b.disabled = true; b.textContent = "저장하는 중…";
+  el.querySelector("#npOk").onclick = () => {   // (12/07 사용자 '수정하면 바로 화면에') ✓확인됨을 먼저 그리고 · 구글 캘린더 넣기·검수 저장은 뒤에서 · 저장 실패면 확인 전으로 되돌림
+    list = read().filter(x => x.text); if (!list.length) return toast("적힌 내용이 없어요");
+    const was = rv.next_plan_ok_at ?? null; rv.next_plan = list; rv.next_plan_ok_at = new Date().toISOString();
     const plan = { sid: me.sid, lesson: me.folder.id, date: me.folder.name.slice(0, 10), lines: list.map(x => x.text), at: rv.next_plan_ok_at };
     LS.set(npKey(me.sid), plan);   // 팝업·나중 캘린더 넣기용(이 폰)
-    try {
-      const c = await npCalSync(me.sid, plan).catch(e => { toast(errMsg(e)); return undefined; });
-      if (c) { rv.next_plan_cal = { ...c, at: new Date().toISOString() }; LS.set(npKey(me.sid), { ...plan, cal: c.event_id }); }
-      const saved = await saveReview(true).catch(() => false);
-      if (cur !== me) return;
-      toast(saved === false ? "저장하지 못했어요. 다시 눌러 주세요" : c ? `확인했어요 · ${c.when} 레슨 일정에 넣었어요` : c === null ? "확인했어요 · 다음 레슨 일정이 생기면 그때 넣어요" : "확인했어요(캘린더는 다시 시도해 주세요)");
-    } finally { if (cur === me) renderNextPlan(); }
+    const cp = npCalSync(me.sid, plan).catch(e => { toast(errMsg(e)); return undefined; });   // 누른 즉시 시작(구글 권한 창이 막히지 않게)
+    const sp = saveReview(true).catch(() => false);                                               // 이 레슨 기준으로 지금 바로 저장 시작
+    renderNextPlan(); toast("확인했어요 · 레슨 일정에 넣는 중");
+    (async () => {
+      const c = await cp, saved = await sp;
+      if (saved === false) { if (rv.next_plan_ok_at === plan.at) rv.next_plan_ok_at = was; if (cur === me) renderNextPlan(); return toast("저장하지 못했어요 · 확인 전으로 돌렸어요. 다시 눌러 주세요"); }
+      if (c) { rv.next_plan_cal = { ...c, at: new Date().toISOString() }; LS.set(npKey(me.sid), { ...plan, cal: c.event_id });
+        await bgWrite(() => writeJSON(me.folder.id, REVIEW, rv, me.reviewId)).then(id => { me.reviewId = id; }).catch(() => {}); }   // 캘린더 기록만 한 번 더(화면을 떠나도 이 레슨 파일에)
+      if (cur === me) renderNextPlan();
+      toast(c ? `${c.when} 레슨 일정에 넣었어요` : c === null ? "다음 레슨 일정이 생기면 그때 넣어요" : "캘린더는 다시 시도해 주세요");
+    })();
   };
 }
 // 출석현황이 새로 오면: 확인해 둔 메모 중 아직 캘린더에 못 넣은 것을 넣고(권한을 이미 받은 경우만, 창 안 띄움), 레슨 시작 팝업 확인
@@ -12354,8 +12442,9 @@ $("btnUi").onclick = () => { LS.set(V2_KEY, v2On() ? "v1" : "v2"); v2Apply();
   $("v2Dock")?.classList.toggle("hidden", !v2On() || !cur || $("vLesson").classList.contains("hidden"));
   if (cur && !$("vLesson").classList.contains("hidden")) { paintDeliver(); window.scrollTo(0, 0); }
   toast(v2On() ? "새 화면(V2)으로 바꿨어요" : "예전 화면(V1)으로 바꿨어요 · 위 버튼으로 다시 바꿀 수 있어요"); };
-$("v2Save").onclick = async () => { const b = $("v2Save"); b.disabled = true; const ok = await saveReview(true); b.disabled = false; btnDone(b, ok, ok ? "✓ 임시저장됨" : undefined);
-  if (ok) { toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); paintDeliver(); } };
+$("v2Save").onclick = async () => { const b = $("v2Save"); const sp = saveReview(true).catch(() => false);   // (12/07 사용자 '수정하면 바로 화면에') ✓를 먼저 · 실패하면 같은 버튼에 실패 표시(saveReview가 '저장 실패'도 알림)
+  btnDone(b, true, "✓ 임시저장됨"); toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); paintDeliver();
+  if ((await sp) === false) { const b2 = $("v2Save"); if (b2) btnDone(b2, false); } };
 document.addEventListener("click", (e) => {   // (11/13 17:16) 요약 카드 펼치기/접기 — 카드 제목줄(버튼 말고)을 누르면
   const h = e.target?.closest?.("#pvStrip .pvCard > h4, #pvStrip .pvCard.fold > .pvSum"); if (!h || e.target.closest("button,a,input,textarea,label")) return;
   const c = h.closest(".pvCard"), k = c?.dataset.v2; if (!c) return;
