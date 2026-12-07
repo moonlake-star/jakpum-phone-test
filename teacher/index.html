@@ -818,7 +818,7 @@ window.addEventListener("popstate", (e) => {
     homeBackAt = Date.now(); toast("한 번 더 뒤로 밀면 앱이 닫혀요"); try { Brand.backToBase(); } catch {}
   }
 });
-function show(view) { syncBackHistory(view); try { botNavMark(view); } catch {} if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
+function show(view) { syncBackHistory(view); try { LS.set("vn_view", view === "vSongs" ? "songs" : view === "vCal" ? "cal" : null); } catch {}   // (12/07 사용자 '곡서랍에서 새로고침하면 연습천재로') 새로고침 뒤 보던 화면으로 try { botNavMark(view); } catch {} if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
   try { Brand.bar(); } catch {} for (const v of VIEWS) $(v).classList.toggle("hidden", v !== view); try { $("v2Dock")?.classList.add("hidden"); document.body.classList.remove("v2send"); document.getElementById("v2Ai")?.remove(); } catch {} $("btnBack").classList.toggle("hidden", ["vLogin","vList"].includes(view)); if (view !== "vMkJob") { mkStop?.(); stopProg?.(); } if (view !== "vSongs" && view !== "vMkJob") { try { songDestroy(); } catch {} try { if (songLy) { const l = songLy; songLy = null; l.close(); } } catch {} } if (view !== "vJam") { try { jamStop(); clearTimeout(jam.poll); } catch {} } window.scrollTo(0,0); }
 
 // ── 구글 로그인 · 드라이브 ───────────────────────────────
@@ -894,7 +894,9 @@ async function start() {
       const a = await (await api(`${DRIVE}/about?fields=user(emailAddress)`)).json();
       LS.set("vn_hint", a.user.emailAddress);
     }
-    if (new URLSearchParams(location.search).has("shared")) await openShared(); else { await renderList(); briefLink(); }
+    if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = new URLSearchParams(location.search).has("brief") ? null : LS.get("vn_view"), rl = renderList();   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
+      if (vw === "songs") openSongs(); else if (vw === "cal") openCal();
+      await rl; briefLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
 async function login() {
@@ -1648,7 +1650,7 @@ function paintList(data, stale) {
   });
   // 가입 신청·계정 연결 카드는 맨 아래(2026-10-27 사용자: 맨 위에 늦게 생겨 아래가 밀리며 엉뚱한 게 눌림)
   // (11/16 하단 탭 4개 — 사용자 '이 구조로 고고') 한 화면에 쌓여 있던 것을 [오늘 | 수강생 | 곡·연습 | 더보기]로 나눔. 칸 전체를 한 번에 그려 두고 보이기만 바꿈(탭을 눌러도 다시 불러오지 않음 → 기존 그리기·연결 코드 그대로)
-  const tab0 = LS.get("vn_tab") === "songs" ? "prac" : LS.get("vn_tab"), tabNow = ["today", "stu", "prac", "more"].includes(tab0) ? tab0 : "today";   // 예전 '곡·연습' 칸 → 연습
+  const tab0 = LS.get("vn_tab"), tabNow = ["today", "stu", "prac", "more"].includes(tab0) ? tab0 : "today";   // 예전 '곡·연습' 칸 → 연습
   $("vList").dataset.tab = tabNow;
   const jamRow = isStaffApp() ? "" : `<div class="card tabRow" id="jamBtn" role="button"><div><b>🎸 연습/합주</b><small class="muted" style="display:block">녹음에서 대화는 빼고 테이크별로 · 같은 곡끼리 묶어서</small></div><span>›</span></div>`;   // (12/06 사용자) 원장 개인 기능 → 더보기
   $("vList").innerHTML =
@@ -7507,18 +7509,25 @@ function songPaintList0() {
     const sb = row.querySelector("[data-sls]"); if (sb) sb.onclick = () => songShareSheet(x);
     const ob = row.querySelector("[data-slo]"); if (ob) ob.onclick = async (e) => { e.preventDefault(); e.stopPropagation();
       if (!confirm(`‘${x.d.title || "이 곡"}’을 유튜브 뮤직 공식 음원으로 다시 받을까요?\n\n· 지금 음원은 ${String(x.d.src?.title || "").slice(0, 60)}\n· 보컬·반주를 다시 나누고 코드·가사도 새 소리에 맞춰 다시 찾아요(몇 분)\n· 직접 고친 코드·가사는 지우지 않고 보관해 둬요`)) return;
-      try { x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; await songWrite(x); songPaintList(); songPollArm(); kick(); toast("공식 음원으로 바꿀게요 · 서버가 몇 분 안에"); } catch (er) { toast("저장 실패: " + er.message); } };
-    const rb = !x.ref && row.querySelector("[data-slr]"); if (rb) rb.onclick = async () => { rb.disabled = true; try { x.d = { ...x.d, status: "queued", error: null, updated: new Date().toISOString() }; await songWrite(x); songPaintList(); songPollArm(); kick(); toast("다시 해 볼게요"); } catch (e) { toast("실패: " + errMsg(e)); rb.disabled = false; } };
+      const old = x.d; x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; songPaintList(); toast("공식 음원으로 바꿀게요 · 서버가 몇 분 안에");   // (12/07 사용자 '수정하면 바로 화면에') 화면 먼저, 저장은 뒤에서
+      songWrite(x).then(() => { songPollArm(); kick(); }).catch((er) => { x.d = old; songPaintList(); toast("저장 실패: " + errMsg(er)); }); };
+    const rb = !x.ref && row.querySelector("[data-slr]"); if (rb) rb.onclick = () => { const old = x.d; x.d = { ...x.d, status: "queued", error: null, updated: new Date().toISOString() }; songPaintList(); toast("다시 해 볼게요");
+      songWrite(x).then(() => { songPollArm(); kick(); }).catch((e) => { x.d = old; songPaintList(); toast("실패: " + errMsg(e)); }); };
     row.querySelector("[data-sle]").onclick = async () => {   // (11/22 사용자 '젊은 미소가 어딨냐') 받을 때 제목·가수가 뒤바뀐 곡 바로잡기
       const t = prompt("곡 제목", x.d.title || ""); if (t === null) return; const a = prompt("가수", x.d.artist || ""); if (a === null) return; if (!t.trim()) { toast("제목을 비울 수 없어요"); return; }
       const sg0 = x.d.sig || (x.d.analysis && x.d.analysis.sig) || "4/4", sg = prompt("박자 (4/4 · 3/4 · 6/8 중 하나)", sg0); if (sg === null) return;   // (11/28 사용자 '빗속에서는 6/8') 박자는 4/4·3/4·6/8뿐 — 선생님이 정하면 노트북이 그 박자로 마디를 다시 맞춤
       const sig = String(sg).replace(/\s/g, "").replace("_", "/"); if (!["4/4", "3/4", "6/8"].includes(sig)) { toast("박자는 4/4 · 3/4 · 6/8 중 하나로 적어 주세요"); return; }
-      try { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, title: t.trim(), artist: a.trim(), sig }; await songWrite(x); songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 서버가 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요"); } catch (e) { toast("고치기 실패: " + errMsg(e)); } };   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
+      const old = x.d, ch = { title: t.trim(), artist: a.trim(), sig }; x.d = { ...x.d, ...ch }; songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 서버가 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요");   // (12/07) 화면 먼저 바꾸고 저장은 뒤에서
+      (async () => { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, ...ch }; await songWrite(x); })()   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
+        .catch((e) => { x.d = old; songPaintList(); toast("고치기 실패 · 원래대로 돌렸어요: " + errMsg(e)); }); };
     row.querySelector("[data-sld]").onclick = async () => { if (x.ref) { if (!confirm(`‘${x.d.title || "이 곡"}’ 공유를 이 곡서랍에서 뺄까요?\n(원장 원본은 그대로 · 강사가 고친 것만 휴지통)`)) return;   // 공유곡: 원본 폴더는 절대 안 지움 — 바로가기·수정 파일만
-        try { const tid = isStaffApp() ? "" : songLib.who; if (tid) await songUnshare(x.folder, tid, [x.ref]); else { await api(`${DRIVE}/files/${x.ref}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); if (x.ovId) await api(`${DRIVE}/files/${x.ovId}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {}); }
-          songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("공유를 뺐어요"); } catch (e) { toast("실패: " + errMsg(e)); } return; }
+        const at = songLib.list.indexOf(x); songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("공유를 뺐어요");   // (12/07) 화면에서 먼저 빼고 뒤에서 처리
+        (async () => { const tid = isStaffApp() ? "" : songLib.who; if (tid) await songUnshare(x.folder, tid, [x.ref]); else { await api(`${DRIVE}/files/${x.ref}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); if (x.ovId) await api(`${DRIVE}/files/${x.ovId}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {}); } })()
+          .catch((e) => { if (!songLib.list.includes(x)) songLib.list.splice(Math.max(0, at), 0, x); songPaintList(); toast("실패 · 다시 넣어 뒀어요: " + errMsg(e)); }); return; }
       if (!confirm(`‘${x.d.title || "이 곡"}’을 곡 서랍에서 지울까요?\n(드라이브 휴지통으로 — 30일 안엔 되살릴 수 있어요 · 이 곡을 쓰는 메이크업·노트의 원곡 파일도 함께 안 들려요)`)) return;
-      try { await api(`${DRIVE}/files/${x.folder}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("지웠어요(휴지통)"); } catch (e) { toast("지우기 실패: " + errMsg(e)); } };
+      const at = songLib.list.indexOf(x); songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("지웠어요(휴지통)");   // (12/07) 화면에서 먼저 빼고 뒤에서 휴지통으로
+      api(`${DRIVE}/files/${x.folder}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) })
+        .catch((e) => { if (!songLib.list.includes(x)) songLib.list.splice(Math.max(0, at), 0, x); songPaintList(); toast("지우기 실패 · 다시 넣어 뒀어요: " + errMsg(e)); }); };
     const pl = row.querySelector(".slPl"); if (pl) { const ids = stemIds(x.d); if (!ids) { pl.innerHTML = `<p class="muted">파일 정보가 없어요</p>`; return; }
       if (keep && keep.folder === x.folder) { pl.appendChild(keep.el); return; }
       const auto = songLib.auto === x.folder; if (auto) songLib.auto = null;   // 한 번만(20초 갱신·다시 그리기로는 재시작 안 함)
@@ -11603,7 +11612,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261207-perf";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261207-fast1";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {
