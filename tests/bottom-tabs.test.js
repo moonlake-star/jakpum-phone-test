@@ -42,3 +42,8 @@ console.log("bottom-tabs OK");
 }
 { const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`["prac", "📈", "연습천재"]`), "연습천재 = 성장 그래프 아이콘"); console.log("prac icon ok"); }
 { const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>`), "(12/06 밤 사용자) 더보기: 강사 관리가 알림 시간·활동창 위"); console.log("more order ok"); }
+{ // (12/07) show() 한 줄이 주석에 먹혀 하단 칸 표시·검수 화면 닫기가 통째로 꺼졌던 사고 재발 방지: 주석 앞에 실제 호출이 있어야 함
+  const ln = T.split("\n").find((l) => l.startsWith("function show(view) {")); const code = ln.split("//")[0];
+  for (const k of ["botNavMark(view)", 'getElementById("mkSelBar")?.remove()', "v3Close(true)"]) assert.ok(code.includes(k), "show()에서 실제로 실행: " + k);
+  assert.ok(T.includes("const BOOT_VIEW = (") && T.includes("start._done ? null : BOOT_VIEW"), "시작 때 먼저 그리는 목록이 기억을 지우기 전에 읽음"); }
+console.log("bottom-tabs show-line ok");
