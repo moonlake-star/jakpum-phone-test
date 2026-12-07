@@ -11,5 +11,5 @@ assert.strictEqual(f({ d: { status: "done", src: { title: "이문세-빗속에�
 assert.strictEqual(f({ d: { status: "done", src: { title: "언젠가는" } } }), "", "공식 음원은 없음");
 assert.ok(f({ d: { status: "done", src_swap_req: "t", src: { title: "x live" } } }).includes("바꾸는 중"), "요청 뒤 진행 표시");
 assert.strictEqual(f({ ref: true, d: { status: "done", src: { title: "x live" } } }), "", "공유받은 곡은 없음");
-assert.ok(T.includes("x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; await songWrite(x);"), "누르면 요청 저장");
+assert.ok(T.includes("x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; songPaintList();") && T.includes("songWrite(x).then(() => { songPollArm(); kick(); })"), "누르면 요청 저장");
 console.log("song-official OK");
