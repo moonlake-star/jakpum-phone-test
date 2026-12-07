@@ -203,7 +203,7 @@
   .tabs button:not(.on) { background:transparent; color:var(--accent); border:2px solid var(--accent); }
   #botNav { display:none; position:fixed; left:0; right:0; bottom:0; z-index:40; max-width:760px; margin:0 auto; background:#171c23; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   #vList:not(.hidden) ~ #botNav { display:flex; } #vList:not(.hidden) { padding-bottom:70px; }
-  body.navTab #botNav { display:flex; } body.navTab .mini { bottom:calc(57px + env(safe-area-inset-bottom)); } body.navTab #vCal:not(.hidden), body.navTab #vSongs:not(.hidden) { padding-bottom:70px; }   /* (12/06) 캘린더·곡서랍도 하단 칸 */
+  body.navTab #botNav { display:flex; } body.navTab .mini { bottom:calc(57px + env(safe-area-inset-bottom)); } body.navTab #vCal:not(.hidden), body.navTab #vSongs:not(.hidden), body.navTab #vStu:not(.hidden), body.navTab #vJam:not(.hidden) { padding-bottom:110px; } body.navTab #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }   /* (12/07 사용자 '하단탭이 안 보이는 페이지') 수강생 화면·합주도 하단 칸 · 팁 줄은 하단 칸 위로 */   /* (12/06) 캘린더·곡서랍도 하단 칸 */
   body:has(#vList:not(.hidden)) #brTipBar { bottom:calc(56px + env(safe-area-inset-bottom)); }
   #botNav button { white-space:nowrap; letter-spacing:-.02em; } /* (12/06 에이) 6칸: 줄바꿈 없이 */
   #botNav button { flex:1; background:none; border:0; border-radius:0; color:#8da0b5; font-size:.72rem; padding:8px 0 9px; min-height:56px; position:relative; font-weight:400; } #botNav button .ic { display:block; font-size:1.25rem; line-height:1.1; }
@@ -818,7 +818,9 @@ window.addEventListener("popstate", (e) => {
     homeBackAt = Date.now(); toast("한 번 더 뒤로 밀면 앱이 닫혀요"); try { Brand.backToBase(); } catch {}
   }
 });
-function show(view) { syncBackHistory(view); try { LS.set("vn_view", view === "vSongs" ? "songs" : view === "vCal" ? "cal" : null); } catch {}   // (12/07 사용자 '곡서랍에서 새로고침하면 연습천재로') 새로고침 뒤 보던 화면으로 try { botNavMark(view); } catch {} if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
+function viewMemo(view) { try { const sid = stuCur?.sid || null;   // (12/07 사용자 '리프레시하면 다른 탭으로') 새로고침 뒤 보던 화면으로 — 곡서랍·캘린더·합주는 그 화면, 수강생·레슨·메이크업 화면은 그 수강생 화면
+  LS.set("vn_view", view === "vSongs" ? { v: "songs" } : view === "vCal" ? { v: "cal" } : view === "vJam" ? { v: "jam" } : ["vStu", "vLesson", "vMkJob", "vSubs"].includes(view) && sid ? { v: "stu", sid, tab: view === "vStu" ? stuCur?.tab || null : null } : null); } catch {} }
+function show(view) { syncBackHistory(view); viewMemo(view);   // (12/07 사용자 '곡서랍에서 새로고침하면 연습천재로') 새로고침 뒤 보던 화면으로 try { botNavMark(view); } catch {} if (view !== "vStu") document.getElementById("mkSelBar")?.remove(); try { if (document.getElementById("v3")) v3Close(true); document.querySelectorAll(".v3sheet").forEach(x => x.remove()); } catch {}   // (코덱스 P1) 화면이 바뀌면 새 검수 화면·고치기 창도 닫음(이전 레슨 글이 다른 레슨에 들어가지 않게)
   try { Brand.bar(); } catch {} for (const v of VIEWS) $(v).classList.toggle("hidden", v !== view); try { $("v2Dock")?.classList.add("hidden"); document.body.classList.remove("v2send"); document.getElementById("v2Ai")?.remove(); } catch {} $("btnBack").classList.toggle("hidden", ["vLogin","vList"].includes(view)); if (view !== "vMkJob") { mkStop?.(); stopProg?.(); } if (view !== "vSongs" && view !== "vMkJob") { try { songDestroy(); } catch {} try { if (songLy) { const l = songLy; songLy = null; l.close(); } } catch {} } if (view !== "vJam") { try { jamStop(); clearTimeout(jam.poll); } catch {} } window.scrollTo(0,0); }
 
 // ── 구글 로그인 · 드라이브 ───────────────────────────────
@@ -895,7 +897,8 @@ async function start() {
       LS.set("vn_hint", a.user.emailAddress);
     }
     if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = new URLSearchParams(location.search).has("brief") ? null : LS.get("vn_view"), rl = renderList();   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
-      if (vw === "songs") openSongs(); else if (vw === "cal") openCal();
+      const w = typeof vw === "string" ? { v: vw } : vw || {};
+      if (w.v === "songs") openSongs(); else if (w.v === "cal") openCal(); else if (w.v === "jam" && typeof openJam === "function") openJam(); else if (w.v === "stu" && w.sid && cfg.students?.[w.sid]) openStudent(w.sid, w.tab || undefined);
       await rl; briefLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
@@ -1577,8 +1580,10 @@ const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch
 // ── 하단 탭(11/16) ──
 const BOT_TABS = [["today", "🏠", "홈"], ["cal", "", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "📈", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 밤 사용자 "연습천재 아이콘 성장그래프") (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
 const BOT_VIEW = { cal: "vCal", songs: "vSongs" };   // 이 두 칸은 목록 안 칸이 아니라 자기 화면을 엶(하단 바는 그대로 보임)
-function botNavMark(view) { const t = view === "vCal" ? "cal" : view === "vSongs" ? "songs" : view === "vList" ? ($("vList")?.dataset.tab || "today") : "";
-  if (typeof document !== "undefined" && document.body) document.body.classList.toggle("navTab", view === "vCal" || view === "vSongs");
+const NAV_VIEWS = { vCal: "cal", vSongs: "songs", vStu: "stu", vJam: "more" };   // (12/07 사용자) 목록 밖에서도 하단 칸이 보이는 화면
+function botNavMark(view) { const t = NAV_VIEWS[view] || (view === "vList" ? ($("vList")?.dataset.tab || "today") : "");
+  if (NAV_VIEWS[view] && !$("botNav") && $("vList")) { try { ensureBotNav(LS.get("vn_tab") || "today", 0); } catch {} }   // 새로고침 뒤 목록을 그리기 전에 바로 이 화면을 열면 하단 칸이 아직 없던 것
+  if (typeof document !== "undefined" && document.body) document.body.classList.toggle("navTab", !!NAV_VIEWS[view]);
   document.querySelectorAll("#botNav [data-bt]").forEach(b => { const on = b.dataset.bt === t; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); }
 function botGo(t) { if (t === "cal") return openCal(); if (t === "songs") return openSongs();
   if ($("vList")?.classList.contains("hidden")) { LS.set("vn_tab", t); return typeof goBack === "function" ? goBack() : renderList(); }   // 캘린더·곡서랍에서 다른 칸 → 그 화면 정리하고 목록으로
@@ -11694,7 +11699,7 @@ $("btnShSave").onclick = saveShared;
 $("btnShCancel").onclick = () => { history.replaceState(null, "", "./"); renderList(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // 새 버전 알림: 휴대폰이 예전 화면을 기억하고 있으면(최대 10분 캐시) 위에 띠로 알려 주고 눌러서 새로고침
-const BUILD = "20261207-fast2";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
+const BUILD = "20261207-nav";   // (11/24 낮) 공용 스크립트 ?v= = 내용 지문(scripts/bump-versions.js) — 11/23 보정창·소리 수정이 서비스 워커 캐시에 막혀 폰에 안 가던 것 · (11/24) 11/23 17:20 뒤 소리 크기 수정(#950~#959)이 '새 버전 알림'에 안 잡혀 폰이 옛 코드로 돌 수 있던 것
 // (11/02 19:54 사용자) 알림이 안 떴던 이유: 그래프(tune.js)만 바뀌면 BUILD 글자는 그대로라 '같은 버전'으로 봤음 → tune.js 버전 표시도 같이 비교
 const TUNE_V = (document.querySelector('script[src*="tune.js"]')?.getAttribute("src") || "").split("?v=")[1] || "";
 async function checkBuild() {

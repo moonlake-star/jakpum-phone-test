@@ -24,7 +24,8 @@ ctx.setBotTab("prac"); assert.strictEqual(store.vn_tab, "prac"); assert.strictEq
 ctx.setBotTab("bogus"); assert.strictEqual(list.dataset.tab, "today", "모르는 값은 오늘로");
 ctx.setBotTab("cal"); assert.strictEqual(list.dataset.tab, "today", "캘린더는 목록 칸이 아님");
 assert.ok(T.includes("body.navTab #botNav { display:flex; }") && T.includes("try { botNavMark(view); } catch {}") && T.includes('if (t === "cal") return openCal(); if (t === "songs") return openSongs();'), "캘린더·곡서랍 화면에서도 하단 바");
-assert.ok(T.includes('LS.set("vn_view", view === "vSongs" ? "songs"') && T.includes('if (vw === "songs") openSongs(); else if (vw === "cal") openCal();'), "새로고침 뒤 곡서랍·캘린더 그대로(12/07)");
+assert.ok(T.includes('LS.set("vn_view", view === "vSongs" ? { v: "songs" }') && T.includes('if (w.v === "songs") openSongs(); else if (w.v === "cal") openCal(); else if (w.v === "jam"') && T.includes('else if (w.v === "stu" && w.sid && cfg.students?.[w.sid]) openStudent(w.sid'), "새로고침 뒤 곡서랍·캘린더·합주·수강생 화면 그대로(12/07)");
+assert.ok(T.includes('const NAV_VIEWS = { vCal: "cal", vSongs: "songs", vStu: "stu", vJam: "more" }') && T.includes('if (NAV_VIEWS[view] && !$("botNav") && $("vList")) { try { ensureBotNav('), "수강생·합주 화면도 하단 칸 · 새로고침 직후에도 하단 칸 만들기");
 console.log("bottom-tabs OK");
 // (12/06 사용자) 캘린더 칸 아이콘 = 오늘 날짜(한국 시각) — 고정 날짜 그림 이모지 안 씀
 { const i2 = T.indexOf("const calTodayIc"), f2 = new Function("return " + T.slice(T.indexOf("=", i2) + 1, T.indexOf("\n", i2)).trim().replace(/;$/, ""))();
