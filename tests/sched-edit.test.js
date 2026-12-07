@@ -11,7 +11,9 @@ assert.ok(T.includes('<h3 style="margin:0 0 6px">레슨 일정 바꾸기</h3>') 
 assert.ok(/async function calCancelEvent[\s\S]*?summary: `\[휴강\] \$\{t0\}`[\s\S]*?sendUpdates=none/.test(T), "휴강 = 제목 [휴강](수집기 규칙) · 수강생에게 메일 안 감");
 assert.ok(/if \(\/휴강\|취소\/\.test\(t0\)\) return;/.test(T), "이미 휴강이면 그대로");
 assert.ok(/const canOff = !x\.ro && x\.s === "scheduled"/.test(T), "보기 전용(강사 레슨)·지난 레슨은 휴강 버튼 없음");
-assert.ok(/if \(x\.sch\) await schCancel\(x\.sch, true\); else await calCancelEvent\(x\.event_id, x\.name\);/.test(T), "강사 앱은 기존 휴강 경로");
+{ const ms = grab("calMoveSheet"), off = ms.slice(ms.indexOf('$("mvOff").onclick'), ms.indexOf('$("mvNo").onclick'));   // (12/07) 화면 먼저·저장은 뒤에서로 바뀐 뒤에도 같은 경로
+  assert.ok(/if \(x\.sch\) \{[\s\S]{0,200}schCancel\(x\.sch, true\)/.test(off) && /bgWrite\(\(\) => calCancelEvent\(x\.event_id, x\.name\)\)/.test(off), "강사 앱은 기존 휴강 경로");
+  assert.ok(off.indexOf('dd.s = "cancelled"') < off.indexOf("calCancelEvent(") && off.indexOf("onDone?.(x.date)") < off.indexOf("p.catch(fail("), "휴강: 칸 먼저 바꾸고 다시 그린 뒤 저장 · 실패하면 되돌림"); }
 assert.ok(T.includes('id="nxMove">📅 다음 레슨 ${esc(calDay(nx.date))} ${esc(nx.time)} · 바꾸기</button>'), "수강생 화면 맨 위에서 바로");
 assert.ok(!/메시지 보내기|변경 요청/.test(grab("calMoveSheet")), "앱 안 메시징 없음");
 console.log("sched-edit ok");
