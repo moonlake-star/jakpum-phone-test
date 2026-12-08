@@ -45,5 +45,7 @@ console.log("bottom-tabs OK");
 { // (12/07) show() 한 줄이 주석에 먹혀 하단 칸 표시·검수 화면 닫기가 통째로 꺼졌던 사고 재발 방지: 주석 앞에 실제 호출이 있어야 함
   const ln = T.split("\n").find((l) => l.startsWith("function show(view) {")); const code = ln.split("//")[0];
   for (const k of ["botNavMark(view)", 'getElementById("mkSelBar")?.remove()', "v3Close(true)"]) assert.ok(code.includes(k), "show()에서 실제로 실행: " + k);
-  assert.ok(T.includes("const BOOT_VIEW = (") && T.includes("start._done ? null : BOOT_VIEW"), "시작 때 먼저 그리는 목록이 기억을 지우기 전에 읽음"); }
+  assert.ok(T.includes("const BOOT_VIEW = (") && T.includes("start._done ? null : BOOT_VIEW"), "시작 때 먼저 그리는 목록이 기억을 지우기 전에 읽음");
+  assert.ok(/bv === "cal" \|\| bv === "songs"\) queueMicrotask/.test(T), "(12/08) 곡서랍·캘린더 새로고침은 목록을 거치지 않고 바로 그 화면");
+  assert.ok(T.includes("html.bootHide #vLogin{display:none}") && T.includes("function viewMemo(view) { document.documentElement.classList.remove(\"bootHide\")"), "(12/08) 새로고침 중 로그인 칸 깜빡임 없음 · 첫 화면 전환에서 풂"); }
 console.log("bottom-tabs show-line ok");
