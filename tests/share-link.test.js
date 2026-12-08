@@ -12,7 +12,7 @@ assert.ok(!/download/i.test(P), "내려받기 버튼·속성 없음");
 
 // 2) 실제로 실행: 토큰 형식·서버 응답에 따라 끝난 링크 / 보정본 / 원음 화면
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("share-link: jsdom 없음 — 정적 검사만 OK"); }
-async function run(url, portal, drive) {
+async function run(url, portal, drive, curve) {
   const calls = [];
   const dom = new JSDOM(P, { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
@@ -20,7 +20,9 @@ async function run(url, portal, drive) {
   w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, fillRect() {}, set fillStyle(v) {} });
   w.URL.createObjectURL = () => "blob:x";
   w.AudioContext = class { decodeAudioData() { return Promise.resolve({ getChannelData: () => new Float32Array(800).map((_, i) => Math.sin(i / 9)) }); } close() {} };
-  w.fetch = async (u, o) => { calls.push({ u: String(u), body: o && o.body }); if (String(u).includes("script.google.com")) return { json: async () => portal }; return { arrayBuffer: async () => (drive ? new ArrayBuffer(16) : Promise.reject(new Error("x"))) }; };
+  w.Tune = { draw() {} }; w.requestAnimationFrame = () => 0;
+  w.fetch = async (u, o) => { calls.push({ u: String(u), body: o && o.body }); if (String(u).includes("script.google.com")) return { json: async () => portal };
+    if (String(u).includes("CURVEFILE")) return { json: async () => { if (!curve) throw new Error("x"); return curve; } }; return { headers: { get: () => "audio/mpeg" }, arrayBuffer: async () => (drive ? new ArrayBuffer(16) : Promise.reject(new Error("x"))) }; };
   const code = P.match(/<script>\n([\s\S]*?)<\/script>/)[1];
   w.eval(code);
   await new Promise(r => setTimeout(r, 30));
@@ -47,13 +49,28 @@ async function run(url, portal, drive) {
   // 이상한 파일 ID는 받지 않음
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "../x?y" });
   assert.equal(r.d.getElementById("gone").hidden, false);
+  // (12/08) 음정선 복사본이 있으면 그래프 화면(파형 숨김) · 보정 전 소리가 있을 때만 보정 전/후 버튼 · '보정본이에요' 문구 없음
+  r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]] });
+  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true); assert.equal(r.d.getElementById("ab").hidden, true);
+  assert.equal(r.d.getElementById("noteP").textContent, ""); assert.ok(r.d.getElementById("tnLeg").textContent.includes("보정된 노래"));
+  r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2, orig: "ORIGFILE00001" }, true, { pts: [[0, 6000, 6000]] });
+  assert.equal(r.d.getElementById("ab").hidden, false); assert.ok(r.calls.some(c => c.u.includes("ORIGFILE00001")));
+  // 음정선을 못 읽으면 예전 파형 화면
+  r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, null);
+  assert.equal(r.d.getElementById("tn").hidden, true); assert.equal(r.d.getElementById("wave").hidden, false);
   console.log("share-link 페이지 OK");
 })().catch(e => { console.error(e); process.exit(1); });
 
 // 3) 수강생: 선생님이 켠 경우(data.share_ok)에만 버튼 · 안내(7일·취소·회수 불가·이름 안 나옴) · 서버 요청 이름
-assert.ok(S.includes('${typeof data !== "undefined" && data?.share_ok && l.id ? `<button type="button" class="ghost shareBest" data-share="${esc(l.id)}">🔗 링크로 자랑하기</button>` : ""}'));
-for (const t of ["7일 뒤 저절로 끊기고", "공유 취소", "되돌릴 수 없어요", "이름·날짜는 나오지 않아요"]) assert.ok(S.includes(t), t);
-for (const a of ['call("share_make", { lesson })', 'call("share_list")', 'call("share_revoke", { token: b.dataset.shx })']) assert.ok(S.includes(a), a);
+// (12/08 사용자 확정 시안) 버튼 2개 '오늘의 베스트 공유'·'MP3 다운로드' — 선생님이 켠 경우만 · 공유 창: 7일·공유 취소 안내 → 안심 문구 → 공유하기 → 보정 전 체크(기본 꺼짐)
+assert.ok(S.includes('data?.share_ok && l.id ? `<div class="shareBtns"><button type="button" class="shareBest" data-share="${esc(l.id)}">✨ 오늘의 베스트 공유</button><button type="button" class="ghost shareBest" data-bestdl="${esc(l.id)}">⬇ MP3 다운로드</button></div>'));
+assert.ok(S.includes("🎵 음정 그래프가 움직이는 멋진 화면으로 공유하기") && !S.includes("🔗 링크로 자랑하기"));
+for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 취소’로 언제든 공유 취소도 가능", "기본적으로 보정 후 화면만 공유됩니다. 보정 전은 공유되지 않으니 안심 😊👌", "보정 전 화면도 공유하길 원하는 경우에만 체크!!"]) assert.ok(S.includes(t), t);
+{ const sh = S.slice(S.indexOf("function shOpen("), S.indexOf("async function bestDownload("));
+  assert.ok(sh.indexOf('id="shSafe"') < sh.indexOf('id="shGo"') && sh.indexOf('id="shGo"') < sh.indexOf('id="shBefore"'), "안내 → 공유하기 → 체크 순서");
+  assert.ok(/<input type="checkbox" id="shBefore">/.test(sh), "체크는 기본 꺼짐");
+  assert.ok(!sh.includes('id="shCopy"'), "링크 복사 버튼 없음(폰 공유 창에 있음)"); }
+for (const a of ['call("share_make", { lesson, before: !!(chk && chk.checked) })', 'call("share_list")', 'call("share_revoke", { token: b.dataset.shx })']) assert.ok(S.includes(a), a);
 assert.ok(S.includes('const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";'));
 assert.ok(/navigator\.share\(\{ title: "작품 보컬 · 오늘의 베스트"/.test(S) && /AbortError/.test(S), "공유창 취소 시 복사로 넘어가지 않음");
 
