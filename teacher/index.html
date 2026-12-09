@@ -3876,7 +3876,7 @@ function intakeCard(st) {
 //   맨 위 = 높이가 고정된 한 줄(다음 레슨 브리핑, 누르면 펼침) → 레슨 목록 → 그 아래에 늦게 오는 것들(리포트·성장 한 줄·입학 설문·카톡 · 맨 아래 한 말 확인 #858).
 function lessonRowsHTML(rows) {
   return rows.length ? rows.map((r, i) => r.err ? `<div class="lesson retry" data-i="${i}" title="${esc(r.err)}"><span>${esc(r.l.name)}</span><span class="chip todo">불러오기 실패(다시 시도)</span></div>`
-    : `<div class="lesson" data-i="${i}"><span>${esc(r.l.name)}</span><span class="row" style="gap:4px"><span class="chip ${r.fb ? "ok" : r.skip ? "" : "todo"}">${r.fb ? "피드백 ✓" : r.skip ? "⏭ 건너뜀" : "피드백 전"}</span>${cfg.practice_check ? `<span class="chip ${r.ck ? "ok" : ""}">${r.ck ? "점검 ✓" : "점검 –"}</span>` : ""}</span></div>`).join("")
+    : `<div class="lesson" data-i="${i}"><span>${esc(r.l.name)}${/회차확인필요$/.test(r.l.name || "") ? ` <button type="button" class="small sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem">🔢 회차 정하기</button>` : ""}</span><span class="row" style="gap:4px"><span class="chip ${r.fb ? "ok" : r.skip ? "" : "todo"}">${r.fb ? "피드백 ✓" : r.skip ? "⏭ 건너뜀" : "피드백 전"}</span>${cfg.practice_check ? `<span class="chip ${r.ck ? "ok" : ""}">${r.ck ? "점검 ✓" : "점검 –"}</span>` : ""}</span></div>`).join("")
     : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`;
 }
 function lessonsTabHTML(st, rows) {
@@ -3887,6 +3887,7 @@ function lessonsTabHTML(st, rows) {
 //#stulayout-end
 function bindLessonRows(sid) {
   const st = cfg.students[sid], rows = st._rows || [];
+  $("stuLessons")?.querySelectorAll(".sessFix").forEach(b => b.onclick = (e) => { e.stopPropagation(); sessFixSheet(sid, +b.dataset.sess); });   // (12/09 사용자) '회차확인필요'는 목록에서 바로 회차 정하기
   $("stuLessons")?.querySelectorAll(".lesson").forEach(el => { el.onclick = () => { if (el._long) { el._long = false; return; } rows[+el.dataset.i]?.err
     ? (st._rows = null, openStudent(sid, "lesson")) : openLesson(sid, +el.dataset.i, () => openStudent(sid, "lesson")); };
     if (!rows[+el.dataset.i]?.err && !isTeacher(st)) longPress(el, () => { el._long = true; lessonMenu(sid, +el.dataset.i); }); });   // (11/23 사용자) 길게 누르면 피드백 건너뛰기
@@ -5352,6 +5353,39 @@ async function setLessonSkip(sid, i, on) {
   try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(d => d.sid === sid ? { ...d, rows: (d.rows || []).map((x, k) => k === i ? { ...x, skip: !!on } : x) } : d)); } catch {}
   if (cur && cur.sid === sid && cur.rowIndex === i && cur.review) { if (on) cur.review.skipped_at = rv.skipped_at; else delete cur.review.skipped_at; }
   return true;
+}
+// (12/09 사용자 '확인필요한 경우 저기서 바로 조치') 회차를 모르는 레슨 폴더(YYYY-MM-DD_회차확인필요)를 그 자리에서 'NN회차'로 이름만 바꿈.
+// 폴더 id·녹음·분석·피드백은 그대로(서버는 회차를 폴더 이름으로만 씀). 추천 = 바로 앞(이전 날짜) 회차 + 1.
+function sessGuess(rows, i) {
+  const me = String(rows[i]?.l?.name || "").slice(0, 10); let best = null;
+  for (const r of rows) { const m = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.exec(r?.l?.name || ""); if (m && m[1] <= me && (!best || m[1] > best.d || (m[1] === best.d && +m[2] > best.n))) best = { d: m[1], n: +m[2] }; }
+  return best ? best.n + 1 : 1;
+}
+function sessName(name, n) { return String(name).slice(0, 10) + "_" + String(n).padStart(2, "0") + "회차"; }
+function sessFixSheet(sid, i) {
+  const st = cfg.students[sid], r = st?._rows?.[i]; if (!r || r.err) return; document.getElementById("lsMenu")?.remove();
+  const g = sessGuess(st._rows, i), d = document.createElement("div"); d.id = "lsMenu"; d.className = "attSheet"; d.dataset.ly = "1";
+  d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">🔢 ${esc(st.name)} · ${esc(r.l.name.slice(0, 10))} 회차 정하기</h3>
+    <p class="muted" style="margin:0 0 8px">녹음 때 캘린더 일정과 짝을 못 찾아 회차를 모르는 레슨이에요. 회차만 정하면 이름이 바뀌고, 녹음·분석·피드백은 그대로예요.</p>
+    <div class="row" style="gap:8px;align-items:center"><button type="button" class="ghost small" id="sfMinus">−</button><input id="sfNum" type="number" min="1" max="999" value="${g}" style="width:80px;text-align:center;font-size:1.2rem"><button type="button" class="ghost small" id="sfPlus">＋</button><span class="muted">회차 <small>(추천 ${g})</small></span></div>
+    <button type="button" class="full" id="sfOk" style="margin-top:10px">이 회차로 정하기</button>
+    ${r.fb ? "" : `<button type="button" class="ghost full" id="sfSkip" style="margin-top:6px">${r.skip ? "건너뛰기 취소" : "⏭ 회차 없이 피드백도 건너뛰기(보강·상담 등)"}</button>`}
+    <button type="button" class="ghost full" id="sfNo" style="margin-top:6px">닫기</button></div>`;
+  document.body.appendChild(d);
+  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }, close = () => ly.close();
+  $("sfNo").onclick = close; d.addEventListener("click", (e) => { if (e.target === d) close(); });
+  const num = $("sfNum"); $("sfMinus").onclick = () => { num.value = Math.max(1, (+num.value || g) - 1); }; $("sfPlus").onclick = () => { num.value = (+num.value || g) + 1; };
+  if ($("sfSkip")) $("sfSkip").onclick = () => { close(); lessonMenu(sid, i); };
+  $("sfOk").onclick = async () => {
+    const n = Math.round(+num.value); if (!(n >= 1 && n <= 999)) return toast("회차 숫자를 적어 주세요");
+    const nm = sessName(r.l.name, n);
+    if ((st._rows || []).some((x, k) => k !== i && x?.l?.name === nm)) { if (!confirm(`‘${nm}’ 폴더가 이미 있어요. 같은 이름으로 하나 더 둘까요?`)) return; }
+    const old = r.l.name; $("sfOk").disabled = true;
+    try { await api(`${DRIVE}/files/${r.l.id}?fields=id,name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nm }) });
+      r.l.name = nm; try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(x => x.sid === sid ? { ...x, rows: (x.rows || []).map((y, k) => k === i && y?.l ? { ...y, l: { ...y.l, name: nm } } : y) } : x)); } catch {}
+      close(); toast(`${n}회차로 정했어요`); if (stuCur?.sid === sid) refreshLessonRows(sid); }
+    catch (e) { r.l.name = old; $("sfOk").disabled = false; toast("바꾸지 못했어요: " + errMsg(e)); }
+  };
 }
 function lessonMenu(sid, i) {
   const st = cfg.students[sid], r = st?._rows?.[i]; if (!r) return; document.getElementById("lsMenu")?.remove();
