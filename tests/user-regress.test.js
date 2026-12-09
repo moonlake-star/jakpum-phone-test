@@ -23,7 +23,7 @@ const fixAbs = new Function("tgCol", src + "; return fixAbs;")((cv) => 2 + cv.le
 assert.ok(/histSnap = \(\) => \(\{ fx: \(cv\._fixes \|\| \[\]\)\.map\(x => JSON\.stringify\(x, \(k, v\) => \(k && k\[0\] === "_"/.test(T));
 const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
 assert.ok(!/f\._cen\s*=/.test(H), "f._cen 붙이지 않음");
-assert.ok(/const pvF = \(\) => dF\(\)\.filter\(f => !f\.cut\)/.test(H), "미리듣기도 cut 조각 무시");
+assert.ok(/const pvF = \(\) => \{ const all = dF\(\);[^\n]*return all\.filter\(f => !f\.cut\)/.test(H), "미리듣기도 cut 조각 무시");
 // ⑥ 11/16 16:32 '앞 조각만 내렸는데 뒤 음이 튐' — 쪼갠 뒤 한쪽 음을 바꿔도 나누기만 한 다른 조각의 보정선은 그대로
 { const syncCorr = new Function("tgCol", src + "; return syncCorr;")((cv) => 2 + cv.levels.length);
   const P = []; for (let i = 0; i < 40; i++) { const t = i * 0.04, raw = i < 20 ? 6300 + (i % 4) * 10 : 6300 - (i - 19) * 40; P.push([t, raw, raw, null]); }   // 서버 정음 없음(회색 덩어리를 나눈 경우)

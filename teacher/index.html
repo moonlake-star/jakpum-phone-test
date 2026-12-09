@@ -800,7 +800,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=8fc785cbea"></script>
+<script src="../tune.js?v=008eadcbc4"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -6543,20 +6543,24 @@ function pvPraatLoad() {
 // (11/17 08:59 사용자 '음표 막대가 사라지는 현상') 저장할 때도 같은 음만 바꾸고, 끝만 살짝 겹친 옆 음 고침은 겹친 만큼만 잘라 남김(tune.js fxDrop과 같은 규칙)
 function fxDropT(list, t0, t1) { const out = []; for (const x of list || []) { if (!x) continue; const ov = Math.min(x.t1, t1) - Math.max(x.t0, t0); if (ov <= 0) { out.push(x); continue; }
     if (Math.abs(x.t0 - t0) < 0.02 || ov > 0.5 * Math.min(x.t1 - x.t0, t1 - t0)) continue; const y = { ...x }; if (y.t0 < t0) y.t1 = +t0.toFixed(4); else y.t0 = +t1.toFixed(4); if (y.t1 - y.t0 > 0.02) out.push(y); } return out; }
+const PV_LK = new WeakMap();   // (12/09) 고친 음 → 옆 조각 잇기(Tune.fixLinks) · pvF가 나누기만 한 조각까지 보고 채움(저장 파일엔 안 섞임)
 const PV_CEN = new WeakMap();   // (11/16 16:00) 계산 값은 고친 음 객체에 붙이지 않음(예전 f._cen이 저장 파일·되돌리기 비교에 섞였음)
 function pvFixCenter(f, raw, fps) {   // 고친 음 f 안의 칸마다 기준 높이: 머문 칸(빠르기 400센트/초 미만 가중 0.5 초과)만 ±2칸 가중 평균 · 없으면 가장 가까운 머문 칸 값
-  { const c0 = PV_CEN.get(f); if (c0 && c0.raw === raw) return c0.out; }
+  const lk = PV_LK.get(f) || null, lks = lk ? JSON.stringify(lk) : "";
+  { const c0 = PV_CEN.get(f); if (c0 && c0.raw === raw && c0.lks === lks) return c0.out; }
   const k0 = Math.ceil((f.t0 - 0.001) * fps), k1 = Math.floor((f.t1 + 0.001) * fps), W = new Map(), out = new Map();
-  const WA = new Map(); for (let k = k0; k <= k1; k++) { const x = raw.get(k); if (x == null) continue; const xp = raw.get(k - 1) ?? x, xn = raw.get(k + 1) ?? x, w = 1 / (1 + ((Math.abs(xn - xp) / 2 * fps) / 400) ** 2); WA.set(k, w); if (w > 0.5) W.set(k, w); }
+  // (12/09 사용자 '자른 뒤 미세 올리면 음 시작이 아래에서') 붙은 옆 조각과 1반음 미만 차이면 기준 창이 경계 너머 0.1초까지(그래프 Tune.fixLinks·서버 fix_links와 같음)
+  const e0 = lk && lk.kL > 0 ? Math.ceil((lk.e0 - 0.001) * fps) : k0, e1 = lk && lk.kR > 0 ? Math.floor((lk.e1 + 0.001) * fps) : k1;
+  const WA = new Map(); for (let k = e0; k <= e1; k++) { const x = raw.get(k); if (x == null) continue; const xp = raw.get(k - 1) ?? x, xn = raw.get(k + 1) ?? x, w = 1 / (1 + ((Math.abs(xn - xp) / 2 * fps) / 400) ** 2), sk = k < k0 ? lk.kL : k > k1 ? lk.kR : 1; if (sk === 1) WA.set(k, w); if (w > 0.5) W.set(k, w * sk); }
   // (11/16 14:50 사용자 '자른 뒤 뒤 음이 튀어 올라감') 미끄러짐의 꺾이는 꼭짓점 한 점은 머문 칸이 아님 → 앞뒤 칸도 느려야(그래프 Tune.fixAbs·서버와 같음)
-  const inF = (k) => k >= k0 && k <= k1 && raw.get(k) != null;
+  const inF = (k) => k >= e0 && k <= e1 && raw.get(k) != null;
   { const W0 = new Set(W.keys()); for (const k of W0) if (!((W0.has(k - 1) || !inF(k - 1)) && (W0.has(k + 1) || !inF(k + 1)))) W.delete(k); }
   const got = [];
   for (let k = k0; k <= k1; k++) { if (raw.get(k) == null) continue; let s_ = 0, c_ = 0; for (let d = -2; d <= 2; d++) { const w = W.get(k + d); if (w) { s_ += raw.get(k + d) * w; c_ += w; } } if (c_ > 0) { out.set(k, s_ / c_); got.push(k); } }
   if (got.length) for (let k = k0; k <= k1; k++) { if (raw.get(k) == null || out.has(k)) continue; let b = got[0]; for (const g of got) if (Math.abs(g - k) < Math.abs(b - k)) b = g; out.set(k, out.get(b)); }
   else { const o = [...WA].map(([k, w]) => [raw.get(k), w]).sort((p, q) => p[0] - q[0]), T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0, md = o.length ? o[o.length >> 1][0] : 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) { md = q[0]; break; } }
     for (const k of WA.keys()) out.set(k, md); }   // 머문 칸이 없는 음 = 그 음 전체의 가운데(빠르기 가중 중앙값) 기준
-  PV_CEN.set(f, { raw, out }); return out;
+  PV_CEN.set(f, { raw, out, lks }); return out;
 }
 function pvTotalBins(cv, lvCol, cls, mp) {   // 칸마다 '보정 전 소리(p0) 높이 → 지금 들려줄 높이' 보정(센트): 고친 음 = 정음 − 부른 높이, 그 밖 = 서버가 만든 높이 − 부른 높이, 디테일 고침 포함
   const fps = cv.fps || 25, raw = pvBins(cv, 1), ren = new Map(), m = new Map(), fxs = cls.flatMap((c) => c.fx), teach = new Set();
@@ -9501,7 +9505,7 @@ async function openMkJob(j, backTo) {
       if (run) out.push(run); return out.map(x => ({ t0: x.t0, t1: r4(x.t1 + 0.02), midi: x.b / 100, virt: true })); };
     // (11/13 18:27 사용자 '쪼개기 하고 나면 그려진 음보다 낮게 들림') 나누기만 한 조각(음 안 바꿈, cut)은 미리듣기 보정에서 뺌 — 서버도 무시하는 경계 표시일 뿐인데,
     //  미리듣기는 그 조각을 '선생님이 고친 음'으로 보고 다시 계산해 서버 완성본(그려진 선)과 다른 높이로 들렸음
-    const pvF = () => dF().filter(f => !f.cut).concat(bakedFx());
+    const pvF = () => { const all = dF(); try { if (typeof Tune !== "undefined" && Tune.fixLinks) for (const [f, v] of Tune.fixLinks(all)) PV_LK.set(f, v); } catch {} return all.filter(f => !f.cut).concat(bakedFx()); };
     // (11/09 12:39 사용자) '🎤 원음'(off) 고침: 그 구간 정음 막대 없음 · 하늘색 보정선 = 부른 음(노란 선) — 지우면 원래대로
     const offApply = () => { const kt = Tune.tgCol(cv); if (!kt || !cv.pts) return; const L = (cv.levels || []).length, o_ = cv._orig || (cv._orig = {}), K = cv._offK || (cv._offK = {}), ks = cv._kShift || (cv._kShift = {}), offs = dF().filter(f => f.off);
       const cov = (p) => offs.some(f => p[0] >= f.t0 - 0.001 && p[0] <= f.t1 + 0.001);
