@@ -500,7 +500,8 @@
   #v3 .v3h .v3n { display:inline-grid; vertical-align:middle; margin-right:4px; }
   #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none !important; } #v3 .v3slot > .card.hidden { display:none; }
   #v3 .v3kk { background:#1c2026; border-radius:10px; padding:8px 10px; font-size:.92rem; }
-  .v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
+  body.pvOpen .v3sheet { z-index:95; } #pvFull.pvEdit [data-pve] { cursor:pointer; } #pvFull.pvEdit [data-pve]:active { background:rgba(120,160,255,.10); border-radius:8px; }
+.v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
   #v2Dock { position:fixed; left:0; right:0; bottom:0; z-index:45; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 14px rgba(0,0,0,.35); padding:8px 16px calc(10px + env(safe-area-inset-bottom)); }
   body.miniOn #v2Dock { bottom:calc(128px + env(safe-area-inset-bottom)); } #v2Dock .in { max-width:760px; margin:0 auto; } #v2Dock #v2DockMsg { display:block; font-size:.8rem; text-align:center; margin-bottom:4px; min-height:1em; }
   #v2Dock .btns { display:flex; gap:6px; } #v2Dock .btns button { min-height:50px; padding:0 12px; white-space:nowrap; } #v2Dock #v2Send { min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -3576,6 +3577,26 @@ function studentViewHTML(note, mode = "normal") {
     <p class="muted">글은 읽기 전용(고치기는 선생님 화면에서) · ▶·시각·말풍선은 눌러서 들어 볼 수 있어요. 수강생에게는 공개한 뒤에만 보여요. 지난번 비교 카드는 여기 없어요.</p>
     <div id="pvFullBody">${svLessonHtml(note, null, "normal")}</div></div>`;
 }
+const pvEditOk = () => !!(cur && document.getElementById("v3") && typeof v3Edit === "function");
+function pvEditTag(d) {   // 고칠 수 있는 글 칸 표시(누르는 자리만, 모양은 안 바꿈)
+  const tag = (sel, k) => d.querySelectorAll(sel).forEach(el => { if (!el.dataset.pve) el.dataset.pve = k; });
+  tag("#pvFullBody .song", "song"); tag("#pvFullBody .card.cheer .pre", "cheer"); tag("#pvFullBody .card.cheer ul, #pvFullBody .card.cheer ol", "mission");
+  tag("#pvFullBody ol.pts", "points"); tag("#pvFullBody .card.letter", "fb");
+}
+function pvEditArm(d) {
+  if (!pvEditOk()) return;
+  d.classList.add("pvEdit"); pvEditTag(d);
+  const hint = d.querySelector('[role="dialog"] > p.muted'); if (hint) hint.textContent = "✎ 글(한마디·포인트·미션·추천 곡·응원)을 누르면 그 칸만 바로 고칠 수 있어요 · ▶·시각·말풍선은 눌러서 들어 볼 수 있어요. 수강생에게는 공개한 뒤에만 보여요.";
+  d.addEventListener("click", (e) => {
+    const t = e.target; if (!t?.closest || t.closest("button, a, audio, input, select, textarea, canvas, .lp, .pill, .wv, [data-svau], [data-svseg], details > summary")) return;
+    const el = t.closest("[data-pve]"); if (!el || !pvEditOk()) return;
+    v3Edit(cur, el.dataset.pve);
+  });
+}
+function pvRefresh() {   // 고친 뒤 미리보기 다시 그림
+  const d = document.getElementById("pvFull"), b = document.getElementById("pvFullBody"); if (!d || !b) return;
+  try { b.innerHTML = svLessonHtml(buildNote(), null, "normal"); pvEditTag(d); } catch {}
+}
 function openStudentView(mode = "normal") {
   closeStudentView();
   const d = document.createElement("div"); d.id = "pvFull"; d.innerHTML = studentViewHTML(buildNote(), mode);
@@ -3589,6 +3610,7 @@ function openStudentView(mode = "normal") {
     (typeof d.querySelectorAll === "function" ? d.querySelectorAll(".pvSendB") : [sendB]).forEach(b => { if (!can) b.hidden = true; else b.onclick = () => { closeStudentView(); v2SheetOpen(); }; });
   }
   if (document.body?.classList) document.body.classList.add("pvOpen");   // 레슨 녹음 재생바(#mini)가 미리보기 위로 올라오게
+  if (typeof pvEditArm === "function") pvEditArm(d);   // (12/09 사용자 '미리보기에서도 바로 고치기 — 오케이 진행') 글 칸을 누르면 그 칸만 고치는 창(수강생 화면 모양은 그대로)
   d.onclick = (e) => {
     const sg = e.target?.closest?.(".lp[data-svseg]");   // (10/29 12:42) 레슨 녹음 구간 버튼: 미리보기에선 레슨 녹음 재생기로 그 구간(재생바 노란 칸)
     if (sg && typeof playAt === "function") { const t0 = +sg.dataset.t0, t1 = +sg.dataset.t1, wvx = e.target?.closest?.(".wv");
@@ -12544,7 +12566,7 @@ function v3Edit(me, k) {   // 아래에서 올라오는 고치기 창
     else if (k === "points") v3SetList(me, "points", lines);
     else if (k === "mission") { if (!lines.length) { close(); return toast("미션이 비었어요 · 없으면 ‘미션 없음’ 칩을 눌러 주세요"); } v3SetList(me, "practice", lines); }
     else rv.cheer = v.trim();
-    close(); v3Changed(me); };
+    close(); v3Changed(me); if (typeof pvRefresh === "function") pvRefresh(); };
 }
 function v3Repaint(me) { if (document.getElementById("v3") && cur === me) v3Paint(me); }
 function v3SongEdit(me) {   // 추천 곡 고치기: 제목·가수·한 줄 이유(제목을 비우면 추천 곡 없음)
@@ -12557,7 +12579,7 @@ function v3SongEdit(me) {   // 추천 곡 고치기: 제목·가수·한 줄 이
   $("v3Ok").onclick = () => { if (cur !== me || !document.getElementById("v3")) { close(); return toast("다른 레슨으로 바뀌어서 적용하지 않았어요"); }
     const v = (id) => ($(id)?.value || "").trim(), t = v("v3St");
     rv.song = t ? { title: t, artist: v("v3Sa"), why: v("v3Sw"), ...(s0.url && s0.title === t ? { url: s0.url } : {}) } : null;
-    close(); v3Changed(me); };
+    close(); v3Changed(me); if (typeof pvRefresh === "function") pvRefresh(); };
 }
 async function v3Publish(me) {
   const b = $("v3Pub"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "공개하는 중…";
