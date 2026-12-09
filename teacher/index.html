@@ -2612,7 +2612,7 @@ async function segPeaks(t0, t1) {
 function moreClipsForNote(clips) {
   const rv = cur?.review || {}, have = new Set((clips || []).map(c => c.file_id)), out = [], bsp = typeof bestDupSpans === "function" ? bestDupSpans() : [];
   try {
-    const list = (typeof allCands === "function" ? allCands() : []).filter(c => rv.decisions?.[c.id] !== "send" && rv.decisions?.[c.id] !== "drop").sort((a, b) => (+b.score || 0) - (+a.score || 0));
+    const list = (typeof allCands === "function" ? allCands() : []).filter(c => !["send", "drop", "keep"].includes(rv.decisions?.[c.id]))   /* (12/09 사용자 '하이라이트 다 제외 눌렀는데 포함돼 있네') 제외(keep)도 더 듣기에서 뺌 */.sort((a, b) => (+b.score || 0) - (+a.score || 0));
     for (const c of list) { if ((clips || []).length + out.length >= 5) break;
       const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (!f || have.has(f.id) || dupOfBest(c.start, c.end ?? (+c.start + 15), bsp)) continue;
       const pr = (c.cues || []).find(q => q.kind === "praise");
