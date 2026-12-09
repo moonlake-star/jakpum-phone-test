@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>내 보컬 노트 · 보컬노트</title>
 <meta name="theme-color" content="#17191d">
-<link rel="icon" href="../brand/app-192.png?v=20261204A">
-<link rel="apple-touch-icon" href="../brand/app-512.png?v=20261204A">
+<link rel="icon" href="../brand/app-192.png?v=20261209V">
+<link rel="apple-touch-icon" href="../brand/app-512.png?v=20261209V">
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://www.googleapis.com" crossorigin>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -185,7 +185,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=8027f969d7"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
-<script src="../play.js?v=0346d6ba4a"></script>
+<script src="../play.js?v=2a3e010033"></script>
 <script src="../growth-badges.js?v=7dfb57a054"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
@@ -508,7 +508,7 @@ function shOpen(lesson) {
   const copyOut = async (url) => { try { await navigator.clipboard.writeText(url); toastMsg("링크를 복사했어요 · 카톡에 붙여 넣으세요"); }
     catch { const o = $("shOut"); if (o) o.innerHTML = `<div class="shLink">${esc(url)}</div><p class="muted" style="font-size:.88rem">위 주소를 길게 눌러 복사해 주세요</p>`; } };
   const send = async (url) => {   // 폰 공유 창(카톡·문자·링크 복사) — 없으면 바로 복사
-    if (navigator.share) { try { await navigator.share({ title: "작품 보컬 · 오늘의 베스트", text: "제 오늘의 베스트 들어 보세요 🎤", url }); return true; }
+    if (navigator.share) { try { await navigator.share({ title: "Vocal Note · 오늘의 베스트", text: "제 오늘의 베스트 들어 보세요 🎤", url }); return true; }
       catch (e) { if (e && e.name === "AbortError") return true; if (e && e.name === "NotAllowedError") return false; } }
     await copyOut(url); return true;
   };
@@ -1230,7 +1230,7 @@ function openLesson(id) {
   const paint = () => {
     const dd = (l.date || "").replaceAll("-", "."), sl = sessLabel(l);
     $("view").innerHTML = lessonHtml(l, prev, "normal")   /* 10/29 17:28 사용자: 심플/보통/자세히 버튼 없애고 보통만 */.replace('<h2 style="margin:14px 0 4px">',
-      `<div class="card greet"><div class="muted">${esc(data.name)}님의 보컬노트 · ${sl ? sl + " · " : ""}${esc(dd)}</div><p class="big" style="margin:4px 0 0">${esc(data.name)}님, 오늘도 수고 많으셨어요 🎵</p></div><h2 style="margin:14px 0 4px">`);
+      `<div class="card greet"><div class="muted">${l.academy ? esc(l.academy) + " · " : ""}${esc(data.name)}님의 보컬노트 · ${sl ? sl + " · " : ""}${esc(dd)}</div><p class="big" style="margin:4px 0 0">${esc(data.name)}님, 오늘도 수고 많으셨어요 🎵</p></div><h2 style="margin:14px 0 4px">`);
     try { $("view").insertAdjacentHTML("beforeend", Brand.sign()); } catch {}   // (10/30 사용자) 노트 맨 아래 한 줄
     $("back").onclick = timeline; wirePlayers(); wireCompare(); try { if (typeof wireStems === "function") wireStems(l.makeup); } catch {}
     if (mkWait(l)) mkFreshCheck(l, paint);

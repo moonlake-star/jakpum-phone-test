@@ -61,7 +61,7 @@
 <title>보컬노트 · 선생님</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
-<link rel="icon" href="../brand/app-192.png?v=20261204A">
+<link rel="icon" href="../brand/app-192.png?v=20261209V">
 <meta name="theme-color" content="#17191d">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -1762,7 +1762,7 @@ function paintList(data, stale) {
   else if (Object.keys(staffOf()).length) (listNet.asg ??= asgOwnerTodos()).then(xs => { if (!xs.length || !$("todoCard")) return;
     tdExtra = xs.map(x => `<div class="todo-item"><span>${esc(x.t)}</span><span class="chip todo">${esc(x.c)}</span></div>`).join(""); repaintTodo(); }).catch(() => {});
   $("vList").querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { LS.set("vn_tfilter", b.dataset.tf); paintList(allData, stale); });
-  try { paintRetention(allData); } catch (e) { console.warn("유지 지표", e); } paintPrefs(); paintAdvPerm(); try { paintPushBox(); } catch (e) { console.warn("폰 알림", e); }   // (12/06 사용자 '앱 알림으로 통합') 열린 화면 레슨 알림 없앰 — 모든 알림은 📲 폰 알림으로
+  try { paintRetention(allData); } catch (e) { console.warn("유지 지표", e); } paintPrefs(); try { paintAcademy(); } catch {} paintAdvPerm(); try { paintPushBox(); } catch (e) { console.warn("폰 알림", e); }   // (12/06 사용자 '앱 알림으로 통합') 열린 화면 레슨 알림 없앰 — 모든 알림은 📲 폰 알림으로
   paintJoinRequests();
   try { paintPitchAll(data); paintRecMgr(); } catch {}
   try { paintStuPractice(data); } catch (e) { console.warn("연습 상황", e); }
@@ -2140,7 +2140,7 @@ async function cfgUpdate(fn) {   // 원장 config를 최신본 위에서 고쳐 
 function staffConfigFor(c, tid) {   // 강사에게 보여 줄 설정: 그 강사 수강생만 + 앱 동작에 필요한 공통값(주소·키). 결제·다른 수강생·서버 비밀값 없음
   const s = c.staff?.[tid] || {}, students = {};
   for (const [k, v] of Object.entries(c.students || {})) if (v?.teacher_id === tid) students[k] = v;
-  return { role: "teacher", staff_id: tid, name: s.name || "", students, practice_check: !!c.practice_check, sys: s.sys || "", folder: s.folder || "", adv_mode: !!s.adv,   // (11/04 사용자) 원장이 열어 준 강사만 고급 보정 모드
+  return { role: "teacher", staff_id: tid, name: s.name || "", academy_name: c.academy_name || "", students, practice_check: !!c.practice_check, sys: s.sys || "", folder: s.folder || "", adv_mode: !!s.adv,   // (11/04 사용자) 원장이 열어 준 강사만 고급 보정 모드
     ...(c.student_page_url ? { student_page_url: c.student_page_url } : {}),
     ...(c.kick_url ? { kick_url: c.kick_url } : {}),   // (11/05 사용자) 강사도 올리자마자 서버를 바로 깨움(연결 스크립트가 등록된 강사 메일만 받음 · 키·토큰 아님)
     updated_at: new Date().toISOString() };
@@ -2534,7 +2534,7 @@ function buildNote() {
   // practice(이번 주 미션)와 no_mission(‘미션 없음’ 의도적 선택)을 구분해 싣는다. 미설정(둘 다 없음)은 승인 단계에서 막힘
   const noMission = rv.no_mission === true;
   const sess = +cur.summary?.lesson?.session_number;   // (11/21 코덱스 검토) 회차는 선생님 앱과 같은 값을 노트에 실어 수강생 앱이 그대로 씀(예전: 공개 노트 순번으로 셈)
-  return { lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
+  return { ...(typeof academyName === "function" && academyName() ? { academy: academyName() } : {}), lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
     feedback: typeof datedGreet === "function" ? datedGreet($("fb").value, cur.folder.name) : $("fb").value, points: (rv.points || []).filter(Boolean), practice: noMission ? [] : (rv.practice || []).filter(Boolean), no_mission: noMission,
     best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, ...(mk.ready_after ? { ready_after: mk.ready_after } : {}), msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
     cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
@@ -4201,6 +4201,9 @@ async function staffVerify(tid, fix) {   // (11/05) 강사 앱 설정(_강사시
   if (await has()) return true; if (!fix) return false;
   await writeJSON(null, "config.json", staffConfigFor(cfg, tid), s.cfg_id); return await has();
 }
+const academyName = () => String((typeof cfg !== "undefined" && cfg && cfg.academy_name) || "").trim();   // (12/09 사용자) 원장 모드에서 바꾸는 학원 이름
+function paintAcademy() { const h = document.querySelector("header h1"); if (!h) return; let sp = h.querySelector(".acadName"); const n = academyName();
+  if (!n) { sp?.remove(); return; } if (!sp) { sp = document.createElement("small"); sp.className = "acadName"; sp.style.cssText = "font-size:.6em;opacity:.7;margin-left:6px;font-weight:600"; h.appendChild(sp); } sp.textContent = n; }
 const OWN_BADGE = `<span class="ownBadge" title="원장 앱에만 보이는 메뉴">👑 원장 전용</span>`;
 const selfSlotOf = (tid) => Object.entries(cfg?.students || {}).find(([, st]) => st.status === "teacher" && st.teacher_id === tid) || null;
 async function createSelfSlot(tid) {   // (11/05 사용자) 강사 계정에서 음원 올려 보정해 보려면 본인 작업칸이 필요 → 그 강사 폴더 안에 만들고 강사 설정에 반영
@@ -4212,7 +4215,10 @@ function paintAdvPerm() {
   const box = $("advPermBox"); if (!box) return;
   if (isStaffApp() || isDemo()) { box.innerHTML = ""; return; }   // (11/05 사용자) 강사가 아직 없어도 원장 화면엔 늘 보이게 + 여기서 바로 강사 추가
   const S = Object.entries(staffOf());
-  box.innerHTML = `<details class="card ownerOnly" ${S.length ? "" : "open"}><summary><b>👥 강사 관리</b> ${OWN_BADGE} <span class="chip">${S.length ? `강사 ${S.length}명` : "아직 강사 없음"}</span></summary>
+  box.innerHTML = `<details class="card ownerOnly" id="acadCard"><summary><b>🏫 학원 이름</b> ${OWN_BADGE} <span class="chip">${esc(academyName() || "아직 없음")}</span></summary>
+    <p class="muted" style="margin:6px 0">앱 위 제목 옆과 수강생 노트 첫 줄에 나와요. 비워 두면 'Vocal Note'만 보여요. 수강생 화면은 바꾼 뒤 새로 공개하는 노트부터 반영돼요.</p>
+    <input id="acadName" maxlength="30" placeholder="예: OO 보컬 스튜디오" value="${esc(academyName())}" style="width:100%;margin:2px 0">
+    <button type="button" class="small" id="acadSave" style="margin:4px 0">저장</button> <span class="muted" id="acadMsg"></span></details>` + `<details class="card ownerOnly" ${S.length ? "" : "open"}><summary><b>👥 강사 관리</b> ${OWN_BADGE} <span class="chip">${S.length ? `강사 ${S.length}명` : "아직 강사 없음"}</span></summary>
     <p class="muted" style="margin:6px 0">디테일 보정은 원장·강사 모두 쓸 수 있어요. 음정선 전체화면의 '🎛 디테일 보정' 버튼을 눌러야 켜지고, 평소엔 기본 보정이에요.</p>
     ${S.length ? "" : `<p class="muted">등록된 강사가 없어요. 아래에서 강사를 추가하면 그 구글 계정에 강사 폴더가 공유되고, 그 계정으로 이 앱에 들어오면 강사 화면이 보여요.</p>`}
     <p class="muted" style="margin:10px 0 4px">🪄 강사 본인 작업칸 — 강사가 자기 음원을 올려 보정해 보는 칸이에요(수강생으로 안 세어요). 없으면 강사 앱에서 메이크업·보정으로 들어갈 곳이 없어요.</p>
@@ -4221,6 +4227,11 @@ function paintAdvPerm() {
     <input id="stfName" placeholder="강사 이름" style="width:100%;margin:2px 0"><input id="stfMail" type="email" placeholder="구글 계정 메일 (예: name@gmail.com)" style="width:100%;margin:2px 0">
     <button type="button" class="small" id="stfAdd" style="margin:4px 0">강사로 등록</button>
     <p class="muted" id="advPermMsg"></p></details>`;
+  $("acadSave").onclick = async () => { const m = $("acadMsg"), v = $("acadName").value.replace(/\s+/g, " ").trim().slice(0, 30); $("acadSave").disabled = true; m.textContent = "저장 중…";
+    try { await cfgUpdate(c => { if (v) c.academy_name = v; else delete c.academy_name; }); try { LS.set("vn_cfg", cfg); } catch {} paintAcademy();
+      for (const k of Object.keys(staffOf())) staffVerify(k, true).catch(() => {});   // 강사 앱 설정에도 학원 이름
+      paintAdvPerm(); if ($("acadCard")) $("acadCard").open = true; if ($("acadMsg")) $("acadMsg").textContent = "저장했어요"; }
+    catch (e) { m.textContent = "저장하지 못했어요: " + errMsg(e); $("acadSave").disabled = false; } };
   $("stfAdd").onclick = async () => { const m = $("advPermMsg"), nm = $("stfName").value.trim(), em = $("stfMail").value.trim(); if (!nm || !em) { m.textContent = "이름과 메일을 모두 적어 주세요"; return; }
     if (!confirm(`${em}\n‘${nm}’ 강사로 등록할까요?\n(강사 폴더를 만들어 이 계정에 공유해요 · 구글 공유 알림 메일이 가요)`)) return;
     $("stfAdd").disabled = true; m.textContent = "강사 폴더 만드는 중…";

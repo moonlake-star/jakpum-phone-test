@@ -7,7 +7,7 @@ const T = fs.readFileSync(root + "/teacher/index.html", "utf8");
 
 // 1) 받는 쪽 페이지: 검색 차단, 미리보기는 공통 글·그림(이름·곡명·날짜 없음), 내려받기 버튼 없음
 assert.ok(/<meta name="robots" content="noindex, nofollow">/.test(P));
-assert.ok(/og:title" content="작품 보컬 · 오늘의 베스트"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
+assert.ok(/og:title" content="Vocal Note · 오늘의 베스트"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
 assert.ok(!/download/i.test(P), "내려받기 버튼·속성 없음");
 
 // 2) 실제로 실행: 토큰 형식·서버 응답에 따라 끝난 링크 / 보정본 / 원음 화면
@@ -72,7 +72,7 @@ for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 취소’�
   assert.ok(!sh.includes('id="shCopy"'), "링크 복사 버튼 없음(폰 공유 창에 있음)"); }
 for (const a of ['call("share_make", { lesson, before: !!(chk && chk.checked) })', 'call("share_list")', 'call("share_revoke", { token: b.dataset.shx })']) assert.ok(S.includes(a), a);
 assert.ok(S.includes('const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";'));
-assert.ok(/navigator\.share\(\{ title: "작품 보컬 · 오늘의 베스트"/.test(S) && /AbortError/.test(S), "공유창 취소 시 복사로 넘어가지 않음");
+assert.ok(/navigator\.share\(\{ title: "Vocal Note · 오늘의 베스트"/.test(S) && /AbortError/.test(S), "공유창 취소 시 복사로 넘어가지 않음");
 
 // 4) 선생님: 원장 메뉴(stuMenu)에만 스위치, 켤 때 미성년자·회수 불가 확인, 서버 t_share_ok
 assert.ok(T.includes('id="smShare" disabled') && T.includes("if ($(\"smShare\")) shareOkWire(sid);"));
