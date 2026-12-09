@@ -2621,9 +2621,16 @@ function moreClipsForNote(clips) {
   const rv = cur?.review || {}, have = new Set((clips || []).map(c => c.file_id)), out = [], bsp = typeof bestDupSpans === "function" ? bestDupSpans() : [];
   try {
     const list = (typeof allCands === "function" ? allCands() : []).filter(c => !["send", "drop", "keep"].includes(rv.decisions?.[c.id]))   /* (12/09 사용자 '하이라이트 다 제외 눌렀는데 포함돼 있네') 제외(keep)도 더 듣기에서 뺌 */.sort((a, b) => (+b.score || 0) - (+a.score || 0));
-    for (const c of list) { if ((clips || []).length + out.length >= 5) break;
+    // (12/09 사용자 '내가 고르지 않은 게 자동 포함 · 2·3번이 같은 구간 · AI가 더 똑똑하게') 자동 추가는 AI 후보 중 선생님 칭찬이 붙은 것만,
+    //   선생님이 직접 만든 구간(베스트 직접 고름 등)은 넣지 않음, 이미 고른 것·서로 절반 넘게 겹치면 하나만, 최대 2개
+    const span = (c) => [+c.start || 0, +(c.end ?? (+c.start + 15)) || 0], ov = (a, b) => { const o = Math.min(a[1], b[1]) - Math.max(a[0], b[0]); return o > 0 && o >= 0.5 * Math.min(a[1] - a[0], b[1] - b[0]); };
+    const taken = (typeof sendList === "function" ? sendList() : []).map(span);
+    for (const c of list) { if ((clips || []).length + out.length >= 5 || out.length >= 2) break;
+      if (c.kind !== "auto" || c.best) continue;
+      const pr = (c.cues || []).find(q => q.kind === "praise"); if (!pr) continue;
+      const sp = span(c); if (taken.some(t => ov(t, sp))) continue;
       const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (!f || have.has(f.id) || dupOfBest(c.start, c.end ?? (+c.start + 15), bsp)) continue;
-      const pr = (c.cues || []).find(q => q.kind === "praise");
+      taken.push(sp); have.add(f.id);
       out.push({ file_id: f.id, label: `${fmt(c.start)} 구간`, t: Math.round(+c.start || 0), note: rv.notes?.[c.id] || c.note || (pr?.text ? `선생님 ‘${String(pr.text).slice(0, 20)}’` : "추천 클립"), auto: true }); }
   } catch {}
   return out;
