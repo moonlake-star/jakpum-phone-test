@@ -49,3 +49,7 @@ console.log("bottom-tabs OK");
   assert.ok(/bv === "cal" \|\| bv === "songs"\) queueMicrotask/.test(T), "(12/08) 곡서랍·캘린더 새로고침은 목록을 거치지 않고 바로 그 화면");
   assert.ok(T.includes("html.bootHide #vLogin{display:none}") && T.includes("function viewMemo(view) { document.documentElement.classList.remove(\"bootHide\")"), "(12/08) 새로고침 중 로그인 칸 깜빡임 없음 · 첫 화면 전환에서 풂"); }
 console.log("bottom-tabs show-line ok");
+// (12/09) 로그인 기록만 있고 저장본이 없으면 로그인 칸을 가리면 안 됨(빈 화면에서 멈춤)
+{ const h = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  require("assert").ok(/getItem\("vn_hint"\)&&localStorage\.getItem\("vn_list"\)&&localStorage\.getItem\("vn_cfg"\)\)document\.documentElement\.classList\.add\("bootHide"\)/.test(h));
+  require("assert").ok(h.includes('else document.documentElement.classList.remove("bootHide");')); }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script>try{if(localStorage.getItem("vn_hint"))document.documentElement.classList.add("bootHide")}catch(e){}</script><style>html.bootHide #vLogin{display:none}/* (12/09 사용자) 제외를 고른 칸은 회색으로 어둡게 — 포함/제외 버튼은 그대로 또렷하게(다시 누르면 취소) */
+<script>try{if(localStorage.getItem("vn_hint")&&localStorage.getItem("vn_list")&&localStorage.getItem("vn_cfg"))document.documentElement.classList.add("bootHide")}catch(e){}</script><style>html.bootHide #vLogin{display:none}/* (12/09 사용자) 제외를 고른 칸은 회색으로 어둡게 — 포함/제외 버튼은 그대로 또렷하게(다시 누르면 취소) */
 .cand.excl,.hl.excl{background:rgba(120,128,140,.16);border-radius:12px;filter:grayscale(1);transition:background .2s,filter .2s}
 .cand.excl:not(.peek)>*:not(.pick2),.hl.excl:not(.peek)>*:not(.pick2){opacity:.45}
 .cand.excl.peek,.hl.excl.peek{filter:none;background:transparent}   /* 펼치면 원래 색으로(제외는 그대로 — 아래 버튼에 표시) */
@@ -11976,6 +11976,7 @@ if (savedToken()) {
   start();
 }
 else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.get("vn_cfg"); show("vList"); try { paintList(LS.get("vn_list"), true); } catch {} resumeOnTap(); }
+else document.documentElement.classList.remove("bootHide");   // (12/09 사용자 '삼성 브라우저에서 보컬노트 글자만 뜨고 진행 안 됨') 그릴 저장본이 없으면 로그인 칸을 가리지 않음
 let goBack = () => renderList();
 $("btnBack").onclick = () => goBack();
 $("btnAdd").onclick = () => {
