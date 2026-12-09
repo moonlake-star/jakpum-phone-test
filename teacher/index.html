@@ -501,6 +501,11 @@
   #v3 .v3slot > .card { margin:0 0 10px; border-radius:16px; } #v3 .v3slot .v2ck { display:none !important; } #v3 .v3slot > .card.hidden { display:none; }
   #v3 .v3kk { background:#1c2026; border-radius:10px; padding:8px 10px; font-size:.92rem; }
   body.pvOpen .v3sheet { z-index:95; } #pvFull.pvEdit [data-pve] { cursor:pointer; } #pvFull.pvEdit [data-pve]:active { background:rgba(120,160,255,.10); border-radius:8px; }
+.addTr { max-height:46vh; overflow-y:auto; border:1px solid var(--line, rgba(128,128,128,.3)); border-radius:10px; padding:4px; }
+.addTr .atl { display:flex; gap:6px; align-items:flex-start; padding:6px 4px; border-radius:8px; cursor:pointer; font-size:.92rem; line-height:1.45; }
+.addTr .atl + .atl { border-top:1px solid rgba(128,128,128,.12); } .addTr .atl .att { flex:none; font-variant-numeric:tabular-nums; opacity:.7; min-width:3.6em; }
+.addTr .atl .atw { flex:none; opacity:.7; min-width:3.2em; } .addTr .atl .atx { flex:1; } .addTr .atl button { flex:none; padding:2px 8px; }
+.addTr .atl.in { background:rgba(255,190,90,.16); } .addTr .atl.s0, .addTr .atl.s1 { background:rgba(255,190,90,.34); font-weight:600; }
 .v3sheet { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; } .v3sbox { width:min(760px,100%); background:var(--card); border-top:1.5px solid var(--accent); border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom)); } .v3sbox textarea { width:100%; margin-top:8px; font-size:16px; }
   #v2Dock { position:fixed; left:0; right:0; bottom:0; z-index:45; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 14px rgba(0,0,0,.35); padding:8px 16px calc(10px + env(safe-area-inset-bottom)); }
   body.miniOn #v2Dock { bottom:calc(128px + env(safe-area-inset-bottom)); } #v2Dock .in { max-width:760px; margin:0 auto; } #v2Dock #v2DockMsg { display:block; font-size:.8rem; text-align:center; margin-bottom:4px; min-height:1em; }
@@ -733,7 +738,9 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
       <button class="small ghost hidden" id="hlMore" aria-expanded="false" style="width:100%;margin-top:6px"></button>
       <details id="candMore" style="margin-top:8px"><summary class="muted" id="candMoreSum">다른 후보</summary>
       <div id="cands"></div>
-      <details style="margin-top:8px"><summary>구간 직접 추가</summary>
+      <details style="margin-top:8px" id="addBox"><summary>구간 직접 추가</summary>
+        <p class="muted" id="addTrHint" style="margin:6px 0 4px">전사본에서 <b>시작 줄</b> → <b>끝 줄</b>을 차례로 누르면 시간이 채워져요 · ▶로 그 자리 들어 보기</p>
+        <div id="addTr" class="addTr" role="listbox" aria-label="전사본에서 구간 고르기"></div>
         <div class="row" style="margin-top:6px">
           <input class="time" id="addS" placeholder="12:30"> ~ <input class="time" id="addE" placeholder="13:10">
           <input id="addNote" placeholder="메모(선택)" style="flex:1;min-width:8em">
@@ -12067,11 +12074,34 @@ else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.
 else document.documentElement.classList.remove("bootHide");   // (12/09 사용자 '삼성 브라우저에서 보컬노트 글자만 뜨고 진행 안 됨') 그릴 저장본이 없으면 로그인 칸을 가리지 않음
 let goBack = () => renderList();
 $("btnBack").onclick = () => goBack();
+// (12/09 사용자 '구간 직접 추가를 열면 전사를 보면서') 전사본 줄을 눌러 시작 → 끝 고르기
+let addPick = { s: null, e: null };
+function addTrPaint(scrollNow) {
+  const box = $("addTr"); if (!box || !cur) return;
+  const segs = (cur.segs || []).filter(x => String(x.text || "").trim());
+  if (!segs.length) { box.innerHTML = `<div class="muted" style="padding:8px">전사본이 아직 없어요 · 시간을 직접 넣어 주세요</div>`; return; }
+  const { s: a, e: b } = addPick;
+  box.innerHTML = segs.map((x, i) => { const on = a != null && (b != null ? x.start >= a - 0.01 && x.end <= b + 0.01 : Math.abs(x.start - a) < 0.01);
+    const edge = a != null && Math.abs(x.start - a) < 0.01 ? " s0" : b != null && Math.abs(x.end - b) < 0.01 ? " s1" : "";
+    return `<div class="atl${on ? " in" : ""}${edge}" data-ati="${i}" role="option" aria-selected="${on}"><span class="att">${fmt(x.start)}</span><span class="atw">${esc(speakerName(x.speaker))}</span><span class="atx">${esc(String(x.text).trim().slice(0, 90))}</span><button type="button" class="small ghost" data-atp="${x.start}" aria-label="${fmt(x.start)}부터 듣기">▶</button></div>`; }).join("");
+  box.querySelectorAll("[data-atp]").forEach(btn => btn.onclick = (e) => { e.stopPropagation(); if (typeof playAt === "function") playAt(+btn.dataset.atp).catch(err => toast(err.message)); });
+  box.querySelectorAll("[data-ati]").forEach(el => el.onclick = () => { const x = segs[+el.dataset.ati];
+    if (addPick.s == null || addPick.e != null) addPick = { s: x.start, e: null };
+    else if (x.end <= addPick.s) addPick = { s: x.start, e: null };
+    else addPick.e = x.end;
+    $("addS").value = fmt(addPick.s); $("addE").value = addPick.e != null ? fmt(addPick.e) : "";
+    const h = $("addTrHint"); if (h) h.innerHTML = addPick.e == null ? `시작 <b>${fmt(addPick.s)}</b> · 이제 <b>끝 줄</b>을 눌러 주세요` : `<b>${fmt(addPick.s)} ~ ${fmt(addPick.e)}</b> (${Math.round(addPick.e - addPick.s)}초) · 메모 적고 <b>추가</b> · 다른 줄을 누르면 처음부터`;
+    const st = box.scrollTop; addTrPaint(); box.scrollTop = st; });
+  if (scrollNow) { const t = typeof full !== "undefined" && full && !isNaN(full.currentTime) && full.currentTime > 0 ? full.currentTime : null;
+    const k = t == null ? -1 : segs.findIndex(x => x.end >= t); const el = k >= 0 ? box.querySelector(`[data-ati="${k}"]`) : null; if (el) box.scrollTop = Math.max(0, el.offsetTop - box.offsetTop - 40); }
+}
+if ($("addBox")) $("addBox").addEventListener("toggle", () => { if ($("addBox").open) { addPick = { s: null, e: null }; addTrPaint(true); } });
 $("btnAdd").onclick = () => {
   const s = parseT($("addS").value), e = parseT($("addE").value);
   if (s == null || e == null || e <= s) return toast("시간을 12:30 ~ 13:10 처럼 넣어 주세요");
   cur.review.manual.push({ id: `M${cur.review.manual.length + 1}`, start: s, end: e, note: $("addNote").value.trim() });
   $("addS").value = $("addE").value = $("addNote").value = ""; renderCands();
+  addPick = { s: null, e: null }; if ($("addBox")?.open) addTrPaint(); const h = $("addTrHint"); if (h) h.innerHTML = "추가했어요 · 또 고르려면 <b>시작 줄</b>부터 눌러 주세요";
 };
 $("btnRegen").onclick = () => { updateFeedbackDraft(datedGreet(draftFeedback(), cur?.folder?.name)); };
 // (#80·#81) 카톡 버튼: 멘트+링크 복사(링크 1번) · 🎲 인사말 바꾸기(첫 줄만) · 카카오톡 열기(열기만) — 셋 다 '보냄'으로 치지 않음
