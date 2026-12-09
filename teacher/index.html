@@ -12391,7 +12391,9 @@ function v3Open(me) {
   try { if (me.review?.fb_v === 2 && fbMoveBlocks(me.review)) { updateFeedbackDraft(me.review.feedback); try { renderPoints(); } catch {} markDirty(); } } catch {}   // (12/03) 글에 남은 목록 제목은 열 때 정리 → '칸이 달라요'로 막히지 않게
   const d = document.createElement("div"); d.id = "v3"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "검수 화면");
   document.body.appendChild(d); document.body.classList.add("v3On");
-  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => v3Close(true)) : null; d._ly = ly;
+  // (12/09 사용자 '수강생 피드백 페이지에서 뒤로 가기 하면 왜 이 페이지(자세히 보기)로') 폰 뒤로 가기 = 화면의 '← 뒤로'와 같게 레슨 목록으로
+  //   예전: 검수 화면만 닫혀 그 밑에 깔린 레슨 자세히 화면이 나왔음
+  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer((fromBack) => { v3Close(true); if (fromBack === true) setTimeout(() => { try { if (cur === me && !document.getElementById("v3")) $("btnBack").click(); } catch {} }, 0); }) : null; d._ly = ly;
   v3Paint(me);
 }
 // (12/02 원장 공개 검토) 베스트 듣기·고르기와 하이라이트를 검수 화면 안에서 — 전체 화면의 카드(같은 함수·같은 연결)를 잠시 옮겨 와 쓰고, 다시 그리거나 닫을 때 제자리로
