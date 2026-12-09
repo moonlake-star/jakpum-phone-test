@@ -19,6 +19,21 @@
 @keyframes exclTint{from{background:transparent;filter:none}}
 @keyframes exclOpen{from{opacity:0;transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.exclAnim,.exclAnim>*,.excl.peek>*{animation:none!important}}
+/* (12/09) 베스트 구간 직접 고르기 시트 */
+.mbSheet{position:fixed;inset:0;z-index:9000;background:var(--bg,#f4f6fb);display:flex;flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.mbHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mbHint{margin:4px 0 6px;font-size:.85rem}
+.mbBar{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;background:rgba(80,120,255,.08)}
+.mbT{display:flex;justify-content:space-between;align-items:center;gap:6px}.mbNudge{display:flex;gap:4px}
+.mbList{flex:1;overflow:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
+.mbSeg{display:grid;grid-template-columns:3.6em 4.6em 1fr;gap:6px;padding:7px 6px;border-bottom:1px solid rgba(120,128,140,.18);cursor:pointer;font-size:.92rem}
+.mbSeg.sing{background:rgba(120,200,150,.12)}.mbSeg.on{background:rgba(70,120,255,.22)}
+.mbTm{color:#6b7280;font-variant-numeric:tabular-nums}.mbWho{color:#6b7280;font-size:.82rem}.mbTx{word-break:keep-all}
+/* (12/09) 후보 칸 앞뒤 문장 */
+.cctx{flex-basis:100%;margin:4px 0 0;font-size:.86rem;line-height:1.45;color:inherit;opacity:.85}
+.cctx .cl{display:flex;gap:6px}
+.cctx .cl.cue{font-weight:600}.cctx .cl.sing{color:#3a9b62}
+.cctx .cw{flex:none;min-width:3.2em;opacity:.6;font-size:.78rem;font-weight:400}
 </style><!-- (12/08) 로그인돼 있으면 새로고침 중 로그인 칸이 잠깐 비치지 않게(첫 show()에서 풂) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -9917,6 +9932,8 @@ function initFold(el, forceOpen) {
 // 오늘의 베스트 편집본 '하나'(사용자 확정 2026-10-28). 후보 1·2(단일 테이크)는 편집 알고리즘 내부 재료일 뿐 선택지로 보이지 않음.
 // 편집본이 대기·실패·불가이면 단일 테이크로 대신하지 않고 빈 목록(상태 안내만) — 자동 공유·대체 금지
 function bestOptions() {
+  { const mb = typeof manualBest === "function" ? manualBest() : null, one = mb?.clip && typeof bestSingles === "function" && bestSingles().find(x => x.file_id === mb.clip.id);   // (12/09 사용자) 선생님이 전사 보며 직접 고른 구간이 있으면 그게 최우선(AI 결과 상태와 상관없이)
+    if (one) return [{ ...one, isComposite: false, singlePicked: true, over: true }]; }
   const b = cur.best, c = b?.composite;
   const ad = typeof regenAdopted === "function" ? regenAdopted() : null;   // 선생님이 [새 편집본 채택]을 누른 후보만. 채택 전 후보는 여기에 들어오지 않음
   // (10/30 22:11 사용자) 선생님이 '다른 후보'에서 직접 바꿔 고른 테이크가 있으면 그것이 우선(over 표시가 있는 선택만 — 예전 선택은 예전 규칙)
@@ -9942,7 +9959,49 @@ function bestAltsHTML(o) {
       ${x.praise?.text ? `<div class="muted" style="font-size:.8rem;margin:2px 0 0 4px">선생님 “${esc(String(x.praise.text).slice(0, 24))}”</div>` : ""}</div>`).join("")}
     <p class="muted" style="margin:8px 0 0;font-size:.8rem">바꾸면 그 테이크로 보정본을 새로 만들어요(10~15분) · 다 되면 ‘오늘 할 일’에 🔔</p>${back}</details>`;
 }
-function bestSingles() { const b = cur.best; return b?.status === "ok" ? [b.best, ...(b.alternatives || [])].filter((x, i, a) => x?.file_id && a.findIndex(y => y?.file_id === x.file_id) === i).slice(0, 4) : []; }   // 베스트 + 다른 후보 최대 3개(10/30 22:11)
+function bestSingles() { const b = cur.best, auto = b?.status === "ok" ? [b.best, ...(b.alternatives || [])].filter((x, i, a) => x?.file_id && a.findIndex(y => y?.file_id === x.file_id) === i).slice(0, 4) : [];
+  const mine = (cur.review?.manual || []).filter(m => m.best).map(m => { const f = (cur.clips || []).find(x => x.name === m.id + ".mp3");
+    return f && { file_id: f.id, start: +m.start, end: +m.end, len: Math.round((+m.end - +m.start) * 10) / 10, kind_ko: "직접 고른 구간", manual: true }; }).filter(Boolean);
+  return [...mine, ...auto]; }
+// ── (12/09 사용자) 베스트 구간 직접 고르기: 전사를 보면서 시작·끝 말풍선을 누르고 미리 듣고 저장 → 서버가 잘라(직접 추가 구간과 같은 길) 오늘의 베스트로 ──
+const MB_MIN_S = 8, MB_MAX_S = 180;
+function manualBest() { const id = cur.review?.bestSingle?.manual; if (!id) return null; const m = (cur.review.manual || []).find(x => x.id === id); if (!m) return null;
+  return { ...m, clip: (cur.clips || []).find(f => f.name === id + ".mp3") || null }; }
+function mbLyricish(x) { const r = roleOf(x.speaker), L = x.end - x.start; if (r === "singing" || r === "music") return true; if (r === "teacher" || L < 0.8) return false;
+  return ((x.text || "").match(/[가-힣A-Za-z]/g) || []).length / L < 2.0; }
+function openBestPicker() {
+  const segs = (cur.segs || []).slice().sort((a, b) => a.start - b.start); if (!segs.length) return toast("전사가 아직 없어 고를 수 없어요");
+  const pre = manualBest() || (bestPicked() && Number.isFinite(+bestPicked().start) ? bestPicked() : null);
+  const st = { a: pre ? +pre.start : null, b: pre && Number.isFinite(+pre.end) ? +pre.end : null };
+  const d = document.createElement("div"); d.id = "mbSheet"; d.className = "mbSheet";
+  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { try { if (hlPlay?.mb) { hlPlay = null; full.pause(); } } catch {} d.remove(); }) : { close: () => d.remove() };
+  const role = (x) => { const r = roleOf(x.speaker); return r === "teacher" ? "선생님" : r === "singing" || r === "music" ? "노래" : "수강생"; };
+  d.innerHTML = `<div class="mbHead"><b>✂ 베스트 구간 직접 고르기</b><button type="button" class="small ghost" data-mb="x" aria-label="닫기">✕</button></div>
+    <p class="muted mbHint">말풍선을 눌러 <b>시작</b>, 한 번 더 눌러 <b>끝</b>을 정해요 · 🎵 = 노래로 보이는 줄</p>
+    <div class="mbBar"><div class="mbT"><span>시작 <b id="mbA">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="a-">-1초</button><button type="button" class="small ghost" data-mb="a+">+1초</button></span></div>
+      <div class="mbT"><span>끝 <b id="mbB">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="b-">-1초</button><button type="button" class="small ghost" data-mb="b+">+1초</button></span></div>
+      <div class="mbT"><span id="mbLen" class="muted"></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="play">▶ 미리 듣기</button><button type="button" class="small" data-mb="save">저장</button></span></div></div>
+    <div class="mbList">${segs.map((x, i) => `<div class="mbSeg${mbLyricish(x) ? " sing" : ""}" data-i="${i}"><span class="mbTm">${fmt(x.start)}</span><span class="mbWho">${mbLyricish(x) ? "🎵" : ""}${role(x)}</span><span class="mbTx">${esc(x.text || "")}</span></div>`).join("")}</div>`;
+  document.body.appendChild(d);
+  const paint = () => { const ok = st.a != null && st.b != null && st.b > st.a, L = ok ? st.b - st.a : 0;
+    d.querySelector("#mbA").textContent = st.a == null ? "–" : fmt(st.a); d.querySelector("#mbB").textContent = st.b == null ? "–" : fmt(st.b);
+    d.querySelector("#mbLen").textContent = ok ? `${Math.round(L)}초${L < MUSIC_MIN_S ? " · 30초보다 짧아요" : ""}` : "시작과 끝을 골라 주세요";
+    d.querySelectorAll(".mbSeg").forEach(el => { const x = segs[+el.dataset.i]; el.classList.toggle("on", st.a != null && (st.b == null ? Math.abs(x.start - st.a) < 0.05 : x.end > st.a + 0.05 && x.start < st.b - 0.05)); }); };
+  d.querySelectorAll(".mbSeg").forEach(el => el.onclick = () => { const x = segs[+el.dataset.i];
+    if (st.a == null || st.b != null) { st.a = x.start; st.b = null; } else if (x.end > st.a) st.b = x.end; else st.a = x.start; paint(); });
+  d.querySelectorAll("[data-mb]").forEach(b => b.onclick = async () => { const k = b.dataset.mb, end = typeof lessonEnd === "function" ? lessonEnd() || 1e9 : 1e9;
+    if (k === "x") return ly.close();
+    if (k.length === 2) { const w = k[0], v = (k[1] === "+" ? 1 : -1); if (st[w] == null) return; st[w] = Math.max(0, Math.min(end, Math.round((st[w] + v) * 10) / 10)); return paint(); }
+    if (!(st.a != null && st.b != null && st.b > st.a)) return toast("시작과 끝 말풍선을 먼저 골라 주세요");
+    if (k === "play") { try { hlQueueStop(); } catch {} hlPlay = { end: st.b, queue: null, mb: true }; miniLabel(`직접 고른 구간 ${fmt(st.a)}~${fmt(st.b)}`); return playAt(st.a, true, false).catch(e => toast(e.message)); }
+    const L = st.b - st.a; if (L < MB_MIN_S) return toast(`${MB_MIN_S}초 이상으로 골라 주세요`); if (L > MB_MAX_S) return toast(`${MB_MAX_S / 60}분 이하로 골라 주세요`);
+    const rv = cur.review; rv.manual ??= []; let n = 1; while (rv.manual.some(m => m.id === "MB" + n)) n++;
+    const id = "MB" + n; rv.manual.push({ id, start: Math.round(st.a * 10) / 10, end: Math.round(st.b * 10) / 10, note: "베스트 직접 고름", best: true });
+    rv.bestSingle = { manual: id, file_id: null, at: new Date().toISOString(), over: true };
+    if (typeof markDirty === "function") markDirty(); ly.close(); renderToday();
+    const sp = saveReview(true); toast("저장했어요 · 자동 처리 때 잘라서(보통 10분 안) 오늘의 베스트로 써요"); try { if (typeof kick === "function") kick(); } catch {} await sp; });
+  paint(); const first = d.querySelector(".mbSeg.on") || d.querySelector(".mbSeg.sing"); if (first) first.scrollIntoView({ block: "center" });
+}   // 베스트 + 다른 후보 최대 3개(10/30 22:11)
 async function bestSinglePick(fid, over) {
   cur.review.bestSingle = fid ? { file_id: fid, at: new Date().toISOString(), ...(over ? { over: true } : {}) } : null;
   if (typeof markDirty === "function") markDirty();
@@ -10034,6 +10093,14 @@ function makeupBoxHTML(o) {   // (A안 10/28) 메이크업본이 준비되면 �
   const msg = ms === "none" ? "" : ms === "working" ? `✨ 메이크업본 ${job.req.auto ? "자동으로 " : ""}만드는 중이에요(${job.req.progress?.pct ?? 0}%) · 다 되면 여기 나타나요`
     : ms === "error" ? "메이크업 처리에 실패했어요 · 결과 화면에서 원인을 확인해 주세요" : "메이크업 음원 파일을 확인하지 못했어요 · 재생·전달하지 않아요";
   return msg ? `<p class="muted" id="mkBox" style="margin:4px 0 0;font-size:.85rem">${msg}</p>` : "";
+}
+function bestWrapHTML() {   // (12/09) 직접 고른 구간이 잘리기를 기다리는 동안 안내 + 어느 상태에서든 '구간 직접 고르기' 버튼
+  const mb = typeof manualBest === "function" ? manualBest() : null, btn = (cur.segs || []).length && typeof openBestPicker === "function" ? `<button type="button" class="small ghost" id="mbOpen" style="margin-top:8px">✂ 구간 직접 고르기 · 전사 보면서</button>` : "";
+  if (mb && mb.clip && !cur.review.bestSingle.file_id) { cur.review.bestSingle.file_id = mb.clip.id; if (typeof markDirty === "function") markDirty(); }
+  if (mb && !mb.clip) return `<div class="bestbox"><b>🎵 오늘의 베스트</b> <span class="chip todo">자르는 중</span>
+    <p role="status" class="muted" style="margin:6px 0 0">선생님이 고른 구간 <b>${fmt(mb.start)} ~ ${fmt(mb.end)}</b>(${Math.round(mb.end - mb.start)}초)을 잘라 오늘의 베스트로 써요 · 자동 처리 때(보통 10분 안) 여기서 바로 들을 수 있어요.</p>
+    <div class="row" style="gap:6px"><button type="button" class="small ghost" id="mbCancel">↩ 취소하고 원래대로</button>${btn}</div></div>`;
+  return renderBest() + btn;
 }
 function renderBest() {
   // 이어 붙인 자리 표시(2026-10-27 사용자): 재생바 바로 아래 노란 칸 + 시각 글자. 누르면 그 자리 1.5초 앞부터
@@ -10392,6 +10459,8 @@ function wireBest() {
   (document.querySelectorAll?.("#todayCard [data-sglpick]") || []).forEach(b => b.onclick = () => bestSinglePick(b.dataset.sglpick).catch(e => toast(e.message)));
   (document.querySelectorAll?.("#todayCard [data-sglover]") || []).forEach(b => b.onclick = () => bestSinglePick(b.dataset.sglover, true).catch(e => toast(e.message)));
   const rs = typeof document.getElementById === "function" ? document.getElementById("sglReset") : null; if (rs) rs.onclick = () => bestSinglePick(null).catch(e => toast(e.message));
+  const mo = typeof document.getElementById === "function" ? document.getElementById("mbOpen") : null; if (mo) mo.onclick = () => openBestPicker();
+  const mc = typeof document.getElementById === "function" ? document.getElementById("mbCancel") : null; if (mc) mc.onclick = () => bestSinglePick(null).catch(e => toast(e.message));
   const o = bestPicked(); if (!o) return;
   if (typeof mkAutoEnsure === "function") { try { mkAutoEnsure(o); } catch {} }
   const box = $("todayCard").querySelector(".abPair"), broot = box?.querySelector('[data-abrow="orig"] .tp') || $("todayCard").querySelector(".tp");
@@ -10479,7 +10548,7 @@ function renderToday() {
   // 오늘 핵심·이번 주 연습은 아래 '카톡 피드백'과 '수강생에게 보이는 내용'에 같은 글이 있어 여기선 뺌(2026-10-27 사용자: 정보가 너무 많음)
   void head; void prs;
   const bo = typeof bestPicked === "function" ? bestPicked() : null, bj = bo && typeof bestJoined === "function" ? bestJoined(bo) : undefined, tag = bj === undefined ? "" : `<span class="bestTag">${bj ? "오늘 잘한 부분 이어붙임" : "가장 좋았던 한 번"}</span>`;
-  $("todayCard").innerHTML = (typeof pjCardHTML === "function" ? pjCardHTML() : "") + `<h3 style="margin:0 0 6px">🎵 오늘의 베스트<span class="v2ck v2only"></span></h3>` + renderBest() + (typeof regenBoxHTML === "function" ? regenBoxHTML() : "") + (typeof renderTrial === "function" ? renderTrial() : "");
+  $("todayCard").innerHTML = (typeof pjCardHTML === "function" ? pjCardHTML() : "") + `<h3 style="margin:0 0 6px">🎵 오늘의 베스트<span class="v2ck v2only"></span></h3>` + (typeof bestWrapHTML === "function" ? bestWrapHTML() : renderBest()) + (typeof regenBoxHTML === "function" ? regenBoxHTML() : "") + (typeof renderTrial === "function" ? renderTrial() : "");
   wireBest(); if (typeof wireRegen === "function") wireRegen(); if (typeof paintDeliver === "function" && cur.folder) paintDeliver();
 }
 // 화자 확인이 필요한 상태(미확인/AI 불확실/3명 이상)면 상단으로 올리고 자동 펼침 + 경고. 아니면 한 줄 요약으로 접음
@@ -11539,6 +11608,18 @@ function mkButton(cid) {
   const lab = s === "done" ? "▶ 메이크업 듣기" : s === "error" ? "❌ 메이크업 실패" : `⚙️ 메이크업 ${j.req.progress?.pct ?? 0}%`;
   return `<button class="small ${s === "done" ? "" : "ghost"}" data-mk="${esc(cid)}" style="margin-left:auto">${lab}</button>`;
 }
+// (12/09 사용자 '빈 공간에 앞뒤 문장이 보이면 문장만 보고도 1차 판단') 들어 보기 전에 읽어서 고를 수 있게 단서 말 앞뒤 전사를 칸 안에(접혀도 보임)
+const CTX_BEFORE = 2, CTX_AFTER = 1, CTX_CHARS = 42;
+function candCtxHTML(c) {
+  const segs = cur.segs || [], q = (c.cues || []).find(x => x.kind === "praise") || (c.cues || [])[0];
+  const t = q ? +q.start : +c.start; if (!segs.length || !Number.isFinite(t)) return "";
+  let i = segs.findIndex(x => x.start - 0.3 <= t && t <= x.end + 0.3); if (i < 0) i = segs.findIndex(x => x.start >= t); if (i < 0) return "";
+  const retry = q && q.kind !== "praise", a = Math.max(0, i - (retry ? 0 : CTX_BEFORE)), b = Math.min(segs.length - 1, i + (retry ? CTX_BEFORE : CTX_AFTER));
+  const line = (x, k) => { const r = roleOf(x.speaker), sing = typeof mbLyricish === "function" && mbLyricish(x), tx = String(x.text || "").trim();
+    return `<div class="cl${k === i ? " cue" : ""}${sing ? " sing" : ""}"><span class="cw">${sing ? "🎵" : r === "teacher" ? "선생님" : "수강생"}</span>${esc(tx.length > CTX_CHARS ? tx.slice(0, CTX_CHARS) + "…" : tx)}</div>`; };
+  const L = []; for (let k = a; k <= b; k++) L.push(line(segs[k], k));
+  return `<div class="cctx">${L.join("")}</div>`;
+}
 function renderCands() {
   const all = allCands().filter(c => !hlList.some(h => h.cand === c.id));   // 하이라이트에 나온 후보는 위에만
   const talkyC = all.filter(c => c.kind === "auto" && !cur.review.decisions[c.id] && !candMusic(c, cur.segs, roleOf).ok);   // (12/09) 노래 30초 미만·말 위주(이미 고른 것은 그대로 보임)
@@ -11549,7 +11630,7 @@ function renderCands() {
     const clip = cur.clips.find(f => f.name.startsWith(c.id));
     return `<div class="cand${exclCls(c.id, d)}" data-cid="${esc(c.id)}"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
         ${c.kind === "manual" ? `<span class="chip">직접 추가${clip ? "" : " · 다음 실행 때 클립 생성"}</span>` : ""}
-        ${c.reason || c.note ? `<span class="muted">${esc(c.reason || c.note)}</span>` : ""}</div>
+        ${c.reason || c.note ? `<span class="muted">${esc(c.reason || c.note)}</span>` : ""}${typeof candCtxHTML === "function" ? candCtxHTML(c) : ""}</div>
       <div class="row" style="margin-top:4px;flex-wrap:nowrap">${clip ? `<button class="small ghost" data-tpopen="${clip.id}">▶ 듣기</button>` : ""}<span class="tpTimeMid muted"></span>${mkButton(c.id)}</div>
       <div class="tpslot" data-for="${clip ? clip.id : ""}"></div>
       ${pick2HTML("d_" + c.id, d, c.id + " 수강생에게 보낼지")}${memoHTML(c.id, d, cur.review.notes?.[c.id] ?? c.note ?? "")}
