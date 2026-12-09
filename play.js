@@ -84,11 +84,16 @@
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const PLAN = [["hi", 7, 12], ["hi", 5, 7], ["hi", 3, 4], ["dir", 3, 5], ["dir", 2, 3]];   // 쉬운 것(큰 음 차이)부터 → 뒤 두 문제는 세 음의 방향
   // (12/09 사용자 '너무 쉽지 않아? 시작 전에 난이도 선택') 보통 = 반음 1~4개, 어려움 = 반음 1개·반의반음(50센트)까지
-  const PLANS = { easy: PLAN, mid: [["hi", 3, 4], ["hi", 2, 3], ["hi", 1, 2], ["dir", 2, 3], ["dir", 1, 2]], hard: [["hi", 1, 1], ["hi", 0.5, 1], ["hi", 0.5, 0.5], ["dir", 1, 1], ["dir", 0.5, 1]] };
-  const LEVELS = [["easy", "🌱 쉬움", "음 차이가 커요 · 처음이라면"], ["mid", "🔥 보통", "반음 1~4개 차이"], ["hard", "💎 어려움", "반음·반의반음 차이 · 귀 좋은 사람 도전"]];
+  // (12/09 사용자 '난이도는 위쪽으로 더 확장하고 단계도 더 세분화') 8단계 — 숫자 = 반음(1반음 = 100센트). 사람 귀의 구분 한계는 연습한 사람 약 5~10센트, 보통 20~50센트
+  const PLANS = { easy: PLAN, l2: [["hi", 4, 5], ["hi", 3, 4], ["hi", 2, 3], ["dir", 2, 3], ["dir", 2, 2]], mid: [["hi", 2, 3], ["hi", 2, 2], ["hi", 1, 2], ["dir", 1, 2], ["dir", 1, 1]],
+    l4: [["hi", 1, 1], ["hi", 1, 1], ["hi", 1, 1], ["dir", 1, 1], ["dir", 1, 1]], hard: [["hi", 0.75, 0.75], ["hi", 0.5, 0.75], ["hi", 0.5, 0.5], ["dir", 0.75, 0.75], ["dir", 0.5, 0.5]],
+    l6: [["hi", 0.4, 0.4], ["hi", 0.3, 0.4], ["hi", 0.3, 0.3], ["dir", 0.5, 0.5], ["dir", 0.4, 0.4]], l7: [["hi", 0.25, 0.25], ["hi", 0.2, 0.25], ["hi", 0.2, 0.2], ["dir", 0.3, 0.3], ["dir", 0.25, 0.25]],
+    l8: [["hi", 0.15, 0.15], ["hi", 0.1, 0.15], ["hi", 0.1, 0.1], ["dir", 0.2, 0.2], ["dir", 0.15, 0.15]] };
+  const LEVELS = [["easy", "🌱 1 새싹", "음 차이가 아주 커요 · 처음이라면"], ["l2", "🌿 2 입문", "반음 2~5개 차이"], ["mid", "🔥 3 보통", "반음 1~3개 차이"], ["l4", "⚡ 4 숙련", "반음 1개 차이"],
+    ["hard", "💎 5 어려움", "반음보다 작아요 (50~75센트)"], ["l6", "🎯 6 고수", "30~50센트 · 노래 잘하는 사람도 헷갈려요"], ["l7", "👂 7 달인", "20~30센트 · 귀 훈련이 필요해요"], ["l8", "👑 8 절대귀", "10~20센트 · 전문가 수준"]];
   function quizQs(rnd, lv) {
     return (PLANS[lv] || PLAN).map(([t, a, b]) => {
-      const iv = b - a >= 1 ? a + Math.floor(rnd() * (b - a + 1)) : (rnd() < 0.5 ? a : b), base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
+      const iv = Number.isInteger(a) && Number.isInteger(b) ? a + Math.floor(rnd() * (b - a + 1)) : Math.round((a + rnd() * (b - a)) * 100) / 100, base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
       if (t === "hi") { const firstHi = rnd() < 0.5; return { t, iv, notes: firstHi ? [base + iv, base] : [base, base + iv], ans: firstHi ? 0 : 1 }; }
       const up = rnd() < 0.5; return { t, iv, notes: up ? [base, base + iv, base + 2 * iv] : [base + 2 * iv, base + iv, base], ans: up ? 0 : 1 };
     });
@@ -265,7 +270,7 @@
       if (!S.lv) {
         const last = st().quizLv || "easy";
         box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈</h3><div class="muted">난이도를 골라 주세요 · 5문제</div>
-          <div class="plLv">${LEVELS.map(([k, t, d]) => { const b = lvBest(k); return `<button type="button" class="${k === last ? "full" : "ghost full"}" data-q="lv-${k}"><b>${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}${b != null ? ` · 내 최고 ${b}/5` : ""}</small></button>`; }).join("")}</div>
+          <div class="plLv" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${LEVELS.map(([k, t, d]) => { const b = lvBest(k); return `<button type="button" class="${k === last ? "full" : "ghost full"}" data-q="lv-${k}"><b>${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}${b != null ? ` · 내 최고 ${b}/5` : ""}</small></button>`; }).join("")}</div>
           <button type="button" class="ghost full" data-q="close">닫기</button>`;
         return;
       }

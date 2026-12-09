@@ -87,8 +87,8 @@ console.log("play ok");
 // (12/09 사용자) 다음 문제 → 바로 자동 재생, 버튼은 '다시 듣기'
 assert.ok(/a === "next"\) \{[^}]*paint\(\); const pb = box\.querySelector\("\[data-q=play\]"\); if \(pb\) pb\.click\(\)/.test(src), "다음 문제 = 바로 재생");
 // (12/09 사용자) 난이도 선택: 보통·어려움은 음 차이가 작음, 정답은 실제 음과 맞음, 난이도별 최고 점수
-for (let seed = 1; seed < 200; seed++) for (const lv of ["mid", "hard"]) {
-  const qs = P.quizQs(P.rng(seed), lv), lim = lv === "mid" ? 4 : 1;
+for (let seed = 1; seed < 200; seed++) for (const lv of ["l2", "mid", "l4", "hard", "l6", "l7", "l8"]) {
+  const qs = P.quizQs(P.rng(seed), lv), lim = { l2: 5, mid: 3, l4: 1, hard: 0.75, l6: 0.5, l7: 0.3, l8: 0.2 }[lv];
   assert.strictEqual(qs.length, 5);
   for (const q of qs) { assert.ok(q.iv > 0 && q.iv <= lim, lv + " 음 차이"); if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1); else assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 0 : 1); }
 }
@@ -98,3 +98,5 @@ assert.strictEqual(JSON.parse(store.sn_play).quiz.lv.hard, 4, "난이도별 최�
 assert.ok(/vibrate\(30\)/.test(src) && /data-q="lv-\$\{k\}"/.test(src), "창이 뜰 때 진동 · 시작 전 난이도 고르기");
 // (12/09 사용자) 맞힘·마침 보상: 소리·진동·화면 효과
 assert.ok(/if \(ok\) \{ fxOk\(b, S\.run\)/.test(src) && /fxEnd\(box\.querySelector\("\.plMedal"\)/.test(src) && /plStars/.test(src), "맞힘·마침 보상 효과");
+assert.strictEqual(P.LEVELS.length, 8, "8단계");
+{ const mx = (lv) => Math.max(...P.PLANS[lv].map((x) => x[2])); const ks = P.LEVELS.map((x) => x[0]); for (let k = 1; k < ks.length; k++) assert.ok(mx(ks[k]) <= mx(ks[k - 1]), "단계가 오를수록 음 차이가 작거나 같음"); }
