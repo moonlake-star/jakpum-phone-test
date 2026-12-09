@@ -27,6 +27,16 @@
 .mbHint{margin:4px 0 6px;font-size:.85rem}
 .mbBar{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;background:rgba(80,120,255,.08)}
 .mbT{display:flex;justify-content:space-between;align-items:center;gap:6px}.mbNudge{display:flex;gap:4px}
+.mbSheet .mbEd{border:0;background:transparent;box-shadow:none;min-width:0;color:inherit;font-size:1rem;padding:2px 6px;margin-left:2px;border-radius:8px;opacity:.75;cursor:pointer}.mbSheet .mbEd:active{background:rgba(80,120,255,.18)}
+.mbIn{width:6.2em;font:inherit;font-weight:700;padding:3px 6px;border-radius:8px;border:2px solid #4f7cff;background:var(--card,#fff);color:inherit}
+.mbRg{position:relative;height:44px;margin:4px 10px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+.mbRgT{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:3px;background:rgba(120,128,140,.3)}
+.mbRgS{position:absolute;top:17px;height:10px;border-radius:5px;background:#4f7cff}
+.mbRgH{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;border:3px solid #4f7cff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.mbRgH.act{transform:scale(1.15);background:#dfe7ff}
+.mbRgN{position:absolute;top:10px;width:2px;height:24px;margin-left:-1px;background:#ff5a7a;border-radius:1px;pointer-events:none}
+.mbRgL{display:flex;justify-content:space-between;font-size:.75rem;opacity:.65;margin:0 4px}
+.mbNudge button.hold{background:rgba(80,120,255,.22)}
 .mbList{flex:1;overflow:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
 .mbSeg{display:grid;grid-template-columns:3.6em 4.6em 1fr;gap:6px;padding:7px 6px;border-bottom:1px solid rgba(120,128,140,.18);cursor:pointer;font-size:.92rem}
 .bestSrc{display:block;width:100%;text-align:left;margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed var(--line,#c9d3e3);background:transparent;color:inherit;font-size:.88rem}
@@ -9986,6 +9996,13 @@ function manualBest() { const id = cur.review?.bestSingle?.manual; if (!id) retu
   return { ...m, clip: (cur.clips || []).find(f => f.name === id + ".mp3") || null }; }
 function mbLyricish(x) { const r = roleOf(x.speaker), L = x.end - x.start; if (r === "singing" || r === "music") return true; if (r === "teacher" || L < 0.8) return false;
   return ((x.text || "").match(/[가-힣A-Za-z]/g) || []).length / L < 2.0; }
+function mbFmt(t) { const r = Math.round(t * 10) / 10, s = Math.floor(r), f = Math.round((r - s) * 10); return fmt(s) + (f ? "." + f : ""); }   // 34:20 · 34:20.5
+function mbParseT(x) {   // (12/09 사용자 ✏️ 직접 입력) "34:20" · "34:20.5" · "1:02:03" · "34 20" · "2060"(초) → 초, 이상하면 null
+  const s = String(x || "").trim().replace(/[초\s]+$/g, "").replace(/\s*분\s*/g, ":").replace(/\s*:\s*/g, ":").replace(/\s+/g, ":").replace(/[.:]$/, ""); if (!s) return null;
+  if (!/^\d+(:\d{1,2}(\.\d+)?){0,2}$|^\d+(\.\d+)?$/.test(s)) return null;
+  const p = s.split(":").map(Number); if (p.slice(1).some(v => v >= 60)) return null;
+  return p.reduce((a, v) => a * 60 + v, 0);
+}
 function openBestPicker(focus) {
   const segs = (cur.segs || []).slice().sort((a, b) => a.start - b.start); if (!segs.length) return toast("전사가 아직 없어 고를 수 없어요");
   const mbx = manualBest(), cr = focus || (mbx ? { a: +mbx.start, b: +mbx.end } : bestSrcRange(bestPicked()));   // 열면 지금 베스트 시간대로 바로
@@ -9995,21 +10012,24 @@ function openBestPicker(focus) {
   const role = (x) => { const r = roleOf(x.speaker); return r === "teacher" ? "선생님" : r === "singing" || r === "music" ? "노래" : "수강생"; };
   d.innerHTML = `<div class="mbHead"><b>✂ 베스트 구간 직접 고르기</b><button type="button" class="small ghost" data-mb="x" aria-label="닫기">✕</button></div>
     <p class="muted mbHint">말풍선을 누르면 <b>거기부터 바로 들리고</b> 시작이 정해져요 · 한 번 더 누르면 <b>끝</b> · 멈출 때까지 계속 재생되며 지금 줄을 따라가요 · 🎵 = 노래로 보이는 줄</p>
-    <div class="mbBar"><div class="mbT"><span>시작 <b id="mbA">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="a-">-1초</button><button type="button" class="small ghost" data-mb="a+">+1초</button></span></div>
-      <div class="mbT"><span>끝 <b id="mbB">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="b-">-1초</button><button type="button" class="small ghost" data-mb="b+">+1초</button></span></div>
+    <div class="mbBar"><div class="mbT"><span>시작 <b id="mbA" data-mbed="a">–</b><button type="button" class="mbEd" data-mbed="a" aria-label="시작 시각 직접 입력">✏️</button></span><span class="mbNudge"><button type="button" class="small ghost" data-mbn="a-" aria-label="시작 1초 앞으로(꾹 누르면 계속)">-1초</button><button type="button" class="small ghost" data-mbn="a+" aria-label="시작 1초 뒤로(꾹 누르면 계속)">+1초</button></span></div>
+      <div class="mbT"><span>끝 <b id="mbB" data-mbed="b">–</b><button type="button" class="mbEd" data-mbed="b" aria-label="끝 시각 직접 입력">✏️</button></span><span class="mbNudge"><button type="button" class="small ghost" data-mbn="b-" aria-label="끝 1초 앞으로(꾹 누르면 계속)">-1초</button><button type="button" class="small ghost" data-mbn="b+" aria-label="끝 1초 뒤로(꾹 누르면 계속)">+1초</button></span></div>
+      <div class="mbRg" id="mbRg" aria-label="구간 가로 슬라이드(손잡이를 끌어 시작·끝 조절)"><div class="mbRgT"></div><div class="mbRgS"></div><div class="mbRgN" hidden></div><div class="mbRgH" data-h="a" role="slider" aria-label="시작"></div><div class="mbRgH" data-h="b" role="slider" aria-label="끝"></div></div>
+      <div class="mbRgL"><span id="mbRgL0"></span><span id="mbRgL1"></span></div>
       <div class="mbT"><span class="mbNudge"><button type="button" class="small" data-mb="pp" id="mbPP" aria-label="재생/멈춤">▶</button><button type="button" class="small ghost" data-mb="here">지금을 끝으로</button></span><span id="mbNow" class="muted"></span></div>
       <div class="mbT"><span id="mbLen" class="muted"></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="play">구간만 듣기</button><button type="button" class="small" data-mb="save">저장</button></span></div></div>
     ${jumps.length ? `<div class="mbJumps" role="group" aria-label="바로 이동">${jumps.map((j, i) => `<button type="button" class="mbJ ${j.kind}" data-mbj="${i}">${esc(j.lab)} <span>${fmt(j.a)} · ${Math.round(j.b - j.a)}초</span></button>`).join("")}</div>` : ""}
     <div class="mbList">${segs.map((x, i) => `<div class="mbSeg${mbLyricish(x) ? " sing" : ""}" data-i="${i}"><span class="mbTm">${fmt(x.start)}</span><span class="mbWho">${mbLyricish(x) ? "🎵" : ""}${role(x)}</span><span class="mbTx">${esc(x.text || "")}</span></div>`).join("")}</div>`;
   document.body.appendChild(d);
   const paint = () => { const ok = st.a != null && st.b != null && st.b > st.a, L = ok ? st.b - st.a : 0;
-    d.querySelector("#mbA").textContent = st.a == null ? "–" : fmt(st.a); d.querySelector("#mbB").textContent = st.b == null ? "–" : fmt(st.b);
+    const eA = d.querySelector("#mbA"), eB = d.querySelector("#mbB"); if (eA) eA.textContent = st.a == null ? "–" : mbFmt(st.a); if (eB) eB.textContent = st.b == null ? "–" : mbFmt(st.b);
+    try { rgPaint(); } catch {}
     d.querySelector("#mbLen").textContent = ok ? `${Math.round(L)}초${L < MUSIC_MIN_S ? " · 30초보다 짧아요" : ""}` : "시작과 끝을 골라 주세요";
     d.querySelectorAll(".mbSeg").forEach(el => { const x = segs[+el.dataset.i]; el.classList.toggle("on", st.a != null && (st.b == null ? Math.abs(x.start - st.a) < 0.05 : x.end > st.a + 0.05 && x.start < st.b - 0.05)); }); };
   const now = () => chunkStart + (full.currentTime || 0), ppPaint = () => { const b = d.querySelector("#mbPP"); if (b) b.textContent = full.paused ? "▶" : "❚❚"; };
   let lastI = -1;
   window.mbFollow = (t) => {   // 지금 들리는 줄 표시 + 화면 따라가기(손으로 넘기는 중이면 2.5초 쉼)
-    ppPaint(); const el0 = d.querySelector("#mbNow"); if (el0) el0.textContent = fmt(t);
+    ppPaint(); const el0 = d.querySelector("#mbNow"); if (el0) el0.textContent = fmt(t); try { rgNow(t); } catch {}
     let k = -1; for (let j = 0; j < segs.length && segs[j].start <= t + 0.05; j++) k = j;
     if (k === lastI) return; lastI = k;
     d.querySelectorAll(".mbSeg.now").forEach(x => x.classList.remove("now")); const el = k >= 0 && d.querySelector(`.mbSeg[data-i="${k}"]`);
@@ -10028,7 +10048,6 @@ function openBestPicker(focus) {
     if (k === "x") return ly.close();
     if (k === "pp") { if (full.paused) { if (hlPlay?.mb) hlPlay = null; full.play().catch(() => playFrom(st.a ?? (segs[0]?.start || 0))); } else full.pause(); return setTimeout(ppPaint, 50); }
     if (k === "here") { const t = now(); if (st.a == null || t <= st.a) return toast("시작보다 뒤에서 눌러 주세요"); st.b = Math.round(t * 10) / 10; return paint(); }
-    if (k.length === 2) { const w = k[0], v = (k[1] === "+" ? 1 : -1); if (st[w] == null) return; st[w] = Math.max(0, Math.min(end, Math.round((st[w] + v) * 10) / 10)); return paint(); }
     if (!(st.a != null && st.b != null && st.b > st.a)) return toast("시작과 끝 말풍선을 먼저 골라 주세요");
     if (k === "play") { try { hlQueueStop(); } catch {} hlPlay = { end: st.b, queue: null, mb: true }; miniLabel(`직접 고른 구간 ${fmt(st.a)}~${fmt(st.b)}`); return playAt(st.a, true, false).catch(e => toast(e.message)); }
     const L = st.b - st.a; if (L < MB_MIN_S) return toast(`${MB_MIN_S}초 이상으로 골라 주세요`); if (L > MB_MAX_S) return toast(`${MB_MAX_S / 60}분 이하로 골라 주세요`);
@@ -10037,6 +10056,40 @@ function openBestPicker(focus) {
     rv.bestSingle = { manual: id, file_id: null, at: new Date().toISOString(), over: true };
     if (typeof markDirty === "function") markDirty(); ly.close(); renderToday();
     const sp = saveReview(true); toast("저장했어요 · 자동 처리 때 잘라서(보통 10분 안) 오늘의 베스트로 써요"); try { if (typeof kick === "function") kick(); } catch {} await sp; });
+  // (12/09 사용자) ✏️ = 분:초 직접 입력 · 가로 슬라이드(손잡이 끌기) · ±1초 꾹 = 계속 움직임
+  const tEnd = () => { let v = 0; try { v = typeof lessonEnd === "function" ? lessonEnd() : 0; } catch {} return v || segs[segs.length - 1].end || 1e9; };
+  const setT = (w, v) => { v = Math.max(0, Math.min(tEnd(), Math.round(v * 10) / 10)); if (w === "a" && st.b != null && v > st.b - 1) v = Math.max(0, st.b - 1); if (w === "b" && st.a != null && v < st.a + 1) v = st.a + 1; st[w] = v; paint(); };
+  d.querySelectorAll("[data-mbed]").forEach(el => el.onclick = () => { const w = el.dataset.mbed, b = d.querySelector(w === "a" ? "#mbA" : "#mbB"); if (!b || b.querySelector("input")) return;
+    const inp = document.createElement("input"); inp.className = "mbIn"; inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "분:초"; inp.value = st[w] == null ? "" : mbFmt(st[w]); inp.setAttribute("aria-label", (w === "a" ? "시작" : "끝") + " 분:초");
+    b.textContent = ""; b.appendChild(inp); inp.focus(); inp.select();
+    let done = false; const fin = (ok) => { if (done) return; done = true; const v = ok ? mbParseT(inp.value) : null;
+      if (ok && inp.value.trim() && v == null) toast("예: 34:20 처럼 분:초로 적어 주세요");
+      if (v != null) { if (w === "a" && st.b != null && v >= st.b) st.b = null; setT(w, v); if (w === "a") playFrom(st.a); else if (st.a != null) playFrom(Math.max(st.a, st.b - 3)); } else paint(); };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); fin(true); } else if (e.key === "Escape") fin(false); });
+    inp.addEventListener("blur", () => fin(true)); });
+  d.querySelectorAll("[data-mbn]").forEach(btn => { const w = btn.dataset.mbn[0], v = btn.dataset.mbn[1] === "+" ? 1 : -1; let tm = null, iv = null, n = 0;
+    const one = () => { if (st[w] == null) { stop(); return toast(w === "a" ? "시작 말풍선을 먼저 골라 주세요" : "끝 말풍선을 먼저 골라 주세요"); } setT(w, st[w] + v); };
+    const stop = () => { clearTimeout(tm); clearInterval(iv); tm = iv = null; btn.classList.remove("hold"); };
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch {} n = 0; one();
+      tm = setTimeout(() => { btn.classList.add("hold"); iv = setInterval(() => { one(); if (++n === 12) { clearInterval(iv); iv = setInterval(one, 50); } }, 140); }, 400); });   // 꾹 0.4초 뒤 계속 · 오래 누르면 더 빨리
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => btn.addEventListener(ev, stop));
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    btn.onclick = (e) => { if (e.detail === 0) one(); }; });   // 키보드(Enter)
+  const rg = d.querySelector("#mbRg"); let win = null, drag = null;
+  const winOf = () => { const a = st.a ?? 0, b = st.b ?? a + 30, pad = Math.max(15, (b - a) * 0.4); return [Math.max(0, a - pad), Math.min(tEnd(), b + pad)]; };
+  const xOf = (t) => (t - win[0]) / Math.max(1e-6, win[1] - win[0]) * 100;
+  function rgPaint() { if (!rg) return; if (!drag || !win) win = winOf(); const ha = rg.querySelector('[data-h="a"]'), hb = rg.querySelector('[data-h="b"]'), sp = rg.querySelector(".mbRgS");
+    rg.hidden = st.a == null; ha.style.left = xOf(st.a ?? 0) + "%"; hb.hidden = st.b == null; if (st.b != null) hb.style.left = xOf(st.b) + "%";
+    sp.style.left = xOf(st.a ?? 0) + "%"; sp.style.width = st.b != null ? Math.max(0, xOf(st.b) - xOf(st.a)) + "%" : "0";
+    const l0 = d.querySelector("#mbRgL0"), l1 = d.querySelector("#mbRgL1"); if (l0) l0.textContent = st.a == null ? "" : fmt(win[0]); if (l1) l1.textContent = st.a == null ? "" : fmt(win[1]); }
+  function rgNow(t) { const nw = rg && rg.querySelector(".mbRgN"); if (!nw || !win) return; const x = xOf(t); nw.hidden = !(x >= 0 && x <= 100) || full.paused; nw.style.left = x + "%"; }
+  if (rg) { rg.addEventListener("pointerdown", (e) => { if (st.a == null) return; const r = rg.getBoundingClientRect(), t = win[0] + (e.clientX - r.left) / r.width * (win[1] - win[0]);
+      const h = e.target.dataset && e.target.dataset.h ? e.target.dataset.h : st.b == null ? "a" : Math.abs(t - st.a) <= Math.abs(t - st.b) ? "a" : "b";   // 빈 곳을 누르면 가까운 손잡이가 그리로
+      e.preventDefault(); try { rg.setPointerCapture(e.pointerId); } catch {} drag = { h, id: e.pointerId, r }; rg.querySelector(`[data-h="${h}"]`)?.classList.add("act"); setT(h, t); });
+    rg.addEventListener("pointermove", (e) => { if (!drag || e.pointerId !== drag.id) return; setT(drag.h, win[0] + Math.max(0, Math.min(1, (e.clientX - drag.r.left) / drag.r.width)) * (win[1] - win[0])); });
+    const rgEnd = (e) => { if (!drag || (e && e.pointerId !== drag.id)) return; const h = drag.h; drag = null; rg.querySelectorAll(".mbRgH.act").forEach(x => x.classList.remove("act")); paint();
+      if (h === "a") playFrom(st.a); else if (st.b != null) playFrom(Math.max(st.a ?? 0, st.b - 3)); };   // 놓으면 시작은 거기부터 · 끝은 끝 3초 전부터 들려줌
+    rg.addEventListener("pointerup", rgEnd); rg.addEventListener("pointercancel", rgEnd); }
   paint(); if (cr) { const ji = jumps.findIndex(j => Math.abs(j.a - cr.a) < 1); d.querySelector(ji >= 0 ? `[data-mbj="${ji}"]` : ".mbJ.now")?.classList.add("sel"); }
   const first = d.querySelector(".mbSeg.on") || d.querySelector(".mbSeg.sing"); if (first) first.scrollIntoView({ block: "center" });
 }   // 베스트 + 다른 후보 최대 3개(10/30 22:11)
