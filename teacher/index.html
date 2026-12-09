@@ -5354,7 +5354,7 @@ async function shareOkWire(sid) {
   let on = false;
   try { const j = await portal("t_state"); if (!$("smShare")) return;
     if (!j.share_ok || typeof j.share_ok !== "object") { lab.textContent = "(서버 업데이트 뒤 사용 가능)"; return; }
-    on = j.share_ok[sid] === true; } catch (e) { if (lab.isConnected) lab.textContent = "(확인 실패)"; return; }
+    on = j.share_ok[sid] !== false; /* (12/10 사용자 '기본으로 켜져 있게') 끈 수강생만 꺼짐 */ } catch (e) { if (lab.isConnected) lab.textContent = "(확인 실패)"; return; }
   const paint = () => { lab.textContent = on ? "(지금: 켜짐)" : "(지금: 꺼짐)"; b.disabled = false; };
   paint();
   b.onclick = async () => {
