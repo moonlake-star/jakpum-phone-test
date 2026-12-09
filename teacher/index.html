@@ -88,6 +88,7 @@
   button.doneNo { background:#5a2323 !important; color:#ffd6d6 !important; border-color:#ff8a7a !important; }
   button.doneBack { background:#2c3340 !important; color:#cfd6e2 !important; }
   button:disabled { opacity:.55; cursor:default; }
+  #v2Save.tsClean, #v3Save.tsClean { opacity:.45; filter:grayscale(1); box-shadow:none; }
   /* (11/08 사용자) 목록 맨 위 3버튼: 같은 너비·한 줄(글자가 중간에서 꺾이지 않게) */
   button.topBtn { flex:1 1 0; min-width:0; padding:0 4px; white-space:nowrap; word-break:keep-all; font-size:clamp(.78rem,3.8vw,.95rem); display:inline-flex; align-items:center; justify-content:center; gap:4px; }
   button.ghost { background:linear-gradient(135deg, rgba(156,195,255,.14), rgba(156,195,255,.05)); color:var(--accent); border:0; box-shadow:inset 0 0 0 1.5px rgba(156,195,255,.42); }
@@ -3740,7 +3741,7 @@ async function staffPortalSync(force) {
     try { await portal("t_staff", { email: s.email, tid, sids }); done[tid] = key; LS.set("vn_staff_portal", done); } catch {} }
 }
 let sendBtnsEl = null;   // '긴 글로 복사·클립 보내기' 묶음(처음 한 번 연결된 버튼을 ② 자리로 옮겨 씀)
-function paintDeliver() {
+function paintDeliver() { try { tmpSaveSoon(); } catch {}
   const el = $("deliverBox"); if (!el) return;
   const me = cur, s = (me.sched ??= { busy: false, pick: {} });
   sendBtnsEl ??= $("sendBtns");
@@ -12139,6 +12140,7 @@ async function saveReview(quiet = false) {
   try { if (me.sid != null && me.rowIndex != null) pinRow(me.sid, me.rowIndex, { fb: fbSentOrPub(me.review), skip: !!me.review.skipped_at }); } catch {}   // (12/01) 목록 표시도 바로
   // (11/29 사용자 '버튼을 누르면 UI는 바로 반영, 실제 처리는 백그라운드') ✓ 저장됨을 먼저 보여 주고 · 쓰기는 '불러오는 중' 없이 · 공개(수강생 노트 반영)는 기다리지 않고 뒤에서
   if (cur === me && typeof paintSaved === "function") paintSaved(new Date());
+  try { me._savedSig = tmpSaveSig(me); tmpSavePaint(); } catch {}
   try {
     me.reviewId = await bgWrite(() => writeJSON(me.folder.id, REVIEW, me.review, me.reviewId));
     const needClip = (me.review.manual || []).some(m => !me.clips.find(f => f.name.startsWith(m.id)));
@@ -12153,13 +12155,22 @@ async function saveReview(quiet = false) {
     }).catch(e => { toast("수강생 노트 반영 실패: " + errMsg(e)); return " · 공개 실패: " + errMsg(e); });
     if (!quiet) toast("저장됨");
     return true;
-  } catch (e) { if (cur === me && typeof paintSaved === "function") paintSaved(null); toast("저장 실패: " + e.message); return false; }
+  } catch (e) { try { me._savedSig = ""; tmpSavePaint(); } catch {} if (cur === me && typeof paintSaved === "function") paintSaved(null); toast("저장 실패: " + e.message); return false; }
 }
 // 검수 저장 눌림 표시(2026-10-27 사용자): 저장되면 ✓ + 시각, 뭔가 바꾸면 다시 '검수 저장'
 function paintSaved(at) { const b = $("btnSave"); if (!b) return;
   if (at) { b.textContent = `✓ 저장됨 ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`; b.classList.add("saved"); }
   else { b.textContent = "검수 저장"; b.classList.remove("saved"); } }
-function markDirty() { paintSaved(null); }
+function markDirty() { paintSaved(null); try { tmpSavePaint(); } catch {} }
+// (12/09 사용자 '임시저장을 방금 눌렀거나 저장할 것이 없을 땐 임시저장 버튼이 비활성으로') 저장되는 내용(검수 기록 + 피드백·확인 글)이 마지막 저장과 같으면 흐리게·안 눌림
+function tmpSaveSig(me) { if (!me || !me.review) return ""; const { reviewed_at, edits, ai_feedback, ...r } = me.review; let fb = "", ck = ""; try { fb = $("fb")?.value || ""; ck = $("ck")?.value || ""; } catch {}
+  try { return JSON.stringify(r) + "\u0001" + fb + "\u0001" + ck; } catch { return String(Math.random()); } }
+var tmpSaveT = 0;
+function tmpSavePaint() { const me = cur; if (me && me._savedSig == null) me._savedSig = tmpSaveSig(me);   // 처음 연 순간 = 저장할 것 없음
+  const same = !me || tmpSaveSig(me) === me._savedSig;
+  for (const id of ["v2Save", "v3Save"]) { const b = document.getElementById(id); if (!b || b._busy) continue; b.disabled = same; b.classList.toggle("tsClean", same); b.title = same ? "저장할 바뀐 내용이 없어요" : ""; } }
+const tmpSaveSoon = () => { clearTimeout(tmpSaveT); tmpSaveT = setTimeout(() => { try { tmpSavePaint(); } catch {} }, 150); };
+["input", "change"].forEach(ev => document.addEventListener(ev, tmpSaveSoon, true)); document.addEventListener("click", tmpSaveSoon);
 // ── 📌 다음 레슨에 할 것(11/02 01:01 사용자 시안 승인 '오케이 고고') ──
 // 초안: 검수에 저장한 것 > 레슨분석 next_plan(AI, 근거 시각) > 예전 레슨은 brief_next. ✓확인한 것만 ① 다음 레슨 구글 캘린더 일정 설명 맨 위 + 시작 시각 알림 ② 레슨 시작 15분 전~1시간 뒤 앱 팝업
 const NP_MAX = 5, NP_HEAD = "── 📌 다음 레슨에 할 것 ──", NP_END = "──────────";
@@ -12493,7 +12504,8 @@ function v3Paint(me) {
   d.querySelectorAll("[data-v3e]").forEach(b => b.onclick = () => v3Edit(me, b.dataset.v3e));
   $("v3Pub").onclick = () => v3Publish(me);
   // (12/03 사용자 '임시저장·미리보기·공개 버튼이 사라졌다') 새 화면에도 저장만(수강생 화면 그대로)·수강생 화면 미리보기
-  $("v3Save").onclick = async () => { const b = $("v3Save"); b.disabled = true; const ok = await saveReview(true); if (cur !== me) return; b.disabled = false; btnDone(b, ok, ok ? "✓ 임시저장됨" : undefined); if (ok) toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); };
+  try { tmpSaveSoon(); } catch {}
+  $("v3Save").onclick = async () => { const b = $("v3Save"); b.disabled = true; b._busy = 1; const ok = await saveReview(true); b._busy = 0; if (cur !== me) return; b.disabled = false; try { tmpSavePaint(); } catch {} btnDone(b, ok, ok ? "✓ 임시저장됨" : undefined); if (ok) toast("임시저장했어요 · 수강생 화면은 공개 전까지 그대로예요"); };
   $("v3Pv").onclick = () => openStudentView(v2Lv());
   $("v3SongOn").onchange = (e) => { if (e.target.checked) delete rv.no_song; else rv.no_song = true; v3Changed(me); };   // (12/02 사용자) 추천 곡은 따로 번호 칸 · 안 넣을 수도
   const vc = $("v3Cands"); if (vc) vc.ontoggle = () => { me._v3CandsOpen = vc.open; };
