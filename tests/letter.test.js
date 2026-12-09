@@ -50,5 +50,5 @@ console.log("letter ok");
   assert.ok(!lessonHtml({ ...L, more_clips: [M(1)] }, null, "simple").includes('data-lp="X1"'), "심플엔 없음");
   assert.ok(h6.includes("<b>오늘의 베스트</b>") && !h6.includes("오늘의 베스트 편집본"));
   const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
-  assert.ok(t.includes("more_clips: moreClipsForNote(clips)") && t.includes('rv.decisions?.[c.id] !== "drop"') && t.includes("...(n.more_clips || []).map(x => x?.file_id)"), "선생님이 뺀 건 제외, 공개 때 링크 열기");
+  assert.ok(t.includes("more_clips: moreClipsForNote(clips)") && t.includes('!["send", "drop", "keep"].includes(rv.decisions?.[c.id])') && t.includes("...(n.more_clips || []).map(x => x?.file_id)"), "선생님이 뺀 건 제외, 공개 때 링크 열기");
   console.log("letter more ok"); }
