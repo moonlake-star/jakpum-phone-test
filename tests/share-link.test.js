@@ -63,7 +63,7 @@ async function run(url, portal, drive, curve) {
 
 // 3) 수강생: 선생님이 켠 경우(data.share_ok)에만 버튼 · 안내(7일·취소·회수 불가·이름 안 나옴) · 서버 요청 이름
 // (12/08 사용자 확정 시안) 버튼 2개 '오늘의 베스트 공유'·'MP3 다운로드' — 선생님이 켠 경우만 · 공유 창: 7일·공유 취소 안내 → 안심 문구 → 공유하기 → 보정 전 체크(기본 꺼짐)
-assert.ok(S.includes('data?.share_ok && l.id ? `<div class="shareBtns"><button type="button" class="shareBest" data-share="${esc(l.id)}">✨ 오늘의 베스트 공유</button><button type="button" class="ghost shareBest" data-bestdl="${esc(l.id)}">⬇ MP3 다운로드</button></div>'));
+assert.ok(S.includes('${l.id ? `<div class="shareBtns">${typeof data !== "undefined" && data?.share_ok ? `<button type="button" class="shareBest" data-share="${esc(l.id)}">✨ 오늘의 베스트 공유</button>` : ""}<button type="button" class="ghost shareBest" data-bestdl="${esc(l.id)}">⬇ MP3 다운로드</button></div>'), "(12/10) 다운로드는 늘, 공유는 허용된 수강생(기본 켜짐)");;
 assert.ok(S.includes("🎵 음정 그래프가 움직이는 멋진 화면으로 공유하기") && !S.includes("🔗 링크로 자랑하기"));
 for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 취소’로 언제든 공유 취소도 가능", "기본적으로 보정 후 화면만 공유됩니다. 보정 전은 공유되지 않으니 안심 😊👌", "보정 전 화면도 공유하길 원하는 경우에만 체크!!"]) assert.ok(S.includes(t), t);
 { const sh = S.slice(S.indexOf("function shOpen("), S.indexOf("async function bestDownload("));
