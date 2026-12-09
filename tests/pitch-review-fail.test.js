@@ -5,5 +5,5 @@ assert.ok(/return true;\s*\n\s*\} catch \(e\) \{ if \(label\) label\.textContent
 assert.ok(/=== false\) throw new Error\("save"\)/.test(T), "호출한 쪽이 실패(false)를 실패로 처리");
 assert.strictEqual((T.match(/=== false\) throw new Error\("save"\)/g) || []).length, 2, "확정 버튼 두 곳 모두");
 assert.ok(/r\.pitch_review = prevPr;/.test(T), "메이크업 화면 확정 실패 시 저장됨 표시 되돌림");
-assert.ok(fs.readFileSync(__dirname + "/../sw.js", "utf8").includes("p0a-shell-v5"), "루트 서비스워커 캐시 버전 올림");
+assert.ok(fs.readFileSync(__dirname + "/../sw.js", "utf8").includes("p0a-shell-v6"), "루트 서비스워커 캐시 버전 올림");
 console.log("pitch-review-fail ok");
