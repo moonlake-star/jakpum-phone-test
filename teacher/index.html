@@ -4,6 +4,18 @@
 <script>try{if(localStorage.getItem("vn_hint"))document.documentElement.classList.add("bootHide")}catch(e){}</script><style>html.bootHide #vLogin{display:none}/* (12/09 사용자) 제외를 고른 칸은 회색으로 어둡게 — 포함/제외 버튼은 그대로 또렷하게(다시 누르면 취소) */
 .cand.excl,.hl.excl{background:rgba(120,128,140,.16);border-radius:12px;filter:grayscale(1);transition:background .2s,filter .2s}
 .cand.excl>*:not(.pick2),.hl.excl>*:not(.pick2){opacity:.45}
+/* (12/09 사용자) 제외 = 회색 + 제목만 남기고 접힘(애니). 제목을 누르면 펼쳐서 다시 고를 수 있음 */
+.cand.excl:not(.peek)>*:not(:first-child),.hl.excl:not(.peek)>*:not(:first-child){max-height:0;opacity:0;overflow:hidden;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;border:0!important}
+.cand.excl>:first-child,.hl.excl>:first-child{opacity:.7;cursor:pointer}
+.cand.excl>:first-child::after,.hl.excl>:first-child::after{content:"제외 · 눌러서 펼치기";margin-left:auto;font-size:.78rem;color:#6b7280;white-space:nowrap;align-self:center}
+.cand.excl.peek>:first-child::after,.hl.excl.peek>:first-child::after{content:"제외 · 접기 ▴"}
+.exclAnim:not(.peek)>*:not(:first-child){animation:exclFold .38s ease both}
+.exclAnim{animation:exclTint .38s ease both}
+.excl.peek>*:not(:first-child){animation:exclOpen .25s ease both}
+@keyframes exclFold{from{max-height:420px;opacity:1}to{max-height:0;opacity:0}}
+@keyframes exclTint{from{background:transparent;filter:none}}
+@keyframes exclOpen{from{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.exclAnim,.exclAnim>*,.excl.peek>*{animation:none!important}}
 </style><!-- (12/08) 로그인돼 있으면 새로고침 중 로그인 칸이 잠깐 비치지 않게(첫 show()에서 풂) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -11390,7 +11402,7 @@ function renderHighlights() {
   const p = bestPicked(), rv = cur.review;
   $("hls").innerHTML = hlList.map((h, k) => {
     const d = rv.decisions[h.cand] || "", c = cur.cands.find(x => x.id === h.cand);
-    return `<div class="hl${k > 0 && !cur.hlOpen ? " hidden" : ""}${d === "keep" || d === "drop" ? " excl" : ""}" data-h="${k}"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-start">
+    return `<div class="hl${k > 0 && !cur.hlOpen ? " hidden" : ""}${exclCls(h.cand, d)}" data-h="${k}" data-cid="${esc(h.cand || "")}"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-start">
       <button class="small" data-hlplay="${k}" aria-label="하이라이트 ${h.n} 듣기">▶</button>
       <div style="flex:1;min-width:0"><b>${h.isBest ? "🎵 " : ""}${h.n}. ${fmt(h.start)} ~ ${fmt(h.end)}</b> <span class="muted" style="white-space:nowrap">${Math.round(h.end - h.start)}초${h.isBest ? (p?.isComposite ? " · 베스트 편집본의 기준 테이크" : " · 오늘의 베스트") : ""}</span>
         <div class="hlq">“${esc(h.praise)}”</div></div></div>
@@ -11420,6 +11432,7 @@ function renderHighlights() {
     playAt(h.start + fr * (h.end - h.start), true, false).catch(x => toast(x.message)); });
   if (hlWaveK >= 0) hlWaveOpen(hlWaveK);
   wirePick2(hs, () => { renderHighlights(); renderCands(); syncGood(); });
+  wireExclPeek(hs);
   hlFoldPaint(); hlMarkDup();   // (10/30 사용자) 포함·제외를 누르면 재생은 멈춤(자동 재생 안 함)
   hs.querySelectorAll(".cnote").forEach(i => { i.oninput = () => { (cur.review.notes ??= {})[i.dataset.c] = i.value.trim(); }; i.onchange = syncGood; });
   wireStab(hs);
@@ -11531,7 +11544,7 @@ function renderCands() {
   $("cands").innerHTML = list.map(c => {
     const d = cur.review.decisions[c.id] || "";
     const clip = cur.clips.find(f => f.name.startsWith(c.id));
-    return `<div class="cand${d === "keep" || d === "drop" ? " excl" : ""}"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
+    return `<div class="cand${exclCls(c.id, d)}" data-cid="${esc(c.id)}"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
         ${c.kind === "manual" ? `<span class="chip">직접 추가${clip ? "" : " · 다음 실행 때 클립 생성"}</span>` : ""}
         ${c.reason || c.note ? `<span class="muted">${esc(c.reason || c.note)}</span>` : ""}</div>
       <div class="row" style="margin-top:4px;flex-wrap:nowrap">${clip ? `<button class="small ghost" data-tpopen="${clip.id}">▶ 듣기</button>` : ""}<span class="tpTimeMid muted"></span>${mkButton(c.id)}</div>
@@ -11541,6 +11554,7 @@ function renderCands() {
   }).join("") + (talkyC.length ? `<button class="small ghost" id="talkyTog" style="margin-top:6px">${cur.showTalky ? "▴ 말 위주 후보 접기" : `▾ 노래 30초 미만·말 위주라 접어 둔 후보 ${talkyC.length}개`}</button>` : "")
     || `<p class="muted">후보 없음 — 아래에서 직접 추가할 수 있습니다.</p>`;
   const tt = $("talkyTog"); if (tt) tt.onclick = () => { cur.showTalky = !cur.showTalky; renderCands(); };
+  wireExclPeek($("cands"));
   wirePick2($("cands"), (id, v) => {
     renderHighlights(); renderCands(); syncGood();
     if (v === "send") { const bt = [...$("cands").querySelectorAll("[data-tpopen]")].find(x => x.closest(".cand")?.querySelector(`[name="d_${CSS.escape(id)}"]`)); if (bt) bt.click(); }   // 포함하면 바로 그 클립 재생
@@ -11583,8 +11597,16 @@ function wirePick2(root, after) {
     const bumped = setDecision(cur.review, id, same ? null : r.value, allCands().map(c => c.id));
     if (bumped) toast(`포함은 최대 ${MAX_GOOD}개 — 가장 먼저 고른 ${bumped}은 ‘제외’로 바꿨어요`);
     if (typeof markDirty === "function") markDirty();
+    const ex = !same && r.value !== "send"; cur.exclAnim = ex ? id : null; if (cur.exclPeek === id) cur.exclPeek = null;   // (12/09) 제외 → 제목만 남기고 접히는 애니
     after(id, same ? null : r.value);
+    setTimeout(() => { cur.exclAnim = null; }, 0);
   });
+}
+function exclCls(id, d) { return d === "keep" || d === "drop" ? " excl" + (cur.exclAnim === id ? " exclAnim" : "") + (cur.exclPeek === id ? " peek" : "") : ""; }
+function wireExclPeek(root) {   // 접힌(제외) 칸 제목을 누르면 잠깐 펼쳐 포함/제외를 다시 고를 수 있게, 다시 누르면 접힘
+  root.querySelectorAll(".excl[data-cid]>:first-child").forEach(t => t.onclick = (e) => {
+    if (e.target.closest("button,a,input,label")) return;
+    const id = t.parentElement.dataset.cid; cur.exclPeek = cur.exclPeek === id ? null : id; renderHighlights(); renderCands(); });
 }
 function setDecision(rv, id, val, ids) {
   rv.decisions ??= {};
