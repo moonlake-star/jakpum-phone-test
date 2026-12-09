@@ -231,7 +231,7 @@
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
       if (a === "close") return quizClose();
       if (a === "again") { qs.splice(0, qs.length, ...quizQs(rng(Date.now()))); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false }); return paint(); }
-      if (a === "next") { S.i++; S.heard = false; S.answered = false; return paint(); }
+      if (a === "next") { S.i++; S.heard = false; S.answered = false; paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); return; }   // (12/09 사용자) 다음 문제 = 바로 소리 재생(버튼은 '다시 듣기')
       const q = qs[S.i];
       if (a === "play") { const ms = playNotes(q); if (!ms) { box.querySelector(".plFb").textContent = "이 폰에서는 소리를 낼 수 없어요"; return; } S.heard = true; b.textContent = "🔊 다시 듣기"; box.querySelectorAll("[data-q^=a]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!S.answered) x.disabled = false; }, ms); }); return; }
       if (a[0] === "a" && !S.answered) {
