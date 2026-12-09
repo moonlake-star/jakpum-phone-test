@@ -7,7 +7,7 @@
 //       node scripts/bump-versions.js --check (안 맞으면 실패 — tests/asset-versions.test.js 가 이걸 씀)
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "..");
-const PAGES = ["teacher/index.html", "student/index.html"];
+const PAGES = ["teacher/index.html", "student/index.html", "share/index.html"];   // (12/10 야간점검) 공유 화면 tune.js ?v=가 12/06 값에 멈춰 있던 것 포함
 const RE = /(src="\.\.\/)([\w.-]+\.js)\?v=([\w-]+)"/g;
 const fp = (file) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, file))).digest("hex").slice(0, 10);
 function run(check) {
