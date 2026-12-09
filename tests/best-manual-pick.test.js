@@ -22,4 +22,4 @@ console.log("best-manual-pick ok");
 // (12/09) 말풍선을 누르면 바로 재생 + 멈출 때까지 계속 + 지금 줄 따라가기
 assert.ok(src.includes("st.a = x.start; st.b = null; playFrom(x.start);") && src.includes("window.mbFollow(t)") && src.includes('data-mb="pp"'));
 // (12/09) 베스트 원본 시간대 표시 + 창 열면 지금 베스트로 + 바로 이동 칩
-assert.ok(src.includes("function bestSrcRange(o)") && src.includes('id="mbSrc"') && src.includes("const mbx = manualBest(), cr = mbx ?") && src.includes('data-mbj="${i}"'));
+assert.ok(src.includes("function bestSrcRange(o)") && src.includes('id="mbSrc"') && src.includes("const mbx = manualBest(), cr = focus || (mbx ?") && src.includes('data-mbj="${i}"'));

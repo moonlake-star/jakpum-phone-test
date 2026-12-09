@@ -33,6 +33,9 @@
 .mbJumps{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .mbJ{flex:none;border:1px solid var(--line,#c9d3e3);border-radius:999px;padding:6px 10px;background:transparent;color:inherit;font-size:.85rem;white-space:nowrap}
 .mbJ span{opacity:.6;font-size:.78rem}.mbJ.now{border-color:#e0a800}.mbJ.sel{background:rgba(70,120,255,.22);border-color:#4678ff}
+.ctxMore{margin:4px 0 0 4px}.ctxMore summary{font-size:.82rem;opacity:.75;cursor:pointer}
+.ctxMore .cl{display:grid;grid-template-columns:3.2em 3.4em 1fr;gap:4px}.ctxMore .cl.out{opacity:.7}
+.ctxMore .cl.mark,.ctxMore .cl.gap{display:block;font-size:.78rem;opacity:.6;margin:2px 0}
 .mbSeg.now{box-shadow:inset 4px 0 0 var(--now,#3b82f6)}
 .mbSeg.sing{background:rgba(120,200,150,.12)}.mbSeg.on{background:rgba(70,120,255,.22)}
 .mbTm{color:#6b7280;font-variant-numeric:tabular-nums}.mbWho{color:#6b7280;font-size:.82rem}.mbTx{word-break:keep-all}
@@ -451,8 +454,8 @@
   #v3 .v3stick { position:sticky; bottom:0; z-index:2; background:#11141a; border:1px solid var(--line); border-radius:14px; padding:10px; margin:0 0 10px; box-shadow:0 -6px 16px rgba(0,0,0,.45); }   /* (12/02 안티그라비티) 공개 버튼은 엄지가 닿는 아래 — 칸을 다 채우고 바로 누름 */ #v3 .v3stick.warn { border-color:#ffd27a88; } #v3 .v3stick.ok { border-color:#6fd98e66; }
   #v3 .v3msg { font-size:.92rem; margin-bottom:8px; } #v3 .v3pub { width:100%; min-height:48px; border-radius:24px; border:0; background:var(--accent); color:var(--on-accent); font-weight:800; font-size:1rem; } #v3 .v3pub:disabled { background:#2a3446; color:#8a96a8; }
   #v3 .v3c { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; margin:0 0 10px; } #v3 .v3c.pale { background:#1c2026; } #v3 .v3c.v3done { border-color:#6fd98e88; }
-  #v3 .v3h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } #v3 .v3letter { line-height:1.7; } #v3 mark.v3w { background:#3d321a; color:#ffe3a8; outline:1.5px solid #ffd27a88; border-radius:6px; padding:0 2px; }
-  #v3 .v3wr { border:1px solid #ffd27a66; background:rgba(255,210,122,.06); border-radius:12px; padding:8px 10px; margin-top:8px; } #v3 .v3ev { font-size:.82rem; color:#8e98a5; margin-top:6px; }
+  #v3 .v3h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } #v3 .v3letter { line-height:1.7; } #v3 mark.v3w { background:#5a4512; color:#ffe9b8; outline:2px solid #ffc94d; border-radius:6px; padding:0 3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  #v3 .v3wr { border:1.5px solid #ffc94d; background:rgba(255,201,77,.14); border-radius:12px; padding:8px 10px; margin-top:8px; } #v3 .v3ev { font-size:.82rem; color:#8e98a5; margin-top:6px; }
   #v3 .v3np { display:flex; gap:8px; align-items:center; margin:6px 0; } #v3 .v3n { flex:none; width:24px; height:24px; border-radius:50%; background:#1f3050; color:#a9c7ff; font-size:.8rem; font-weight:800; display:grid; place-items:center; }
   #v3 .v3chips { display:flex; flex-wrap:wrap; gap:6px; } #v3 .v3chip { min-height:40px; border:1.5px solid var(--line); background:transparent; color:#cfd5dc; border-radius:20px; padding:4px 12px; font-size:.92rem; } #v3 .v3yt { display:inline-block; margin-left:4px; padding:2px 10px; border-radius:14px; background:#3a1d1d; color:#ffd6d6; font-size:.85rem; font-weight:700; text-decoration:none; border:1px solid #6b2a2a; }
   #v3 .v3cands { margin-top:8px; border:1px solid var(--line); border-radius:12px; padding:6px 10px; } #v3 .v3cands summary { cursor:pointer; color:#cfd5dc; font-weight:700; min-height:36px; display:flex; align-items:center; }
@@ -543,6 +546,7 @@
 .sgC .sgDl{display:flex;gap:6px;margin-top:10px}.sgC .sgDl button{flex:1;background:var(--chip);color:var(--fg);border:0;border-radius:10px;padding:8px 0;font-size:.82rem;line-height:1.25}.sgC .sgDl small{display:block;font-size:.66rem;color:var(--muted)}
 .dk .dkWv{position:relative;height:124px;border-radius:12px;background:#15181c;border:1px solid var(--line);overflow:hidden;margin-top:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}.dk canvas{width:100%;height:100%;display:block;touch-action:pan-y}
 /* (12/06 사용자 '이것도 라이트모드') 곡서랍 플레이어·들어보기·합주 테이크 파형은 라이트에서 흰 판 + 파랑 */
+html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00!important;outline:2px solid #f0b400!important}html[data-theme="light"] #v3 .v3wr{background:#fff3c4!important;border-color:#f0b400!important}   /* (12/09 사용자) 노란 문장 더 눈에 띄게 */
 html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="light"] .dk .dkHead{background:#1b2230!important;box-shadow:none!important}html[data-theme="light"] .dk .dkTr .sgPb{background:#2f6fe0!important;color:#fff!important}html[data-theme="light"] .dk .dkR2 button.on{border-color:#2f6fe0!important;color:#2f6fe0!important;box-shadow:0 0 0 3px rgba(47,111,224,.15)!important}html[data-theme="light"] .dk .dkR2 #dkRep.on .dkCk{background:#2f6fe0!important;border-color:#2f6fe0!important;color:#fff!important}
 .dk .dkHead{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.55);pointer-events:none}.dk .dkEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.82rem;pointer-events:none}
 .dk .dkTm{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}.dk .dkLab{color:#ff6fb5;font-weight:700;text-align:center;flex:1}
@@ -9965,7 +9969,7 @@ function bestAltsHTML(o) {
         <span class="sglLab">${Number.isFinite(+x.start) ? esc(fmt(+x.start)) + " · " : ""}${Math.round(+x.len || 0)}초${x.late ? " · 뒤쪽 테이크" : ""}</span>
         <div class="tpWaveBox"><canvas class="tpWave" data-lt aria-hidden="true"></canvas><input type="range" class="tpSeek" min="0" max="1000" value="0" aria-label="재생 위치"></div><span class="tpTime"></span></div>
       <button type="button" class="small" data-sglover="${esc(x.file_id)}" style="flex:none">이걸로</button></div>
-      ${x.praise?.text ? `<div class="muted" style="font-size:.8rem;margin:2px 0 0 4px">선생님 “${esc(String(x.praise.text).slice(0, 24))}”</div>` : ""}</div>`).join("")}
+      ${x.praise?.text ? `<div class="muted" style="font-size:.8rem;margin:2px 0 0 4px">선생님 “${esc(String(x.praise.text).slice(0, 24))}”</div>` : ""}${typeof ctxRangeHTML === "function" ? ctxRangeHTML(+x.start, +x.end, +x.praise?.t) : ""}</div>`).join("")}
     <p class="muted" style="margin:8px 0 0;font-size:.8rem">바꾸면 그 테이크로 보정본을 새로 만들어요(10~15분) · 다 되면 ‘오늘 할 일’에 🔔</p>${back}</details>`;
 }
 function bestSingles() { const b = cur.best, auto = b?.status === "ok" ? [b.best, ...(b.alternatives || [])].filter((x, i, a) => x?.file_id && a.findIndex(y => y?.file_id === x.file_id) === i).slice(0, 4) : [];
@@ -9978,9 +9982,9 @@ function manualBest() { const id = cur.review?.bestSingle?.manual; if (!id) retu
   return { ...m, clip: (cur.clips || []).find(f => f.name === id + ".mp3") || null }; }
 function mbLyricish(x) { const r = roleOf(x.speaker), L = x.end - x.start; if (r === "singing" || r === "music") return true; if (r === "teacher" || L < 0.8) return false;
   return ((x.text || "").match(/[가-힣A-Za-z]/g) || []).length / L < 2.0; }
-function openBestPicker() {
+function openBestPicker(focus) {
   const segs = (cur.segs || []).slice().sort((a, b) => a.start - b.start); if (!segs.length) return toast("전사가 아직 없어 고를 수 없어요");
-  const mbx = manualBest(), cr = mbx ? { a: +mbx.start, b: +mbx.end } : bestSrcRange(bestPicked());   // 열면 지금 베스트 시간대로 바로
+  const mbx = manualBest(), cr = focus || (mbx ? { a: +mbx.start, b: +mbx.end } : bestSrcRange(bestPicked()));   // 열면 지금 베스트 시간대로 바로
   const st = { a: cr ? cr.a : null, b: cr ? cr.b : null }, jumps = mbJumps();
   const d = document.createElement("div"); d.id = "mbSheet"; d.className = "mbSheet";
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { try { hlPlay = null; full.pause(); } catch {} window.mbFollow = null; d.remove(); }) : { close: () => { window.mbFollow = null; d.remove(); } };
@@ -10029,7 +10033,7 @@ function openBestPicker() {
     rv.bestSingle = { manual: id, file_id: null, at: new Date().toISOString(), over: true };
     if (typeof markDirty === "function") markDirty(); ly.close(); renderToday();
     const sp = saveReview(true); toast("저장했어요 · 자동 처리 때 잘라서(보통 10분 안) 오늘의 베스트로 써요"); try { if (typeof kick === "function") kick(); } catch {} await sp; });
-  paint(); if (cr) d.querySelector(".mbJ.now")?.classList.add("sel");
+  paint(); if (cr) { const ji = jumps.findIndex(j => Math.abs(j.a - cr.a) < 1); d.querySelector(ji >= 0 ? `[data-mbj="${ji}"]` : ".mbJ.now")?.classList.add("sel"); }
   const first = d.querySelector(".mbSeg.on") || d.querySelector(".mbSeg.sing"); if (first) first.scrollIntoView({ block: "center" });
 }   // 베스트 + 다른 후보 최대 3개(10/30 22:11)
 async function bestSinglePick(fid, over) {
@@ -10125,6 +10129,17 @@ function makeupBoxHTML(o) {   // (A안 10/28) 메이크업본이 준비되면 �
   return msg ? `<p class="muted" id="mkBox" style="margin:4px 0 0;font-size:.85rem">${msg}</p>` : "";
 }
 // (12/09 사용자) 지금 오늘의 베스트가 레슨 녹음 어느 시간대에서 왔는지 + 구간 고르기 창에서 바로 이동할 곳들
+// (12/09 사용자 '풀다운으로 앞뒤 문맥이 더 많이 나와서 기억을 되살려 최종 베스트를 고르기 편하게') 후보 구간 앞뒤 대화 펼치기
+const CTXR_BEFORE = 4, CTXR_IN = 2, CTXR_AFTER = 4;
+function ctxRangeHTML(a, b, pt) {
+  const segs = cur.segs || []; if (!segs.length || !Number.isFinite(a) || !Number.isFinite(b)) return "";
+  const bef = segs.filter(x => x.end <= a + 0.5).slice(-CTXR_BEFORE), ins = segs.filter(x => x.end > a + 0.5 && x.start < b - 0.5), aft = segs.filter(x => x.start >= b - 0.5).slice(0, CTXR_AFTER);
+  const line = (x, cls) => { const r = roleOf(x.speaker), sing = typeof mbLyricish === "function" && mbLyricish(x), pr = Number.isFinite(pt) && x.start - 0.3 <= pt && pt <= x.end + 0.3;
+    return `<div class="cl ${cls}${sing ? " sing" : ""}${pr ? " cue" : ""}"><span class="cw">${fmt(x.start)}</span><span class="cw">${sing ? "🎵" : r === "teacher" ? "선생님" : "수강생"}</span><span>${esc(String(x.text || "").trim())}</span></div>`; };
+  const mid = ins.length > CTXR_IN * 2 ? [...ins.slice(0, CTXR_IN).map(x => line(x, "in")), `<div class="cl gap">… 구간 안 ${ins.length - CTXR_IN * 2}줄 더 …</div>`, ...ins.slice(-CTXR_IN).map(x => line(x, "in"))] : ins.map(x => line(x, "in"));
+  return `<details class="ctxMore"><summary>앞뒤 대화 보기 ▾</summary><div class="cctx">${bef.map(x => line(x, "out")).join("")}<div class="cl mark">▼ 이 구간 ${fmt(a)} ~ ${fmt(b)}</div>${mid.join("")}<div class="cl mark">▲ 구간 끝</div>${aft.map(x => line(x, "out")).join("")}</div>
+    <button type="button" class="small ghost" data-mbfocus="${a}|${b}" style="margin-top:4px">전사에서 이 구간 보기 ▸</button></details>`;
+}
 function bestSrcRange(o) {
   if (!o) return null;
   if (Number.isFinite(+o.start) && Number.isFinite(+o.end) && +o.end > +o.start) return { a: +o.start, b: +o.end };
@@ -10191,7 +10206,7 @@ function renderBest() {
           <span class="sglLab">${i === 0 ? "⭐ " : ""}${esc(x.kind_ko || "한 번 부른 것")}</span>
           <div class="tpWaveBox"><canvas class="tpWave" data-lt aria-hidden="true"></canvas><input type="range" class="tpSeek" min="0" max="1000" value="0" aria-label="재생 위치"></div><span class="tpTime"></span></div>
         <button type="button" class="small" data-sglpick="${esc(x.file_id)}" style="flex:none">이걸로</button></div>
-        ${x.praise?.text ? `<div class="muted" style="font-size:.8rem;margin:2px 0 0 4px">선생님 “${esc(String(x.praise.text).slice(0, 20))}”</div>` : ""}</div>`).join("")}
+        ${x.praise?.text ? `<div class="muted" style="font-size:.8rem;margin:2px 0 0 4px">선생님 “${esc(String(x.praise.text).slice(0, 20))}”</div>` : ""}${typeof ctxRangeHTML === "function" ? ctxRangeHTML(+x.start, +x.end, +x.praise?.t) : ""}</div>`).join("")}
       <p class="muted" style="margin:8px 0 0;font-size:.8rem">고르기 전엔 학생에게 아무것도 보내지 않아요.</p></div>`;
   }
   const o = opts[0];
@@ -10513,6 +10528,7 @@ function wireBest() {
   const rs = typeof document.getElementById === "function" ? document.getElementById("sglReset") : null; if (rs) rs.onclick = () => bestSinglePick(null).catch(e => toast(e.message));
   const mo = typeof document.getElementById === "function" ? document.getElementById("mbOpen") : null; if (mo) mo.onclick = () => openBestPicker();
   const ms = typeof document.getElementById === "function" ? document.getElementById("mbSrc") : null; if (ms) ms.onclick = () => openBestPicker();
+  (document.querySelectorAll?.("#todayCard [data-mbfocus]") || []).forEach(b => b.onclick = () => { const [a, z] = b.dataset.mbfocus.split("|").map(Number); openBestPicker({ a, b: z }); });
   const mc = typeof document.getElementById === "function" ? document.getElementById("mbCancel") : null; if (mc) mc.onclick = () => bestSinglePick(null).catch(e => toast(e.message));
   const o = bestPicked(); if (!o) return;
   if (typeof mkAutoEnsure === "function") { try { mkAutoEnsure(o); } catch {} }
