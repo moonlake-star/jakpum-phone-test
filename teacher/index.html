@@ -29,6 +29,7 @@
 .mbT{display:flex;justify-content:space-between;align-items:center;gap:6px}.mbNudge{display:flex;gap:4px}
 .mbList{flex:1;overflow:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
 .mbSeg{display:grid;grid-template-columns:3.6em 4.6em 1fr;gap:6px;padding:7px 6px;border-bottom:1px solid rgba(120,128,140,.18);cursor:pointer;font-size:.92rem}
+.mbSeg.now{box-shadow:inset 4px 0 0 var(--now,#3b82f6)}
 .mbSeg.sing{background:rgba(120,200,150,.12)}.mbSeg.on{background:rgba(70,120,255,.22)}
 .mbTm{color:#6b7280;font-variant-numeric:tabular-nums}.mbWho{color:#6b7280;font-size:.82rem}.mbTx{word-break:keep-all}
 /* (12/09) 후보 칸 앞뒤 문장 */
@@ -9978,23 +9979,38 @@ function openBestPicker() {
   const pre = manualBest() || (bestPicked() && Number.isFinite(+bestPicked().start) ? bestPicked() : null);
   const st = { a: pre ? +pre.start : null, b: pre && Number.isFinite(+pre.end) ? +pre.end : null };
   const d = document.createElement("div"); d.id = "mbSheet"; d.className = "mbSheet";
-  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { try { if (hlPlay?.mb) { hlPlay = null; full.pause(); } } catch {} d.remove(); }) : { close: () => d.remove() };
+  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { try { hlPlay = null; full.pause(); } catch {} window.mbFollow = null; d.remove(); }) : { close: () => { window.mbFollow = null; d.remove(); } };
   const role = (x) => { const r = roleOf(x.speaker); return r === "teacher" ? "선생님" : r === "singing" || r === "music" ? "노래" : "수강생"; };
   d.innerHTML = `<div class="mbHead"><b>✂ 베스트 구간 직접 고르기</b><button type="button" class="small ghost" data-mb="x" aria-label="닫기">✕</button></div>
-    <p class="muted mbHint">말풍선을 눌러 <b>시작</b>, 한 번 더 눌러 <b>끝</b>을 정해요 · 🎵 = 노래로 보이는 줄</p>
+    <p class="muted mbHint">말풍선을 누르면 <b>거기부터 바로 들리고</b> 시작이 정해져요 · 한 번 더 누르면 <b>끝</b> · 멈출 때까지 계속 재생되며 지금 줄을 따라가요 · 🎵 = 노래로 보이는 줄</p>
     <div class="mbBar"><div class="mbT"><span>시작 <b id="mbA">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="a-">-1초</button><button type="button" class="small ghost" data-mb="a+">+1초</button></span></div>
       <div class="mbT"><span>끝 <b id="mbB">–</b></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="b-">-1초</button><button type="button" class="small ghost" data-mb="b+">+1초</button></span></div>
-      <div class="mbT"><span id="mbLen" class="muted"></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="play">▶ 미리 듣기</button><button type="button" class="small" data-mb="save">저장</button></span></div></div>
+      <div class="mbT"><span class="mbNudge"><button type="button" class="small" data-mb="pp" id="mbPP" aria-label="재생/멈춤">▶</button><button type="button" class="small ghost" data-mb="here">지금을 끝으로</button></span><span id="mbNow" class="muted"></span></div>
+      <div class="mbT"><span id="mbLen" class="muted"></span><span class="mbNudge"><button type="button" class="small ghost" data-mb="play">구간만 듣기</button><button type="button" class="small" data-mb="save">저장</button></span></div></div>
     <div class="mbList">${segs.map((x, i) => `<div class="mbSeg${mbLyricish(x) ? " sing" : ""}" data-i="${i}"><span class="mbTm">${fmt(x.start)}</span><span class="mbWho">${mbLyricish(x) ? "🎵" : ""}${role(x)}</span><span class="mbTx">${esc(x.text || "")}</span></div>`).join("")}</div>`;
   document.body.appendChild(d);
   const paint = () => { const ok = st.a != null && st.b != null && st.b > st.a, L = ok ? st.b - st.a : 0;
     d.querySelector("#mbA").textContent = st.a == null ? "–" : fmt(st.a); d.querySelector("#mbB").textContent = st.b == null ? "–" : fmt(st.b);
     d.querySelector("#mbLen").textContent = ok ? `${Math.round(L)}초${L < MUSIC_MIN_S ? " · 30초보다 짧아요" : ""}` : "시작과 끝을 골라 주세요";
     d.querySelectorAll(".mbSeg").forEach(el => { const x = segs[+el.dataset.i]; el.classList.toggle("on", st.a != null && (st.b == null ? Math.abs(x.start - st.a) < 0.05 : x.end > st.a + 0.05 && x.start < st.b - 0.05)); }); };
+  const now = () => chunkStart + (full.currentTime || 0), ppPaint = () => { const b = d.querySelector("#mbPP"); if (b) b.textContent = full.paused ? "▶" : "❚❚"; };
+  let lastI = -1;
+  window.mbFollow = (t) => {   // 지금 들리는 줄 표시 + 화면 따라가기(손으로 넘기는 중이면 2.5초 쉼)
+    ppPaint(); const el0 = d.querySelector("#mbNow"); if (el0) el0.textContent = fmt(t);
+    let k = -1; for (let j = 0; j < segs.length && segs[j].start <= t + 0.05; j++) k = j;
+    if (k === lastI) return; lastI = k;
+    d.querySelectorAll(".mbSeg.now").forEach(x => x.classList.remove("now")); const el = k >= 0 && d.querySelector(`.mbSeg[data-i="${k}"]`);
+    if (el) { el.classList.add("now"); if (Date.now() - (window.__segTouch || 0) > 2500) el.scrollIntoView({ block: "center", behavior: "smooth" }); } };
+  const playFrom = (t0) => { try { hlQueueStop(); } catch {} hlPlay = null; miniLabel("베스트 구간 고르기"); playAt(Math.max(0, t0), true, false).catch(e => toast(e.message)); };
+  d.querySelector(".mbList").addEventListener("touchmove", () => { window.__segTouch = Date.now(); }, { passive: true });
   d.querySelectorAll(".mbSeg").forEach(el => el.onclick = () => { const x = segs[+el.dataset.i];
-    if (st.a == null || st.b != null) { st.a = x.start; st.b = null; } else if (x.end > st.a) st.b = x.end; else st.a = x.start; paint(); });
+    if (st.a == null || st.b != null) { st.a = x.start; st.b = null; playFrom(x.start); }   // 시작을 고르면 거기부터 바로 재생(멈출 때까지 계속)
+    else if (x.end > st.a) st.b = x.end; else { st.a = x.start; playFrom(x.start); }
+    paint(); });
   d.querySelectorAll("[data-mb]").forEach(b => b.onclick = async () => { const k = b.dataset.mb, end = typeof lessonEnd === "function" ? lessonEnd() || 1e9 : 1e9;
     if (k === "x") return ly.close();
+    if (k === "pp") { if (full.paused) { if (hlPlay?.mb) hlPlay = null; full.play().catch(() => playFrom(st.a ?? (segs[0]?.start || 0))); } else full.pause(); return setTimeout(ppPaint, 50); }
+    if (k === "here") { const t = now(); if (st.a == null || t <= st.a) return toast("시작보다 뒤에서 눌러 주세요"); st.b = Math.round(t * 10) / 10; return paint(); }
     if (k.length === 2) { const w = k[0], v = (k[1] === "+" ? 1 : -1); if (st[w] == null) return; st[w] = Math.max(0, Math.min(end, Math.round((st[w] + v) * 10) / 10)); return paint(); }
     if (!(st.a != null && st.b != null && st.b > st.a)) return toast("시작과 끝 말풍선을 먼저 골라 주세요");
     if (k === "play") { try { hlQueueStop(); } catch {} hlPlay = { end: st.b, queue: null, mb: true }; miniLabel(`직접 고른 구간 ${fmt(st.a)}~${fmt(st.b)}`); return playAt(st.a, true, false).catch(e => toast(e.message)); }
@@ -11345,6 +11361,7 @@ full.onended = () => { if (String(full.currentSrc || full.src || "").startsWith(
   const t = chunkStart + (full.duration && isFinite(full.duration) ? Math.min(full.duration, CHUNK) : CHUNK); if (t < lessonEnd()) playAt(t).catch(e => toast(e.message)); };
 full.ontimeupdate = () => {
   const t = chunkStart + full.currentTime; $("miniT").textContent = fmt(t);
+  if (typeof window !== "undefined" && window.mbFollow) window.mbFollow(t);   // (12/09) 베스트 구간 고르기 창: 지금 줄 따라가기
   if (hlPlay && t >= hlPlay.end) {            // 하이라이트는 칭찬 말 끝에서 멈춤(이어 듣기면 구분음 뒤 다음 것)
     const q = hlPlay.queue; hlPlay = null; full.pause();
     if (q && q === hlQ) hlQueueNext();
