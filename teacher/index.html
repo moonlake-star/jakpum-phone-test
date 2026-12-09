@@ -12,6 +12,8 @@
 .cand.excl.peek>:first-child,.hl.excl.peek>:first-child{cursor:pointer}
 .cand.excl>:first-child::after,.hl.excl>:first-child::after{content:"제외 · 눌러서 펼치기";margin-left:auto;font-size:.78rem;color:#6b7280;white-space:nowrap;align-self:center}
 .cand.excl.peek>:first-child::after,.hl.excl.peek>:first-child::after{content:"제외 · 접기 ▴"}
+.cand.excl,.hl.excl,.cand.hlLike.excl{position:relative;padding-bottom:24px}   /* 안내 글자는 칸 오른쪽 아래(제목 줄을 좁히지 않게) */
+.cand.excl>:first-child::after,.hl.excl>:first-child::after{position:absolute;right:10px;bottom:5px;margin:0}
 .exclAnim:not(.peek)>*:not(:first-child){animation:exclFold .38s ease both}
 .exclAnim{animation:exclTint .38s ease both}
 .excl.peek>*:not(:first-child){animation:exclOpen .25s ease both}
@@ -141,6 +143,8 @@
   body.miniOn main { padding-bottom:130px; }
   .hl { border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin:6px 0; }
   .hl.on { border-color:var(--now); }
+  .cand.hlLike { border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin:6px 0; }
+  .cand.hlLike .hlq { color:var(--fg); font-size:.95rem; }
   .hl .hlq { color:var(--fg); font-size:.95rem; }
   /* (10/30 사용자) 튠 화면(음정선) · 보정 끔/켬 */
   .tune { display:block; width:100%; height:200px; border-radius:12px; background:#11141a; margin:6px 0 2px; cursor:pointer; } .tune.sm { height:170px; }
@@ -11365,6 +11369,8 @@ function paintHlBtns() {
   const hs = $("hls"); if (!hs) return;
   hs.querySelectorAll("[data-hlplay]").forEach(b => { const on = +b.dataset.hlplay === hlCur && !!hlPlay && hlPlay.k === hlCur && !full.paused;
     b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "일시정지" : `하이라이트 ${+b.dataset.hlplay + 1} 듣기`); });
+  document.querySelectorAll?.("#cands [data-cplay]").forEach(b => { const on = !!hlPlay && hlPlay.cand === b.dataset.cplay && !full.paused;
+    b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "일시정지" : `후보 ${b.dataset.cplay} 듣기`); });
 }
 full.onplay = () => { pauseOthers(full); $("miniBtn").textContent = "❚❚"; paintHlBtns(); paintJump(); }; full.onpause = () => { $("miniBtn").textContent = "▶"; paintHlBtns(); paintJump(); };
 player.addEventListener("play", () => pauseOthers(player));
@@ -11620,28 +11626,43 @@ function candCtxHTML(c) {
   const L = []; for (let k = a; k <= b; k++) L.push(line(segs[k], k));
   return `<div class="cctx">${L.join("")}</div>`;
 }
+const CAND_SHOW = 3;
 function renderCands() {
   const all = allCands().filter(c => !hlList.some(h => h.cand === c.id));   // 하이라이트에 나온 후보는 위에만
   const talkyC = all.filter(c => c.kind === "auto" && !cur.review.decisions[c.id] && !candMusic(c, cur.segs, roleOf).ok);   // (12/09) 노래 30초 미만·말 위주(이미 고른 것은 그대로 보임)
   const list = cur.showTalky ? all : all.filter(c => !talkyC.includes(c));
   if ($("candMoreSum")) $("candMoreSum").textContent = `다른 후보 ${all.length - talkyC.length}개`;
-  $("cands").innerHTML = list.map(c => {
-    const d = cur.review.decisions[c.id] || "";
-    const clip = cur.clips.find(f => f.name.startsWith(c.id));
-    return `<div class="cand${exclCls(c.id, d)}" data-cid="${esc(c.id)}"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
-        ${c.kind === "manual" ? `<span class="chip">직접 추가${clip ? "" : " · 다음 실행 때 클립 생성"}</span>` : ""}
-        ${c.reason || c.note ? `<span class="muted">${esc(c.reason || c.note)}</span>` : ""}${typeof candCtxHTML === "function" ? candCtxHTML(c) : ""}</div>
-      <div class="row" style="margin-top:4px;flex-wrap:nowrap">${clip ? `<button class="small ghost" data-tpopen="${clip.id}">▶ 듣기</button>` : ""}<span class="tpTimeMid muted"></span>${mkButton(c.id)}</div>
-      <div class="tpslot" data-for="${clip ? clip.id : ""}"></div>
+  // (12/09 사용자 '리스트 관리 방식은 오늘의 하이라이트 방식과 동일하게') 하이라이트처럼: ▶ = 레슨 녹음에서 그 구간 바로 재생(클립 받기 대기 없음),
+  //   제목·길이·선생님 말·앞뒤 문장 한눈에, 처음엔 CAND_SHOW개만 + '더 보기', 포함/제외·메모는 같은 방식
+  const show = cur.candAll ? list : list.slice(0, CAND_SHOW), rest = list.length - show.length;
+  $("cands").innerHTML = show.map(c => {
+    const d = cur.review.decisions[c.id] || "", clip = cur.clips.find(f => f.name === c.id + ".mp3" || f.name.startsWith(c.id + "."));
+    const q = (c.cues || []).find(x => x.kind === "praise") || (c.cues || [])[0];
+    return `<div class="cand hlLike${exclCls(c.id, d)}" data-cid="${esc(c.id)}"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-start">
+        <button class="small" data-cplay="${esc(c.id)}" aria-label="후보 ${esc(c.id)} 듣기">▶</button>
+        <div style="flex:1;min-width:0"><b>${esc(c.id)} · ${fmt(c.start)} ~ ${fmt(c.end)}</b> <span class="muted" style="white-space:nowrap">${Math.round(c.end - c.start)}초</span>
+          ${c.kind === "manual" ? `<span class="chip">직접 추가${clip ? "" : " · 다음 실행 때 클립 생성"}</span>` : ""}
+          ${q?.text ? `<div class="hlq">${q.kind === "praise" ? "" : "다시 해 보기 · "}“${esc(String(q.text).slice(0, 24))}”</div>` : c.note ? `<div class="hlq">${esc(c.note)}</div>` : ""}
+          ${typeof candCtxHTML === "function" ? candCtxHTML(c) : ""}</div></div>
+      <div class="row" style="margin-top:4px">${mkButton(c.id)}</div>
       ${pick2HTML("d_" + c.id, d, c.id + " 수강생에게 보낼지")}${memoHTML(c.id, d, cur.review.notes?.[c.id] ?? c.note ?? "")}
       </div>`;
-  }).join("") + (talkyC.length ? `<button class="small ghost" id="talkyTog" style="margin-top:6px">${cur.showTalky ? "▴ 말 위주 후보 접기" : `▾ 노래 30초 미만·말 위주라 접어 둔 후보 ${talkyC.length}개`}</button>` : "")
+  }).join("") + (rest > 0 || (cur.candAll && list.length > CAND_SHOW) ? `<button class="small ghost" id="candAllTog" style="margin-top:6px">${cur.candAll ? "▴ 접기" : `▾ 다른 후보 ${rest}개 더 보기`}</button>` : "")
+    + (talkyC.length ? `<button class="small ghost" id="talkyTog" style="margin-top:6px">${cur.showTalky ? "▴ 말 위주 후보 접기" : `▾ 노래 30초 미만·말 위주라 접어 둔 후보 ${talkyC.length}개`}</button>` : "")
     || `<p class="muted">후보 없음 — 아래에서 직접 추가할 수 있습니다.</p>`;
+  const ca = $("candAllTog"); if (ca) ca.onclick = () => { cur.candAll = !cur.candAll; renderCands(); };
+  $("cands").querySelectorAll("[data-cplay]").forEach(b => b.onclick = () => {
+    const c = allCands().find(x => x.id === b.dataset.cplay); if (!c) return;
+    if (hlPlay && hlPlay.cand === c.id) { if (full.paused) full.play().catch(e => toast(e.message)); else full.pause(); return; }
+    try { hlQueueStop(); } catch {} hlPlay = { end: +c.end, queue: null, cand: c.id }; hlCur = -1;
+    miniMarks([c], 0); miniLabel(`후보 ${c.id} · ${fmt(c.start)}~${fmt(c.end)}`);
+    playAt(Math.max(0, +c.start - 0.3), true, false).catch(e => toast(e.message)); });
+  paintHlBtns();
   const tt = $("talkyTog"); if (tt) tt.onclick = () => { cur.showTalky = !cur.showTalky; renderCands(); };
   wireExclPeek($("cands"));
   wirePick2($("cands"), (id, v) => {
     renderHighlights(); renderCands(); syncGood();
-    if (v === "send") { const bt = [...$("cands").querySelectorAll("[data-tpopen]")].find(x => x.closest(".cand")?.querySelector(`[name="d_${CSS.escape(id)}"]`)); if (bt) bt.click(); }   // 포함하면 바로 그 클립 재생
+    if (v === "send") { const bt = $("cands").querySelector(`[data-cplay="${CSS.escape(id)}"]`); if (bt && !(hlPlay && hlPlay.cand === id)) bt.click(); }   // 포함하면 바로 그 구간 재생
   });
   paintSendCount();
   $("cands").querySelectorAll("[data-mk]").forEach(b => b.onclick = () => {
@@ -11650,14 +11671,6 @@ function renderCands() {
     makeupFromLesson(b.dataset.mk, back);
   });
   $("cands").querySelectorAll(".cnote").forEach(i => { i.oninput = () => { (cur.review.notes ??= {})[i.dataset.c] = i.value.trim(); }; i.onchange = syncGood; });
-  $("cands").querySelectorAll("[data-tpopen]").forEach(b => b.onclick = () => {   // '듣기' → 그 카드 안에서 플레이어가 펼쳐짐(한 번에 한 카드만)
-    const card = b.closest(".cand"), slot = card.querySelector(".tpslot"), open = !slot.classList.contains("open");
-    $("cands").querySelectorAll(".tpslot.open").forEach(x => { x.classList.remove("open"); const old = x; setTimeout(() => { if (!old.classList.contains("open")) old.innerHTML = ""; }, 350); });
-    tpDetach(); if (!open) return;
-    slot.innerHTML = tpHTML(true, false);
-    requestAnimationFrame(() => slot.classList.add("open"));   // 아래로 펼쳐짐
-    tpWire(slot.querySelector(".tp"), b.dataset.tpopen, true, card.querySelector(".tpTimeMid"));
-  });
 }
 const MAX_GOOD = 5, MAX_POINT = 3;   // #79(10/28 확정): 하이라이트 포함 최대 5개   // 추천 클립 보내기 최대 3개·0개도 가능(2026-10-26 사용자 확정, 이전 5개 → 3개). 넘으면 먼저 고른 것부터 '기록만 저장'
 // 보내기 순서(sendOrder): 선생님이 '보내기'를 고른 순서. 6번째를 고르면 가장 오래된 것을 keep으로(FIFO). 내용은 지우지 않음
