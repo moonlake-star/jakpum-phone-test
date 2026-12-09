@@ -16,6 +16,8 @@ assert.deepStrictEqual(E2.bestOptions(), [], "잘리기 전엔 비어 있음(화
 const h = E.candCtxHTML({ start: 0, cues: [{ kind: "praise", start: 41 }] });
 assert.ok(h.includes("푸른 들판") && h.includes("cl cue") && h.includes("한번 불러") && h.includes("다음은 후렴"), "칭찬 앞 2줄 + 칭찬 + 뒤 1줄");
 assert.ok(/🎵/.test(h), "노래 줄 표시");
-assert.ok(src.includes('Brand.layer(() => { try { if (hlPlay?.mb)'), "구간 고르기 창은 뒤로 가기 규칙(Brand.layer)");
+assert.ok(src.includes('Brand.layer(() => { try { hlPlay = null; full.pause(); } catch {} window.mbFollow = null;'), "구간 고르기 창은 뒤로 가기 규칙(Brand.layer)");
 assert.ok(src.includes("bestSingle = { manual: id"), "저장하면 직접 고른 구간을 베스트로");
 console.log("best-manual-pick ok");
+// (12/09) 말풍선을 누르면 바로 재생 + 멈출 때까지 계속 + 지금 줄 따라가기
+assert.ok(src.includes("st.a = x.start; st.b = null; playFrom(x.start);") && src.includes("window.mbFollow(t)") && src.includes('data-mb="pp"'));
