@@ -19,6 +19,6 @@ assert.strictEqual(mk([{ file_id: "b" }], { status: "error" })[0].length, 0);
 assert.strictEqual(mk([], null)[0].length, 0);
 // 화면 구성: 베스트 편집에도 추천 클립 카드에도 같은 재생 바, 추천 클립은 선택 사항 0~3
 assert.ok(/function renderBest[\s\S]*tpHTML\(true\)/.test(src));
-assert.ok(src.includes("data-tpopen") && src.includes("오늘의 하이라이트"));
+assert.ok(src.includes("data-cplay") && src.includes("오늘의 하이라이트"));   // (12/09) 다른 후보도 하이라이트처럼 ▶ = 레슨 녹음에서 바로 재생
 assert.ok(!src.includes('id="bestPlay"'));
 console.log("player-ui ok");
