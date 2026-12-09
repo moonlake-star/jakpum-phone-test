@@ -84,3 +84,5 @@ assert.ok(stu.indexOf("Play.cardHtml(") < stu.indexOf("님의 레슨 노트</h2>
 assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("if (GO && cur === 'practice') setMode(GO);"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
 assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.includes("G.Brand.layer("), "미션 → 연습 연결 · 퀴즈 창은 뒤로 가기 규칙");
 console.log("play ok");
+// (12/09 사용자) 다음 문제 → 바로 자동 재생, 버튼은 '다시 듣기'
+assert.ok(/a === "next"\) \{[^}]*paint\(\); const pb = box\.querySelector\("\[data-q=play\]"\); if \(pb\) pb\.click\(\)/.test(src), "다음 문제 = 바로 재생");
