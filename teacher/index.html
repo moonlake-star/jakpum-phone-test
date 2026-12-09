@@ -1134,7 +1134,9 @@ async function loadConfig() {
     const c = (await list(f.id)).find(x => x.name === "config.json");
     if (c) { cfg = await readJSON(c.id); if (cfg.demo_readonly !== true) continue; Object.defineProperty(cfg, "_configId", { value: c.id, enumerable: false }); LS.set("vn_cfg_id", c.id); LS.set("vn_cfg", cfg); demoMode(); return; }
   }
-  throw new Error("_시스템/config.json을 찾지 못했습니다");
+  { const who = LS.get("vn_hint") || "";   // (12/09 사용자 삼성 브라우저 사진) 다른 구글 계정으로 들어오면 계정을 바꿀 길이 없었음 → 기억 지우고 다음 로그인 때 계정 고르기 창
+    for (const k of ["vn_tok", "vn_hint", "vn_cfg_id", "vn_cfg", "vn_list"]) LS.set(k, null); token = null;
+    throw new Error((who ? who + " 계정에는" : "이 구글 계정에는") + " 보컬노트 자료가 없어요. '구글로 로그인'을 다시 눌러 선생님(원장·강사) 계정을 골라 주세요"); }
 }
 function staffMode() {   // 강사 앱: 맨 위에 강사 이름 띠
   if (typeof document === "undefined" || document.body.classList.contains("staffApp")) return;
