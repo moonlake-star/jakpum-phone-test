@@ -19,13 +19,12 @@ const cands = [{ id: "C001", score: 1.5, cues: [cue(465.857, "좋았어요")] },
   { id: "C005", score: 3.0, cues: [cue(889.494, "좋아요"), cue(894.594, "잘했"), cue(910.488, "좋아요")] }, { id: "C006", score: 2.8, cues: [cue(968.504, "잘했")] }];
 const best = [{ cand: "C004", start: 767.34, end: 805.68, praise: { t: 805.282, text: "잘했" } }, { cand: "C006", start: 939.67, end: 968.9, praise: { t: 968.504, text: "잘했" } }];
 const h = computeHighlights(cands, segs, role, best);
-assert.strictEqual(h.length, 4, "10/28: 최대 5개까지(겹치는 후보는 하나로)");
+assert.strictEqual(h.length, 2, "12/09: 노래가 30초 안팎(28초) 안 되는 칭찬은 하이라이트 아님 — 베스트 2개만");
 assert.deepStrictEqual(h.slice(0, 1).map(x => [x.n, x.cand, x.isBest]), [[1, "C004", true]]);
-assert.deepStrictEqual(h.map(x => x.cand).filter(c => ["C001", "C006"].includes(c)), ["C001", "C006"], "기존 3개는 그대로 포함");
+assert.ok(!h.some(x => x.cand === "C001"), "26초 노래 뒤 칭찬(C001)은 빠짐");
 assert(/const HL_MAX = 5/.test(src) && /k > 0 && !cur\.hlOpen \? " hidden"/.test(src), "처음엔 1개만, 펼치면 최대 5개");
 assert.ok(h[0].end >= 815 && h[0].end <= 815.4, "베스트는 칭찬 말까지(최대 10초)");
 assert.ok(h[0].praise.startsWith("잘했"));
-assert.ok(h[1].start === 439.2 && h[1].end > 465.9, "노래 + 칭찬 말까지");
 // 수강생이 한 '좋아요'(910.5 B)·노래가 6초 안 되는 칭찬(596.9)은 하이라이트가 아님
 assert.ok(!h.some(x => Math.abs(x.start - 592.2) < 1 || Math.abs(x.praiseAt - 910.5) < 1));
 // 다른 후보를 고르면 그게 ①
@@ -38,6 +37,15 @@ const talkSegs = [S(1470, 1486, "A", "자 그럼 한번 맞춰 볼게요 이번�
   S(1488.5, 1510.1, "B", "여기 이 부분에서 체크해 드릴게요 처음부터 끝까지 선생님 이거 톤 어떤 것 같아요 원래 들은 그거는 좀 밝게 했거든요"),
   S(1511.2, 1519.7, "A", "그 톤도 될 것 같아요 맞아요")];
 assert.deepStrictEqual(computeHighlights([{ id: "C9", score: 1, cues: [cue(1511.3, "맞아요")] }], talkSegs, role, []), []);
-const sungSegs = [talkSegs[0], S(1488.5, 1510.1, "B", "푸른 들판 너머로 노래가 흘러가네요"), talkSegs[2]];
+const sungSegs = [S(1470, 1478, "A", "자 그럼 한번 맞춰 볼게요 이번엔 끝까지"), S(1479, 1510.1, "B", "푸른 들판 너머로 노래가 흘러가네요"), talkSegs[2]];
 assert.strictEqual(computeHighlights([{ id: "C9", score: 1, cues: [cue(1511.3, "맞아요")] }], sungSegs, role, []).length, 1, "같은 자리라도 노래면 하이라이트");
+// (12/09) 다른 후보 목록: 단서 말 앞뒤 노래 30초 안팎 + 가사 10초 이상일 때만
+const cm = new Function(code + "; return candMusic;")();
+const talkOnly = [S(0, 40, "A", "오늘은 연습 일정이랑 곡 고르는 이야기를 먼저 해 볼게요 그래서 다음 주에는"), S(41, 43, "A", "좋아요 그렇게 해요")];
+assert.strictEqual(cm({ cues: [cue(41, "좋아요")] }, talkOnly, role).ok, false, "대화 뒤 '좋아요'는 후보 아님");
+const sang = [S(0, 5, "A", "한번 불러 보세요 처음부터"), S(6, 40, "B", "푸른 들판 너머로 노래가 흘러가네"), S(41, 43, "A", "좋아요 아주 좋았어요")];
+assert.strictEqual(cm({ cues: [cue(41, "좋아요")] }, sang, role).ok, true, "34초 노래 뒤 칭찬은 후보");
+const retry = [S(0, 4, "A", "다시 한번 해볼까요"), S(4.5, 6, "A", "하나 둘 셋 넷"), S(7, 45, "B", "푸른 들판 너머로 노래가 흘러가네"), S(46, 50, "A", "음 여기서는 이렇게 하면 돼요")];
+assert.strictEqual(cm({ cues: [{ kind: "retry", start: 0, text: "해볼까요" }] }, retry, role).ok, true, "'해볼까요' 뒤 실제로 38초 노래 → 후보(세기 말은 건너뜀)");
+assert.strictEqual(cm({ cues: [{ kind: "retry", start: 0, text: "해볼까요" }] }, [retry[0], S(5, 30, "A", "그 전에 호흡을 먼저 설명드리면 배에 힘을 주고 이렇게 하시면 되고요")], role).ok, false, "'해볼까요' 뒤 설명만 → 후보 아님");
 console.log("highlights ok");
