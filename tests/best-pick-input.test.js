@@ -14,3 +14,6 @@ assert.ok(H.includes('data-mbed="a" aria-label="시작 시각 직접 입력">✏
 assert.ok(H.includes('class="mbRg" id="mbRg"') && H.includes("function rgPaint()") && H.includes("try { rgNow(t); } catch {}"), "가로 슬라이드 + 재생 위치");
 assert.ok(H.includes('data-mbn="a-"') && H.includes("iv = setInterval(() => { one(); if (++n === 12)") && !H.includes('data-mb="a-"'), "±1초 꾹 = 계속");
 console.log("best-pick-input ok");
+// (12/09) '구간만 듣기' = 구간 안 재생 위치 막대가 나옴(끌면 그 자리부터 구간 끝까지)
+assert.ok(H.includes('<div class="mbPb" id="mbPb" hidden>') && H.includes('if (k === "play") { pbShow();') && H.includes("try { pbNow(t); } catch {}") && H.includes("hlPlay = { end: st.b, queue: null, mb: true }; miniLabel(`직접 고른 구간 ${fmt(st.a)}~${fmt(st.b)}`); playAt(t, true, false)"));
+console.log("best-pick-input pb ok");
