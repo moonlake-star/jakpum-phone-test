@@ -86,3 +86,13 @@ assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.i
 console.log("play ok");
 // (12/09 사용자) 다음 문제 → 바로 자동 재생, 버튼은 '다시 듣기'
 assert.ok(/a === "next"\) \{[^}]*paint\(\); const pb = box\.querySelector\("\[data-q=play\]"\); if \(pb\) pb\.click\(\)/.test(src), "다음 문제 = 바로 재생");
+// (12/09 사용자) 난이도 선택: 보통·어려움은 음 차이가 작음, 정답은 실제 음과 맞음, 난이도별 최고 점수
+for (let seed = 1; seed < 200; seed++) for (const lv of ["mid", "hard"]) {
+  const qs = P.quizQs(P.rng(seed), lv), lim = lv === "mid" ? 4 : 1;
+  assert.strictEqual(qs.length, 5);
+  for (const q of qs) { assert.ok(q.iv > 0 && q.iv <= lim, lv + " 음 차이"); if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1); else assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 0 : 1); }
+}
+assert.strictEqual(J(P.quizQs(P.rng(9), "easy")), J(P.quizQs(P.rng(9))), "쉬움 = 예전 문제");
+P.quizEnd(4, 4, today, "hard"); P.quizEnd(2, 2, today, "hard");
+assert.strictEqual(JSON.parse(store.sn_play).quiz.lv.hard, 4, "난이도별 최고 점수");
+assert.ok(/vibrate\(30\)/.test(src) && /data-q="lv-\$\{k\}"/.test(src), "창이 뜰 때 진동 · 시작 전 난이도 고르기");

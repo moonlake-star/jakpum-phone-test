@@ -83,9 +83,12 @@
   /* ── ② 귀로 푸는 10초 퀴즈 ── */
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const PLAN = [["hi", 7, 12], ["hi", 5, 7], ["hi", 3, 4], ["dir", 3, 5], ["dir", 2, 3]];   // 쉬운 것(큰 음 차이)부터 → 뒤 두 문제는 세 음의 방향
-  function quizQs(rnd) {
-    return PLAN.map(([t, a, b]) => {
-      const iv = a + Math.floor(rnd() * (b - a + 1)), base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
+  // (12/09 사용자 '너무 쉽지 않아? 시작 전에 난이도 선택') 보통 = 반음 1~4개, 어려움 = 반음 1개·반의반음(50센트)까지
+  const PLANS = { easy: PLAN, mid: [["hi", 3, 4], ["hi", 2, 3], ["hi", 1, 2], ["dir", 2, 3], ["dir", 1, 2]], hard: [["hi", 1, 1], ["hi", 0.5, 1], ["hi", 0.5, 0.5], ["dir", 1, 1], ["dir", 0.5, 1]] };
+  const LEVELS = [["easy", "🌱 쉬움", "음 차이가 커요 · 처음이라면"], ["mid", "🔥 보통", "반음 1~4개 차이"], ["hard", "💎 어려움", "반음·반의반음 차이 · 귀 좋은 사람 도전"]];
+  function quizQs(rnd, lv) {
+    return (PLANS[lv] || PLAN).map(([t, a, b]) => {
+      const iv = b - a >= 1 ? a + Math.floor(rnd() * (b - a + 1)) : (rnd() < 0.5 ? a : b), base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
       if (t === "hi") { const firstHi = rnd() < 0.5; return { t, iv, notes: firstHi ? [base + iv, base] : [base, base + iv], ans: firstHi ? 0 : 1 }; }
       const up = rnd() < 0.5; return { t, iv, notes: up ? [base, base + iv, base + 2 * iv] : [base + 2 * iv, base + iv, base], ans: up ? 0 : 1 };
     });
@@ -103,9 +106,11 @@
     }
     return (t - AC.currentTime) * 1000;
   }
-  function quizEnd(score, bestRun, day) {   // 최고 연속·횟수 기억 + 오늘을 '연습한 날'로
+  function quizEnd(score, bestRun, day, lv) {   // 최고 연속·횟수 기억 + 오늘을 '연습한 날'로
     const s = st(), q = s.quiz && typeof s.quiz === "object" ? s.quiz : {};
-    const was = +q.best || 0; q.best = Math.max(was, bestRun); q.n = (+q.n || 0) + 1; q.last = day; q.lastScore = score; s.quiz = q; save(s); markDay(day);
+    const was = +q.best || 0; q.best = Math.max(was, bestRun);
+    if (lv && PLANS[lv]) { const L = q.lv && typeof q.lv === "object" ? q.lv : {}; L[lv] = Math.max(+L[lv] || 0, score); q.lv = L; }   // 난이도별 최고 점수(5점 만점)
+    q.n = (+q.n || 0) + 1; q.last = day; q.lastScore = score; s.quiz = q; save(s); markDay(day);
     return { best: q.best, newBest: bestRun > was && bestRun > 0 };
   }
 
@@ -209,18 +214,29 @@
     const sh = d.createElement("div"); sh.id = "plShade"; sh.onclick = quizClose;
     const box = d.createElement("div"); box.id = "plSheet"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "귀로 푸는 퀴즈");
     d.body.append(sh, box);
-    const qs = quizQs(rng(Date.now())), S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false };
+    try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(30); } catch (e) {}   // (12/09 사용자) 퀴즈 창이 뜰 때마다 짧게 진동
+    const qs = [], S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv: null };
+    const lvBest = (k) => { const q = st().quiz; return q && q.lv && +q.lv[k] >= 0 ? +q.lv[k] : null; };
     const paint = () => {
+      if (!S.lv) {
+        const last = st().quizLv || "easy";
+        box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈</h3><div class="muted">난이도를 골라 주세요 · 5문제</div>
+          <div class="plLv">${LEVELS.map(([k, t, d]) => { const b = lvBest(k); return `<button type="button" class="${k === last ? "full" : "ghost full"}" data-q="lv-${k}"><b>${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}${b != null ? ` · 내 최고 ${b}/5` : ""}</small></button>`; }).join("")}</div>
+          <button type="button" class="ghost full" data-q="close">닫기</button>`;
+        return;
+      }
       if (S.i >= qs.length) {
-        const r = quizEnd(S.score, S.bestRun, dk()); if (fromMission) setMissionDone(dk());
-        box.innerHTML = `<h3>👂 퀴즈 끝!</h3><div class="plQ">${qs.length}문제 중 ${S.score}개 맞혔어요</div>
+        const r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
+        const lvT = (LEVELS.find((x) => x[0] === S.lv) || [])[1] || "";
+        box.innerHTML = `<h3>👂 퀴즈 끝! <span class="muted" style="font-size:.9rem">${lvT}</span></h3><div class="plQ">${qs.length}문제 중 ${S.score}개 맞혔어요</div>
           <div>${r.newBest ? `🏅 최고 연속 기록 ${r.best}개!` : `이번 최고 연속 ${S.bestRun}개 · 내 최고 ${r.best}개`}</div>
           <div class="muted" style="margin-top:6px">${S.score >= 4 ? "귀가 아주 밝아요 👏" : S.score >= 2 ? "좋아요! 들을수록 귀가 밝아져요" : "처음엔 어려워요. 한 번 더 들어 보면 금방 늘어요"}</div>
-          <button type="button" class="full" data-q="again">한 번 더</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
+          ${S.score === qs.length && S.lv !== "hard" ? `<div style="margin-top:6px">만점이에요! 한 단계 위 난이도에 도전해 보세요 💪</div>` : ""}
+          <button type="button" class="full" data-q="again">같은 난이도로 한 번 더</button><button type="button" class="ghost full" data-q="pick">난이도 바꾸기</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
         return;
       }
       const q = qs[S.i], T = Q_TEXT[q.t];
-      box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈 <span class="muted" style="font-size:.9rem">${S.i + 1}/${qs.length}</span></h3>
+      box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈 <span class="muted" style="font-size:.9rem">${((LEVELS.find((x) => x[0] === S.lv) || [])[1] || "")} ${S.i + 1}/${qs.length}</span></h3>
         <div class="muted">🤫 조용한 곳에서 소리를 켜고 들어 주세요${S.run >= 2 ? ` · 🔥 ${S.run}연속` : ""}</div>
         <div class="plQ">${T[0]}</div>
         <button type="button" class="full" data-q="play">${S.heard ? "🔊 다시 듣기" : "🔊 소리 듣기"}</button>
@@ -230,7 +246,10 @@
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
       if (a === "close") return quizClose();
-      if (a === "again") { qs.splice(0, qs.length, ...quizQs(rng(Date.now()))); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false }); return paint(); }
+      const start = (lv) => { qs.splice(0, qs.length, ...quizQs(rng(Date.now()), lv)); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv }); const s_ = st(); s_.quizLv = lv; save(s_); paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); };
+      if (a.startsWith("lv-")) return start(a.slice(3));
+      if (a === "again") return start(S.lv);
+      if (a === "pick") { S.lv = null; return paint(); }
       if (a === "next") { S.i++; S.heard = false; S.answered = false; paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); return; }   // (12/09 사용자) 다음 문제 = 바로 소리 재생(버튼은 '다시 듣기')
       const q = qs[S.i];
       if (a === "play") { const ms = playNotes(q); if (!ms) { box.querySelector(".plFb").textContent = "이 폰에서는 소리를 낼 수 없어요"; return; } S.heard = true; b.textContent = "🔊 다시 듣기"; box.querySelectorAll("[data-q^=a]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!S.answered) x.disabled = false; }, ms); }); return; }
@@ -253,5 +272,5 @@
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
-  G.Play = { cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
