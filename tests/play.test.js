@@ -96,3 +96,5 @@ assert.strictEqual(J(P.quizQs(P.rng(9), "easy")), J(P.quizQs(P.rng(9))), "쉬움
 P.quizEnd(4, 4, today, "hard"); P.quizEnd(2, 2, today, "hard");
 assert.strictEqual(JSON.parse(store.sn_play).quiz.lv.hard, 4, "난이도별 최고 점수");
 assert.ok(/vibrate\(30\)/.test(src) && /data-q="lv-\$\{k\}"/.test(src), "창이 뜰 때 진동 · 시작 전 난이도 고르기");
+// (12/09 사용자) 맞힘·마침 보상: 소리·진동·화면 효과
+assert.ok(/if \(ok\) \{ fxOk\(b, S\.run\)/.test(src) && /fxEnd\(box\.querySelector\("\.plMedal"\)/.test(src) && /plStars/.test(src), "맞힘·마침 보상 효과");

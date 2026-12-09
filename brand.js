@@ -1,7 +1,7 @@
-// (10/30 사용자) 브랜드: 로고 + "가장 아름다운 당신의 오늘을 '보컬노트'에.." — 선생님 앱·수강생 노트 공용
+// (10/30 사용자) 브랜드: 로고 + "눈과 귀로 확인하는 보컬 레슨"(12/09 사용자) — 선생님 앱·수강생 노트 공용
 // ① 첫 실행(하루 한 번, 1.2초, 누르면 바로 닫힘) ② 1초 넘게 기다릴 때 작은 로고 ③ 화면 바뀔 때 금색 가는 줄(0.3초)
 (function (G) {
-  const COPY = "가장 아름다운 당신의 오늘을<br>‘<b>보컬노트</b>’에..", BASE = (document.currentScript?.src || "").replace(/brand\.js.*$/, "");
+  const COPY = "눈과 귀로 확인하는<br><b>보컬 레슨</b>", BASE = (document.currentScript?.src || "").replace(/brand\.js.*$/, "");
   const LOGO = BASE + "brand/logo.webp?v=20261204B", SMALL = BASE + "brand/logo-96.webp?v=20261204B";
   const css = `#brSplash{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#2a1f0c 0,#0b0b0c 62%);transition:opacity .45s ease}
 #brSplash.out{opacity:0;pointer-events:none}#brSplash .lg{position:relative;width:min(62vw,260px);aspect-ratio:1;border-radius:50%;background:url(${LOGO}) center/cover;box-shadow:0 0 60px rgba(255,190,90,.25);animation:brIn .7s cubic-bezier(.3,.7,.2,1)}
@@ -28,7 +28,7 @@ body.brTipOn::after{content:"";display:block;height:calc(58px + env(safe-area-in
     const k = "br_splash_" + (app || "x"), today = new Date().toISOString().slice(0, 10);
     if (ls.get(k) === today || document.getElementById("brSplash")) return;
     ls.set(k, today);
-    const d = document.createElement("div"); d.id = "brSplash"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "보컬노트 — 가장 아름다운 당신의 오늘을 보컬노트에");
+    const d = document.createElement("div"); d.id = "brSplash"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "보컬노트 — 눈과 귀로 확인하는 보컬 레슨");
     d.innerHTML = `<div class="lg"></div><div class="cp">${COPY}</div><div class="sb">VOCAL NOTE</div>`;
     const done = () => { if (!d.isConnected) return; d.classList.add("out"); setTimeout(() => d.remove(), 480); };
     d.onclick = done; (document.body || document.documentElement).appendChild(d); setTimeout(done, 1400);
@@ -103,7 +103,7 @@ body.brTipOn::after{content:"";display:block;height:calc(58px + env(safe-area-in
   function bar() { setTimeout(() => { tipBarRefresh(); tipNudge(); }, 30);   // 화면이 바뀌면 그 화면 팁으로
     let b = document.getElementById("brBar"); if (!b) { b = document.createElement("div"); b.id = "brBar"; document.body.appendChild(b); } b.classList.remove("go"); void b.offsetWidth; b.classList.add("go"); }
   const mark = () => `<span class="brMark" aria-hidden="true"></span>`;
-  const sign = () => `<div class="brSign">가장 아름다운 당신의 오늘을 ‘보컬노트’에..</div>`;
+  const sign = () => `<div class="brSign">눈과 귀로 확인하는 보컬 레슨 · Vocal Note</div>`;
   // (11/05 사용자 '앱이건 웹브라우저건 백그라운드로 가면 장치를 놔줘야') 소리 장치 일괄 놓기 — 화면(탭)이 가려지면 쓰고 있지 않은 AudioContext를 모두 쉬게 함.
   // 블루투스 이어폰은 소리 장치가 열려 있는 동안 다른 앱과 볼륨·연결이 꼬임. 쓸 때는 각 화면이 resume()으로 다시 깨움(돌아왔다고 자동으로 깨우지 않음).
   // 예외: 화면이 "지금 재생 중"이라고 알려 준 것(예: 레슨 소리를 틀어 둔 채 화면 끄기)은 쉬지 않음 → Brand.audioKeep(c => 재생중?)
