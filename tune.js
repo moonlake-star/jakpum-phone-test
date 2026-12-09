@@ -395,14 +395,15 @@
   function fixAbs(cv) {
     function wMed(v, w) { const o = v.map((x, i) => [x, w[i]]).filter(q => q[0] != null).sort((p, q) => p[0] - q[0]); const T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) return q[0]; } return o.length ? o[o.length >> 1][0] : 0; }
     const F = (cv._fixes || []).filter(f => f && !f.off && !f.cut && f.midi != null), P = cv.pts || [];   // (11/16 16:12 사용자 '쪼개기만 했는데 보정 라인이 바뀜') 나누기만 한 조각(cut)은 서버·미리듣기처럼 무시
-    const sig = P.length + "|" + F.map(f => f.t0 + ":" + f.t1 + ":" + f.midi).join(",");
+    const LK = fixLinks(cv._fixes), sig = P.length + "|" + F.map(f => f.t0 + ":" + f.t1 + ":" + f.midi + ":" + JSON.stringify(LK.get(f) || 0)).join(",");
     if (cv._fxAbs && cv._fxAbs.sig === sig) return cv._fxAbs.m;
     const m = new Map();
-    for (const f of F) { const ids = []; for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t > f.t1 + 0.001) break; if (t >= f.t0 - 0.001 && P[i][1] != null) ids.push(i); }
-      const W = new Map(); for (const i of ids) { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i], dt = Math.max(1e-3, b[0] - a[0]);
-        const v = a === b ? 0 : Math.abs(b[1] - a[1]) / dt, w = 1 / (1 + (v / 400) ** 2); if (w > 0.5) W.set(i, w); }
+    for (const f of F) { const ids = [], lk = LK.get(f), ext = [], kOf = new Map(); for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t > (lk ? lk.e1 : f.t1) + 0.001) break; if (P[i][1] == null) continue;
+        if (t >= f.t0 - 0.001 && t <= f.t1 + 0.001) ids.push(i); else if (lk && t >= lk.e0 - 0.001 && t < f.t0) { ext.push(i); kOf.set(i, lk.kL); } else if (lk && t > f.t1 && t <= lk.e1 + 0.001) { ext.push(i); kOf.set(i, lk.kR); } }
+      const W = new Map(); for (const i of ids.concat(ext)) { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i], dt = Math.max(1e-3, b[0] - a[0]);
+        const v = a === b ? 0 : Math.abs(b[1] - a[1]) / dt, w = 1 / (1 + (v / 400) ** 2); if (w > 0.5) W.set(i, w * (kOf.has(i) ? kOf.get(i) : 1)); }   // 옆 조각 점 = 음 차이만큼 덜 봄
       // (11/16 14:50 사용자 '자른 뒤 뒤 음이 튀어 올라감') 미끄러짐의 꺾이는 꼭짓점 한 점(그 점만 느림)은 '머문' 점이 아님 → 앞뒤 점도 느려야 머문 점
-      { const W0 = new Set(W.keys()), inI = new Set(ids); for (const i of W0) if (!((W0.has(i - 1) || !inI.has(i - 1)) && (W0.has(i + 1) || !inI.has(i + 1)))) W.delete(i); }
+      { const W0 = new Set(W.keys()), inI = new Set(ids.concat(ext)); for (const i of W0) if (!((W0.has(i - 1) || !inI.has(i - 1)) && (W0.has(i + 1) || !inI.has(i + 1)))) W.delete(i); }
       const cen = new Map(), got = [];
       // (11/26) 떨림이 큰 음(10~90% 폭 60센트↑, 40센트↑ 오르내림 3번↑, 0.3초↑): 머문 점이 떨림 꼭대기(또는 바닥)에만 몰려 기준이 치우침 → 그 음 전체 평균(떨림 한가운데) · 서버 plan_targets와 같은 규칙
       { const vv = ids.map(i => P[i][1]).sort((a, b) => a - b), dur = ids.length ? P[ids[ids.length - 1]][0] - P[ids[0]][0] : 0;
@@ -423,6 +424,19 @@
       for (const i of ids) { let c = cMed; if (c == null) { c = cen.get(i); if (c == null) { let b = got[0]; for (const g of got) if (Math.abs(g - i) < Math.abs(b - i)) b = g; c = cen.get(b); } }
         m.set(i, Math.max(f.midi * 100 - 1200, Math.min(f.midi * 100 + 1200, f.midi * 100 + (P[i][1] - c)))); } }   // (11/16 16:04 사용자 '비브라토 진폭을 줄임'·'끝이 뿔처럼 튐') 14:59에 넣은 ±150센트 줄이기는 뺌 — 떨림·끝 처짐 모양은 그대로
     cv._fxAbs = { sig, m }; return m;
+  }
+  // (12/09 사용자 '음표를 자른 후 미세 음정 올리기를 하면 음 시작이 원래 자리가 아닌 아래에서 시작') 자른 조각을 옮기면 기준 높이를 '그 조각 안 머문 점'만으로 잡아
+  //   자른 자리에서 올라가던(미끄러지던) 소리가 조각 첫머리에 그대로 남아 아래에서 출발했음(자르기 전엔 한 음이라 기준 창이 자른 자리를 넘어 봤음)
+  //   → 바로 붙은 옆 조각(나누기만 한 조각·고친 조각)과 음 차이가 1반음 미만이면 기준 창이 경계를 넘어 옆 조각 0.1초까지 봄(차이가 클수록 덜 봄, 1반음↑ = 안 봄 = 다른 음)
+  //   서버 pitch.plan_targets·폰 미리듣기 pvFixCenter와 같은 규칙(collector.fix_links)
+  function fixLinks(fixes) {
+    const LINK_GAP = 0.06, LINK_EXT = 0.1;
+    const all = (fixes || []).filter(f => f && !f.off && f.midi != null), out = new Map();
+    for (const f of all) { if (f.cut || !f.midi) continue; let L = null, R = null;
+      for (const n of all) { if (n === f) continue; if (Math.abs(n.t1 - f.t0) < LINK_GAP && (!L || Math.abs(n.t1 - f.t0) < Math.abs(L.t1 - f.t0))) L = n; if (Math.abs(n.t0 - f.t1) < LINK_GAP && (!R || Math.abs(n.t0 - f.t1) < Math.abs(R.t0 - f.t1))) R = n; }
+      const kL = L ? Math.max(0, 1 - Math.abs(L.midi - f.midi)) : 0, kR = R ? Math.max(0, 1 - Math.abs(R.midi - f.midi)) : 0;
+      if (kL > 0 || kR > 0) out.set(f, { e0: kL > 0 ? Math.max(L.t0, f.t0 - LINK_EXT) : f.t0, kL, e1: kR > 0 ? Math.min(R.t1, f.t1 + LINK_EXT) : f.t1, kR }); }
+    return out;
   }
   function syncCorr(cv) {
     const o_ = cv._orig, ks = cv._kShift || (cv._kShift = {}), kt = tgCol(cv); if (!kt || !cv.pts) return; const L = (cv.levels || []).length; if (!L) return;
@@ -2442,5 +2456,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan };
+  G.Tune = { fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan };
 })(typeof window !== "undefined" ? window : globalThis);
