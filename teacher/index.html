@@ -1,7 +1,10 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script>try{if(localStorage.getItem("vn_hint"))document.documentElement.classList.add("bootHide")}catch(e){}</script><style>html.bootHide #vLogin{display:none}</style><!-- (12/08) 로그인돼 있으면 새로고침 중 로그인 칸이 잠깐 비치지 않게(첫 show()에서 풂) -->
+<script>try{if(localStorage.getItem("vn_hint"))document.documentElement.classList.add("bootHide")}catch(e){}</script><style>html.bootHide #vLogin{display:none}/* (12/09 사용자) 제외를 고른 칸은 회색으로 어둡게 — 포함/제외 버튼은 그대로 또렷하게(다시 누르면 취소) */
+.cand.excl,.hl.excl{background:rgba(120,128,140,.16);border-radius:12px;filter:grayscale(1);transition:background .2s,filter .2s}
+.cand.excl>*:not(.pick2),.hl.excl>*:not(.pick2){opacity:.45}
+</style><!-- (12/08) 로그인돼 있으면 새로고침 중 로그인 칸이 잠깐 비치지 않게(첫 show()에서 풂) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>보컬노트 · 선생님</title>
@@ -11387,7 +11390,7 @@ function renderHighlights() {
   const p = bestPicked(), rv = cur.review;
   $("hls").innerHTML = hlList.map((h, k) => {
     const d = rv.decisions[h.cand] || "", c = cur.cands.find(x => x.id === h.cand);
-    return `<div class="hl${k > 0 && !cur.hlOpen ? " hidden" : ""}" data-h="${k}"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-start">
+    return `<div class="hl${k > 0 && !cur.hlOpen ? " hidden" : ""}${d === "keep" || d === "drop" ? " excl" : ""}" data-h="${k}"><div class="row" style="flex-wrap:nowrap;gap:8px;align-items:flex-start">
       <button class="small" data-hlplay="${k}" aria-label="하이라이트 ${h.n} 듣기">▶</button>
       <div style="flex:1;min-width:0"><b>${h.isBest ? "🎵 " : ""}${h.n}. ${fmt(h.start)} ~ ${fmt(h.end)}</b> <span class="muted" style="white-space:nowrap">${Math.round(h.end - h.start)}초${h.isBest ? (p?.isComposite ? " · 베스트 편집본의 기준 테이크" : " · 오늘의 베스트") : ""}</span>
         <div class="hlq">“${esc(h.praise)}”</div></div></div>
@@ -11528,7 +11531,7 @@ function renderCands() {
   $("cands").innerHTML = list.map(c => {
     const d = cur.review.decisions[c.id] || "";
     const clip = cur.clips.find(f => f.name.startsWith(c.id));
-    return `<div class="cand"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
+    return `<div class="cand${d === "keep" || d === "drop" ? " excl" : ""}"><div class="row"><b>${esc(c.id)}</b><span>${fmt(c.start)} ~ ${fmt(c.end)}</span>
         ${c.kind === "manual" ? `<span class="chip">직접 추가${clip ? "" : " · 다음 실행 때 클립 생성"}</span>` : ""}
         ${c.reason || c.note ? `<span class="muted">${esc(c.reason || c.note)}</span>` : ""}</div>
       <div class="row" style="margin-top:4px;flex-wrap:nowrap">${clip ? `<button class="small ghost" data-tpopen="${clip.id}">▶ 듣기</button>` : ""}<span class="tpTimeMid muted"></span>${mkButton(c.id)}</div>
