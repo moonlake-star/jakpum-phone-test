@@ -106,6 +106,40 @@
     }
     return (t - AC.currentTime) * 1000;
   }
+  // (12/09 사용자 '맞혔을 때 진동·경쾌한 소리·보상 화면 효과, 마치면 점수와 함께 보상 화면·소리')
+  function tone(seq, type) {   // seq: [[midi, 시작초, 길이초, 크기]]
+    const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return;
+    try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return; }
+    const t0 = AC.currentTime + 0.03;
+    for (const [m, at, len, v] of seq) {
+      const o = AC.createOscillator(), g = AC.createGain(), t = t0 + at; o.type = type || "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len + 0.05);
+    }
+  }
+  function buzz(p) { try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(p); } catch (e) {} }
+  function burst(host, n, chars, big) {   // 화면 효과: 반짝이·색종이가 튀어 오름
+    const d = G.document; if (!d || !host) return; const r = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: 0, top: 0, width: 300, height: 40 };
+    const lay = d.createElement("div"); lay.className = "plBurst"; d.body.appendChild(lay);
+    for (let i = 0; i < n; i++) {
+      const e = d.createElement("i"), a = Math.random() * Math.PI * 2, dist = (big ? 120 : 60) + Math.random() * (big ? 160 : 70);
+      e.textContent = chars[i % chars.length]; e.style.left = (r.left + r.width / 2) + "px"; e.style.top = (r.top + r.height / 2) + "px";
+      e.style.setProperty("--dx", Math.cos(a) * dist + "px"); e.style.setProperty("--dy", (Math.sin(a) * dist - (big ? 90 : 40)) + "px"); e.style.animationDelay = (Math.random() * (big ? 0.35 : 0.1)) + "s";
+      e.style.fontSize = (big ? 18 + Math.random() * 16 : 14 + Math.random() * 8) + "px"; lay.appendChild(e);
+    }
+    setTimeout(() => lay.remove(), big ? 2200 : 1300);
+  }
+  function fxOk(host, run) {   // 맞힘: 도-미-솔(연속이면 한 음 더) · 짧은 두 번 진동 · 반짝이
+    tone([[84, 0, 0.12], [88, 0.08, 0.12], [91, 0.16, run >= 3 ? 0.14 : 0.28]].concat(run >= 3 ? [[96, 0.26, 0.32, 0.2]] : []));
+    buzz([25, 40, 25]); burst(host, run >= 3 ? 16 : 10, run >= 3 ? ["🔥", "✨", "⭐"] : ["✨", "⭐", "🎵"]);
+  }
+  function fxEnd(host, score, total) {   // 마침: 점수에 맞는 팡파르 · 진동 · 색종이
+    const good = score / total;
+    if (good >= 0.6) tone([[72, 0, 0.18], [76, 0.14, 0.18], [79, 0.28, 0.18], [84, 0.42, 0.6, 0.22], [88, 0.42, 0.6, 0.12]], "square");
+    else tone([[72, 0, 0.2], [76, 0.16, 0.2], [79, 0.32, 0.5]]);
+    buzz(good >= 0.6 ? [40, 60, 40, 60, 120] : [40, 60, 60]);
+    burst(host, good === 1 ? 40 : good >= 0.6 ? 26 : 14, good === 1 ? ["🎉", "🏆", "⭐", "✨", "🎊"] : ["🎉", "⭐", "✨", "🎵"], true);
+  }
   function quizEnd(score, bestRun, day, lv) {   // 최고 연속·횟수 기억 + 오늘을 '연습한 날'로
     const s = st(), q = s.quiz && typeof s.quiz === "object" ? s.quiz : {};
     const was = +q.best || 0; q.best = Math.max(was, bestRun);
@@ -159,7 +193,17 @@
 .plPast details summary{cursor:pointer;color:var(--accent);min-height:44px;display:flex;align-items:center}
 #plShade{position:fixed;inset:0;z-index:59;background:#0009}#plSheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:640px;margin:0 auto;background:var(--card);border-top:1.5px solid var(--accent);border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0008;text-align:center}
 #plSheet h3{margin:0 0 4px;font-size:1.1rem}#plSheet .plQ{font-size:1.2rem;font-weight:800;margin:12px 0 10px}#plSheet .plAns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#plSheet .plAns button{min-height:60px;font-size:1.05rem}
-#plSheet .plAns button.ok{background:var(--good);color:#10141a}#plSheet .plAns button.no{opacity:.45}#plSheet .plFb{min-height:1.6em;margin-top:10px;font-weight:700}#plSheet .plFb.ok{color:var(--good)}#plSheet .full{width:100%;margin-top:10px}`;
+#plSheet .plAns button.ok{background:var(--good);color:#10141a}#plSheet .plAns button.no{opacity:.45}#plSheet .plFb{min-height:1.6em;margin-top:10px;font-weight:700}#plSheet .plFb.ok{color:var(--good)}#plSheet .full{width:100%;margin-top:10px}
+.plBurst{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}.plBurst i{position:fixed;font-style:normal;transform:translate(-50%,-50%);opacity:0;animation:plFly 1.1s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes plFly{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}60%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 60px)) scale(1.1) rotate(25deg)}}
+#plSheet .plAns button.pop{animation:plPop .45s ease}@keyframes plPop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+#plSheet .plFb.ok{animation:plPop .45s ease}
+.plWin{text-align:center;margin:8px 0 2px}.plMedal{font-size:3.4rem;line-height:1;animation:plDrop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes plDrop{0%{transform:translateY(-30px) scale(.3);opacity:0}100%{transform:none;opacity:1}}
+.plScore{font-size:1.1rem;margin-top:4px}.plScore b{font-size:2.6rem;color:var(--good);margin-right:4px}
+.plStars span{display:inline-block;font-size:1.7rem;color:#555;margin:0 2px;transform:scale(.6);animation:plStar .4s ease forwards}.plStars span.on{color:#ffcc33;text-shadow:0 0 10px #ffcc3388}
+@keyframes plStar{to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.plBurst{display:none}.plMedal,.plStars span,#plSheet .plAns button.pop{animation:none;transform:none}}`;
   function css() { const d = G.document; if (!d || d.getElementById("playCss")) return; const s = d.createElement("style"); s.id = "playCss"; s.textContent = CSS; d.head.appendChild(s); }
 
   let CTX = { lessons: [], status: null };
@@ -228,11 +272,17 @@
       if (S.i >= qs.length) {
         const r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
         const lvT = (LEVELS.find((x) => x[0] === S.lv) || [])[1] || "";
-        box.innerHTML = `<h3>👂 퀴즈 끝! <span class="muted" style="font-size:.9rem">${lvT}</span></h3><div class="plQ">${qs.length}문제 중 ${S.score}개 맞혔어요</div>
+        const medal = S.score === qs.length ? "🏆" : S.score >= 4 ? "🥇" : S.score >= 3 ? "🥈" : S.score >= 1 ? "🥉" : "🎵";
+        box.innerHTML = `<h3>👂 퀴즈 끝! <span class="muted" style="font-size:.9rem">${lvT}</span></h3>
+          <div class="plWin"><div class="plMedal">${medal}</div><div class="plScore"><b data-n="${S.score}">0</b><span>/ ${qs.length}</span></div>
+          <div class="plStars">${qs.map((_, k) => `<span class="${k < S.score ? "on" : ""}" style="animation-delay:${0.25 + k * 0.12}s">★</span>`).join("")}</div></div>
+          <div class="plQ" style="margin-top:4px">${qs.length}문제 중 ${S.score}개 맞혔어요</div>
           <div>${r.newBest ? `🏅 최고 연속 기록 ${r.best}개!` : `이번 최고 연속 ${S.bestRun}개 · 내 최고 ${r.best}개`}</div>
           <div class="muted" style="margin-top:6px">${S.score >= 4 ? "귀가 아주 밝아요 👏" : S.score >= 2 ? "좋아요! 들을수록 귀가 밝아져요" : "처음엔 어려워요. 한 번 더 들어 보면 금방 늘어요"}</div>
           ${S.score === qs.length && S.lv !== "hard" ? `<div style="margin-top:6px">만점이에요! 한 단계 위 난이도에 도전해 보세요 💪</div>` : ""}
           <button type="button" class="full" data-q="again">같은 난이도로 한 번 더</button><button type="button" class="ghost full" data-q="pick">난이도 바꾸기</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
+        const sc = box.querySelector(".plScore b"); let n = 0; const up = () => { if (!sc || n >= S.score) return; n++; sc.textContent = n; setTimeout(up, 160); }; setTimeout(up, 250);
+        fxEnd(box.querySelector(".plMedal"), S.score, qs.length);
         return;
       }
       const q = qs[S.i], T = Q_TEXT[q.t];
@@ -257,6 +307,7 @@
         S.answered = true; const pick = +a.slice(1), ok = pick === q.ans, fb = box.querySelector(".plFb");
         if (ok) { S.score++; S.run++; S.bestRun = Math.max(S.bestRun, S.run); } else S.run = 0;
         box.querySelectorAll("[data-q^=a]").forEach((x) => { const k = +x.dataset.q.slice(1); x.disabled = true; x.classList.add(k === q.ans ? "ok" : "no"); });
+        if (ok) { fxOk(b, S.run); b.classList.add("pop"); } else buzz(60);
         fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? (S.run >= 3 ? `정답이에요! 🔥 ${S.run}연속` : "정답이에요! 🎉") : `아깝네요 — 정답은 ‘${Q_TEXT[q.t][1][q.ans].replace(/^[⬆⬇] /, "")}’예요`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "next"; nx.textContent = S.i + 1 < qs.length ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx);
       }
