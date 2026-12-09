@@ -964,10 +964,10 @@ async function start() {
       const a = await (await api(`${DRIVE}/about?fields=user(emailAddress)`)).json();
       LS.set("vn_hint", a.user.emailAddress);
     }
-    if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = new URLSearchParams(location.search).has("brief") || start._done ? null : BOOT_VIEW, rl = renderList(); start._done = true;   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
+    if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = hasDeepLink() || start._done ? null : BOOT_VIEW, rl = renderList(); start._done = true;   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
       const w = typeof vw === "string" ? { v: vw } : vw || {};
       if (w.v === "songs") openSongs(); else if (w.v === "cal") openCal(); else if (w.v === "jam" && typeof openJam === "function") openJam(); else if (w.v === "stu" && w.sid && cfg.students?.[w.sid]) openStudent(w.sid, w.tab || undefined);
-      await rl; briefLink(); }
+      await rl; deepLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
 async function login() {
@@ -1847,12 +1847,35 @@ async function openBrief(sid) {
   await openStudent(sid, "lesson");
   const d = $("stuBriefD"); if (d) { d.open = true; d.scrollIntoView?.({ block: "start" }); }
 }
-function briefLink() {
-  let sid = null; try { sid = new URLSearchParams(location.search).get("brief"); } catch {}
-  if (!sid) return;
-  try { history.replaceState(history.state, "", location.pathname); } catch {}   // 새로고침해도 다시 열리지 않게
-  if (cfg?.students?.[sid]) openBrief(sid).catch(() => {});
+// (12/09 사용자 '알림을 누르면 해당 페이지가 열려야지, 앱만 열리면 무슨 의미야') 알림 주소 = 열 화면
+//   ./?brief=SID(브리핑 펼침) · ./?go=stu&sid=SID[&tab=lesson|subs|growth|mk][&act=pay] · ./?go=lesson&sid=SID&lesson=<레슨 폴더 id> · ./?go=cal · ./?go=songs · ./?go=home(목록)
+//   앱이 이미 열려 있으면 서비스워커가 새로고침 없이 이 주소를 보내 줌(postMessage 'vn-open')
+function hasDeepLink(u) { try { const q = new URL(u || location.href).searchParams; return q.has("brief") || q.has("go"); } catch { return false; } }
+async function openDeep(u) {
+  const q = new URL(u, location.href).searchParams, go = q.get("go"), sid = q.get("brief") || q.get("sid"), st = sid && cfg?.students?.[sid];
+  if (q.has("brief")) { if (st) return openBrief(sid); return; }
+  if (go === "cal") return openCal();
+  if (go === "home") return renderList();
+  if (go === "songs") return openSongs();
+  if ((go === "stu" || go === "lesson") && st) {
+    await openStudent(sid, go === "lesson" ? "lesson" : (q.get("tab") || "lesson"));
+    if (q.get("act") === "pay") { const b = typeof document !== "undefined" && document.getElementById("payBtn"); if (b) b.click(); }   // 재결제 알림 → 결제 기록 창까지
+    if (go === "lesson") { const lid = q.get("lesson"); let i = (st._rows || []).findIndex(r => r?.l?.id === lid);
+      if (i < 0) { try { const d = await studentData(sid, null); attach(d); i = (st._rows || []).findIndex(r => r?.l?.id === lid); } catch {} }
+      if (i >= 0) return openLesson(sid, i, () => openStudent(sid, "lesson")); toast("그 레슨을 찾지 못해 수강생 화면을 열었어요"); }
+    return;
+  }
+  if (sid && !st) toast("알림의 수강생을 이 계정에서 찾지 못했어요");
 }
+function deepLink() {
+  if (!hasDeepLink()) return; const u = location.href;
+  try { history.replaceState(history.state, "", location.pathname); } catch {}   // 새로고침해도 다시 열리지 않게
+  if (cfg?.students) openDeep(u).catch(() => {});
+}
+const briefLink = deepLink;   // 예전 이름
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {   // 앱이 열려 있을 때 알림을 누름 → 새로고침 없이 그 화면
+  const d = e.data || {}; if (d.type !== "vn-open" || !d.url) return; if (cfg?.students) openDeep(d.url).catch(() => {}); else location.href = d.url;
+});
 async function openStudent(sid, tab) {
   const st = cfg.students[sid];
   tab = tab || (isTeacher(st) ? "mk" : (stuCur?.sid === sid ? stuCur.tab : "lesson"));
@@ -12116,7 +12139,7 @@ if (savedToken()) {
   token = savedToken();
   // (11/14 사용자 '빠릿하게') 설정 파일을 서버에서 다시 받기 전에, 지난번 목록을 먼저 그려 둔다(토큰이 끝난 경로와 같은 방식). 체험 보기·?shared 열기는 제외 — 곧바로 서버 확인(start)이 이어서 덮어 그림
   const c0 = LS.get("vn_cfg"), l0 = LS.get("vn_list");
-  if (LS.get("vn_hint") && c0 && c0.demo_readonly !== true && Array.isArray(l0) && l0.length && !new URLSearchParams(location.search).has("shared")) { cfg = c0; const bv0 = typeof BOOT_VIEW === "undefined" ? null : BOOT_VIEW, bv = new URLSearchParams(location.search).has("brief") ? null : (typeof bv0 === "string" ? bv0 : bv0?.v);   // (12/08 사용자 '곡서랍·캘린더 새로고침하면 다른 페이지 갔다 돌아옴') 지난 화면이 곡서랍·캘린더면 목록을 거치지 않고 저장본으로 바로 그 화면
+  if (LS.get("vn_hint") && c0 && c0.demo_readonly !== true && Array.isArray(l0) && l0.length && !new URLSearchParams(location.search).has("shared")) { cfg = c0; const bv0 = typeof BOOT_VIEW === "undefined" ? null : BOOT_VIEW, bv = (typeof hasDeepLink === "function" ? hasDeepLink() : new URLSearchParams(location.search).has("brief")) ? null : (typeof bv0 === "string" ? bv0 : bv0?.v);   // (12/08 사용자 '곡서랍·캘린더 새로고침하면 다른 페이지 갔다 돌아옴') 지난 화면이 곡서랍·캘린더면 목록을 거치지 않고 저장본으로 바로 그 화면
     const listNow = () => { show("vList"); try { paintList(l0, true); } catch {} };
     if (bv === "cal" || bv === "songs") queueMicrotask(() => { try { bv === "cal" ? openCal() : openSongs(); } catch { listNow(); } });   // 아래 goBack 선언이 끝난 뒤(첫 화면 그리기 전)에 연다
     else listNow(); }
