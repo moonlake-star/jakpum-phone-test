@@ -111,6 +111,43 @@
     }
     return (t - AC.currentTime) * 1000;
   }
+  // (12/09 사용자 '추천 순서대로 1·2·3 다 만들어줘') 음감 고급 훈련 3종 — 순수 계산은 여기(시험 가능), 화면은 quizOpen
+  // ① 자동 난이도(적응형 계단): 2번 연속 맞히면 차이 ×0.7, 틀리면 ×1.4 — 약 70% 맞히는 지점에 머묾. 끝나면 마지막 꺾임 6번 평균 = 오늘 내 귀(센트)
+  function stairNew(start) { return { c: start || 200, ok: 0, dir: 0, rev: [], n: 0 }; }
+  function stairStep(sv, ok) {
+    sv.n++; let d = 0;
+    if (ok) { sv.ok++; if (sv.ok >= 2) { sv.ok = 0; d = -1; } } else { sv.ok = 0; d = 1; }
+    if (d) { if (sv.dir && d !== sv.dir) sv.rev.push(sv.c); sv.dir = d; sv.c = Math.max(3, Math.min(1200, Math.round(sv.c * (d < 0 ? 0.7 : 1.4) * 10) / 10)); }
+    return sv;
+  }
+  const STAIR_MAX = 24, STAIR_REV = 8;
+  function stairDone(sv) { return sv.n >= STAIR_MAX || sv.rev.length >= STAIR_REV; }
+  function stairResult(sv) { const r = sv.rev.slice(-6); return Math.round((r.length ? r.reduce((a, b) => a + b, 0) / r.length : sv.c) * 10) / 10; }
+  // ② 드론 위 샵·플랫: 기준음(드론) 위에 같은 음·5도·옥타브를 얹고 −d/0/+d 센트. 10문제, 맞힐수록 d가 작아짐
+  const DRONE_D = [50, 40, 32, 25, 20, 16, 12, 10, 8, 6];
+  function droneQ(rnd, step) {
+    const iv = [0, 7, 12, 4][Math.floor(rnd() * 4)], base = 50 + Math.floor(rnd() * 8), off = [-1, 0, 1][Math.floor(rnd() * 3)], d = DRONE_D[Math.max(0, Math.min(DRONE_D.length - 1, step))];
+    return { base, iv, cents: off * d, ans: off + 1, d };   // ans: 0 플랫 · 1 맞음 · 2 샵
+  }
+  // ③ 슬라이더 음 맞추기: 시작 위치를 ±40~90센트 어긋나게, 손으로 맞춘 오차(센트)
+  function slideQ(rnd) { const sign = rnd() < 0.5 ? -1 : 1; return { base: 50 + Math.floor(rnd() * 10), off: sign * (40 + Math.round(rnd() * 50)) }; }
+  function slideGrade(avg) { return avg <= 5 ? ["👑", "전문가 귀"] : avg <= 10 ? ["🥇", "아주 정확해요"] : avg <= 20 ? ["🥈", "좋아요"] : avg <= 35 ? ["🥉", "조금만 더"] : ["🎵", "연습하면 금방 줄어요"]; }
+  function keepHist(key, v, day) { const s = st(), h = Array.isArray(s[key]) ? s[key] : []; h.push({ day, v }); s[key] = h.slice(-60); save(s); markDay(day); return h; }
+  function lastOther(h) { return h.length >= 2 ? h[h.length - 2].v : null; }
+  // 소리: 한 음 또는 두 음 겹치기(드론), 계속 울리는 음(슬라이더)
+  function playPair(mA, mB, dur, gapOrOverlap) {   // gapOrOverlap<0 = 겹침
+    const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return 0;
+    try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return 0; }
+    const t0 = AC.currentTime + 0.06, one = (m, t, len, v) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.06); g.gain.setValueAtTime(v, t + len - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len + 0.05); };
+    if (gapOrOverlap < 0) { one(mA, t0, dur + 1.2, 0.16); one(mB, t0 + 0.6, dur, 0.16); return (dur + 1.3) * 1000; }
+    one(mA, t0, dur, 0.22); one(mB, t0 + dur + gapOrOverlap, dur, 0.22); return (2 * dur + gapOrOverlap + 0.1) * 1000;
+  }
+  let held = null;
+  function holdStart(m) { const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return; try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return; } holdStop();
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.2, AC.currentTime + 0.05); o.connect(g); g.connect(AC.destination); o.start(); held = { o, g }; }
+  function holdSet(m) { if (held) held.o.frequency.setTargetAtTime(440 * Math.pow(2, (m - 69) / 12), AC.currentTime, 0.01); }
+  function holdStop() { if (!held) return; const { o, g } = held; held = null; try { g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.03); o.stop(AC.currentTime + 0.2); } catch (e) {} }
   // (12/09 사용자 '맞혔을 때 진동·경쾌한 소리·보상 화면 효과, 마치면 점수와 함께 보상 화면·소리')
   function tone(seq, type) {   // seq: [[midi, 시작초, 길이초, 크기]]
     const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return;
@@ -266,12 +303,28 @@
     try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(30); } catch (e) {}   // (12/09 사용자) 퀴즈 창이 뜰 때마다 짧게 진동
     const qs = [], S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv: null };
     const lvBest = (k) => { const q = st().quiz; return q && q.lv && +q.lv[k] >= 0 ? +q.lv[k] : null; };
+    const M = { mode: null };   // null = 종목 고르기 · "lv" 높낮이 단계 · "auto" 자동 난이도 · "drone" 샵·플랫 · "slide" 음 맞추기
+    const modeCard = (k, ic, t, d) => `<button type="button" class="ghost full" data-q="mode-${k}" style="text-align:left"><b>${ic} ${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}</small></button>`;
+    const hist = (key) => { const h = st()[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
     const paint = () => {
+      if (!M.mode) {
+        const au = hist("earAuto"), sl = hist("earSlide"), dr = hist("earDrone");
+        box.innerHTML = `<h3>👂 귀로 푸는 퀴즈</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
+          ${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전")}
+          ${modeCard("auto", "📉", "자동 난이도 — 내 귀 측정", "맞히면 차이가 점점 작아져요 · 끝나면 '내 귀 ○○센트'" + (au != null ? ` · 지난번 ${au}센트` : ""))}
+          ${modeCard("drone", "🎼", "샵·플랫 판별", "기준음 위에 얹힌 음이 맞나·높나·낮나 (노래할 때 감각)" + (dr != null ? ` · 지난번 ${dr}/10` : ""))}
+          ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${sl}센트` : ""))}
+          <button type="button" class="ghost full" data-q="close">닫기</button>`;
+        return;
+      }
+      if (M.mode === "auto") return paintAuto();
+      if (M.mode === "drone") return paintDrone();
+      if (M.mode === "slide") return paintSlide();
       if (!S.lv) {
         const last = st().quizLv || "easy";
         box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈</h3><div class="muted">난이도를 골라 주세요 · 5문제</div>
           <div class="plLv" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${LEVELS.map(([k, t, d]) => { const b = lvBest(k); return `<button type="button" class="${k === last ? "full" : "ghost full"}" data-q="lv-${k}"><b>${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}${b != null ? ` · 내 최고 ${b}/5` : ""}</small></button>`; }).join("")}</div>
-          <button type="button" class="ghost full" data-q="close">닫기</button>`;
+          <button type="button" class="ghost full" data-q="home">← 종목 고르기</button>`;
         return;
       }
       if (S.i >= qs.length) {
@@ -298,9 +351,92 @@
         <div class="plAns">${T[1].map((t, k) => `<button type="button" class="ghost" data-q="a${k}"${S.heard ? "" : " disabled"}>${t}</button>`).join("")}</div>
         <div class="plFb" aria-live="polite"></div>`;
     };
+    const endHtml = (medal, big, unit, line, sub, againKey) => `<h3>👂 결과</h3><div class="plWin"><div class="plMedal">${medal}</div><div class="plScore"><b>${big}</b><span>${unit}</span></div></div>
+      <div class="plQ" style="margin-top:4px">${line}</div><div class="muted">${sub}</div>
+      <button type="button" class="full" data-q="${againKey}">한 번 더</button><button type="button" class="ghost full" data-q="home">← 종목 고르기</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
+    // ① 자동 난이도
+    const A = {};
+    const paintAuto = () => {
+      if (stairDone(A.sv)) {
+        const v = stairResult(A.sv), h = keepHist("earAuto", v, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
+        const medal = v <= 10 ? "👑" : v <= 20 ? "🥇" : v <= 40 ? "🥈" : v <= 80 ? "🥉" : "🎵";
+        box.innerHTML = endHtml(medal, v, " 센트", `오늘 내 귀는 약 <b>${v}센트</b> 차이까지 구분해요`, (was != null ? (v < was ? `지난번 ${was}센트보다 ${Math.round((was - v) * 10) / 10}센트 더 예민해졌어요 👏 · ` : `지난번 ${was}센트 · `) : "") + "반음 = 100센트 · 보통 20~50, 훈련하면 10센트 안쪽", "again-auto");
+        fxEnd(box.querySelector(".plMedal"), v <= 40 ? 5 : v <= 80 ? 3 : 1, 5); return;
+      }
+      box.innerHTML = `<h3>📉 내 귀 측정 <span class="muted" style="font-size:.9rem">${A.sv.n + 1}번째 · 지금 ${A.sv.c}센트 차이</span></h3>
+        <div class="muted">맞히면 점점 어려워져요 · 틀려도 괜찮아요(그게 측정이에요)</div><div class="plQ">어느 소리가 더 높아요?</div>
+        <button type="button" class="full" data-q="aplay">🔊 다시 듣기</button>
+        <div class="plAns"><button type="button" class="ghost" data-q="aa0" disabled>첫 번째</button><button type="button" class="ghost" data-q="aa1" disabled>두 번째</button></div>
+        <div class="plFb" aria-live="polite"></div>`;
+      autoPlay();
+    };
+    const autoPlay = () => { const r = A.r, base = 50 + Math.floor(r() * 10), iv = A.sv.c / 100, hi = r() < 0.5; A.q = { t: "hi", iv, notes: hi ? [base + iv, base] : [base, base + iv], ans: hi ? 0 : 1 };
+      const ms = playNotes(A.q); box.querySelectorAll("[data-q^=aa]").forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, ms || 0); }); };
+    // ② 드론 샵·플랫
+    const D = {};
+    const paintDrone = () => {
+      if (D.i >= 10) {
+        const h = keepHist("earDrone", D.score, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
+        const medal = D.score >= 9 ? "🏆" : D.score >= 7 ? "🥇" : D.score >= 5 ? "🥈" : D.score >= 3 ? "🥉" : "🎵";
+        box.innerHTML = endHtml(medal, D.score, " / 10", `가장 작게 맞힌 차이: <b>${D.best ? D.best + "센트" : "—"}</b>`, (was != null ? `지난번 ${was}/10 · ` : "") + "노래할 때 음이 뜨는지·처지는지 듣는 귀예요", "again-drone");
+        fxEnd(box.querySelector(".plMedal"), D.score, 10); return;
+      }
+      D.q = droneQ(D.r, D.step);
+      box.innerHTML = `<h3>🎼 샵·플랫 판별 <span class="muted" style="font-size:.9rem">${D.i + 1}/10 · 차이 ${D.q.d}센트</span></h3>
+        <div class="muted">기준음이 먼저 울리고, 위에 음이 하나 더 얹혀요${D.q.iv ? (D.q.iv === 12 ? " (옥타브 위)" : D.q.iv === 7 ? " (5도 위)" : " (3도 위)") : " (같은 음)"}</div>
+        <div class="plQ">얹힌 음이 어때요?</div><button type="button" class="full" data-q="dplay">🔊 다시 듣기</button>
+        <div class="plAns" style="grid-template-columns:1fr 1fr 1fr"><button type="button" class="ghost" data-q="da0" disabled>⬇ 낮아요<br><small>플랫</small></button><button type="button" class="ghost" data-q="da1" disabled>✓ 딱 맞아요</button><button type="button" class="ghost" data-q="da2" disabled>⬆ 높아요<br><small>샵</small></button></div>
+        <div class="plFb" aria-live="polite"></div>`;
+      dronePlay();
+    };
+    const dronePlay = () => { const q = D.q, ms = playPair(q.base, q.base + q.iv + q.cents / 100, 1.8, -1); D.ans = false; box.querySelectorAll("[data-q^=da]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!D.ans) x.disabled = false; }, (ms || 0) * 0.55); }); };
+    // ③ 슬라이더
+    const L = {};
+    const paintSlide = () => {
+      holdStop();
+      if (L.i >= 5) {
+        const avg = Math.round(L.errs.reduce((a, b) => a + b, 0) / L.errs.length * 10) / 10, h = keepHist("earSlide", avg, dk()), was = lastOther(h), g = slideGrade(avg); if (fromMission) setMissionDone(dk());
+        box.innerHTML = endHtml(g[0], avg, " 센트", `평균 오차 <b>${avg}센트</b> · ${g[1]}`, (was != null ? (avg < was ? `지난번 ${was}센트보다 더 정확해졌어요 👏 · ` : `지난번 ${was}센트 · `) : "") + `가장 정확: ${Math.min(...L.errs)}센트`, "again-slide");
+        fxEnd(box.querySelector(".plMedal"), avg <= 10 ? 5 : avg <= 20 ? 4 : avg <= 35 ? 3 : 1, 5); return;
+      }
+      L.q = slideQ(L.r); L.v = 0;
+      box.innerHTML = `<h3>🎚 음 맞추기 <span class="muted" style="font-size:.9rem">${L.i + 1}/5</span></h3>
+        <div class="muted">기준음을 듣고, 막대를 누른 채 밀면서 같은 높이가 되는 곳에서 손을 떼요</div>
+        <button type="button" class="full" data-q="sref">🔊 기준음 듣기</button>
+        <input type="range" id="plSlide" min="-120" max="120" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:16px 0 4px">
+        <div class="muted" style="display:flex;justify-content:space-between"><span>⬇ 낮게</span><span>⬆ 높게</span></div>
+        <button type="button" class="full" data-q="sok">✓ 이 높이로 확정</button><div class="plFb" aria-live="polite"></div>`;
+      const sl = box.querySelector("#plSlide"), m = () => L.q.base + (L.q.off + L.v) / 100;
+      sl.addEventListener("pointerdown", () => holdStart(m())); sl.addEventListener("input", () => { L.v = +sl.value; if (held) holdSet(m()); else holdStart(m()); });
+      ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
+      playPair(L.q.base, L.q.base, 0.9, 0.25);
+    };
+    const startMode = (k) => { M.mode = k; const r = rng(Date.now());
+      if (k === "auto") Object.assign(A, { sv: stairNew(200), r });
+      if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
+      if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
+      paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close") return quizClose();
+      if (a === "close") { holdStop(); return quizClose(); }
+      if (a === "home") { holdStop(); M.mode = null; S.lv = null; return paint(); }
+      if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
+      if (a.startsWith("again-")) return startMode(a.slice(6));
+      if (a === "aplay") return autoPlay();
+      if (a.startsWith("aa") && A.q) { const ok = +a.slice(2) === A.q.ans; const prevC = A.sv.c; stairStep(A.sv, ok); if (ok) { fxOk(b, 1); b.classList.add("pop"); } else buzz(60);
+        box.querySelectorAll("[data-q^=aa]").forEach((x) => { x.disabled = true; }); const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? `정답! (${prevC}센트)` : `아깝네요 — ${A.q.ans ? "두" : "첫"} 번째가 높았어요`;
+        A.q = null; setTimeout(paint, 800); return; }
+      if (a === "dplay") return dronePlay();
+      if (a.startsWith("da") && !D.ans) { D.ans = true; const pick = +a.slice(2), ok = pick === D.q.ans; D.i++;
+        if (ok) { D.score++; if (D.q.cents) D.best = D.best ? Math.min(D.best, D.q.d) : D.q.d; D.step++; fxOk(b, D.step >= 3 ? 3 : 1); b.classList.add("pop"); } else { D.step = Math.max(0, D.step - 2); buzz(60); }
+        box.querySelectorAll("[data-q^=da]").forEach((x) => { const k = +x.dataset.q.slice(2); x.disabled = true; x.classList.add(k === D.q.ans ? "ok" : "no"); });
+        const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
+        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
+      if (a === "dnext") return paint();
+      if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
+      if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
+        const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${err}센트 차이 👑` : `${err}센트 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
+        if (ok) fxOk(b, err <= 5 ? 3 : 1); else buzz(60); b.disabled = true; setTimeout(paint, 1300); return; }
       const start = (lv) => { qs.splice(0, qs.length, ...quizQs(rng(Date.now()), lv)); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv }); const s_ = st(); s_.quizLv = lv; save(s_); paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); };
       if (a.startsWith("lv-")) return start(a.slice(3));
       if (a === "again") return start(S.lv);
@@ -328,5 +464,5 @@
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
-  G.Play = { PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
