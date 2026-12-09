@@ -100,3 +100,14 @@ assert.ok(/vibrate\(30\)/.test(src) && /data-q="lv-\$\{k\}"/.test(src), "창이 
 assert.ok(/if \(ok\) \{ fxOk\(b, S\.run\)/.test(src) && /fxEnd\(box\.querySelector\("\.plMedal"\)/.test(src) && /plStars/.test(src), "맞힘·마침 보상 효과");
 assert.strictEqual(P.LEVELS.length, 8, "8단계");
 { const mx = (lv) => Math.max(...P.PLANS[lv].map((x) => x[2])); const ks = P.LEVELS.map((x) => x[0]); for (let k = 1; k < ks.length; k++) assert.ok(mx(ks[k]) <= mx(ks[k - 1]), "단계가 오를수록 음 차이가 작거나 같음"); }
+// (12/09 사용자) 음감 고급 훈련 3종: ① 자동 난이도 ② 샵·플랫 ③ 슬라이더
+{ const sv = P.stairNew(200); P.stairStep(sv, true); assert.strictEqual(sv.c, 200, "1번 맞힘은 그대로"); P.stairStep(sv, true); assert.strictEqual(sv.c, 140, "2연속 맞히면 ×0.7");
+  P.stairStep(sv, false); assert.strictEqual(sv.c, 196, "틀리면 ×1.4"); assert.strictEqual(sv.rev.length, 1, "방향이 바뀌면 꺾임 기록");
+  // 귀가 30센트까지 들리는 가상 사용자: 결과가 그 근처로 수렴
+  const r = P.rng(5), s2 = P.stairNew(200); while (!P.stairDone(s2)) P.stairStep(s2, s2.c >= 30 ? r() < 0.97 : r() < 0.5);
+  const v = P.stairResult(s2); assert.ok(v > 12 && v < 70, "가상 귀 30센트 → 결과 " + v);
+  for (let k = 0; k < 40; k++) P.stairStep(s2, true); assert.ok(s2.c >= 3, "최소 3센트"); }
+for (let seed = 1; seed < 100; seed++) { const q = P.droneQ(P.rng(seed), seed % 12); assert.ok([0, 1, 2].includes(q.ans) && q.cents === (q.ans - 1) * q.d && P.DRONE_D.includes(q.d)); }
+for (let seed = 1; seed < 100; seed++) { const q = P.slideQ(P.rng(seed)); assert.ok(Math.abs(q.off) >= 40 && Math.abs(q.off) <= 90, "슬라이더 시작은 40~90센트 어긋남"); }
+assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(50)[0], "🎵");
+assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
