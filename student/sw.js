@@ -16,3 +16,15 @@ async function assetFirst(req) {
     return r;
   } catch (err) { return fetch(req); }
 }
+// (12/10 사용자 '카톡 링크 안 보내도 새 피드백이 알림으로') 새 노트 알림 — 서버는 본문 없이 보내고 글은 여기 고정(노트 내용은 알림 서버를 안 지나감)
+self.addEventListener('push', (e) => {
+  e.waitUntil(self.registration.showNotification('🆕 새 레슨 노트가 왔어요', { body: '선생님이 레슨 노트를 올렸어요 · 눌러서 확인해 보세요', icon: '../brand/app-192.png?v=20261209V', badge: '../brand/app-192.png?v=20261209V', tag: 'vn-new-note', renotify: true }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL('./', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) if (c.url.startsWith(url) && 'focus' in c) { try { c.navigate(url); } catch (err) {} return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});
