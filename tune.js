@@ -188,7 +188,9 @@
       if (needZ) for (const p of vis || []) { if (p[0] < ta || p[0] > tb) continue; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v !== "number" || !isFinite(v)) continue; const Y = yf(v); if (Y < za) za = Y; if (Y > zb) zb = Y; } }
       const zone = { a: Math.max(T, za), b: Math.min(T + HP, zb), top: T, bot: st._lyrTop != null ? Math.min(T + HP, st._lyrTop) : T + HP };
       const ed = st._popEdge && st._popEdge[k];   // 말풍선이 떨어져 있으면 깃발과 가는 점선으로 이어 줌
-      if (ed != null && Math.abs(ed - by) > br + 14) { g.strokeStyle = `rgba(${c},.85)`; g.lineWidth = 1.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, ed > by ? by + br : by - br); g.lineTo(x, ed); g.stroke(); g.setLineDash([]); }
+      if (ed != null && Math.abs(ed - by) > br + 14) { const y0 = ed > by ? by + br + 2 : by - br - 2, dir = ed > by ? -1 : 1;   // 상자 → 깃발 점선 화살표
+        g.strokeStyle = `rgba(${c},.85)`; g.fillStyle = `rgba(${c},.95)`; g.lineWidth = 1.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, ed); g.lineTo(x, y0 - dir * 7); g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.moveTo(x, y0); g.lineTo(x - 5, y0 - dir * 8); g.lineTo(x + 5, y0 - dir * 8); g.closePath(); g.fill(); }
       hits.push({ x, y: by, n, num: i + 1, k, c, down, act: ai >= 0, zone: needZ ? zone : null }); });
     g.restore(); return hits;
   }
@@ -593,6 +595,17 @@
     // (12/10 사용자 '아래 가사 상자만큼 그래프 아래쪽은 못 쓴다고 보고 그만큼 위에') 가사 상자가 있으면 음 간격은 그대로 두고 상자 높이의 절반만큼 위로 올려 그림(가운데 = 상자 위 남은 칸의 가운데)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && HP > 160) {
       const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
+    // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
+    //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
+    if (full && st && !((st.yz || 1) > 1) && HP > 200) {
+      const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp;
+      const ns = !st.notesHidden && (popM || st.advNotes) && typeof st.notes === "function" ? (st.notes() || []) : [];
+      const soon = ns.some(n => popWin(n, t) || popWin(n, t + 1.2)), RES = soon ? (st._popTop != null && st.map ? st._popTop - st.map.T : 100) + 10 : 0;
+      let add = 0;
+      if (RES > 0) { let mx = -1e9; const a_ = t - W8 * HEAD, b_ = t + W8 * (1 - HEAD);
+        for (const p of cv.pts || []) { if (p[0] < a_) continue; if (p[0] > b_) break; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v === "number" && isFinite(v) && v > mx) mx = v; } }
+        const f = (HP - 6 - RES) / (HP - 12); if (mx > -1e9 && f > 0.3) add = Math.max(0, lo + (mx - lo) / f - hi); }
+      st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add; hi += st.resS; }
     // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
     const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
     // (12/11 사용자 '이 버튼들 중첩되지 않게 배치') 아래에서부터 차례로: 가사 상자 → '방금 고친 곳 듣기'(가사 상자 바로 위) → ◀앞 음·지금 음 → ✂ · 5초 안내
@@ -1002,6 +1015,7 @@
   const fmtP = (x) => `${Math.floor(x / 60)}:${(x % 60).toFixed(1).padStart(4, "0")}`;
   function popSyncF(P) {   // P = { host, cvEl, st, o, popEls, small, pause, edit }
       const { host, cvEl, st, o, popEls, small } = P, H_ = st.popNH || [], now = performance.now(), usedSide = new Set(); if (!host || !host.isConnected) return;
+      let stackY = (st.map && st.map.T != null ? st.map.T : 0); if (!small) st._popTop = null;
       if (st._popEdge) for (const k of Object.keys(st._popEdge)) if (!popEls.has(k)) delete st._popEdge[k];
       if (st.popPin && !st.advOn && now > st.popPin.until) st.popPin = null;
       const want = H_.filter(h => h.act); if (st.popPin) { const h = H_.find(q => q.k === st.popPin.k); if (h && !want.includes(h)) want.push(h); }
@@ -1025,16 +1039,10 @@
         el.style.setProperty("--pc", `rgb(${h.c})`);
         const cx = cvEl.offsetLeft + h.x, ew = el.offsetWidth || 240, left = Math.max(4, Math.min(hw - ew - 4, cx - 28)), z = !small && h.zone;
         let dn = h.down, yy = h.y + (h.down ? 15 : -15);
-        if (z) {   // (12/11 사용자 시안 A) 음정선이 없는 쪽(위·아래 중 넓은 곳)에 — 한 번 정한 쪽은 사라질 때까지 그대로(둘이면 서로 다른 쪽)
-          const eh = el._eh || (el._eh = el.offsetHeight || 90), up = z.a - z.top, lo = z.bot - z.b;   // 높이는 내용이 바뀔 때만 잼
-          if (!el._side) { let sd = up >= eh + 16 || up >= lo ? "up" : "dn"; const ot = sd === "up" ? "dn" : "up";
-            if (usedSide.has(sd) && (ot === "up" ? up : lo) >= eh + 16) sd = ot; el._side = sd; }   // (12/11 코덱스 P2) 반대쪽에 자리가 있을 때만 비켜 감
-          usedSide.add(el._side); dn = el._side === "dn";
-          const yMin = z.top + 4, yMax = z.bot - 4;   // 위쪽 말풍선은 아래 끝이 y(위로 eh), 아래쪽은 위 끝이 y
-          yy = dn ? Math.max(z.b + 12, h.y + 14) : Math.min(z.a - 12, h.y - 14);
-          if (el._y != null && Math.abs(el._y - yy) < 40) yy = el._y;   // 화면이 조금 움직여도 자리 고정
-          yy = dn ? Math.max(yMin, Math.min(yy, yMax - eh)) : Math.min(yMax, Math.max(yy, yMin + eh)); el._y = yy;   // 마지막에 화면 안으로(가사·버튼 위)
-          (st._popEdge || (st._popEdge = {}))[h.k] = yy; }
+        if (z) {   // (12/11 사용자 '피드백 상자는 위쪽에 고정 · 핸들이 아래쯤이면 예전처럼 점선 화살표') 늘 그래프 맨 위(둘이면 그 아래 차례로) — 그래프는 미리 내려가 자리를 비워 둠(draw의 topRes)
+          const eh = el._eh || (el._eh = el.offsetHeight || 90); dn = false;
+          yy = stackY + 6 + eh; stackY = yy; el._y = yy;
+          (st._popEdge || (st._popEdge = {}))[h.k] = yy; st._popTop = yy; }
         el.classList.toggle("down", dn);
         el.style.left = left + "px"; el.style.top = (cvEl.offsetTop + yy) + "px"; el.style.setProperty("--ax", Math.max(10, Math.min(ew - 24, cx - left - 8)) + "px"); }
   }
@@ -1721,6 +1729,7 @@
   // when(o) = 이 화면(선생님/수강생, 고치기·주석·원음/보정본 있음)에서만
   const FS_TIPS = [
     { text: () => `주황 기준선 왼쪽·오른쪽을 두 번 톡 하면 ${DT_JUMP}초씩 뒤로·앞으로 가요`, need: "const j = le.x < hx ? -DT_JUMP : DT_JUMP" },
+    { text: () => "🎛 보정 설정에서 음표를 누르면 아래에 음정·타이밍을 고치는 창이 떠요", need: "음표를 누르면… 안내 막대는 튜토리얼에" },
     { text: () => "그래프를 좌우로 밀면 시간이 이동해요(멈춘 채 옮겨져요)", need: 'drag.mode === "time"' },
     { text: () => "두 손가락으로 벌리면 확대, 오므리면 원래 크기예요", need: "st.yz = Math.max(1, Math.min(8, pinch.yz * r ** pinch.ep));" },
     { text: () => "그래프를 위아래로 밀면 화면 밖의 높은 음·낮은 음도 볼 수 있어요", need: "drag.yo + dB * per * (rot ? -1 : 1)" },
@@ -1976,8 +1985,8 @@
       const paintAdv = () => { gl.hidden = !st.advOn; pen.hidden = true; bt.hidden = true; st.beatOn = false; st.penTool = false;   /* (11/18 16:20 사용자) 펜·박자 기능·버튼 없앰 */ if (nbB) { nbB.hidden = !((o.notes() || []).length) || !(st.advOn || st._chipOn); nbB.classList.toggle("on", !!st.advNotes); nbB.setAttribute("aria-pressed", st.advNotes ? "true" : "false"); } bt.classList.toggle("on", !!st.beatOn); bt.setAttribute("aria-pressed", st.beatOn ? "true" : "false"); if (!st.advOn) st.penTool = false; pen.classList.toggle("on", !!st.penTool); pen.setAttribute("aria-pressed", st.penTool ? "true" : "false"); pen.textContent = st.penTool ? "✏️ 그리는 중 · 끝" : "✏️ 펜"; wrap.classList.toggle("advOn", st.advOn);
         seg.querySelectorAll("[data-md2]").forEach(x => { const on_ = !!st.advOn; x.classList.toggle("on", on_); x.setAttribute("aria-pressed", on_ ? "true" : "false"); x.textContent = "🎛 고급"; /* (11/10 19:42 사용자 고) 켜짐 글자 대신 밝게 빛남 */ }); };
       st.dock = () => { if (!st.advOn || typeof st.onTime !== "function" || !st.onAdv || !G.TuneAdv || wrap.querySelector(".tfFix")) return;   // (11/05 사용자) 보정 모드 = 늘 떠 있는 고치기 창(음을 안 골랐으면 안내만)
-        const bt = wrap.querySelector(".tfBot"); if (!bt) return; const dk = document.createElement("div"); dk.className = "tfFix inBot tfUni tfDock";
-        dk.innerHTML = `<div class="tfFixBox"><p class="tfDockMsg">음표를 누르면 여기서 음정·타이밍을 고쳐요</p></div>`; dk.addEventListener("pointerdown", (e) => e.stopPropagation()); bt.appendChild(dk); };
+        return;   // (12/11 사용자 '음표를 누르면… 안내 막대는 튜토리얼에 있어도 되니 늘 자리를 차지할 필요 없음 · 상하 다이어트') 안내만 있는 빈 창은 안 띄움 — 그 자리만큼 그래프가 큼(문구는 튜토리얼 팁으로)
+      };
       const advGuide = (force) => {   // (11/06 16:36 사용자) 보정 모드 처음 들어오면 손짓 안내 한 번(⋯ 곡 메뉴에서 다시 보기)
         try { if (!force && localStorage.getItem("tune_adv_guide_v1") === "1") return; } catch {}
         wrap.querySelectorAll(".tfGuide").forEach(x => x.remove()); const gd = document.createElement("div"); gd.className = "tfRot tfGuide"; gd.setAttribute("role", "dialog"); gd.setAttribute("aria-label", "보정 모드 손짓");
