@@ -620,7 +620,8 @@
         if (pvE._bt !== bt) { pvE._bt = bt; pvE.style.bottom = bt + "px"; }
         const ph = pvE.hidden || pvE.classList.contains("gone") ? 0 : (pvE._ph || (pvE._ph = pvE.offsetHeight));   /* (12/11 코덱스 P2) 사라진 뒤엔 자리 안 잡음 · 높이는 내용 바뀔 때만 잼 */ if (ph) floorY = Math.min(floorY == null ? h : floorY, h + off - bt - ph - 4); } }
     { const box = full && st && el.closest ? el.closest(".tfCvBox") : null, ffE = box ? box.querySelector(".tfFirstF") : null;   // (12/11 사용자 그림) 공유 화면 '⏮ 처음' = 그래프 왼쪽 아래(가사 상자 바로 위)
-      if (ffE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = (floorY != null ? Math.round(h - floorY + 8) : 14) + off; if (ffE._bt !== bt) { ffE._bt = bt; ffE.style.bottom = bt + "px"; }
+      if (ffE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = (floorY != null ? Math.round(h - floorY + 8) : 14) + off; const fp = st._ffAt; if (fp) { const fw = ffE.offsetWidth || 70, fh = ffE.offsetHeight || 40, lx = Math.round(el.offsetLeft + fp.x - fw / 2), ty = Math.round(el.offsetTop + fp.y - 14 - fh); if (ffE._lx !== lx || ffE._ty !== ty) { ffE._lx = lx; ffE._ty = ty; ffE._bt = null; ffE.style.left = lx + "px"; ffE.style.top = ty + "px"; ffE.style.bottom = "auto"; } }
+        else if (ffE._bt !== bt) { ffE._bt = bt; ffE._lx = ffE._ty = null; ffE.style.left = ""; ffE.style.top = ""; ffE.style.bottom = bt + "px"; }
         const pz = !st.isPaused || st.isPaused(), fa = pz && st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0, op = (fa * (LT ? 0.42 : 0.2)).toFixed(3);   // (12/11 사용자 '정지했을 때만 · 5초 두 번 톡 안내와 같은 반투명 모양')
         if (ffE._op !== op) { ffE._op = op; ffE.style.opacity = op; ffE.style.pointerEvents = fa > 0.5 ? "auto" : "none"; ffE.classList.toggle("lt", LT); } } }
     if (st) st._lyrTop = floorY;
@@ -838,7 +839,9 @@
         const fa_ = st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0;
         const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = TC(0.2, 0.42) * fa_; if (fa_ > 0) { g.fillStyle = TC("#cfd5de", "#3a4250");   /* (12/11 코덱스 P2) 라이트 모드는 진한 색 */ g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
-        if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); } }
+        if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); }
+        if (st.dblHint) { const ym = Math.round(T + HP * 0.5 + 62); if (ym < yh - 92) { g.font = "bold 15px system-ui, sans-serif"; g.fillText("↔ 밀어서 이동", X_, ym); g.font = "11px system-ui, sans-serif"; g.fillText("두 손가락 = 확대·축소", X_, ym + 16); } } }   // (12/11 사용자 그림) 멈췄을 때 기준선 위(▶와 5초 안내 사이)에 좌우 밀기·핀치 표시
+        st._ffAt = X_ - L > 90 ? { x: (L + X_) / 2, y: yh } : null;   // (12/11 사용자 '처음 버튼은 5초 뒤 안내 위로 정렬')
         g.restore(); }
       // (11/18 17:51 사용자 '들어본 직후 손가락을 많이 안 움직이고 고르기') 멈춰 있을 때 세로줄 아래(엄지 자리)에 '방금 지나간 음'·'지금 음' 단추 — 톡 = 그 음 고르기
       if (full && st && st.ghostOn && st.map && st.sel && !st.dragging && !st.mMode && kt) {   // (11/18 18:06 사용자 시안 B) 음을 고른 동안 그래프 아래 양 끝 [◀ 앞 음] [뒤 음 ▶] — 톡 = 그 음 고르기
