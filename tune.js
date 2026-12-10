@@ -885,7 +885,7 @@
       // (12/10 사용자 '다음 줄이 미리 올라와 대기 · 윗줄은 끝나자마자 사라지지 않게 · 위아래 빈 텀 없이 · 흰 상자는 깜빡이지 않게')
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
       //  첫 줄 전·긴 간주(윗줄 끝난 지 3초↑, 다음 줄까지 5초↑)는 다음 줄을 미리 윗줄 자리에(아직 안 부름 = 흰 글씨) · 상자는 가사가 있는 동안 늘 그대로
-      const LN = cv.lyr.lines; let ci = -1; for (let j = 0; j < LN.length; j++) { if (t >= LN[j][0] - 0.25) ci = j; else break; }
+      const LN = cv.lyr._s || (cv.lyr._s = cv.lyr.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0])); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ for (let j = 0; j < LN.length; j++) { if (t >= LN[j][0] - 0.25) ci = j; else break; }
       if (ci < 0 || (LN[ci + 1] && t > LN[ci][1] + 3 && LN[ci + 1][0] - t > 5)) ci++;
       const cur = LN[ci] || null, nxt = LN[ci + 1] || null;
       {
@@ -1034,7 +1034,7 @@
   function holdAt(pr, t) { if (pr.cancelAndHoldAtTime) { pr.cancelAndHoldAtTime(t); return; } const v = pr.value; pr.cancelScheduledValues(t); pr.setValueAtTime(v, t); }
   function tone(m) {
     try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); } catch { return; }
-    const c = toneCtx; if (toneNow && toneNow.m === m && performance.now() - toneNow.at < 80) return;
+    const c = toneCtx; if (toneNow && toneNow.m === m && performance.now() - toneNow.at < 80) { toneQ = null; clearTimeout(toneQT); toneQT = null; return; }   // (12/10 코덱스 P1) 도→레→도로 빨리 돌아오면 대기 중인 레를 지움(화면과 소리가 다르던 것)
     // (12/10 사용자 '피아노를 빠르게 훑을 때 부딪히거나 깨지는 소리 안 나게') 빠르게 훑으면 20ms짜리 소리 조각이 연달아 생기고 제한기가 눌려 깨짐
     //  → 새 음은 앞 음 시작 뒤 최소 TONE_GAP(70ms) 지나서만 울림 · 그 사이 지나간 음은 건너뛰고 마지막 음만(화면의 누른 건반 표시는 그대로 바로 따라감)
     const el_ = toneNow ? performance.now() - toneNow.at : 1e9;
@@ -1081,7 +1081,7 @@
   let toneIdleT = null; const toneIdle = () => { clearTimeout(toneIdleT); toneIdleT = setTimeout(() => { try { if (typeof document !== "undefined" && document.getElementById("tuneFs")) { toneIdle(); return; } if (toneCtx && !toneNow && toneCtx.state === "running") toneCtx.suspend(); } catch {} }, 2000); };   // (11/05) 건반 소리를 다 쓰면 소리 장치를 쉬게(블루투스 연결을 붙잡지 않게)
   // (12/09 사용자 '피아노를 아주 짧게 눌렀다 떼도 조금 서스테인') 떼도 시작부터 최소 0.3초는 울리고, 그 뒤 실제 피아노 댐퍼처럼 0.12초 시정수로 부드럽게 사라짐(예전: 떼자마자 0.12초에 뚝)
   const TONE_MIN = 0.3, TONE_REL = 0.12;
-  function toneOff() { toneWant = null; toneQ = null; clearTimeout(toneQT); toneQT = null; if (!toneNow || !toneCtx) return; const { g, os, t0 } = toneNow, now = toneCtx.currentTime + 0.005, rs = Math.max(now, (t0 || 0) + TONE_MIN); toneNow = null; toneIdle();
+  function toneOff() { toneWant = null; const q_ = toneQ; toneQ = null; clearTimeout(toneQT); toneQT = null; if (q_ != null && toneCtx && toneCtx.state === "running") toneStart(q_, 0);   /* (12/10 코덱스 P1) 훑다가 바로 떼도 마지막 음은 울림(짧게) */  if (!toneNow || !toneCtx) return; const { g, os, t0 } = toneNow, now = toneCtx.currentTime + 0.005, rs = Math.max(now, (t0 || 0) + TONE_MIN); toneNow = null; toneIdle();
     try { holdAt(g.gain, rs); g.gain.setTargetAtTime(0, rs, TONE_REL); os.forEach(o => o.stop(rs + TONE_REL * 7)); } catch {} }
   const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
   // 정음 고치기 창: 초록 막대를 누르면(멈춘 상태) ▼▲로 고르고 저장 → onFix({t0,t1,midi}) · 원래대로 = midi:null

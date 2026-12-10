@@ -19,7 +19,7 @@ class R3Proc extends AudioWorkletProcessor {
     this.busyMs = 0; this.blocks = 0; this.lastRep = 0; this.over = 0;
     this.port.onmessage = (e) => { const m = e.data || {};
       if (m.t === "buf") { this.ch = m.ch; this.n = Math.max(...m.ch.map((a) => a.length)); this.port.postMessage({ t: "ack", id: m.id }); }
-      else if (m.t === "sch") { this.q.push(m.s); this.q.sort((a, b) => (+a.output || 0) - (+b.output || 0)); } };
+      else if (m.t === "sch") { const o_ = +m.s.output || 0; this.q = this.q.filter((x) => (+x.output || 0) < o_); this.q.push(m.s); this.q.sort((a, b) => (+a.output || 0) - (+b.output || 0)); } };   // (12/10 코덱스 P1) 새 지시가 그 시각 이후의 옛 지시를 지움(재생 예약 직후 멈춤이 무시되던 것)
     rbLoad(o.processorOptions.wasm).then((X) => { this.X = X; this.port.postMessage({ t: "ready" }); }, (e) => this.port.postMessage({ t: "fail", why: String(e && e.message || e) }));
   }
   mk(formant) {   // 상태는 포먼트 여부가 정해질 때 한 번
@@ -49,7 +49,7 @@ class R3Proc extends AudioWorkletProcessor {
       const k = Math.min(av, n - got, BLK), r = X.rb_retrieve(this.st, this.po, k), A = this.f32(this.bo[0], r), B = this.f32(this.bo[1], r);
       out[0].set(A, got); out[1].set(B, got); got += r;
     }
-    return out;
+    this.got = got; return out;
   }
   seek(sec) {   // 그 자리부터 새로: 처리기 비우고 시작 패드(0) 넣고 시작 지연만큼 버릴 준비
     const X = this.X; X.rb_reset(this.st); X.rb_set_time_ratio(this.st, 1 / this.rate); X.rb_set_pitch_scale(this.st, 2 ** (this.semis / 12));
@@ -64,21 +64,23 @@ class R3Proc extends AudioWorkletProcessor {
     const was = this.on; this.on = !!s.active;
     if (s.rate != null) this.rate = Math.max(0.25, Math.min(4, +s.rate || 1));
     if (s.semitones != null) this.semis = +s.semitones || 0;
-    if (s.loopEnd != null) this.loop = +s.loopEnd > +s.loopStart ? [Math.round(+s.loopStart * sampleRate), Math.round(+s.loopEnd * sampleRate)] : null;
+    let lc = false; if (s.loopEnd != null) { const L0 = this.loop, L1 = +s.loopEnd > +s.loopStart ? [Math.round(+s.loopStart * sampleRate), Math.round(+s.loopEnd * sampleRate)] : null; lc = String(L0) !== String(L1); this.loop = L1; }
     if (!this.on) return;
     const inp = s.input != null ? +s.input : this.pos;
-    if (!was || Math.abs(inp - this.pos) > 0.05) this.seek(inp);   // 멈췄다 다시·다른 자리 = 새로
+    if (!was || lc || Math.abs(inp - this.pos) > 0.02) this.seek(inp);   // (12/10 코덱스 P1) 구간 반복이 바뀌어도 새로(이미 처리된 소리 버림) · 자리 차이 0.02초 넘으면 새로   // 멈췄다 다시·다른 자리 = 새로
     else { this.X.rb_set_time_ratio(this.st, 1 / this.rate); this.X.rb_set_pitch_scale(this.st, 2 ** (this.semis / 12)); }   // 같은 자리에서 키·속도만 = 끊김 없이
   }
   process(_in, outs) {
-    const o = outs[0], n = o[0].length, t = currentTime;
+    const o = outs[0], n = o[0].length, t = currentTime, t0 = Date.now();   // (12/10 코덱스 P1) 자리 옮김(시작 패드 처리)도 부하에 셈
     while (this.q.length && (+this.q[0].output || 0) <= t + n / sampleRate * 0.5) this.apply(this.q.shift());
     if (!this.on || !this.X || !this.st || !this.ch) { for (const c of o) c.fill(0); return true; }
-    const t0 = Date.now(), r = this.pull(n);
+    const r = this.pull(n);
     for (let c = 0; c < o.length; c++) o[c].set(r[Math.min(c, 1)]);
-    this.pos += n / sampleRate * this.rate; if (this.loop && this.pos * sampleRate >= this.loop[1]) this.pos = (this.loop[0] + (this.pos * sampleRate - this.loop[0]) % Math.max(1, this.loop[1] - this.loop[0])) / sampleRate;
+    if (this.got < n) this.short = (this.short || 0) + 1;   // 모자라 무음이 섞인 블록 수(끊김)
+    this.pos += this.got / sampleRate * this.rate;   // 실제로 내보낸 만큼만 위치 진행 if (this.loop && this.pos * sampleRate >= this.loop[1]) this.pos = (this.loop[0] + (this.pos * sampleRate - this.loop[0]) % Math.max(1, this.loop[1] - this.loop[0])) / sampleRate;
     this.busyMs += Date.now() - t0; this.blocks++;
-    if (this.blocks >= 400) { const load = this.busyMs / (this.blocks * n / sampleRate * 1000); this.port.postMessage({ t: "load", load }); this.busyMs = 0; this.blocks = 0; }   // 처리에 쓴 시간 / 소리 길이(1을 넘으면 끊김)
+    const ms = Date.now() - t0; if (ms > n / sampleRate * 1000 * 4) this.spike = (this.spike || 0) + 1;   // 한 블록에 소리 길이 4배 넘게 걸림 = 순간 끊김 위험
+    if (this.blocks >= 200 || this.short >= 3 || this.spike >= 3) { const load = this.busyMs / (Math.max(1, this.blocks) * n / sampleRate * 1000); this.port.postMessage({ t: "load", load, short: this.short || 0, spike: this.spike || 0 }); this.busyMs = 0; this.blocks = 0; this.short = 0; this.spike = 0; }   // 처리에 쓴 시간 / 소리 길이(1을 넘으면 끊김)
     return true;
   }
 }

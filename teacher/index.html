@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=144b281a92"></script>
+<script src="../tune.js?v=6d03805665"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -7791,8 +7791,9 @@ function songBvWire(pl, x) {
   paint();
   cb.onchange = () => { const cx = songLib.list.find(y => y.folder === x.folder) || x, on = cb.checked, rd = songBvReady(cx.d);
     try { localStorage.setItem("jk_bv_" + (cx.d.key || cx.d.title || ""), on ? "1" : "0"); } catch {}
-    if (!cx.ref) { cx.d.bv_on = on; if (on && !rd) { cx.d.bv_req = new Date().toISOString(); if (cx.d.bv_done && cx.d.bv_done.error) cx.d.bv_done = null; } quietSave(() => songWrite(cx)); }
-    else if (on && !rd) { toast("공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요"); }
+    if (cx.ref && on && !rd) { cb.checked = false; try { localStorage.setItem("jk_bv_" + (cx.d.key || cx.d.title || ""), "0"); } catch {} toast("공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요"); paint(); return; }   // (12/10 코덱스) '만드는 중'과 같이 뜨지 않게
+    if (!cx.ref) { cx.d.bv_on = on; if (on && !rd) { cx.d.bv_req = new Date().toISOString(); if (cx.d.bv_done && cx.d.bv_done.error) cx.d.bv_done = null; }
+      songWrite(cx).catch((e) => { if (on && !rd) { delete cx.d.bv_req; msg.textContent = "부탁을 저장하지 못했어요 · 체크를 껐다 켜서 다시 해 주세요 (" + errMsg(e) + ")"; } }); }   // (12/10 코덱스 P1) 저장 실패를 '만드는 중'으로 숨기지 않음
     x.d = cx.d; paint();
     if (rd) { songDestroy(); songLib.open = x.folder; songPaintList(); toast(on ? "코러스 남긴 반주로 바꿨어요" : "원래 반주로 바꿨어요"); } };
 }
@@ -7838,7 +7839,7 @@ function songPaintList0() {
     const pl = row.querySelector(".slPl"); if (pl) { const ids = stemIds(x.d); if (!ids) { pl.innerHTML = `<p class="muted">파일 정보가 없어요</p>`; return; }
       if (keep && keep.folder === x.folder) { pl.appendChild(keep.el); return; }
       const auto = songLib.auto === x.folder; if (auto) songLib.auto = null;   // 한 번만(20초 갱신·다시 그리기로는 재시작 안 함)
-      songDeck(pl, ids, { folder: x.folder, autoplay: auto, dur: +x.d.dur || 0, bpm: +x.d.bpm || 0, wave: x.d.wave, lyrics: x.d.lyrics, artist: x.d.artist, analysis: x.d.analysis, keys: x.d.keys, keyReq: x.d.key_req, fileId: x.fileId, edits: x.d.edits, sections: x.d.sections, lyrics_words: x.d.lyrics_words, web_chart: x.d.web_chart, web_user: x.d.web_user, bars: x.d.bars, onBars: (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.bars = v || null; },
+      songDeck(pl, ids, { folder: x.folder, autoplay: auto, bv: songBvReady(x.d) && songBvOn(x.d), dur: +x.d.dur || 0, bpm: +x.d.bpm || 0, wave: x.d.wave, lyrics: x.d.lyrics, artist: x.d.artist, analysis: x.d.analysis, keys: x.d.keys, keyReq: x.d.key_req, fileId: x.fileId, edits: x.d.edits, sections: x.d.sections, lyrics_words: x.d.lyrics_words, web_chart: x.d.web_chart, web_user: x.d.web_user, bars: x.d.bars, onBars: (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.bars = v || null; },
         onWebUser: async (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; if (cx.ref) throw new Error("원장님이 공유한 곡이라 악보 넣기는 원장님 곡서랍에서 해 주세요"); const ids = [];   // (11/22 사용자) 선생님이 찾은 악보 넣기: 그림·PDF는 곡 폴더에 올리고 song.json web_user에 기록 → 노트북이 읽어 대조
           for (const [k, f] of (v.files || []).entries()) { const ext = (/\.([a-z0-9]{2,5})$/i.exec(f.name || "") || [, f.type === "application/pdf" ? "pdf" : "jpg"])[1]; ids.push(await uploadFile(cx.folder, `악보_${Date.now()}_${k + 1}.${ext}`, f)); }
           const cur = await songReadD(cx).catch(() => null), base = cur && typeof cur === "object" ? cur : cx.d;
@@ -8106,7 +8107,7 @@ function stretchLib(d) {
 //   Signalsmith 노드와 같은 모양(addBuffers·schedule·connect)이라 엔진만 갈아 끼움. 반주·보컬 두 트랙을 폰 오디오 스레드 하나에서 돌리므로
 //   처음 한 번 이 폰에서 R3 속도를 잼(1.5초 소리 × 2트랙, 메인 스레드) → 처리 시간이 소리 길이의 R3_MAX 미만일 때만 R3, 아니면 Signalsmith(저장해 두고 다음부턴 바로)
 //   재생 중 처리기가 버거우면(부하 보고) 그 폰은 Signalsmith로 표시하고 그 자리에서 이어 재생.
-const R3_V = "r3v1", R3_MAX = 0.5, R3_SRC = "vendor/r3-worklet.js?v=r3a", R3_WASM = "vendor/rubberband.wasm";
+const R3_V = "r3v1", R3_MAX = 0.5, R3_SRC = "vendor/r3-worklet.js?v=r3b", R3_WASM = "vendor/rubberband.wasm";
 let _r3Bytes = null; const r3Bytes = () => _r3Bytes ||= fetch(R3_WASM).then(r => { if (!r.ok) throw new Error("R3 파일 못 받음"); return r.arrayBuffer(); }).catch(e => { _r3Bytes = null; throw e; });
 const r3Pref = (v) => { try { if (v === undefined) return localStorage.getItem("jk_" + R3_V); localStorage.setItem("jk_" + R3_V, v); } catch { return null; } };
 async function r3Bench() {   // 이 폰 메인 스레드에서 R3 실시간 처리 속도 → 소리 길이 대비 비율(두 트랙 합)
@@ -8132,7 +8133,7 @@ async function r3Lib() {   // Signalsmith 라이브러리와 같은 모양: lib(
     if (!_r3Ctx.has(ctx)) _r3Ctx.set(ctx, ctx.audioWorklet.addModule(R3_SRC)); await _r3Ctx.get(ctx);
     const node = new AudioWorkletNode(ctx, "jk-r3", Object.assign({}, opt, { processorOptions: { wasm: bytes.slice(0) } }));
     let id = 0; const wait = new Map(); let ready, fail; const rd = new Promise((a, b) => { ready = a; fail = b; });
-    node.port.onmessage = (e) => { const m = e.data || {}; if (m.t === "ready") ready(); else if (m.t === "fail") fail(new Error(m.why)); else if (m.t === "ack" && wait.has(m.id)) { wait.get(m.id)(); wait.delete(m.id); } else if (m.t === "load" && typeof node.onLoad === "function") node.onLoad(m.load); };
+    node.port.onmessage = (e) => { const m = e.data || {}; if (m.t === "ready") ready(); else if (m.t === "fail") fail(new Error(m.why)); else if (m.t === "ack" && wait.has(m.id)) { wait.get(m.id)(); wait.delete(m.id); } else if (m.t === "load" && typeof node.onLoad === "function") node.onLoad(m.load, m); };
     await Promise.race([rd, new Promise((_, b) => setTimeout(() => b(new Error("R3 준비 시간 초과")), 8000))]);
     node.addBuffers = (ch, tr) => new Promise((ok) => { const k = ++id; wait.set(k, ok); node.port.postMessage({ t: "buf", id: k, ch }, tr || []); });
     node.schedule = (s) => node.port.postMessage({ t: "sch", s });
@@ -8213,8 +8214,9 @@ function stretchEngine(d) {
     master = ctx.createGain(); master.gain.value = boostGain(boostOn); master.connect(tail);
     gv = ctx.createGain(); gv.gain.value = vol / 100; gv.connect(master); gm = ctx.createGain(); gm.gain.value = mrVol / 100; gm.connect(master);
     nm = m.node; nv = v.node; nm.connect(gm); nv.connect(gv); dur0 = m.dur; ss = true;
-    if (R3) { r3Hot = 0; const watch = () => { if (dead || forceSS) return; const lm = nm && nm.lastLoad || 0, lv_ = nv && nv.lastLoad || 0; if (lm + lv_ > 0.85) { if (++r3Hot >= 2) toSS(); } else r3Hot = 0; };
-      nm.onLoad = (x) => { if (nm) nm.lastLoad = x; watch(); }; nv.onLoad = (x) => { if (nv) nv.lastLoad = x; }; }   // (12/10) 두 트랙 합 부하가 0.85 넘게 두 번 연속이면 이 폰은 Signalsmith로
+    if (R3) { r3Hot = 0; const watch = (m) => { if (dead || forceSS) return; if (m && (m.short >= 3 || m.spike >= 3)) return toSS();   // (12/10 코덱스 P1) 실제로 무음이 섞이거나 한 블록이 크게 늦으면 바로
+        const lm = nm && nm.lastLoad || 0, lv_ = nv && nv.lastLoad || 0; if (lm + lv_ > 0.8) { if (++r3Hot >= 2) toSS(); } else r3Hot = 0; };
+      nm.onLoad = (x, m) => { if (nm) nm.lastLoad = x; watch(m); }; nv.onLoad = (x, m) => { if (nv) nv.lastLoad = x; watch(m); }; }   // (12/10) 두 트랙 합 부하가 0.85 넘게 두 번 연속이면 이 폰은 Signalsmith로
   };
   const toSS = async () => {   // R3가 이 폰에 버거움 → 표시해 두고 그 자리에서 Signalsmith로 이어 재생
     if (forceSS || dead) return; forceSS = true; r3Pref("0"); try { localStorage.setItem("jk_r3why", "재생 중 부하"); } catch {}
@@ -8224,7 +8226,10 @@ function stretchEngine(d) {
   };
   const load = () => loading ||= (async () => {
     try { await ssLoad(); return E; }
-    catch (e) { if (e && e.message === "stale") throw e; if (dead) throw stale(); why = String(e && e.message || e); ss = false; closeAll(); d.fallback = why; await base.load(); base.setRate(rate); return E; }
+    catch (e) { if (e && e.message === "stale") throw e; if (dead) throw stale();
+      if (R3 && !forceSS) { forceSS = true; r3Pref("0"); try { localStorage.setItem("jk_r3why", String(e && e.message || e).slice(0, 80)); } catch {} ss = false; for (const n of [nm, nv, gv, gm, master]) { try { n && n.disconnect(); } catch {} } nm = nv = gv = gm = master = null;
+        try { await ssLoad(); return E; } catch (e2) { if (e2 && e2.message === "stale") throw e2; e = e2; } }   // (12/10 코덱스 P1) R3가 이 기기 오디오 스레드에서 안 뜨면(아이폰 등) 파일 재생이 아니라 Signalsmith로
+      why = String(e && e.message || e); ss = false; closeAll(); d.fallback = why; await base.load(); base.setRate(rate); return E; }
   })().catch((e) => { loading = null; throw e; });
   const E = {
     load, pos, mode: () => (ss ? "ss" : base.mode()), dur: () => (ss ? dur0 : base.dur()), isPlaying: () => (ss ? playing : base.isPlaying()), isDead: () => dead || base.isDead(),
@@ -8950,6 +8955,7 @@ function songDeck(el, ids, o) {
     // 앱에서 바로(고음질 실시간 변환): 서버가 만든 키 파일 없이 반음만 바꿈. 안 되는 기기·긴 곡은 아래 예전 방식(키 파일)으로
     try { await load(); } catch { if (alive()) { keyWant = keyN; paintKey(); } return; } if (!alive()) return;
     if (eng.canKey && eng.canKey()) { eng.setKey(keyWant); keyN = keyWant; autoCapo(); paintKey(); draw(); return; }
+    if (o.bv && keyWant !== 0) { keyWant = keyN; paintKey(); toast("이 기기에선 코러스 남긴 반주의 키를 바꿀 수 없어요 · 코러스 남기기를 끄면 키를 바꿀 수 있어요"); return; }   // (12/10 코덱스 P1) 서버 키 파일은 원래 반주라 코러스가 빠짐
     if (keyWant === 0 || kd[keyWant] || kd[String(keyWant)]) { applyKey(); return; }
     if (!kReq.includes(keyWant)) { kReq.push(keyWant); try { o.onKeyReq && o.onKeyReq(kReq); } catch {} }
     paintKey(); keyPoll(); };

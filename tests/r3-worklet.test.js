@@ -25,5 +25,12 @@ vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, "../
   assert.ok(minRms > 0.1, "키만 바꿀 땐 끊김 없음: " + minRms.toFixed(3));
   const f2 = peak(w.subarray(SR * 0.3, SR * 0.55)); assert.ok(Math.abs(f2 - 440 * 2 ** (-3 / 12)) < 3, "−3반음: " + f2);
   P.port.onmessage({ data: { t: "sch", s: { output: ctx.currentTime, active: false } } }); const s0 = run(0.1); assert.ok(s0.every(v => v === 0), "멈추면 무음");
+  // (12/10 코덱스 P1) 재생 예약 직후 멈춤은 멈춤이 이김 · 구간 반복이 바뀌면 새로
+  P.port.onmessage({ data: { t: "sch", s: { output: ctx.currentTime + 0.08, active: true, input: 2, rate: 1, semitones: 0 } } });
+  P.port.onmessage({ data: { t: "sch", s: { output: ctx.currentTime, active: false } } });
+  const s1 = run(0.3); assert.ok(s1.every(v => v === 0), "예약 직후 멈춤 = 무음 유지");
+  P.port.onmessage({ data: { t: "sch", s: { output: ctx.currentTime, active: true, input: 1, rate: 1, semitones: 0, loopStart: 0, loopEnd: 0 } } }); run(0.2);
+  const rd0 = P.rd; P.port.onmessage({ data: { t: "sch", s: { output: ctx.currentTime, active: true, input: P.pos, rate: 1, semitones: 0, loopStart: 4, loopEnd: 5 } } }); run(0.01);
+  assert.ok(P.rd < rd0 + 44100 * 0.5 && P.loop && P.loop[0] === 4 * 44100, "구간 바뀌면 다시 시작(새 구간 기억)");
   console.log("r3-worklet ok · 이 컴퓨터 처리 부하(반주 한 트랙) " + (ms / 1.5 / 10).toFixed(1) + "%");
 })().catch(e => { console.error(e); process.exit(1); });

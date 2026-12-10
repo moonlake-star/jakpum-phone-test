@@ -18,5 +18,6 @@ assert.ok(notes() <= 3, "빠르게 훑어도 소리 조각은 몇 개만: " + no
 assert.ok(fund().includes(72), "마지막 음은 울림");
 starts = []; run(200); T.tone(50); run(80); T.tone(52); run(80); T.tone(54);
 assert.strictEqual(notes(), 3, "천천히 누르면 다 울림");
-T.toneOff(); starts = []; T.tone(40); run(5); T.tone(41); T.toneOff(); run(200); assert.ok(!fund().includes(41), "손 떼면 대기 음 취소");
+T.toneOff(); run(400); starts = []; T.tone(40); run(5); T.tone(41); T.toneOff(); run(200); assert.ok(fund().includes(41), "훑다가 바로 떼도 마지막 음은 울림");
+T.toneOff(); run(400); starts = []; T.tone(60); run(10); T.tone(62); run(10); T.tone(60); run(200); assert.ok(!fund().includes(62), "도→레→도 빨리 돌아오면 레는 안 울림");
 console.log("kb-glide ok");
