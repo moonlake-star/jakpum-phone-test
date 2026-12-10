@@ -894,38 +894,46 @@
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
       //  첫 줄 전·긴 간주(윗줄 끝난 지 3초↑, 다음 줄까지 5초↑)는 다음 줄을 미리 윗줄 자리에(아직 안 부름 = 흰 글씨) · 상자는 가사가 있는 동안 늘 그대로
       // (12/10 사용자 '아래줄이 올라오는 타이밍을 0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 시작 0.75초 앞 · 아랫줄이 0.28초 동안 윗자리로 미끄러져 커지고 옛 윗줄은 위로 흐려짐
-      const LEAD = 0.75, TR = 0.28;
-      const LN = cv.lyr._s || (cv.lyr._s = cv.lyr.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0])); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ for (let j = 0; j < LN.length; j++) { if (t >= LN[j][0] - LEAD) ci = j; else break; }
+      const LEAD = 0.75, TR = 0.6;   // (12/10 사용자 '좀 더 감성적인 애니') 0.6초 동안 낱말이 하나씩 부드럽게 떠오름(흐림→또렷)
+      const LN = cv.lyr._s || (cv.lyr._s = cv.lyr.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0])); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ 
+      // (12/10 사용자 '여전히 아래 가사가 늦게 올라오는 경우') 윗줄을 다 부르면(줄 끝 + 0.3초) 다음 줄 시작 전이라도 바로 올라옴 — 쉬는 틈이 4초 넘는 간주만 예전처럼 시작 0.75초 앞
+      const ES = (j) => { const a = LN[j][0] - LEAD, p_ = LN[j - 1]; return p_ && isFinite(+p_[1]) && LN[j][0] - p_[1] < 4 ? Math.min(a, Math.max(p_[1] + 0.3, p_[0] + 0.5)) : a; };
+      for (let j = 0; j < LN.length; j++) { if (t >= ES(j)) ci = j; else break; }
       let early = false; if (ci < 0 || (LN[ci + 1] && t > LN[ci][1] + 3 && LN[ci + 1][0] - t > 5)) { ci++; early = true; }
       const cur = LN[ci] || null, nxt = LN[ci + 1] || null, prv = !early && ci > 0 ? LN[ci - 1] : null;
-      const ease = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3), pr = prv && cur ? ease((t - (cur[0] - LEAD)) / TR) : 1;   // 0→1 줄 바뀜 애니
+      const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x))), pr = prv && cur ? ease((t - ES(ci)) / TR) : 1;   // 0→1 줄 바뀜 애니
       {
         // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배
-        const HW = lyrFontOk(), K = HW ? 1.3 : 1, fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
+        const HW = lyrFontOk(), K = (HW ? 1.3 : 1) * 1.2,   /* (12/10 사용자 '위아래 모두 120%') */ fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
         const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? "'JkLyr', system-ui, sans-serif" : "system-ui, sans-serif"), WT = HW ? "400" : "800", WT2 = HW ? "400" : "600";
         const ink = (s_, x, yy, size) => { if (HW) { g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
         g.textBaseline = "middle"; g.textAlign = "left";
-        const drawLine = (ln, yy, size, alpha, sung) => {   // 낱말별로 부른 만큼 주황(낱말 안은 글자 단위 — 끝 글자가 길게 끄는 동안 천천히 차오름)
+        const BL = "filter" in g, STG = 0.09;   // 흐림 효과(안 되는 기기는 그냥 흐려지기만) · 낱말 사이 시차
+        const wave = (p0, k, n) => ease(p0 * (1 + STG * (n - 1)) - STG * k);   // 낱말 k의 진행(앞 낱말부터 차례로)
+        const drawLine = (ln, yy, size, alpha, sung, wa) => {   // 낱말별로 부른 만큼 주황(낱말 안은 글자 단위 — 끝 글자가 길게 끄는 동안 천천히 차오름)
           const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : [[ln[0], String(ln[2] || "")]]; g.font = `${WT} ${size}px ${FF}`; g.globalAlpha = alpha;
           const parts = ws.map(x => String(x[1])), mw = () => parts.reduce((a, s_) => a + g.measureText(s_).width, 0) + g.measureText(" ").width * (parts.length - 1), room = w - L - 32;
           let tw = mw(); if (tw > room) { size = size * room / tw; g.font = `${WT} ${size}px ${FF}`; tw = mw(); }   // 긴 줄은 상자에 맞게 줄임
           const sp = g.measureText(" ").width;
           let x = Math.max(L + 14, cx - tw / 2);
           ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : ln[1];
+            const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
             if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]), per = Math.min(0.22, d / n), el = t - q[0];
               const ch = el < per * (n - 1) ? el / per : (n - 1) + Math.min(1, (el - per * (n - 1)) / Math.max(0.08, d - per * (n - 1)));   // 앞 글자는 빠르게, 마지막 글자가 남은 시간 동안
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
-              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }
-            x += ww + sp; });
-          g.globalAlpha = 1; };
+              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); g.shadowColor = TC("rgba(255,170,0,.55)", "rgba(224,120,0,.3)"); g.shadowBlur = size * 0.45; ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
+            if (an) yy = yy0; x += ww + sp; });
+          g.globalAlpha = 1; if (BL) g.filter = "none"; };
         const lineTxt = (ln) => { const s2 = Array.isArray(ln[2]) ? ln[2].map(x => x[1]).join(" ") : String(ln[2] || ""); return s2.length > 40 ? s2.slice(0, 39) + "…" : s2; };
         const drawSmall = (ln, yy, alpha) => { g.font = `${WT2} ${fs2}px ${FF}`; g.textAlign = "center"; g.globalAlpha = alpha; g.fillStyle = TC("rgba(236,239,243,.55)", "rgba(28,32,39,.5)"); ink(lineTxt(ln), cx, yy, fs2); g.textAlign = "left"; g.globalAlpha = 1; };
-        if (pr < 1 && prv) drawLine(prv, y1 - (y1 - by + fs) * pr, fs, 1 - pr, true);   // 옛 윗줄: 위로 빠지며 흐려짐
-        if (cur) { if (pr < 1) drawLine(cur, y2 + (y1 - y2) * pr, fs2 + (fs - fs2) * pr, 0.55 + 0.45 * pr, true); else drawLine(cur, y1, fs, 1, !early); }   // 아랫줄 → 윗자리로 커지며 올라옴
-        if (nxt) drawSmall(nxt, y2 + (bh * 0.35) * (1 - pr), pr);   // 다음 줄은 아래에서 살짝 떠오름
+        const p0 = prv && cur ? Math.max(0, Math.min(1, (t - ES(ci)) / TR)) : 1;
+        // 옛 윗줄: 낱말마다 차례로 위로 날아가며 흐려지고 번짐 · 새 줄: 아랫자리에서 낱말마다 차례로 떠올라 커지고 진해짐 · 다음 줄: 아래에서 천천히 스며 나옴
+        if (p0 < 1 && prv) drawLine(prv, y1, fs, 1, true, (k, n) => { const q = wave(p0, k, n); return [-(fs * 0.9) * q, 1 - q, 4 * q]; });
+        if (cur) { if (p0 < 1) drawLine(cur, y1, fs2 + (fs - fs2) * pr, 1, true, (k, n) => { const q = wave(p0, k, n); return [(y2 - y1) * (1 - q), 0.55 + 0.45 * q, 0]; }); else drawLine(cur, y1, fs, 1, !early); }
+        if (nxt) { if (BL && pr < 1) g.filter = `blur(${(3 * (1 - pr)).toFixed(2)}px)`; drawSmall(nxt, y2 + (bh * 0.3) * (1 - pr), pr); if (BL) g.filter = "none"; }
         g.restore();
         g.restore(); } }
     if (st && (st.notesHidden || popM)) { st.hits = []; st.popNH = (popM || (full && st.advOn)) ? drawFlags(g, st, t, xs, L, w, T, HP, vis, y, popM ? !st.notesHidden : !!st.advNotes) : null; }   // (11/26 사용자) 강사: 핸들은 늘 보임 · 💬 피드백 체크 = 내용(말풍선)도 · 수강생: 체크 없이 늘 둘 다
