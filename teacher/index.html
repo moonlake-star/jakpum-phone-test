@@ -8076,6 +8076,44 @@ function stretchLib(d) {
     s.onload = () => (typeof globalThis.SignalsmithStretch === "function" ? ok(globalThis.SignalsmithStretch) : no(new Error("엔진 없음"))); s.onerror = () => no(new Error("엔진 파일을 못 받았어요")); document.head.appendChild(s);
   }).catch((e) => { _ssLib = null; throw e; });
 }
+// (12/10 사용자 '키 바꿔 들을 땐 다른 부하가 없으니 폰에서도 R3를 쓰면 좋겠어') Rubber Band R3(Finer) 실시간 — vendor/r3-worklet.js + rubberband.wasm(GPLv2)
+//   Signalsmith 노드와 같은 모양(addBuffers·schedule·connect)이라 엔진만 갈아 끼움. 반주·보컬 두 트랙을 폰 오디오 스레드 하나에서 돌리므로
+//   처음 한 번 이 폰에서 R3 속도를 잼(1.5초 소리 × 2트랙, 메인 스레드) → 처리 시간이 소리 길이의 R3_MAX 미만일 때만 R3, 아니면 Signalsmith(저장해 두고 다음부턴 바로)
+//   재생 중 처리기가 버거우면(부하 보고) 그 폰은 Signalsmith로 표시하고 그 자리에서 이어 재생.
+const R3_V = "r3v1", R3_MAX = 0.5, R3_SRC = "vendor/r3-worklet.js?v=r3a", R3_WASM = "vendor/rubberband.wasm";
+let _r3Bytes = null; const r3Bytes = () => _r3Bytes ||= fetch(R3_WASM).then(r => { if (!r.ok) throw new Error("R3 파일 못 받음"); return r.arrayBuffer(); }).catch(e => { _r3Bytes = null; throw e; });
+const r3Pref = (v) => { try { if (v === undefined) return localStorage.getItem("jk_" + R3_V); localStorage.setItem("jk_" + R3_V, v); } catch { return null; } };
+async function r3Bench() {   // 이 폰 메인 스레드에서 R3 실시간 처리 속도 → 소리 길이 대비 비율(두 트랙 합)
+  const X = (await WebAssembly.instantiate(await WebAssembly.compile(await r3Bytes()), { env: { emscripten_notify_memory_growth() {} }, wasi_snapshot_preview1: new Proxy({}, { get: () => () => 52 }) })); const E = X.exports || X.instance.exports; E._initialize();
+  const sr = 44100, B = 512, sec = 1.5, st = [0, 1].map(k => E.rb_new(sr, 2, 1 | 536870912 | 33554432 | 65536 | (k ? 16777216 : 0), 1, 2 ** (2 / 12)));
+  const pp = E.wasm_malloc(8), bi = [E.wasm_malloc(B * 4), E.wasm_malloc(B * 4)], po = E.wasm_malloc(8), bo = [E.wasm_malloc(B * 4), E.wasm_malloc(B * 4)];
+  const u = () => new Uint32Array(E.memory.buffer), f = (p) => new Float32Array(E.memory.buffer, p, B); let ph = 0;
+  for (const s of st) { const z = new Uint32Array(E.memory.buffer); z[po >> 2] = bo[0]; z[(po >> 2) + 1] = bo[1]; E.rb_process(s, (z[pp >> 2] = bi[0], z[(pp >> 2) + 1] = bi[1], pp), 0, 0); }
+  const t0 = performance.now();
+  for (let i = 0; i < sr * sec; i += B) for (const s of st) { const a = f(bi[0]), b = f(bi[1]); for (let j = 0; j < B; j++) { ph += 0.0627; a[j] = b[j] = 0.3 * Math.sin(ph) + 0.2 * Math.sin(ph * 1.51) + 0.05 * (Math.random() - 0.5); }
+    const z = u(); z[pp >> 2] = bi[0]; z[(pp >> 2) + 1] = bi[1]; E.rb_process(s, pp, B, 0); let av; while ((av = E.rb_available(s)) > 0) { const y = u(); y[po >> 2] = bo[0]; y[(po >> 2) + 1] = bo[1]; E.rb_retrieve(s, po, Math.min(av, B)); } }
+  return (performance.now() - t0) / 1000 / sec;
+}
+async function r3Ok() {   // 이 폰에서 R3를 쓸지(한 번 재고 저장)
+  const v = r3Pref(); if (v === "1" || v === "0") return v === "1";
+  if (!globalThis.WebAssembly || !globalThis.fetch) { r3Pref("0"); return false; }
+  try { const x = await r3Bench(); r3Pref(x < R3_MAX ? "1" : "0"); try { localStorage.setItem("jk_r3load", x.toFixed(3)); } catch {} return x < R3_MAX; } catch { return false; }
+}
+let _r3Ctx = new WeakMap();
+async function r3Lib() {   // Signalsmith 라이브러리와 같은 모양: lib(ctx, opt) → 노드(addBuffers, schedule, connect, disconnect, onLoad)
+  const bytes = await r3Bytes();
+  const lib = async (ctx, opt) => {
+    if (!_r3Ctx.has(ctx)) _r3Ctx.set(ctx, ctx.audioWorklet.addModule(R3_SRC)); await _r3Ctx.get(ctx);
+    const node = new AudioWorkletNode(ctx, "jk-r3", Object.assign({}, opt, { processorOptions: { wasm: bytes.slice(0) } }));
+    let id = 0; const wait = new Map(); let ready, fail; const rd = new Promise((a, b) => { ready = a; fail = b; });
+    node.port.onmessage = (e) => { const m = e.data || {}; if (m.t === "ready") ready(); else if (m.t === "fail") fail(new Error(m.why)); else if (m.t === "ack" && wait.has(m.id)) { wait.get(m.id)(); wait.delete(m.id); } else if (m.t === "load" && typeof node.onLoad === "function") node.onLoad(m.load); };
+    await Promise.race([rd, new Promise((_, b) => setTimeout(() => b(new Error("R3 준비 시간 초과")), 8000))]);
+    node.addBuffers = (ch, tr) => new Promise((ok) => { const k = ++id; wait.set(k, ok); node.port.postMessage({ t: "buf", id: k, ch }, tr || []); });
+    node.schedule = (s) => node.port.postMessage({ t: "sch", s });
+    node.isR3 = true; return node;
+  };
+  lib.isR3Lib = true; return lib;
+}
 // (11/28 사용자 '이 버튼이 키 조정된 거 받을 수 있는 버튼이어야 해') 곡서랍 ⬇ 받기: 지금 키·속도로 폰 안에서 다시 만들어 받음(재생과 같은 엔진·보컬만 포먼트 보정)
 //   OfflineAudioContext에서 Signalsmith Stretch로 곡 전체를 한 번 처리(엔진이 지연을 스스로 맞춤 — 실측: 2.000초 클릭이 2.001초) → (원곡은 반주+보컬 합) → mp3
 async function songRenderKey(lib, bufs, semis, rate, AC_) {   // bufs: [{buf, formant}] 같은 길이·샘플레이트 · 반환: [L, R] Float32Array
@@ -8093,13 +8131,14 @@ async function songRenderKey(lib, bufs, semis, rate, AC_) {   // bufs: [{buf, fo
   return [0, 1].map((c) => r.getChannelData(Math.min(c, r.numberOfChannels - 1)).slice(0, outLen));
 }
 async function songKeyFile(k, getBlob, semis, rate, onMsg) {   // k: mr·voc·orig → mp3 Blob(지금 키·속도)
-  const lib = await stretchLib(); await pvLoadScript("../export/export-core.js?v=20261116-1240"); await pvLoadScript("../export/lame.min.js?v=20261106-1130");
+  let lib = null; try { lib = await r3Lib(); } catch { lib = await stretchLib(); }   // (12/10) 받기는 실시간이 아니라 폰이 느려도 됨 → 늘 R3
+  await pvLoadScript("../export/export-core.js?v=20261116-1240"); await pvLoadScript("../export/lame.min.js?v=20261106-1130");
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext, ctx = new AC();
   try {
     const dec = async (kk) => { const ab = await (await getBlob(kk)).arrayBuffer(); return await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }); };
     onMsg && onMsg("소리 받는 중…");
     const parts = k === "orig" ? [{ buf: await dec("mr"), formant: false }, { buf: await dec("voc"), formant: true }] : [{ buf: await dec(k), formant: k === "voc" }];
-    onMsg && onMsg("키 바꾸는 중…"); const ch = await songRenderKey(lib, parts, semis, rate);
+    onMsg && onMsg("키 바꾸는 중…"); let ch; try { ch = await songRenderKey(lib, parts, semis, rate); } catch (e) { if (!lib.isR3Lib) throw e; ch = await songRenderKey(await stretchLib(), parts, semis, rate); }
     let pk = 0; for (const a of ch) for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > pk) pk = v; }
     if (pk > 0.98) { const g = 0.98 / pk; for (const a of ch) for (let i = 0; i < a.length; i++) a[i] *= g; }   // 반주+보컬 합이 넘치면 줄임
     const mp = await ExportCore.mp3Async(ch, parts[0].buf.sampleRate, 256, undefined, (q) => onMsg && onMsg(`mp3 만드는 중… ${Math.round(q * 100)}%`));
@@ -8110,7 +8149,7 @@ function stretchEngine(d) {
   const G = typeof globalThis !== "undefined" ? globalThis : window, AC = "AC" in d ? d.AC : (G.AudioContext || G.webkitAudioContext), stale = () => new Error("stale"), clamp = (v) => Math.max(0, Math.min(100, Math.round(+v) || 0));
   const tm = d.timers || { set: (f, ms) => G.setInterval(f, ms), clear: (t) => G.clearInterval(t) };
   const base = stemEngine(Object.assign({}, d, { html: true }));   // 폴백(오디오 태그 방식)
-  let ctx = null, nm = null, nv = null, gv = null, gm = null, master = null, loading = null, dead = false, ss = false, why = "", EN = null;
+  let ctx = null, nm = null, nv = null, gv = null, gm = null, master = null, loading = null, dead = false, ss = false, why = "", EN = null, R3 = false, forceSS = false, r3Hot = 0;
   let vol = clamp(d.vol ?? 30), mrVol = 100, boostOn = d.boost !== false, rate = 1, semis = 0, off = 0, t0 = 0, playing = false, starting = false, dur0 = 0, loop = null, timer = 0, idleT = null;
   const LEAD = 0.05;
   const boostGain = (on) => { try { if (!EN || !G.Loud) return 1; const x = G.Loud.gain(EN.m, EN.v, vol / 100); return on ? x : Math.min(1, x); } catch { return 1; } };   // (11/24 노트북 폰 재현: 원래 크기로 나옴) '크게 듣기'를 꺼도 큰 곡은 항상 줄임 — 스위치는 작은 곡을 키울지만
@@ -8133,7 +8172,7 @@ function stretchEngine(d) {
   const ssLoad = async () => {
     if (!AC) throw new Error("WebAudio 없음");
     ctx ||= musicCtx(AC); if (!ctx.audioWorklet) throw new Error("AudioWorklet 없음");
-    const lib = await stretchLib(d); if (dead) throw stale();
+    let lib = null; R3 = false; if (!d.lib && !forceSS) { try { if (await r3Ok()) { lib = await r3Lib(); R3 = true; } } catch { lib = null; R3 = false; } } if (!lib) lib = await stretchLib(d); if (dead) throw stale();   // (12/10) 이 폰이 감당되면 R3
     const [a, b] = await Promise.all([d.fetchBuf("mr"), d.fetchBuf("voc")]); if (dead) throw stale();   // (11/24 로딩 감사) 반주·보컬 동시에 받기(예전엔 반주 다 받은 뒤 보컬 → 기다림 약 2배)
     if (Math.max(a.byteLength, b.byteLength) / (d.bytesPerSec || 20000) > (d.maxDecodeSec || 480)) throw new Error("곡이 너무 길어요(메모리)");   // 160kbps MP3 ≈ 20000바이트/초 · 8분 넘으면 폴백
     const opt = { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] };
@@ -8148,6 +8187,14 @@ function stretchEngine(d) {
     master = ctx.createGain(); master.gain.value = boostGain(boostOn); master.connect(tail);
     gv = ctx.createGain(); gv.gain.value = vol / 100; gv.connect(master); gm = ctx.createGain(); gm.gain.value = mrVol / 100; gm.connect(master);
     nm = m.node; nv = v.node; nm.connect(gm); nv.connect(gv); dur0 = m.dur; ss = true;
+    if (R3) { r3Hot = 0; const watch = () => { if (dead || forceSS) return; const lm = nm && nm.lastLoad || 0, lv_ = nv && nv.lastLoad || 0; if (lm + lv_ > 0.85) { if (++r3Hot >= 2) toSS(); } else r3Hot = 0; };
+      nm.onLoad = (x) => { if (nm) nm.lastLoad = x; watch(); }; nv.onLoad = (x) => { if (nv) nv.lastLoad = x; }; }   // (12/10) 두 트랙 합 부하가 0.85 넘게 두 번 연속이면 이 폰은 Signalsmith로
+  };
+  const toSS = async () => {   // R3가 이 폰에 버거움 → 표시해 두고 그 자리에서 Signalsmith로 이어 재생
+    if (forceSS || dead) return; forceSS = true; r3Pref("0"); try { localStorage.setItem("jk_r3why", "재생 중 부하"); } catch {}
+    const was = playing, at = pos(); try { if (playing) E.pause(); } catch {} ss = false; loading = null;
+    for (const n of [nm, nv, gv, gm, master]) { try { n && n.disconnect(); } catch {} } nm = nv = gv = gm = master = null;   // 소리 장치(ctx)는 그대로 → 터치 없이 이어 재생
+    try { await load(); if (dead) return; off = Math.max(0, Math.min(at, dur0 - 0.05)); if (was) await E.play(); } catch {}
   };
   const load = () => loading ||= (async () => {
     try { await ssLoad(); return E; }
@@ -8156,7 +8203,7 @@ function stretchEngine(d) {
   const E = {
     load, pos, mode: () => (ss ? "ss" : base.mode()), dur: () => (ss ? dur0 : base.dur()), isPlaying: () => (ss ? playing : base.isPlaying()), isDead: () => dead || base.isDead(),
     vol: () => vol, rate: () => rate, mrVol: () => mrVol, loop: () => (ss ? loop : base.loop()), fallbackReason: () => why || base.fallbackReason(), boost: () => boostOn,
-    canKey: () => ss, key: () => semis,   // 키를 앱에서 바로 바꿀 수 있나(엔진이 실시간 변환 방식일 때만)
+    canKey: () => ss, key: () => semis, engine: () => (ss ? (R3 ? "R3" : "Signalsmith") : "파일"),   // 키를 앱에서 바로 바꿀 수 있나(엔진이 실시간 변환 방식일 때만)
     unlock() {   // 사용자 터치 안에서 동기로: 소리 장치를 미리 만들고 깨움(모바일 자동재생 정책)
       if (dead) return; try { if (!ctx && !ss && !loading && AC) ctx = musicCtx(AC); if (ctx && ctx.state !== "running") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } } catch { if (!ss) ctx = null; }
     },
@@ -8861,7 +8908,7 @@ function songDeck(el, ids, o) {
     keyName = (n) => songChordName(AN.key + (AN.mode === "minor" ? "m" : ""), n);
   const paintDl = () => { const kk = AN && keyWant ? `${keyName(keyWant)}(${sgn(keyWant)}) 키` : "", rr = Math.abs(rate - 1) > 1e-6 ? `속도 ${pct(rate)}%` : "", tg = [kk, rr].filter(Boolean).join(" · ");   // (11/28 사용자 '여전히 원곡 그대로라 써 있어') 받기 버튼에 받을 키·속도 표시
     el.querySelectorAll("[data-sgd]").forEach((b) => { const sm = b.querySelector("small"); if (sm && !b.disabled) sm.textContent = tg || { mr: "반주만", voc: "목소리만", orig: "그대로" }[b.dataset.sgd]; b.setAttribute("aria-label", `${{ mr: "MR", voc: "보컬", orig: "반주+보컬" }[b.dataset.sgd]} 받기${tg ? " · " + tg : ""}`); }); };   // (11/28 사용자 '원곡이라고 쓰면 안 되고 받기라고') 셋째 버튼 = ⬇ 받기
-  const paintKey = () => { if (!AN) { paintDl(); return; } const n = keyWant; paintDl(); Q("dkKeyV").textContent = keyName(n); Q("dkKeyN").textContent = keyBusy || keyN !== keyWant ? "준비 중…" : (n === 0 ? "원곡 키" : `원곡 ${keyName(0)} · ${sgn(n)}반음`) + shiftNote();
+  const paintKey = () => { if (!AN) { paintDl(); return; } const n = keyWant; paintDl(); Q("dkKeyV").textContent = keyName(n); Q("dkKeyN").textContent = keyBusy || keyN !== keyWant ? "준비 중…" : (n === 0 ? "원곡 키" : `원곡 ${keyName(0)} · ${sgn(n)}반음`) + shiftNote() + (n !== 0 && eng && eng.engine && eng.engine() !== "파일" ? ` · ${eng.engine()}` : "");   // (12/10) 키 바꾼 엔진(R3/Signalsmith) 표시
     Q("dkKeyM").disabled = n <= -6; Q("dkKeyP").disabled = n >= 6; Q("dkRst").classList.toggle("show", Math.abs(rate - 1) > 1e-6 || n !== 0); };
   const getFiles = async (n) => { const f = n === 0 ? { mr: ids.mr, voc: ids.voc } : kd[n] || kd[String(n)]; me.kb ||= {}; return (me.kb[n] ||= (async () => { const [a, b] = await Promise.all([n === 0 ? blob("mr") : readBlob(f.mr, false, true), n === 0 ? blob("voc") : readBlob(f.voc, false, true)]); return [await a.arrayBuffer(), await b.arrayBuffer()]; })().catch((e) => { delete me.kb[n]; throw e; })); };
   const applyKey = async () => { if (keyBusy) return; keyBusy = true; paintKey();
