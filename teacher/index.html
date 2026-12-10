@@ -12701,6 +12701,53 @@ function v3PjWire(me) {
     } catch (e) { S.msg = "저장 실패 · 다시 눌러 주세요"; S.busy = false; v3Paint(me); return; }
     S.busy = false; v3Paint(me); };
 }
+// (12/10 사용자 '강사의 피드백 페이지에도 공유 및 다운로드 창') 수강생 앱 '오늘의 베스트 공유'와 같은 링크(서버 t_share_make = 수강생 share_make와 같은 규칙) + MP3 받기
+//   링크는 공개된 노트만(서버가 확인) · 기본 보정 후 화면만, '보정 전 화면도'는 체크한 경우만 · 같은 레슨·같은 선택이면 수강생이 만든 링크와 같은 주소
+const V3_SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/s/?t=";
+function v3ShareHTML(me, note, pub) {
+  if (!note?.best?.file_id) return "";
+  const hasMk = !!note.makeup?.file_id;
+  return `<section class="v3c" id="v3Sh"><div class="v3h"><b>📤 오늘의 베스트 공유·받기</b></div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" id="v3ShGo" style="flex:1;margin:0"${pub ? "" : " disabled"}>🔗 공유하기</button><button type="button" class="ghost" id="v3ShDl" style="flex:1;margin:0">⬇ MP3 받기</button></div>
+      ${hasMk && pub ? `<label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:8px 0 0;color:inherit"><input type="checkbox" id="v3ShBf"${me._v3ShBf ? " checked" : ""}> 보정 전 화면도 공유(체크한 경우만)</label>` : ""}
+      <div class="v3ev" style="margin-top:6px">${pub ? `수강생 앱과 같은 링크 · 7일 뒤 저절로 끊겨요 · ${hasMk ? "기본은 보정 후 화면만" : "베스트 원음"}` : "노트를 공개한 뒤에 링크를 만들 수 있어요 · MP3 받기는 지금도 돼요"}</div>
+      <div id="v3ShOut"></div><div id="v3ShList"></div></section>`;
+}
+function v3ShareWire(me, note) {
+  const go = $("v3ShGo"), dl = $("v3ShDl"); if (!dl) return;
+  const sid = me.sid, lesson = me.folder?.id, nm = String(me.st?.name || "").trim(), day = String(me.folder?.name || note.date || "").slice(0, 10);
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day), title = (note.academy ? note.academy + " · " : "") + (nm ? nm + "님의 " : "") + (dm ? `${+dm[2]}월 ${+dm[3]}일 ` : "") + "레슨 현장 클립";
+  dl.onclick = async () => { const id = note.makeup?.file_id || note.best?.file_id; if (!id) return; const t0 = dl.textContent; dl.disabled = true; dl.textContent = "받는 중…";
+    try { const bl = await readBlob(id, false, true), ext = /mp4|m4a/.test(bl.type || "") ? "m4a" : /wav/.test(bl.type || "") ? "wav" : "mp3";
+      songSave(bl, `${nm || "수강생"}_오늘의베스트${note.makeup?.file_id ? "_보정" : ""}_${day.replace(/[^0-9]/g, "")}.${ext}`.replace(/[\\/:*?"<>|]/g, "_")); toast("MP3를 받았어요(다운로드 폴더)"); }
+    catch (e) { toast("못 받았어요: " + (e?.message || e)); } finally { dl.disabled = false; dl.textContent = t0; } };
+  if (!go || go.disabled) return;
+  const bf = $("v3ShBf"); if (bf) bf.onchange = () => { me._v3ShBf = bf.checked; me._v3ShReady = null; go.textContent = "🔗 공유하기"; };
+  const fmtD = (iso) => { const x = new Date(iso); return isNaN(x) ? "" : `${x.getMonth() + 1}/${x.getDate()}`; };
+  const paint = () => { const box = $("v3ShList"); if (!box || cur !== me) return; const L_ = (me._v3ShL || []).filter(x => x.lesson === lesson);
+    box.innerHTML = L_.length ? `<div class="v3ev" style="margin:8px 0 4px">이 레슨 공유 중인 링크 ${L_.length}개</div>` + L_.map(x => `<div class="row" style="gap:6px;align-items:center;margin:0 0 6px;flex-wrap:nowrap"><span style="flex:1">${x.kind === "p" ? (x.before ? "보정 전·후" : "보정 후") : "원음"} · ${esc(fmtD(x.exp))}까지</span><button type="button" class="small ghost" data-v3shx="${esc(x.token)}">공유 즉시 끊기</button></div>`).join("") : "";
+    box.querySelectorAll("[data-v3shx]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "끊는 중…";
+      try { await portal("t_share_revoke", { sid, token: b.dataset.v3shx }); me._v3ShL = (me._v3ShL || []).filter(x => x.token !== b.dataset.v3shx); me._v3ShReady = null; toast("링크를 끊었어요"); paint(); }
+      catch (e) { b.disabled = false; b.textContent = "다시 시도"; toast("링크를 못 끊었어요: " + (e?.message || e)); } }); };
+  const load = async () => { try { const j = await portal("t_share_list", { sid }); me._v3ShL = j.links || []; me._v3ShAt = Date.now(); paint(); } catch {} };
+  paint(); if (!me._v3ShAt || Date.now() - me._v3ShAt > 60000) load();
+  const send = async (url) => {   // 폰 공유 창(카톡·문자·링크 복사) — 없으면 바로 복사
+    if (navigator.share) { try { await navigator.share({ text: title, url }); return true; } catch (e) { if (e?.name === "AbortError") return true; if (e?.name === "NotAllowedError") return false; } }
+    try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요 · 카톡에 붙여 넣으세요"); }
+    catch { const o = $("v3ShOut"); if (o) o.innerHTML = `<div class="v3ev" style="user-select:all;word-break:break-all;margin-top:6px">${esc(url)}</div><div class="v3ev">위 주소를 길게 눌러 복사해 주세요</div>`; }
+    return true; };
+  if (me._v3ShReady) go.textContent = "📤 지금 보내기";
+  go.onclick = async () => {
+    if (me._v3ShReady) { await send(me._v3ShReady); go.textContent = "🔗 공유하기"; return; }
+    go.disabled = true; go.textContent = "링크 만드는 중… (몇 초)";
+    let j; try { j = await portal("t_share_make", { sid, lesson, before: !!me._v3ShBf, name: nm }); }
+    catch (e) { go.disabled = false; go.textContent = "🔗 공유하기"; toast("링크를 못 만들었어요: " + (e?.message || e)); return; }
+    if (!document.contains(go)) return;
+    const url = V3_SHARE_PAGE + encodeURIComponent(j.token); me._v3ShReady = url; go.disabled = false; load();
+    // 링크를 만드는 몇 초 사이에 폰이 '누른 순간'을 잊으면 공유 창이 안 열림 → 한 번 더 누르게
+    if (await send(url)) { go.textContent = "🔗 공유하기"; me._v3ShReady = null; } else go.textContent = "📤 지금 보내기";
+  };
+}
 function v3Paint(me) {
   const d = document.getElementById("v3"); if (!d || cur !== me) return;
   // (12/10 사용자 '공개하기를 했으면 버튼이 바로 비활성화') 공개를 누른 순간부터(성공 뒤 서버가 아직 '공개됨'을 안 알려 줘도) 내용을 안 고쳤으면 '✓ 공개함'으로 잠금
@@ -12738,6 +12785,7 @@ function v3Paint(me) {
     <section class="v3c"><div class="v3h"><b><span class="v3n">5</span> 💌 응원</b><button type="button" class="small ghost" data-v3e="cheer">✎ 고치기</button></div>
       <div class="v3chips">${V3_CHEER.map(([n, k]) => `<button type="button" class="v3chip" data-v3c="${k}">🎲 ${n}</button>`).join("")}</div>
       <p style="margin:8px 0 0">${String(rv.cheer || "").trim() ? esc(rv.cheer) : `<span class="muted">비어 있어요 · 위 칩을 눌러 고르세요</span>`}</p></section>
+    ${v3ShareHTML(me, note, fbSentOrPub(rv))}
     <section class="v3c pale"><div class="v3h"><b>🔍 근거·자세히</b><button type="button" class="small ghost" id="v3Old2">자세히 보기 ›</button></div>
       <div class="v3ev">다음 레슨에 할 것·레슨 분석·전사본·화자 확인 · 다 보면 ‘📝 검수 화면으로’를 눌러 돌아와요</div></section>
     <div class="v3stick ${S.tone}"><div class="v3msg">${esc(S.msg)}</div>
@@ -12747,6 +12795,7 @@ function v3Paint(me) {
       ${fbSentOrPub(rv) ? `<button type="button" class="small ghost" id="v3Revert" style="margin-top:8px">↩ 피드백 취소(공개 숨기기)</button>` : ""}</div>
     <div id="v3After"></div></div>`;
   v3Borrow(); d.scrollTop = y; try { v3PjWire(me); } catch (e) { console.warn("음정 판단(검수 화면)", e); }
+  try { v3ShareWire(me, note); } catch (e) { console.warn("공유·받기(검수 화면)", e); }
   if (me._v3Busy) d.querySelectorAll("button").forEach(x => { x.disabled = true; });   // (코덱스 P1) 공개 요청 중엔 고치기·이동 막음
   $("v3Old").onclick = () => { v3Close(); setTimeout(() => { try { $("btnBack").click(); } catch {} }, 0); }; $("v3Old2").onclick = () => v3Detail(me);
   d.querySelectorAll("[data-v3go]").forEach(b => b.onclick = () => { v3Close(); document.getElementById(b.dataset.v3go)?.scrollIntoView({ block: "start" }); });
