@@ -163,6 +163,7 @@
   const POP_MIN = 3;   // 짧은 주석도 말풍선 최소 3초
   // (12/11 사용자 '피드백 상자가 너무 늦게 등장 · 오른쪽에서 슬라이드') 전체화면은 1.5초 먼저 떠서 오른쪽에서 밀려 들어옴(.tfPop.slide)
   const POP_LEAD_FS = 1.5;
+  const YZ_MIN = 0.6;   // (12/11 사용자) 전체화면 위아래 축소 한계 — 1 = 곡 전체 음역
   function popWin(n, t, lead) { return t >= +n.t0 - (lead || 0.3) && t <= Math.max(+n.t1 || 0, +n.t0 + POP_MIN); }
   function drawFlags(g, st, t, xs, L, w, T, HP, vis, yf, auto) {
     const all = typeof st.notes === "function" ? (st.notes() || []) : []; if (!all.length) return null;
@@ -600,7 +601,7 @@
     // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
     //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
     if (full && st && !((st.yz || 1) > 1) && HP > 200) {
-      const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp;
+      const cmp = (hi - lo) * (0.06 + ((st.yz || 1) < 1 ? (1 / st.yz - 1) / 2 : 0)); lo -= cmp; hi += cmp;   // (12/11 사용자 '상하 줌 한계가 조금 더 축소되길') 오므리면 위아래 원래의 0.6배까지
       const ns = !st.notesHidden && (popM || st.advNotes) && typeof st.notes === "function" ? (st.notes() || []) : [];
       const pinK = st.popPin && st.popPin.k, nS = Math.min(2, ns.filter(n => popWin(n, t, POP_LEAD_FS) || popWin(n, t + 1.2, POP_LEAD_FS)).length) + (pinK ? 1 : 0), shown = st._popEdge ? Object.keys(st._popEdge).length : 0, soon = nS > 0;   // (12/11 코덱스 P2) 번호 눌러 고정한 말풍선도 · 곧 들어올 둘째 상자 높이(약 90)도 미리
       const RES = soon ? (st._popTop != null && st.map ? st._popTop - st.map.T : 0) + Math.max(0, Math.min(2, nS) - shown) * 96 + 10 : 0;
@@ -1735,7 +1736,7 @@
     { text: () => "🎛 보정 설정에서 음표를 누르면 아래에 음정·타이밍을 고치는 창이 떠요", need: "음표를 누르면… 안내 막대는 튜토리얼에" },
     { text: () => "그래프를 한 번 톡 하면 재생·멈춤 — 멈추면 가운데에 ▶가 떠요", need: "const toggle = () =>" },
     { text: () => "그래프를 좌우로 밀면 시간이 이동해요(멈춘 채 옮겨져요)", need: 'drag.mode === "time"' },
-    { text: () => "두 손가락으로 벌리면 확대, 오므리면 원래 크기예요", need: "st.yz = Math.max(1, Math.min(8, pinch.yz * r ** pinch.ep));" },
+    { text: () => "두 손가락으로 벌리면 확대, 오므리면 축소(위아래는 원래보다 조금 더 작게까지)예요", need: "st.yz = Math.max(YZ_MIN, Math.min(8, pinch.yz * r ** pinch.ep));" },
     { text: () => "그래프를 위아래로 밀면 화면 밖의 높은 음·낮은 음도 볼 수 있어요", need: "drag.yo + dB * per * (rot ? -1 : 1)" },
     { text: () => "왼쪽 건반을 누르고 있으면 그 음이 소리 나요 — 위아래로 밀면 따라 바뀌어요", need: "st.kbDown = m; tone(m);" },
     { text: () => "원음/보정본 스위치는 아무 쪽이나 톡 하면 바뀌어요 — 재생 중에도 같은 자리에서", need: 'want = b.dataset.m === cur ? (cur === "o" ? "p" : "o") : b.dataset.m', when: (o) => typeof o.setMode === "function" },
@@ -2297,7 +2298,7 @@
       if (!pts.has(e.pointerId)) { if (e.pointerType === "mouse") mouseHover(e); return; } pts.set(e.pointerId, { a: along(e), b: across(e) });
       if (pinch && pts.size >= 2) { const [p1, p2] = [...pts.values()], r = pinch.d > 30 ? Math.hypot(p1.a - p2.a, p1.b - p2.b) / pinch.d : 1;   // (11/06 B) 위아래·좌우 같은 비율 r
         if (st.mMode) { preview = Math.max(0, pinch.t - ((p1.a + p2.a) / 2 - pinch.mid) / span() * ((st.win || 6) / st.xz)); return; }   // 여러 음 고르기 중엔 두 손가락 = 시간 이동
-        st.yz = Math.max(1, Math.min(8, pinch.yz * r ** pinch.ep)); st.xz = Math.max(1, Math.min(8, pinch.xz * r ** pinch.et));   // 둘 다 커지되 벌린 방향 쪽이 더: 좌우로 벌리면 시간 r배·음 높이 √r배, 위아래면 반대, 대각선은 둘 다 r^0.75
+        st.yz = Math.max(YZ_MIN, Math.min(8, pinch.yz * r ** pinch.ep)); st.xz = Math.max(1, Math.min(8, pinch.xz * r ** pinch.et));   // 둘 다 커지되 벌린 방향 쪽이 더: 좌우로 벌리면 시간 r배·음 높이 √r배, 위아래면 반대, 대각선은 둘 다 r^0.75
         if (st.yz > 1 && st.yc == null) { const f = fitAt(cv, +getT() || 0, 0); st.yc = f ? f[2] : null; }
         return; }
       if (!drag || drag.id !== e.pointerId) return;
@@ -2418,7 +2419,7 @@
     cvEl.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") mouseHello(); }, true);
     cvEl.addEventListener("wheel", (e) => { e.preventDefault(); mouseHello();
       if (e.ctrlKey || e.metaKey) { st.xz = Math.max(1, Math.min(4, (st.xz || 1) * Math.exp(-e.deltaY * 0.004))); return; }   // 트랙패드 꼬집기도 여기로 옴
-      if (e.altKey) { st.yz = Math.max(1, Math.min(12, (st.yz || 1) * Math.exp(-e.deltaY * 0.004))); if (st.yz > 1 && st.yc == null) { const f = fitAt(cv, +getT() || 0, 0); st.yc = f ? f[2] : null; } return; }
+      if (e.altKey) { st.yz = Math.max(YZ_MIN, Math.min(12, (st.yz || 1) * Math.exp(-e.deltaY * 0.004))); if (st.yz > 1 && st.yc == null) { const f = fitAt(cv, +getT() || 0, 0); st.yc = f ? f[2] : null; } return; }
       const dd = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, W = (st.win || 6) / (st.xz || 1), px = e.deltaMode === 1 ? dd * 16 : dd;
       // (11/10 12:44 사용자 '맥북 크롬에서 오늘의 베스트 전체화면이 왼쪽으로만 스크롤') 재생기가 옮긴 시각을 조금 앞쪽으로 맞추면(mp3 찾기) 다음 휠이 그 값에서 다시 더해 오른쪽은 제자리·왼쪽만 감 → 휠이 이어지는 동안엔 내가 가려던 시각을 기준으로 더함
       const now_ = Date.now(), base = st.wheelT != null && now_ - (st.wheelAt || 0) < 400 ? st.wheelT : (+getT() || 0);
