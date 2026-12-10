@@ -576,6 +576,7 @@
           if (st.ycT != null) { st.yc += (st.ycT - st.yc) * 0.12; if (Math.abs(st.ycT - st.yc) < 3) { st.yc = st.ycT; st.ycT = null; } } } }
       vClamp(st, cv); const c = st.yc ?? (lo + hi) / 2; lo = c - half; hi = c + half;
     } else if (full && st.yo) { vClamp(st, cv); lo += st.yo; hi += st.yo; }   // (11/02 19:48 사용자) 확대 안 해도 위아래로 밀어 보기
+    if (full && st && (st.yz || 1) < 1) { const ex = (hi - lo) * (1 / st.yz - 1) / 2; lo -= ex; hi += ex; }   // (12/11 사용자 '상하 줌 한계 더 축소' · 코덱스 P1·P2) 오므리면 위아래 원래의 0.6배까지 — 그래프 높이와 상관없이, 가사 자리 계산 전에
     if (full && st.focusC != null) {   // 고치기 창이 뜨며 그래프가 줄어들 때 고른 막대가 화면 안(위아래 20% 안쪽)에 오게 한 번 옮김
       const fc = st.focusC, m = (hi - lo) * 0.2; st.focusC = null;
       const mn = st.focusMin; st.focusMin = false;
@@ -601,7 +602,7 @@
     // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
     //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
     if (full && st && !((st.yz || 1) > 1) && HP > 200) {
-      const cmp = (hi - lo) * (0.06 + ((st.yz || 1) < 1 ? (1 / st.yz - 1) / 2 : 0)); lo -= cmp; hi += cmp;   // (12/11 사용자 '상하 줌 한계가 조금 더 축소되길') 오므리면 위아래 원래의 0.6배까지
+      const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp;
       const ns = !st.notesHidden && (popM || st.advNotes) && typeof st.notes === "function" ? (st.notes() || []) : [];
       const pinK = st.popPin && st.popPin.k, nS = Math.min(2, ns.filter(n => popWin(n, t, POP_LEAD_FS) || popWin(n, t + 1.2, POP_LEAD_FS)).length) + (pinK ? 1 : 0), shown = st._popEdge ? Object.keys(st._popEdge).length : 0, soon = nS > 0;   // (12/11 코덱스 P2) 번호 눌러 고정한 말풍선도 · 곧 들어올 둘째 상자 높이(약 90)도 미리
       const RES = soon ? (st._popTop != null && st.map ? st._popTop - st.map.T : 0) + Math.max(0, Math.min(2, nS) - shown) * 96 + 10 : 0;
@@ -609,7 +610,7 @@
       if (RES > 0) { let mx = -1e9; const a_ = t - W8 * HEAD, b_ = t + W8 * (1 - HEAD);
         for (const p of cv.pts || []) { if (p[0] < a_) continue; if (p[0] > b_) break; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v === "number" && isFinite(v) && v > mx) mx = v; } }
         const f = (HP - 6 - RES) / (HP - 12); if (mx > -1e9 && f > 0.3) add = Math.max(0, lo + (mx - lo) / f - hi); }
-      st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add; hi += st.resS; }
+      st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add; hi += st.resS; } else if (st) st.resS = null;   // (12/11 코덱스 P2) 확대 중엔 여유를 비워 둠(오므릴 때 옛 여유가 잠깐 돌아오지 않게)
     // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
     const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
     // (12/11 사용자 '이 버튼들 중첩되지 않게 배치') 아래에서부터 차례로: 가사 상자 → '방금 고친 곳 듣기'(가사 상자 바로 위) → ◀앞 음·지금 음 → ✂ · 5초 안내
@@ -2343,7 +2344,7 @@
       if (drag.mode === "time") { const nv = Math.max(0, drag.t - dA / span() * ((st.win || 6) / st.xz)), nw = performance.now();   // (11/14 22:14 사용자) 놓은 뒤 살짝 미끄러지게 — 빠르기(초/ms) 기록
         if (preview != null && drag.tm) { const dt_ = Math.max(1, nw - drag.tm); drag.tv = 0.7 * (drag.tv || 0) + 0.3 * ((nv - preview) / dt_); } drag.tm = nw; preview = nv; }
       else if (st.yz > 1) { const [lo, hi] = range(cv), per = (hi - lo) / st.yz / tall(), pv = st.yc; st.yc = (drag.yc ?? (lo + hi) / 2) + dB * per * (rot ? -1 : 1); { const c0 = st.yc; vClamp(st, cv); if (st.yc !== c0) drag.yc = (drag.yc ?? (lo + hi) / 2) + (st.yc - c0); } st.panAt = Date.now(); st.ycT = null; vTrack(drag, "yc", pv, st.yc, per); }
-      else { const [lo, hi] = range(cv), per = (hi - lo) / tall(), pv = st.yo || 0; if (drag.yo == null) drag.yo = st.yo || 0; st.yo = drag.yo + dB * per * (rot ? -1 : 1); { const o0 = st.yo; vClamp(st, cv); drag.yo += st.yo - o0; } vTrack(drag, "yo", pv, st.yo, per); }   // 확대 안 했을 때도 위아래로(곡 음역의 60%까지)
+      else { const [lo, hi] = range(cv), per = (hi - lo) / Math.min(1, st.yz || 1) / tall(), pv = st.yo || 0;   /* (12/11 코덱스 P2) 축소 땐 손가락만큼 따라오게 */ if (drag.yo == null) drag.yo = st.yo || 0; st.yo = drag.yo + dB * per * (rot ? -1 : 1); { const o0 = st.yo; vClamp(st, cv); drag.yo += st.yo - o0; } vTrack(drag, "yo", pv, st.yo, per); }   // 확대 안 했을 때도 위아래로(곡 음역의 60%까지)
     });
     const end = (e) => { if (pts.size <= 1) wrap.classList.remove("tfTouch");
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
