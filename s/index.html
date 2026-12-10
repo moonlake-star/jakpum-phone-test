@@ -69,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=fa339134a3"></script>
+<script src="../tune.js?v=f443b6db9a"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -127,6 +127,7 @@ const start = async () => {
       $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
       if (j.orig) { $("tn").style.height = "calc(100svh - 330px)"; $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
       else { const sd = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(v => typeof v === "number" && isFinite(v))) : [];
+        tnSt.noRaw = true;   // 보정 후만: 주황 보정 선 하나만(청록 '부른 음' 선 없음)
         tnSt.sangAt = (t) => { if ((tnSt.popNH || []).some(h => h.act)) return null; for (const x of sd) if (t >= x[0] && t < x[1]) return x[2]; return null; }; }   // 피드백 말풍선이 떠 있는 동안은 겹치지 않게 잠시 숨김   // 보정 후만: 앱과 같은 '몇 반음 높게·낮게' 말풍선(서버가 준 음 단위 고친 양 · 옛 링크는 없음)
       tnSt.noLane = true;   // (12/10 사용자 '기존 보정 화면 디자인 그대로') 앱 전체화면처럼 고친 양 줄 없음
       // (12/10 사용자 '피드백 핸들·상자는 지나가게, 내용은 따옴표로') 서버가 준 피드백 시각만 — 글은 받지 않음
@@ -169,7 +170,7 @@ document.querySelectorAll("#ab [data-ab]").forEach(b => b.onclick = () => setMod
   const cv = $("tn");
   cv.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const s0 = spread(); z0 = { ...s0, xz: tnSt.xz, yz: tnSt.yz }; moved = true; } else if (pts.size === 1) moved = false; });
   cv.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2 && z0) { const s1 = spread(); tnSt.xz = cl(z0.xz * s1.dx / z0.dx, 0.5, 4); tnSt.yz = cl(z0.yz * s1.dy / z0.dy, 1, 5); } });
+    if (pts.size === 2 && z0) { const s1 = spread(); tnSt.xz = cl(z0.xz * s1.dx / z0.dx, 1, 4);   /* (12/10 사용자 '이 정도 배율을 축소 한계로') 처음 6초 폭보다 넓게는 안 줄어듦 */ tnSt.yz = cl(z0.yz * s1.dy / z0.dy, 1, 5); } });
   const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) z0 = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("click", () => { if (moved) { moved = false; return; } $("play").click(); });
