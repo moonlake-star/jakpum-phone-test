@@ -61,4 +61,4 @@ console.log("lyrics-draw ok");
   for (const k of ["rows[k_] = used.includes(1) ? 0 : 1", "const y = rowOf(n) === 1", "Math.min(T + H, st._lyrTop)"]) require("assert").ok(src.includes(k), k); }
 // (12/11 사용자 시안 A) 피드백 말풍선 = 음정선 빈 쪽 · 자리 고정 · 점선
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "tune.js"), "utf8");
-  for (const k of ["hits.push({ x, y: by, n, num: i + 1, k, c, down, act: ai >= 0, zone })", "if (!el._side) {", "(st._popEdge || (st._popEdge = {}))[h.k] = yy", "usedSide.add(el._side)"]) require("assert").ok(src.includes(k), k); }
+  for (const k of ["act: ai >= 0, zone: needZ ? zone : null })", "if (!el._side) {", "(st._popEdge || (st._popEdge = {}))[h.k] = yy", "usedSide.add(el._side)"]) require("assert").ok(src.includes(k), k); }
