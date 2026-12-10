@@ -2716,6 +2716,7 @@ async function noteCurveFill(me) {
   try {
     const s = await refreshSched(me); if (s.caps !== true || !s.entry) { me._cvFill = false; return false; }
     for (const id of [side.curve_id, ...(mkAdd ? [mkAdd.file_id] : []), ...(side.before_id && !n.makeup?.before_id ? [side.before_id] : [])]) await openLink(id);
+    if (mkAdd && (!inclOk(me.review || {}, "makeup", mkAdd.file_id) || !inclOk(me.review || {}, "best", n.best.file_id))) { me._cvFill = false; return false; }   // (12/10 코덱스 P1) 기다리는 사이 베스트·같이 보내기를 껐으면 공개 직전에 멈춤
     const note = { ...n, makeup: { ...(mkAdd ? { ...mkAdd, msg: "" } : n.makeup), ...side } }, va = String(s.entry.visible_after || "").trim();
     if (va) await portal("t_schedule", { sid: me.sid, lesson_id: me.folder.id, approved: true, visible_after: va, note, date: note.date, published_at: note.published_at });
     else await portal("t_note", { sid: me.sid, lesson_id: note.lesson_id, date: note.date, published_at: note.published_at, note });
@@ -3636,7 +3637,8 @@ function pvEditTag(d) {   // 고칠 수 있는 글 칸 표시(누르는 자리�
 // (12/10 사용자 '이거 빼주고 빼고 싶은 경우 뺄 수도 있게') 미리보기의 '더 들어 보기'·'간단 음정보정 예시' 칸 = 레슨마다 노트에서 빼기/다시 넣기
 function pvDrop(k, on) {
   if (!cur) return; const rv = cur.review;
-  if (k === "listen") {   // 검토 페이지와 같은 값: 이 칸에 나온 하이라이트 = '제외'(검토 페이지 하이라이트에서 다시 포함) · 지도 전→후 = '같이 보내기' 끔
+  if (k === "listen" && !on) delete rv.no_listen;   // (12/10 코덱스 P2) 예전 '통째로 빼기'(no_listen) 되돌리기
+  else if (k === "listen") {   // 검토 페이지와 같은 값: 이 칸에 나온 하이라이트 = '제외'(검토 페이지 하이라이트에서 다시 포함) · 지도 전→후 = '같이 보내기' 끔
     const body = document.getElementById("pvFullBody"), ids = new Set([...(body ? body.querySelectorAll(".card.listen [data-svau]") : [])].map(x => String(x.dataset.svau || "").replace(/#[a-z]$/, "")));
     rv.decisions = rv.decisions || {};
     let hit = 0; (typeof sendList === "function" ? sendList() : []).forEach(c => { const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (f && ids.has(f.id)) { rv.decisions[c.id] = "keep"; hit++; } });
@@ -3655,7 +3657,7 @@ function pvDropArm(d) {
   const body = d.querySelector("#pvFullBody"); if (!body || !cur) return;
   const mkB = (k, lab) => { const b = document.createElement("button"); b.type = "button"; b.className = "small ghost pvDrop"; b.dataset.pvdrop = k; b.textContent = lab; b.style.cssText = "float:right;margin:-2px 0 0 8px;min-height:0;padding:4px 10px;font-size:.8rem"; return b; };
   [["listen", ".card.listen"], ["makeup", ".card.makeup"]].forEach(([k, sel]) => { const c = body.querySelector(sel); if (c && !c.querySelector("[data-pvdrop]")) c.prepend(mkB(k, "✕ 노트에서 빼기")); });
-  const rv = cur.review, off = [rv.makeupInclude === false ? ["makeup", "간단 음정보정 예시"] : null].filter(Boolean);
+  const rv = cur.review, off = [rv.no_listen ? ["listen", "더 들어 보기"] : null, rv.makeupInclude === false ? ["makeup", "간단 음정보정 예시"] : null].filter(Boolean);
   let bar = body.querySelector(".pvDropBar"); if (bar) bar.remove();
   if (off.length) { bar = document.createElement("div"); bar.className = "card pvDropBar muted"; bar.style.cssText = "font-size:.85rem";
     bar.innerHTML = "이 레슨 노트에서 뺀 칸: " + off.map(([k, n]) => `<b>${n}</b> <button type="button" class="small ghost" data-pvback="${k}" style="min-height:0;padding:3px 9px;font-size:.8rem">다시 넣기</button>`).join(" · ");
@@ -12366,7 +12368,8 @@ async function publishOnSave(me) {
   if (s.caps !== true) return " · 수강생 노트 서버를 확인 못 해 공개는 못 했어요";
   const note = buildNote(), sig = contentSig(note), bl = approvalBlockers(note, me.review, me.ai).filter(b => b.level === "block");
   if (bl.length) return " · 공개는 보류: " + bl[0].msg;
-  if (s.entry?.state === "published" && me.review.approved_sig === approvedSigOf(me.review, note)) return " · 공개 그대로";
+  const stale = (me.note?.more_clips || []).length && !(note.more_clips || []).length;   // (12/10 코덱스 P1) 공개본에 옛 자동 클립이 남아 있으면 지문이 같아도 다시 공개해 뺌
+  if (s.entry?.state === "published" && !stale && me.review.approved_sig === approvedSigOf(me.review, note)) return " · 공개 그대로";
   s.busy = true; const own = !pubLock; if (own) pubLockOn(me);
   try { await schedAct("now", { okSig: sig }); return s.entry?.state === "published" ? " · 수강생 노트에도 반영" : " · 수강생 노트에 공개됨"; }
   catch (e) { return " · 공개 실패: " + e.message; }
