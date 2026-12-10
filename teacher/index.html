@@ -12724,28 +12724,33 @@ function v3ShareWire(me, note) {
   if (!go || go.disabled) return;
   const bf = $("v3ShBf"); if (bf) bf.onchange = () => { me._v3ShBf = bf.checked; me._v3ShReady = null; go.textContent = "🔗 공유하기"; };
   const fmtD = (iso) => { const x = new Date(iso); return isNaN(x) ? "" : `${x.getMonth() + 1}/${x.getDate()}`; };
-  const paint = () => { const box = $("v3ShList"); if (!box || cur !== me) return; const L_ = (me._v3ShL || []).filter(x => x.lesson === lesson);
+  const paint = () => { const box = $("v3ShList"); if (!box || cur !== me) return; const L_ = (me._v3ShL || []).filter(x => x.lesson === lesson && !(Date.parse(x.exp) <= Date.now()));   // (12/11 코덱스 P2) 만료된 링크는 숨김
     box.innerHTML = L_.length ? `<div class="v3ev" style="margin:8px 0 4px">이 레슨 공유 중인 링크 ${L_.length}개</div>` + L_.map(x => `<div class="row" style="gap:6px;align-items:center;margin:0 0 6px;flex-wrap:nowrap"><span style="flex:1">${x.kind === "p" ? (x.before ? "보정 전·후" : "보정 후") : "원음"} · ${esc(fmtD(x.exp))}까지</span><button type="button" class="small ghost" data-v3shx="${esc(x.token)}">공유 즉시 끊기</button></div>`).join("") : "";
     box.querySelectorAll("[data-v3shx]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "끊는 중…";
-      try { await portal("t_share_revoke", { sid, token: b.dataset.v3shx }); me._v3ShL = (me._v3ShL || []).filter(x => x.token !== b.dataset.v3shx); me._v3ShReady = null; toast("링크를 끊었어요"); paint(); }
+      try { await portal("t_share_revoke", { sid, token: b.dataset.v3shx }); me._v3ShL = (me._v3ShL || []).filter(x => x.token !== b.dataset.v3shx); if (me._v3ShReady?.token === b.dataset.v3shx) me._v3ShReady = null; toast("링크를 끊었어요"); paint(); }
       catch (e) { b.disabled = false; b.textContent = "다시 시도"; toast("링크를 못 끊었어요: " + (e?.message || e)); } }); };
-  const load = async () => { try { const j = await portal("t_share_list", { sid }); me._v3ShL = j.links || []; me._v3ShAt = Date.now(); paint(); } catch {} };
+  const load = () => { if (me._v3ShLoad) return me._v3ShLoad;   // (12/11 코덱스 P2) 다시 그려도 목록 요청은 하나만
+    return (me._v3ShLoad = portal("t_share_list", { sid }).then(j => { me._v3ShL = j.links || []; me._v3ShAt = Date.now(); paint(); }).catch(() => {}).finally(() => { me._v3ShLoad = null; })); };
   paint(); if (!me._v3ShAt || Date.now() - me._v3ShAt > 60000) load();
   const send = async (url) => {   // 폰 공유 창(카톡·문자·링크 복사) — 없으면 바로 복사
     if (navigator.share) { try { await navigator.share({ text: title, url }); return true; } catch (e) { if (e?.name === "AbortError") return true; if (e?.name === "NotAllowedError") return false; } }
     try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요 · 카톡에 붙여 넣으세요"); }
     catch { const o = $("v3ShOut"); if (o) o.innerHTML = `<div class="v3ev" style="user-select:all;word-break:break-all;margin-top:6px">${esc(url)}</div><div class="v3ev">위 주소를 길게 눌러 복사해 주세요</div>`; }
     return true; };
-  if (me._v3ShReady) go.textContent = "📤 지금 보내기";
+  if (me._v3ShReady && Date.parse(me._v3ShReady.exp) <= Date.now()) me._v3ShReady = null;   // (12/11 코덱스 P2) 만료된 주소는 다시 보내지 않음
+  if (me._v3ShMk) { go.disabled = true; go.textContent = "링크 만드는 중… (몇 초)"; me._v3ShMk.finally(() => { if (cur === me) v3Paint(me); }); }   // 만드는 중에 다시 그려져도 두 번 안 만듦
+  else if (me._v3ShReady) go.textContent = "📤 지금 보내기";
   go.onclick = async () => {
-    if (me._v3ShReady) { await send(me._v3ShReady); go.textContent = "🔗 공유하기"; return; }
+    if (me._v3ShMk) return;
+    if (me._v3ShReady) { if (await send(me._v3ShReady.url)) me._v3ShReady = null; go.textContent = me._v3ShReady ? "📤 지금 보내기" : "🔗 공유하기"; return; }
     go.disabled = true; go.textContent = "링크 만드는 중… (몇 초)";
-    let j; try { j = await portal("t_share_make", { sid, lesson, before: !!me._v3ShBf, name: nm }); }
-    catch (e) { go.disabled = false; go.textContent = "🔗 공유하기"; toast("링크를 못 만들었어요: " + (e?.message || e)); return; }
-    if (!document.contains(go)) return;
-    const url = V3_SHARE_PAGE + encodeURIComponent(j.token); me._v3ShReady = url; go.disabled = false; load();
+    let j; try { j = await (me._v3ShMk = portal("t_share_make", { sid, lesson, before: !!me._v3ShBf })); }
+    catch (e) { me._v3ShMk = null; if (document.contains(go)) { go.disabled = false; go.textContent = "🔗 공유하기"; } toast("링크를 못 만들었어요: " + (e?.message || e)); return; }
+    me._v3ShMk = null; me._v3ShReady = { url: V3_SHARE_PAGE + encodeURIComponent(j.token), token: j.token, exp: j.exp }; load();
+    if (!document.contains(go)) return;   // 그사이 다시 그려졌으면 새 버튼이 '📤 지금 보내기'로 보여 줌
+    go.disabled = false;
     // 링크를 만드는 몇 초 사이에 폰이 '누른 순간'을 잊으면 공유 창이 안 열림 → 한 번 더 누르게
-    if (await send(url)) { go.textContent = "🔗 공유하기"; me._v3ShReady = null; } else go.textContent = "📤 지금 보내기";
+    if (await send(me._v3ShReady.url)) { go.textContent = "🔗 공유하기"; me._v3ShReady = null; } else go.textContent = "📤 지금 보내기";
   };
 }
 function v3Paint(me) {
