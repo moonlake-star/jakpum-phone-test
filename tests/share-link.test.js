@@ -55,7 +55,7 @@ async function run(url, portal, drive, curve) {
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], sd: [[0, 1, -30]] });
   assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("tnLeg").hidden, true); assert.equal(r.d.getElementById("wave").hidden, true);
   assert.equal(r.d.getElementById("ab").hidden, true); assert.equal(r.d.getElementById("noteP").textContent, ""); assert.equal(r.d.getElementById("tag").hidden, true);
-  assert.ok(r.st && r.st.full && r.st.noLane && r.st.beatsOn && r.st.light && r.st.win === 6 && r.st.sangAt(0.5) === -30 && r.st.sangAt(2) === null && typeof r.st.vbuf === "function", "앱 전체화면 모양(6초 폭) · 라이트 · 마디줄 · 앱과 같은 몇 반음 말풍선 · 블롭용 소리");
+  assert.ok(r.st && r.st.full && r.st.noLane && r.st.beatsOn && r.st.light && r.st.win === 6 && r.st.sangAt(0.5) === -30 && r.st.sangAt(2) === null && typeof r.st.vbuf === "function" && r.st.noRaw === true, "주황 보정 선만 · 앱 전체화면 모양(6초 폭) · 라이트 · 마디줄 · 앱과 같은 몇 반음 말풍선 · 블롭용 소리");
   assert.ok(!r.st.notes, "피드백 자리 없는 옛 링크");
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], fb: [[1, 2], ["x"]] });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.st.notes())), [{ id: "f0", t0: 1, t1: 2, text: "… 강사 피드백", status: "ok" }], "(12/10) 피드백은 자리만 · 글 대신 … 강사 피드백"); assert.ok(!r.st.notesHidden, "기본 켜짐");
