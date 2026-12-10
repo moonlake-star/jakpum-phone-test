@@ -577,7 +577,7 @@
     const vis = []; for (const p of cv.pts || []) { if (p[0] < t0 - 0.3) continue; if (p[0] > t0 + W8 + 0.3) break; vis.push(p); }
     if (RB) { g.fillStyle = TC("#0c0e12", "#bdc1c8"); g.fillRect(L, T + HP, w - L, RB); g.fillStyle = TC("#232a34", "#abb0b8"); g.fillRect(L, T + HP, w - L, 1); }   // 주석 칸 자리(음정선 아래)
     g.save(); g.beginPath(); g.rect(L, T, w - L, HP); g.clip();
-    if (full && st && st.advOn && cv.beats && cv.beats.t) {   // (11/09 사용자) 박자 세로줄은 늘 켜짐(맞춤만 스위치)
+    if (full && st && (st.advOn || st.beatsOn) && cv.beats && cv.beats.t) {   // (12/10) 공유 화면(beatsOn)도 마디·박 세로줄   // (11/09 사용자) 박자 세로줄은 늘 켜짐(맞춤만 스위치)
        // (11/06) 🥁 반주 박자 격자: 박 = 옅은 세로줄, 마디 첫 박(추정) = 조금 진하게 + 마디 번호
       const B = cv.beats.t, dn = cv.beats.down || 0; g.font = "10px system-ui, sans-serif"; g.textBaseline = "top";
       const PS = cv.beats.pos && cv.beats.pos.length === B.length ? cv.beats.pos : null;   // (11/12 14:14 사용자 '마디 첫 박이 3박에') 서버가 음악 분석으로 찾은 박마다 마디 안 위치(0=첫 박) — 템포가 흔들리거나 3박자여도 맞게
@@ -847,6 +847,16 @@
       for (const p of vis) { const X = xs(p[0]); if (X < L || X > w) continue; const d = p[k] - p[1]; if (Math.abs(d) < 2) continue;
         const hh = Math.max(-half, Math.min(half, -d / 50 * half)); g.fillStyle = Math.abs(d) <= 15 ? TC("#5b6573", "#9aa1ab") : hh > 0 ? TC("#ffd27a", "#e09a00") : TC("#9cc3ff", "#4f86d6"); g.fillRect(X, hh > 0 ? mid - hh : mid, bw, Math.abs(hh)); }   // 높게 부른 곳 = 위·노랑, 낮게 = 아래·파랑
     }
+    if (st && Array.isArray(st.sdTags) && st.sdTags.length) {   // (12/10 사용자 '몇 반음 높게·낮게도 위에 지나가게') 공유 화면: 음마다 꼬리표가 그래프 위쪽을 함께 흘러감(겹치면 두 줄, 그래도 겹치면 생략)
+      g.save(); g.font = (full ? "bold 12px" : "bold 10px") + " system-ui, sans-serif"; g.textBaseline = "middle"; const rh = full ? 20 : 16, ends = [-1e9, -1e9];
+      for (const x of st.sdTags) { if (x[1] < t0 - 0.5) continue; if (x[0] > t0 + W8 + 0.5) break; if (Math.abs(x[2]) < 10) continue;
+        const up = x[2] < 0, s_ = `${up ? "↑" : "↓"} ${(Math.abs(x[2]) / 100).toFixed(1)}반음 ${up ? "높게" : "낮게"}`, tw = g.measureText(s_).width + 12, X0 = Math.max(L + 2, xs(x[0]));
+        if (X0 > w) continue; const row = X0 > ends[0] + 3 ? 0 : X0 > ends[1] + 3 ? 1 : -1; if (row < 0) continue; ends[row] = X0 + tw;
+        const Y = T + 4 + row * (rh + 3), past = x[0] <= t;
+        g.globalAlpha = past ? 1 : 0.75; g.fillStyle = TC("rgba(13,16,22,.88)", "rgba(255,255,255,.95)"); g.beginPath(); if (g.roundRect) g.roundRect(X0, Y, tw, rh, rh / 2); else g.rect(X0, Y, tw, rh); g.fill();
+        g.strokeStyle = up ? TC("rgba(255,159,90,.6)", "rgba(217,100,15,.45)") : TC("rgba(156,195,255,.6)", "rgba(47,111,224,.45)"); g.lineWidth = 1; g.stroke();
+        g.fillStyle = up ? TC("#ff9f5a", "#d9640f") : TC("#9cc3ff", "#2f6fe0"); g.fillText(s_, X0 + 6, Y + rh / 2 + 0.5); }
+      g.restore(); }
     // (10/31 15:38 사용자) 세로줄 오른쪽(아직 안 부른 쪽)도 어둡게 하지 않음 — 음정 선이 끝까지 같은 밝기
     g.fillStyle = TC("#e9ecf2", "#2a2f38"); g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4);   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
     const kL = k || col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]), d = st && typeof st.sangAt === "function" ? st.sangAt(t) : delta(cv, kL, t);   // (12/10) 공유 화면(보정 후만): 서버가 준 음 단위 고친 양으로 안내   // 원음으로 들을 때도 '어떻게 불렀나'는 보여 줌
