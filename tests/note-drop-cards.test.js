@@ -16,3 +16,9 @@ assert.ok(th.includes('rv.decisions[c.id] = "keep"') && th.includes('if (typeof 
 console.log("note-drop-cards sync ok");
 assert.ok(th.includes('base.push(["more_clips", n.more_clips.map(id)])') && th.includes('!inclOk(me.review || {}, "best", n.best.file_id)') && th.includes("베스트를 뺐으니 보정본도 안 가요") && th.includes("mc.disabled = !c.checked"), "(12/10 검토 반영) 옛 자동 클립 정리·공개 노트 보정본 재부착 막음·체크 즉시 반영");
 console.log("note-drop-cards review ok");
+// (12/10 코덱스 검토) 옛 자동 클립 남은 공개본은 다시 공개 · 기다리는 사이 베스트를 빼면 보정본 공개 멈춤 · 예전 '통째로 빼기' 되돌리기
+assert.ok(th.includes("const stale = (me.note?.more_clips || []).length && !(note.more_clips || []).length;"), "옛 자동 클립 = 다시 공개");
+assert.ok(th.includes('&& !stale && me.review.approved_sig === approvedSigOf(me.review, note)) return " · 공개 그대로"'), "stale이면 공개 그대로 아님");
+assert.ok(/await openLink\(id\);\n    if \(mkAdd && \(!inclOk\(me\.review/.test(th), "공개 직전 포함 여부 다시 확인");
+assert.ok(th.includes('if (k === "listen" && !on) delete rv.no_listen;') && th.includes('rv.no_listen ? ["listen", "더 들어 보기"] : null'), "no_listen 다시 넣기");
+console.log("note-drop-cards review ok");
