@@ -37,7 +37,7 @@ now += 100; h.o.onTime({ t0: 5 }); now += 100; h.o.onAdv(); assert.strictEqual(h
   assert.ok(T.includes("const uni = !!(tOn && st.advOn && st.onAdv && G.TuneAdv && G.TuneAdv.panel)") && T.includes('d.classList.add("tfUni")') && T.includes('class="tfUniAdv"'), "한 창(tfUni)");
   // (11/23 사용자) 고급 모드도 음표 고른 채 빈 곳 톡 = 선택 해제만(재생 안 함) · 해제 뒤 안내 창(tfDock)만 있을 땐 빈 곳 톡 = 재생
   assert.ok(T.includes('e.type === "pointerup" && wrap.querySelector(".tfFix:not(.tfDock)") && sheetClose && sheetClose._fix') && !T.includes('!st.advOn && wrap.querySelector(".tfFix") && sheetClose'), "고급 모드 빈 곳 톡 = 선택 해제");
-  assert.ok(T.includes("st.dock = () =>") && T.includes('"tfFix inBot tfUni tfDock"') && T.includes("if (st && st.dock) st.dock();"), "창이 닫히면 안내 창으로 다시 붙음");
+  assert.ok(T.includes("st.dock = () =>") && !T.includes('"tfFix inBot tfUni tfDock"'), "(12/11 사용자) 안내만 있는 빈 창은 안 띄움");
   assert.ok(T.includes("G.TuneAdv.resetNote(st, cv, b)"), "↺ 원본 = 고급 고침도 같이");
   assert.ok(T.includes('d.className = "tfFix tfMulti" + (st.advOn ? " tfUni" : " tfMGr")'), "여러 음 고르기 창도 같은 자리·크기(끌 때 그래프가 안 들썩임)");
   assert.ok(T.includes("@keyframes rpTurn{") && T.includes("prefers-reduced-motion:reduce){#tuneFs .rpPh b"), "가로 모드 안내: 폰이 돌아가는 움직임");
