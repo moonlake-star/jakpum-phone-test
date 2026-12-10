@@ -69,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=937450fe5a"></script>
+<script src="../tune.js?v=ea2b626ff8"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -128,9 +128,9 @@ const start = async () => {
       $("tag").hidden = true; $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
       const stx = { beatsOn: true, noLane: true };   // 마디·박 세로줄 · 고친 양 줄 없음(앱 전체화면처럼)
       if (j.orig) { $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
-      else { const sd = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(v => typeof v === "number" && isFinite(v))) : [];
+      else {
         stx.noRaw = true;   // 보정 후만: 주황 보정 선 하나만(부른 음 자리도 보정 후 값이라 청록을 겹치면 녹색으로 보임)
-        stx.sangAt = (t) => { for (const x of sd) if (t >= x[0] && t < x[1]) return x[2]; return null; }; }   // 앱과 같은 '몇 반음 높게·낮게' 말풍선(서버가 준 음 단위 고친 양 · 옛 링크는 없음)
+        }   // (12/10 사용자) '몇 반음 높게·낮게' 말풍선은 앱 전체에서 뺌
       // 피드백: 서버가 준 시각만 — 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·말풍선은 기본 켜짐
       const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];
       VIEW = { stx, fbN };

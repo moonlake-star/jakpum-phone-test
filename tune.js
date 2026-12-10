@@ -112,7 +112,7 @@
       dots.set(n, { x: a, y: s.y, c, r: R + 3 }); }
     g.restore();
     const stu = !st.teacher, fs = full ? (stu ? 17 : 14) : (stu ? 13.5 : 11.5), lh = fs + 5, pad = full ? 9 : 7, nr = full ? 11 : 9, xr = st.teacher && !st.noX ? (full ? 12 : 10) : 0;
-    const maxL = full ? 2 : 1, sh = pad * 2 + (stu ? 2 : (fs - 1) + 4) + maxL * lh, x = L + 4, bw = w - L - 8, gap = 6, bot = T + H - 6;
+    const maxL = full ? 2 : 1, sh = pad * 2 + (stu ? 2 : (fs - 1) + 4) + maxL * lh, x = L + 4, bw = w - L - 8, gap = 6, bot = (st._lyrTop != null ? Math.min(T + H, st._lyrTop) : T + H) - 6;   // (12/10) 가사 상자 위로
     const fmtT = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
     for (const n of [...dots.keys()].sort((a, b) => shown.includes(a) - shown.includes(b))) { const dt = dots.get(n); const c = colOf(n);   // 모든 주석 점에 고정 번호(칸에 없는 건 회색)   // 음정선 위 번호 점(칸 아래에 깔리게 먼저)
       const k2 = kf(n), fa = (st.fin[k2] != null ? Math.min(1, (now - st.fin[k2]) / 150) : 1) * (st.fout[k2] != null ? Math.max(0, 1 - (now - st.fout[k2]) / 150) : 1);
@@ -123,11 +123,16 @@
       g.beginPath(); g.arc(dt.x, by, br, 0, Math.PI * 2); g.fill();
       g.fillStyle = "#10201a"; g.font = `900 ${full ? 11 : 9}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(numOf(n)), dt.x, by + 0.5); g.restore();
       dt.r = 4; }
+    // (12/10 사용자 '같은 피드백 창이 아래에 떴다가 위에 떴다가 옮겨 다님') 번호(홀·짝)로 줄을 정하던 것 → 혼자면 늘 아랫줄, 떠 있는 동안은 처음 자리 그대로, 둘째는 빈 줄로
+    const rows = st.rows || (st.rows = {}), shK = shown.filter(Boolean).map(kf);
+    for (const k_ of Object.keys(rows)) if (!shK.includes(k_)) delete rows[k_];
+    for (const k_ of shK) if (rows[k_] == null) { const used = Object.values(rows); rows[k_] = used.includes(1) ? 0 : 1; }
+    const rowOf = (n) => rows[kf(n)];
     shown.forEach((n, i) => { if (!n) return;
       const k = kf(n), fi = st.fin[k] != null ? Math.min(1, (now - st.fin[k]) / 150) : 1, fo = st.fout[k] != null ? Math.max(0, 1 - (now - st.fout[k]) / 150) : 1;
       const ok = n.status === "ok", c = colOf(n), past = t > endT(n) + 0.15, al = fi * fo,   // (10/30 18:37 사용자) 지나간 주석도 흐려지지 않게 — 사라질 때만 0.15초 페이드
         num = numOf(n);
-      const y = i === 1 ? bot - sh : bot - sh * 2 - gap;
+      const y = rowOf(n) === 1 ? bot - sh : bot - sh * 2 - gap;
       g.save(); g.globalAlpha = al;
       const dt = dots.get(n); if (dt) {   // 칸 → 번호 점 점선 화살표
         const sx = Math.max(x + 24, Math.min(x + bw - 24, dt.x + (num === 1 ? -14 : 14))), sy = y, tx = dt.x, ty = dt.y + dt.r + 2;
@@ -583,6 +588,10 @@
     // (12/10 사용자 '아래 가사 상자만큼 그래프 아래쪽은 못 쓴다고 보고 그만큼 위에') 가사 상자가 있으면 음 간격은 그대로 두고 상자 높이의 절반만큼 위로 올려 그림(가운데 = 상자 위 남은 칸의 가운데)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && HP > 160) {
       const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
+    // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
+    const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
+    if (st) st._lyrTop = lyrTop;
+    const abvL = (yy, hh) => lyrTop == null ? yy : Math.min(yy, lyrTop - hh - 8);
     const t0 = t - W8 * HEAD, xs0 = (tt) => L + (tt - t0) / W8 * (w - L), sc = cv.scale;
     // (11/18 18:20) 으뜸음 = 서버 키의 tonic(scale은 정렬돼 있어 sc[0]은 으뜸음이 아니었음 — G장조인데 C가 진하게 보이던 것) · 단조면 이끔음(으뜸음 반음 아래, 화성단음계)도 반쯤 강조
     const tnc = cv.key && Number.isFinite(+cv.key.tonic) ? ((+cv.key.tonic % 12) + 12) % 12 : (sc ? sc[0] : 0), lead = cv.key && cv.key.mode === "minor" ? (tnc + 11) % 12 : -1;
@@ -778,7 +787,7 @@
         const sb = cutSel ? (st.tbars || []).find(x => Math.abs(x.t0 - st.sel.t0) < 0.02) : cutFree, mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         // (11/13 18:45 사용자 '쪼개기 버튼 조금만 더 아래로') 길이 손잡이(음표 끝 동그라미) 줄보다 조금 아래 — 손잡이 가까이면 더 아래
         const nearEnd = sb && (Math.abs(X - sb.x0) < 40 || Math.abs(X - sb.x1) < 40);
-        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = Math.round(T + HP * 0.68) + 4;   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
+        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = abvL(Math.round(T + HP * 0.68) + 4, R);   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
           g.beginPath(); g.arc(X, Y, R, 0, Math.PI * 2); g.fillStyle = "rgba(255,110,199,.92)"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1a0714"; g.stroke();
           g.fillStyle = "#1a0714"; g.font = "bold 18px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✂", X, Y + 1); g.textAlign = "left"; g.textBaseline = "alphabetic";
           st.cutHit = { x: X, y: Y, r: R + 8, bar: cutSel ? null : sb }; } }
@@ -791,7 +800,7 @@
       if (full && st && st.ghostOn && st.map && !st.dragging && !st.mMode) {   // (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
         const pz_ = !st.isPaused || st.isPaused(); if (pz_) { if (!st._pzAt) st._pzAt = performance.now(); } else st._pzAt = 0;   // (11/18 18:35 사용자) 멈췄을 때만 0.4초 페이드인
         const fa_ = st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0;
-        const X_ = Math.round(xs0(t)), yh = T + HP * 0.78; g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24); g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
         if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); } }
         g.restore(); }
@@ -802,7 +811,7 @@
         if (st._navK !== nk_) { const all_ = barsIn(cv, -1, 1e9).map(r => ({ t0: r.t0, t1: r.t1, c: r.c })).concat(ghostsOf(cv, kt).map(q => ({ ...q, ghost: true }))).filter(r => !selHit(s0, r));
           st._navK = nk_; st._nav = [all_.filter(r => r.t1 <= s0.t0 + 0.03).sort((a_, b_) => b_.t1 - a_.t1)[0] || null, all_.filter(r => r.t0 >= s0.t1 - 0.03).sort((a_, b_) => a_.t0 - b_.t0)[0] || null]; }
         const [pv, nx] = st._nav || [];
-        const nm = (b_) => NAMES[((Math.round(b_.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(b_.c / 100) / 12) - 1), Y = T + HP - 46, H_ = 38, hits = [];
+        const nm = (b_) => NAMES[((Math.round(b_.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(b_.c / 100) / 12) - 1), H_ = 38, Y = abvL(T + HP - 46, H_), hits = [];
         g.save(); g.font = "bold 16px system-ui, sans-serif"; g.textBaseline = "middle";
         const chip = (b_, side) => { const tx = side < 0 ? "◀ " + nm(b_) : nm(b_) + " ▶", tw = g.measureText(tx).width + 28, PX = Math.round(xs0(t)), x0 = Math.max(L + 6, Math.min(w - 6 - tw, side < 0 ? PX - 10 - tw : PX + 10));   /* (11/18 18:09 사용자) 세로줄(재생 위치) 양옆 가운데 쪽 */
           g.fillStyle = b_.ghost ? "rgba(190,196,206,.95)" : "rgba(255,184,107,.96)"; g.beginPath(); if (g.roundRect) g.roundRect(x0, Y, tw, H_, 19); else g.rect(x0, Y, tw, H_); g.fill();
@@ -810,7 +819,7 @@
         if (pv) chip(pv, -1); if (nx) chip(nx, 1); g.restore(); if (hits.length) st.qHit = hits; }
       else if (full && st && st.ghostOn && st.map && !st.dragging && !st.mMode && (!st.isPaused || st.isPaused()) && (st.tbars || []).length) { const mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         const tb_ = st.tbars, cur_ = tb_.find(x => t >= x.t0 + 0.02 && t <= x.t1 - 0.02), prv_ = tb_.filter(x => x !== cur_ && x.t1 <= t + 0.02 && t - x.t1 < 2.5).sort((a_, b_) => b_.t1 - a_.t1)[0];
-        const nm = (b_) => NAMES[((Math.round(b_.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(b_.c / 100) / 12) - 1), Y = T + HP - 42, H_ = 30, hits = [];
+        const nm = (b_) => NAMES[((Math.round(b_.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(b_.c / 100) / 12) - 1), H_ = 30, Y = abvL(T + HP - 42, H_), hits = [];
         g.save(); g.font = "bold 14px system-ui, sans-serif"; g.textBaseline = "middle";
         const chip = (b_, side) => { const sel_ = st.sel && selHit(st.sel, b_); if (sel_) return; const tx = side < 0 ? "◀ " + nm(b_) : nm(b_), tw = g.measureText(tx).width + 22, x0 = side < 0 ? X - 8 - tw : X + 8;
           if (x0 < mp.L + 2 || x0 + tw > mp.w - 2) return; g.fillStyle = side < 0 ? "rgba(255,184,107,.95)" : "rgba(127,217,154,.95)"; g.beginPath(); if (g.roundRect) g.roundRect(x0, Y, tw, H_, 15); else g.rect(x0, Y, tw, H_); g.fill();
@@ -894,22 +903,8 @@
     }
     // (10/31 15:38 사용자) 세로줄 오른쪽(아직 안 부른 쪽)도 어둡게 하지 않음 — 음정 선이 끝까지 같은 밝기
     g.fillStyle = TC("#e9ecf2", "#2a2f38"); g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4);   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
-    const kL = k || col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]), d = st && typeof st.sangAt === "function" ? st.sangAt(t) : delta(cv, kL, t);   // (12/10) 공유 화면(보정 후만): 서버가 준 음 단위 고친 양으로 안내   // 원음으로 들을 때도 '어떻게 불렀나'는 보여 줌
+    // (12/10 사용자 '반음 높게/낮게 불렀어요는 아예 모든 곳에서 빼자 — 거추장스러움', 코덱스도 숨김 추천) 재생 중 말풍선 없음 — 아래 높게·낮게 막대로
     let tagB = T + 8 + (full ? 22 : 16) + (st && st.teacher ? (full ? 16 : 12) : 0);   // 말풍선 자리 고정: '높게/낮게' 표시가 떴다 사라져도 말풍선은 안 움직임(10/30 16:18 사용자)
-    const lb = st ? (st.lab = st.lab || { a: 0, d: null, seen: 0, at: 0 }) : { a: 1, d, seen: 0, at: 0 }, nowL = performance.now();   // (10/30 17:18 사용자) 0.15초 페이드
-    if (st) { const dtl = Math.min(100, nowL - (lb.at || nowL)); lb.at = nowL;
-      if (d != null && Math.abs(d) >= 5) { lb.d = d; lb.seen = nowL; lb.a = Math.min(1, lb.a + dtl / 150); }
-      else if (nowL - lb.seen > 200) lb.a = Math.max(0, lb.a - dtl / 150); }   // 0.2초 안에 다시 나오면 그대로 유지(깜빡임 방지)
-    const dL = st ? lb.d : d;
-    if (dL != null && (st ? lb.a > 0.01 : Math.abs(dL) >= 5)) { const d = dL; g.save(); g.globalAlpha = st ? lb.a : 1;   // 지금 위치: 수강생 기준 현상(↑높게/↓낮게). 선생님은 아래에 작게 보정량
-      const s = sangLabel(d), sub = st && st.teacher && k ? "보정: " + semiLabel(d).slice(2) : "";   // (10/30 17:33 사용자) 원음으로 들을 땐 '보정: …' 안 띄움
-      g.font = (full ? "bold 15px" : "bold 11px") + " system-ui, sans-serif";
-      const g2 = (full ? "12px" : "9.5px") + " system-ui, sans-serif", tw1 = g.measureText(s.txt).width; g.font = g2; const tw2 = sub ? g.measureText(sub).width : 0;
-      const tw = Math.max(tw1, tw2), x0 = Math.min(w - tw - 8, Math.round(xs0(t)) + 6), bh1 = full ? 22 : 16, bh2 = sub ? (full ? 16 : 12) : 0;
-      g.fillStyle = "rgba(13,16,22,.9)"; g.beginPath(); if (g.roundRect) g.roundRect(x0 - 6, T + 2, tw + 12, bh1 + bh2 + 4, 8); else g.rect(x0 - 6, T + 2, tw + 12, bh1 + bh2 + 4); g.fill();
-      g.font = (full ? "bold 15px" : "bold 11px") + " system-ui, sans-serif"; g.fillStyle = s.c; g.fillText(s.txt, x0, T + 4 + bh1 / 2);
-      if (sub) { g.font = g2; g.fillStyle = "#a9b1bc"; g.fillText(sub, x0, T + 4 + bh1 + bh2 / 2 - 2); }
-      g.restore(); }
     // (11/02 15:15 사용자 '왜 안 보여?') 지금 화면에 부른 음이 없으면(전주·간주) 다음 노래 시각을 알려 줌 — 작은 화면은 톡 하면 그 자리로
     if (st) st.gapNext = null;
     const kt_ = tgCol(cv), sung_ = (p) => p && (kt_ ? p[kt_] != null : (p[1] != null || p.slice(2).some(v => v != null)));   // (11/26 사용자 '아직 안 살아남') 전주·간주의 잡음(반주 새어 들어온 높이)은 정음이 없음 → 정음 있는 점만 노래로   // (11/25 사용자 '보컬 건너뛰는 버튼이 사라짐') 소리 높이 없는 점(무음 칸)까지 '노래'로 쳐서 전주·간주를 못 알아보던 것
@@ -1722,7 +1717,6 @@
     { text: () => "막대 색: 노랑 고친 음 · 분홍 원음 · 보라 MIDI · 하늘 원곡 · 초록 악보·키", need: "const SRC_C = {", when: (o) => typeof o.onFix === "function" },
     // (11/03 10:42 사용자) 수강생 화면은 보이는 것·할 수 있는 것이 달라서 팁도 따로
     { text: () => "청록 점선 = 내가 부른 음 · 주황 선 = 보정한 음 · 초록 막대 = 맞춰야 할 음이에요", need: '<i style="background:#29c9e6"></i>부른 음', when: (o) => !o.teacher },
-    { text: () => "기준선 위 말풍선이 지금 몇 반음 높게·낮게 불렀는지 알려줘요", need: "반음 높게 불렀어요", when: (o) => !o.teacher },
     { text: () => "번호가 붙은 카드는 강사님 피드백이에요 — 그 자리를 들으며 하나씩 확인해 보세요", need: "function hitNote", when: (o) => !o.teacher && typeof o.notes === "function" },
     { text: () => "원음과 보정본을 번갈아 들어 보면 어느 음이 어긋났는지 귀로 바로 느껴져요", need: 'want = b.dataset.m === cur ? (cur === "o" ? "p" : "o") : b.dataset.m', when: (o) => !o.teacher && typeof o.setMode === "function" },
     { text: () => "그래프 빈 곳을 길게 누르면 그 자리에 주석을 달 수 있어요", need: 'typeof o.onAdd === "function") d0.lp = setTimeout', when: (o) => typeof o.onAdd === "function" },
