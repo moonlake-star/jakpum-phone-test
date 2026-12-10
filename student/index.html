@@ -332,6 +332,7 @@ async function load() {
       if (same) return;
       const onList = !!document.getElementById("allAu") && ![...document.querySelectorAll("audio")].some(a => !a.paused);
       applyPortal(j, !onList);   // 목록 화면이면 다시 그림, 노트를 읽는 중이면 데이터만 바꿔 둠(다음에 열 때 반영)
+      if (!onList) shareBtnsSync();   // (12/10 사용자 '여전히 안보여') 노트를 읽는 중이어도 공유 허용이 바뀌면 공유 버튼은 바로 붙이거나 뗌
       return;
     }
     portalCachePut(j);
@@ -537,6 +538,15 @@ async function bestDownload(lesson, b) {
 function toastMsg(t) { const el = document.createElement("div"); el.textContent = t; el.setAttribute("role", "status");
   el.style.cssText = "position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:#2a2f38;color:#fff;padding:10px 16px;border-radius:12px;max-width:90vw;font-size:15px;box-shadow:0 4px 14px #0008";
   document.body.appendChild(el); setTimeout(() => el.remove(), 3200); }
+// (12/10) 지난번 받아 둔 노트(공유 허용 정보 없음)를 먼저 그린 뒤 새 응답이 '허용'이면, 이미 열린 노트 화면에도 공유 버튼을 붙임(다시 열지 않아도)
+function shareBtnsSync() {
+  if (typeof document === "undefined") return; const on = !!(typeof data !== "undefined" && data?.share_ok);
+  document.querySelectorAll(".shareBtns").forEach(box => {
+    const dl = box.querySelector("[data-bestdl]"), sb = box.querySelector("[data-share]"); if (!dl) return;
+    if (on && !sb) dl.insertAdjacentHTML("beforebegin", `<button type="button" class="shareBest" data-share="${esc(dl.dataset.bestdl)}">✨ 오늘의 베스트 공유</button>`);
+    if (!on) { if (sb) sb.remove(); const cap = box.nextElementSibling; if (cap && cap.classList.contains("shareCap")) cap.remove(); }
+  });
+}
 if (typeof document !== "undefined") document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-share]"); if (b) shOpen(b.dataset.share); const dl = e.target.closest?.("[data-bestdl]"); if (dl) bestDownload(dl.dataset.bestdl, dl); });
 if (typeof document !== "undefined") document.addEventListener("click", (e) => {
   const b = e.target.closest?.(".grPlay"); if (!b) return;
