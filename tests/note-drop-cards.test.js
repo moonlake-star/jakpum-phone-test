@@ -8,3 +8,9 @@ assert.ok(th.includes("rv.makeupInclude = false; rv.makeupIncludeId = m.file_id;
 // 실제로 그려 보기: svLessonHtml에 no_listen이면 listen 카드 없음
 const m = th.match(/function svLessonHtml\(l, prev, mode = "normal"\) \{/); assert.ok(m);
 console.log("note-drop-cards ok");
+// (12/10 사용자 '검토 페이지에서 뺐는데 미리보기엔 나와 · 검토 페이지에서 마무리')
+assert.ok(th.includes('m = o && inclOk(cur.review, "best", o.file_id) && bestMakeupAudio(o)'), "베스트를 빼면 보정본도 빠짐");
+assert.ok(th.includes('bOff = key === "makeup"') && th.includes('베스트를 피드백에 포함해야 같이 보내져요'), "검토 페이지: 베스트 뺐으면 '같이 보내기' 꺼진 채 잠김");
+assert.ok(th.includes("if (!(typeof window !== \"undefined\" && window.MORE_CLIPS_AUTO)) return [];"), "검토 페이지에 안 보이는 자동 추가 클립 없음");
+assert.ok(th.includes('rv.decisions[c.id] = "keep"') && th.includes('if (typeof renderToday === "function") renderToday();'), "미리보기 빼기 = 검토 페이지 하이라이트 '제외'와 같은 값 · 검토 페이지도 다시 그림");
+console.log("note-drop-cards sync ok");
