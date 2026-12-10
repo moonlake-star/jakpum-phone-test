@@ -184,12 +184,12 @@
       if (ai >= 0 || pin === k) { g.strokeStyle = `rgba(${c},.5)`; g.lineWidth = 2; g.beginPath(); g.arc(x, by, br + 3.5, 0, Math.PI * 2); g.stroke(); }
       g.fillStyle = "#10201a"; g.font = "900 11px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), x, by + 0.5);
       // (12/11 사용자 시안 A '말풍선을 빈 곳으로') 그 피드백 앞뒤 2초 음정선이 차지한 높이(깃발 포함) — 말풍선은 위·아래 남은 칸 중 넓은 쪽에
-      let za = Math.min(by - br, py), zb = Math.max(by + br, py); const ta = +n.t0 - 2, tb = Math.max(+n.t1 || 0, +n.t0) + 2;
-      for (const p of vis || []) { if (p[0] < ta || p[0] > tb) continue; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v !== "number" || !isFinite(v)) continue; const Y = yf(v); if (Y < za) za = Y; if (Y > zb) zb = Y; } }
+      let za = Math.min(by - br, py), zb = Math.max(by + br, py); const ta = +n.t0 - 2, tb = Math.max(+n.t1 || 0, +n.t0) + 2, needZ = ai >= 0 || pin === k;   // (12/11 코덱스 P2) 말풍선이 뜨는 깃발만 훑음
+      if (needZ) for (const p of vis || []) { if (p[0] < ta || p[0] > tb) continue; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v !== "number" || !isFinite(v)) continue; const Y = yf(v); if (Y < za) za = Y; if (Y > zb) zb = Y; } }
       const zone = { a: Math.max(T, za), b: Math.min(T + HP, zb), top: T, bot: st._lyrTop != null ? Math.min(T + HP, st._lyrTop) : T + HP };
       const ed = st._popEdge && st._popEdge[k];   // 말풍선이 떨어져 있으면 깃발과 가는 점선으로 이어 줌
       if (ed != null && Math.abs(ed - by) > br + 14) { g.strokeStyle = `rgba(${c},.85)`; g.lineWidth = 1.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, ed > by ? by + br : by - br); g.lineTo(x, ed); g.stroke(); g.setLineDash([]); }
-      hits.push({ x, y: by, n, num: i + 1, k, c, down, act: ai >= 0, zone }); });
+      hits.push({ x, y: by, n, num: i + 1, k, c, down, act: ai >= 0, zone: needZ ? zone : null }); });
     g.restore(); return hits;
   }
   function hitNote(st, x, y) {   // { n, del } — ✕ 둘레는 손가락 크기로 넉넉히
@@ -600,10 +600,10 @@
     { const box = full && st && el.closest ? el.closest(".tfCvBox") : null, pvE = box ? box.querySelector(".tfAdvPv") : null;
       if (pvE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = lyrTop != null ? Math.round(h - lyrTop + 8 + off) : 58;
         if (pvE._bt !== bt) { pvE._bt = bt; pvE.style.bottom = bt + "px"; }
-        const ph = pvE.hidden ? 0 : pvE.offsetHeight; if (ph) floorY = Math.min(floorY == null ? h : floorY, h + off - bt - ph - 4); } }
+        const ph = pvE.hidden || pvE.classList.contains("gone") ? 0 : (pvE._ph || (pvE._ph = pvE.offsetHeight));   /* (12/11 코덱스 P2) 사라진 뒤엔 자리 안 잡음 · 높이는 내용 바뀔 때만 잼 */ if (ph) floorY = Math.min(floorY == null ? h : floorY, h + off - bt - ph - 4); } }
     if (st) st._lyrTop = floorY;
     const CHIP_H = full && st && st.ghostOn ? 46 : 0;   // 앞 음·지금 음 단추 줄 높이 — ✂·5초 안내는 그 위로
-    const abvL = (yy, hh) => floorY == null ? yy : Math.min(yy, floorY - hh - 8);
+    const abvL = (yy, hh) => floorY == null ? yy : Math.max(T + 4, Math.min(yy, floorY - hh - 8));   // (12/11 코덱스 P2) 낮은 화면에서도 그래프 윗변 위로는 안 넘어감
     const t0 = t - W8 * HEAD, xs0 = (tt) => L + (tt - t0) / W8 * (w - L), sc = cv.scale;
     // (11/18 18:20) 으뜸음 = 서버 키의 tonic(scale은 정렬돼 있어 sc[0]은 으뜸음이 아니었음 — G장조인데 C가 진하게 보이던 것) · 단조면 이끔음(으뜸음 반음 아래, 화성단음계)도 반쯤 강조
     const tnc = cv.key && Number.isFinite(+cv.key.tonic) ? ((+cv.key.tonic % 12) + 12) % 12 : (sc ? sc[0] : 0), lead = cv.key && cv.key.mode === "minor" ? (tnc + 11) % 12 : -1;
@@ -1012,7 +1012,7 @@
       for (const h of want) { let el = popEls.get(h.k), n = h.n;
         if (!el || el._txt !== n.text + "|" + n.status + "|" + adv) {
           if (!el) { el = document.createElement("div"); el.className = "tfPop" + (small ? " sm" : ""); el.setAttribute("role", "note"); if (act) el.addEventListener("pointerdown", (e) => e.stopPropagation()); host.insertBefore(el, small ? host.querySelector(".tuneDim,.tuneHint,.svAb") : null);   /* 작은 그래프: 어둡게 덮는 칸·전체화면 안내 아래에 */ popEls.set(h.k, el); }
-          el._txt = n.text + "|" + n.status + "|" + adv; el._n = n; const ok = n.status === "ok", txt = String(n.text || ""), long = act && !tch && txt.length > 46;
+          el._txt = n.text + "|" + n.status + "|" + adv; el._n = n; el._eh = 0; const ok = n.status === "ok", txt = String(n.text || ""), long = act && !tch && txt.length > 46;
           el.classList.toggle("stu", !tch); el.classList.toggle("long", long);
           el.innerHTML = `<div class="pH">${h.num} · ${tch ? (ok ? "✓ 확인" : "AI 초안") + " · " + fmtP(+n.t0) : "선생님 피드백"}</div><div class="pT"></div>${long ? `<span class="pMore">…더보기</span>` : ""}`
             + (!act ? "" : tch && adv && typeof o.onNote === "function" ? `<div class="pEd"><button type="button" data-pe="edit">✎ 고치기</button>${typeof o.onDelNote === "function" ? `<button type="button" data-pe="del">✕ 지우기</button>` : ""}</div>`
@@ -1026,11 +1026,14 @@
         const cx = cvEl.offsetLeft + h.x, ew = el.offsetWidth || 240, left = Math.max(4, Math.min(hw - ew - 4, cx - 28)), z = !small && h.zone;
         let dn = h.down, yy = h.y + (h.down ? 15 : -15);
         if (z) {   // (12/11 사용자 시안 A) 음정선이 없는 쪽(위·아래 중 넓은 곳)에 — 한 번 정한 쪽은 사라질 때까지 그대로(둘이면 서로 다른 쪽)
-          const eh = el.offsetHeight || 90, up = z.a - z.top, lo = z.bot - z.b;
-          if (!el._side) { let sd = up >= eh + 16 || up >= lo ? "up" : "dn"; if (usedSide.has(sd)) sd = sd === "up" ? "dn" : "up"; el._side = sd; }
+          const eh = el._eh || (el._eh = el.offsetHeight || 90), up = z.a - z.top, lo = z.bot - z.b;   // 높이는 내용이 바뀔 때만 잼
+          if (!el._side) { let sd = up >= eh + 16 || up >= lo ? "up" : "dn"; const ot = sd === "up" ? "dn" : "up";
+            if (usedSide.has(sd) && (ot === "up" ? up : lo) >= eh + 16) sd = ot; el._side = sd; }   // (12/11 코덱스 P2) 반대쪽에 자리가 있을 때만 비켜 감
           usedSide.add(el._side); dn = el._side === "dn";
-          yy = dn ? Math.max(Math.min(z.b + 12, z.bot - eh - 4), h.y + 14) : Math.min(Math.max(z.a - 12, z.top + eh + 4), h.y - 14);
-          if (el._y != null && Math.abs(el._y - yy) < 40) yy = el._y; el._y = yy;   // 화면이 조금 움직여도 자리 고정
+          const yMin = z.top + 4, yMax = z.bot - 4;   // 위쪽 말풍선은 아래 끝이 y(위로 eh), 아래쪽은 위 끝이 y
+          yy = dn ? Math.max(z.b + 12, h.y + 14) : Math.min(z.a - 12, h.y - 14);
+          if (el._y != null && Math.abs(el._y - yy) < 40) yy = el._y;   // 화면이 조금 움직여도 자리 고정
+          yy = dn ? Math.max(yMin, Math.min(yy, yMax - eh)) : Math.min(yMax, Math.max(yy, yMin + eh)); el._y = yy;   // 마지막에 화면 안으로(가사·버튼 위)
           (st._popEdge || (st._popEdge = {}))[h.k] = yy; }
         el.classList.toggle("down", dn);
         el.style.left = left + "px"; el.style.top = (cvEl.offsetTop + yy) + "px"; el.style.setProperty("--ax", Math.max(10, Math.min(ew - 24, cx - left - 8)) + "px"); }
@@ -2021,7 +2024,7 @@
         if (!el) { el = document.createElement("button"); el.type = "button"; el.className = "tfAdvPv"; el.setAttribute("aria-live", "polite"); el.addEventListener("pointerdown", (e) => e.stopPropagation()); host.appendChild(el); el.onclick = () => st.pvJump(); }
         const on = !!st.pvJ && !isPaused();
         el.classList.toggle("play", on);
-        el.innerHTML = on ? `<span class="ic">❚❚</span>고친 곳 듣는 중` : `<span class="ic">▶</span>방금 고친 곳 듣기<small>${n > 1 ? `고친 ${n}곳` : `${PV_PRE}초 전부터`}</small>`;
+        el._ph = 0; el.innerHTML = on ? `<span class="ic">❚❚</span>고친 곳 듣는 중` : `<span class="ic">▶</span>방금 고친 곳 듣기<small>${n > 1 ? `고친 ${n}곳` : `${PV_PRE}초 전부터`}</small>`;
         if (L.at !== el._at) { el._at = L.at; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); clearTimeout(st.pvHideT); st.pvHideT = setTimeout(() => { try { st.advBadge(); } catch {} }, PV_SHOW + 50); }
         el.classList.toggle("gone", !on && performance.now() - L.at > PV_SHOW); };   // (11/09 00:40 사용자 '거의 계속 떠 있음') 고친 뒤 6초만 보이고 사라짐 · 다시 고치면 또 나옴
       // (12/03 사용자 '마지막 음의 끝까지는 들려주고 멈추게') 멈출 자리(고친 음 끝 1초 뒤)가 음 한가운데면 그 음이 끝날 때까지 — 음 막대 끝, 막대가 없으면 소리 높이가 이어지는 동안(최대 4초 더)
