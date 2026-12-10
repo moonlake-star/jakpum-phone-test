@@ -492,7 +492,7 @@ function shOpen(lesson) {
   const d = document.createElement("div"); d.id = "shSheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "오늘의 베스트 공유");
   const SAFE = "기본적으로 보정 후 화면만 공유됩니다. 보정 전은 공유되지 않으니 안심 😊👌", OPEN = "받는 사람이 보정 전 소리와 그래프도 볼 수 있어요";
   d.innerHTML = `<h3>✨ 오늘의 베스트 공유</h3>
-    <p class="muted" style="font-size:.92rem">링크는 7일 뒤 저절로 끊겨요 · ‘공유 취소’로 언제든 공유 취소도 가능</p>
+    <p class="muted" style="font-size:.92rem">링크는 7일 뒤 저절로 끊겨요 · ‘공유 즉시 끊기’로 언제든 바로 끊을 수 있어요</p>
     ${hasMk ? `<div class="shSafe" id="shSafe">${SAFE}</div>` : ""}
     <button type="button" id="shGo" class="shGo">공유하기</button>
     ${hasMk ? `<label class="shChk"><input type="checkbox" id="shBefore"> 보정 전 화면도 공유하길 원하는 경우에만 체크!!</label>` : ""}
@@ -503,7 +503,7 @@ function shOpen(lesson) {
   if (chk) chk.onchange = () => { const sf = $("shSafe"); if (sf) { sf.textContent = chk.checked ? OPEN : SAFE; sf.classList.toggle("open", chk.checked); } ready = null; $("shOut").innerHTML = ""; go.textContent = "공유하기"; };
   const paintList = async () => { const box = $("shList"); if (!box) return;
     try { const j = await call("share_list"); if (!$("shList")) return;
-      box.innerHTML = j.links?.length ? `<div class="muted" style="font-size:.9rem;margin-bottom:6px">공유 중인 링크 ${j.links.length}개</div>` + j.links.map(x => `<div class="shRow" style="align-items:center;margin-bottom:6px"><span style="flex:2 1 160px">${x.kind === "p" ? (x.before ? "보정 전·후" : "보정 후") : "원음"} · ${esc(shareDay(x.exp))}까지</span><button type="button" class="ghost" data-shx="${esc(x.token)}">공유 취소</button></div>`).join("") : "";
+      box.innerHTML = j.links?.length ? `<div class="muted" style="font-size:.9rem;margin-bottom:6px">공유 중인 링크 ${j.links.length}개</div>` + j.links.map(x => `<div class="shRow" style="align-items:center;margin-bottom:6px"><span style="flex:2 1 160px">${x.kind === "p" ? (x.before ? "보정 전·후" : "보정 후") : "원음"} · ${esc(shareDay(x.exp))}까지</span><button type="button" class="ghost" data-shx="${esc(x.token)}">공유 즉시 끊기</button></div>`).join("") : "";
       box.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => {   // (12/07 '수정하면 바로 화면에') 줄을 먼저 빼고 서버는 뒤에서 · 실패하면 다시 보이고 알림
         const row = b.closest(".shRow"); if (row) row.style.display = "none"; toastMsg("링크를 끊었어요");
         try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { if (row) row.style.display = ""; b.disabled = false; b.textContent = "다시 시도"; toastMsg("링크를 못 끊었어요 · 다시 눌러 주세요"); } });
