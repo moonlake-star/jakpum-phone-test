@@ -3,9 +3,17 @@
 // 노랑 = 실제로 부른 음, 하늘색 = 보정된 음, 주황 세로선 = 지금(10/31 사용자 C안 변형). 두 선 사이 노랑 = 고친 곳(진할수록 많이).
 // 아래 줄 = 고친 양(위 = 올림 · 아래 = 내림, 끝까지 = 반음 ½ 이상). 확대(기본): 지금 음 근처 ±4반음, 전체: 곡 전체 음역.
 // 음정 인식은 AI 추정(숨소리·자음에서 선이 튈 수 있음) — 참고용.
+
 (function (G) {
   /* (12/06 사용자 '보정 페이지 피아노도 발성연습 피아노 톤으로') 발성연습(pitch/)과 같은 실제 피아노 녹음 16개를 씀 — 위치는 tune.js 옆 pitch/piano/ */
   const PIANO_BASE = (() => { try { return new URL("pitch/piano/", document.currentScript.src).href; } catch { return "../pitch/piano/"; } })();
+  // (12/10) 가사 글꼴: 처음 가사를 그릴 때 한 번 받음(약 0.5MB) — 받기 전·실패하면 기본 글꼴로 그림
+  const LYR_FONT_URL = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? new URL("fonts/lyrics-dasi-sijaghae.woff2", s).href : ""; } catch (e) { return ""; } })();
+  let _lyrF = 0;   // 0 = 아직 · 1 = 받는 중 · 2 = 됨 · 3 = 실패
+  function lyrFontOk() {
+    if (_lyrF === 0) { _lyrF = 3; try { if (LYR_FONT_URL && typeof FontFace === "function" && document.fonts) { _lyrF = 1; new FontFace("JkLyr", `url(${LYR_FONT_URL})`).load().then((f) => { document.fonts.add(f); _lyrF = 2; }, () => { _lyrF = 3; }); } } catch (e) { _lyrF = 3; } }
+    return _lyrF === 2;
+  }
   const BAR_GAP = 0.5;   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
   const HANDLE_R = 15;
@@ -892,25 +900,29 @@
       const cur = LN[ci] || null, nxt = LN[ci + 1] || null, prv = !early && ci > 0 ? LN[ci - 1] : null;
       const ease = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3), pr = prv && cur ? ease((t - (cur[0] - LEAD)) / TR) : 1;   // 0→1 줄 바뀜 애니
       {
-        const fs = Math.max(15, Math.min(19, (w - L) / 22)), fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22, by = T + HP - bh - 6, cx = (L + w) / 2;
-        const y1 = by + 10 + fs / 2, y2 = by + bh - 8 - fs2 / 2, FF = (cv.lyrFont || "system-ui, sans-serif");
+        // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배
+        const HW = lyrFontOk(), K = HW ? 1.3 : 1, fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
+        const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? "'JkLyr', system-ui, sans-serif" : "system-ui, sans-serif"), WT = HW ? "400" : "800", WT2 = HW ? "400" : "600";
+        const ink = (s_, x, yy, size) => { if (HW) { g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
         g.textBaseline = "middle"; g.textAlign = "left";
         const drawLine = (ln, yy, size, alpha, sung) => {   // 낱말별로 부른 만큼 주황(낱말 안은 글자 단위 — 끝 글자가 길게 끄는 동안 천천히 차오름)
-          const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : [[ln[0], String(ln[2] || "")]]; g.font = `800 ${size}px ${FF}`; g.globalAlpha = alpha;
-          const parts = ws.map(x => String(x[1])), sp = g.measureText(" ").width, tw = parts.reduce((a, s_) => a + g.measureText(s_).width, 0) + sp * (parts.length - 1);
+          const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : [[ln[0], String(ln[2] || "")]]; g.font = `${WT} ${size}px ${FF}`; g.globalAlpha = alpha;
+          const parts = ws.map(x => String(x[1])), mw = () => parts.reduce((a, s_) => a + g.measureText(s_).width, 0) + g.measureText(" ").width * (parts.length - 1), room = w - L - 32;
+          let tw = mw(); if (tw > room) { size = size * room / tw; g.font = `${WT} ${size}px ${FF}`; tw = mw(); }   // 긴 줄은 상자에 맞게 줄임
+          const sp = g.measureText(" ").width;
           let x = Math.max(L + 14, cx - tw / 2);
           ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : ln[1];
-            g.fillStyle = TC("#eceff3", "#1c2027"); g.fillText(s_, x, yy);
+            g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
             if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]), per = Math.min(0.22, d / n), el = t - q[0];
               const ch = el < per * (n - 1) ? el / per : (n - 1) + Math.min(1, (el - per * (n - 1)) / Math.max(0.08, d - per * (n - 1)));   // 앞 글자는 빠르게, 마지막 글자가 남은 시간 동안
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
-              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); g.fillText(s_, x, yy); g.restore(); }
+              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }
             x += ww + sp; });
           g.globalAlpha = 1; };
         const lineTxt = (ln) => { const s2 = Array.isArray(ln[2]) ? ln[2].map(x => x[1]).join(" ") : String(ln[2] || ""); return s2.length > 40 ? s2.slice(0, 39) + "…" : s2; };
-        const drawSmall = (ln, yy, alpha) => { g.font = `600 ${fs2}px ${FF}`; g.textAlign = "center"; g.globalAlpha = alpha; g.fillStyle = TC("rgba(236,239,243,.55)", "rgba(28,32,39,.5)"); g.fillText(lineTxt(ln), cx, yy); g.textAlign = "left"; g.globalAlpha = 1; };
+        const drawSmall = (ln, yy, alpha) => { g.font = `${WT2} ${fs2}px ${FF}`; g.textAlign = "center"; g.globalAlpha = alpha; g.fillStyle = TC("rgba(236,239,243,.55)", "rgba(28,32,39,.5)"); ink(lineTxt(ln), cx, yy, fs2); g.textAlign = "left"; g.globalAlpha = 1; };
         if (pr < 1 && prv) drawLine(prv, y1 - (y1 - by + fs) * pr, fs, 1 - pr, true);   // 옛 윗줄: 위로 빠지며 흐려짐
         if (cur) { if (pr < 1) drawLine(cur, y2 + (y1 - y2) * pr, fs2 + (fs - fs2) * pr, 0.55 + 0.45 * pr, true); else drawLine(cur, y1, fs, 1, !early); }   // 아랫줄 → 윗자리로 커지며 올라옴
         if (nxt) drawSmall(nxt, y2 + (bh * 0.35) * (1 - pr), pr);   // 다음 줄은 아래에서 살짝 떠오름
