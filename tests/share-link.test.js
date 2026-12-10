@@ -55,14 +55,14 @@ async function run(url, portal, drive, curve) {
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], sd: [[0, 1, -30]] });
   assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("tnLeg").hidden, true); assert.equal(r.d.getElementById("wave").hidden, true);
   assert.equal(r.d.getElementById("ab").hidden, true); assert.equal(r.d.getElementById("noteP").textContent, ""); assert.equal(r.d.getElementById("tag").hidden, true);
-  assert.ok(r.st && r.st.full && r.st.noLane && r.st.beatsOn && r.st.light && JSON.stringify(r.st.sdTags) === "[[0,1,-30]]", "전체화면 모양 · 라이트 · 마디줄 · 고친 양 줄 없음 · 음마다 흐르는 안내");
+  assert.ok(r.st && r.st.full && r.st.noLane && r.st.beatsOn && r.st.light && r.st.win === 6 && r.st.sangAt(0.5) === -30 && r.st.sangAt(2) === null && typeof r.st.vbuf === "function", "앱 전체화면 모양(6초 폭) · 라이트 · 마디줄 · 앱과 같은 몇 반음 말풍선 · 블롭용 소리");
   assert.ok(!r.st.notes, "피드백 자리 없는 옛 링크");
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], fb: [[1, 2], ["x"]] });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.st.notes())), [{ id: "f0", t0: 1, t1: 2, text: "… 강사 피드백", status: "ok" }], "(12/10) 피드백은 자리만 · 글 대신 … 강사 피드백"); assert.ok(!r.st.notesHidden, "기본 켜짐");
   // 보정 전까지 공유한 링크만 앱에서 쓰던 음정 화면·설명 그대로
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2, orig: "ORIGFILE00001" }, true, { pts: [[0, 6000, 6000]] });
   assert.equal(r.d.getElementById("ab").hidden, false); assert.ok(r.calls.some(c => c.u.includes("ORIGFILE00001")));
-  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true); assert.ok(r.st && r.st.full && !r.st.noLane && !r.st.sangAt);
+  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true); assert.ok(r.st && r.st.full && r.st.noLane && !r.st.sangAt);
   assert.ok(r.d.getElementById("tnLeg").textContent.includes("부른 음정"));
   // (12/10 사용자) 제목 = 학원 이름 · 수강생의 몇월 며칠 레슨 녹음(링크에 a·d) · 옛 링크는 '수강생의 레슨 녹음'
   r = await run("https://x.test/share/?t=" + tok + "&a=" + encodeURIComponent("작품 보컬") + "&d=2026-12-10", { ok: false, gone: true });
