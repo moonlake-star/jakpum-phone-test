@@ -88,3 +88,14 @@ assert.ok(P.includes('html[data-theme="light"] {') && P.includes("--bg:#f4f6fb")
 assert.ok(P.indexOf('get("m")') < P.indexOf("<style>"), "깜빡임 없게 스타일보다 먼저 정함");
 assert.ok(/LIGHT \? "#2f6fe0" : "#ffd27a"/.test(P), "파형도 라이트 색");
 console.log("share light ok");
+
+// (12/10 사용자 '여전히 안보여') 지난 노트를 먼저 그린 뒤 새 응답이 공유 허용이면, 열려 있는 노트에도 공유 버튼이 붙어야 함
+assert.ok(/if \(!onList\) shareBtnsSync\(\);/.test(S), "노트를 읽는 중에 새 응답이 와도 공유 버튼 갱신");
+if (JSDOM) {
+  const m = S.match(/function shareBtnsSync\(\) \{[\s\S]*?\n\}\r?\n/); assert.ok(m, "shareBtnsSync 있음");
+  const d = new JSDOM(`<div class="best"><div class="shareBtns"><button data-bestdl="L1">⬇ MP3 다운로드</button></div></div>`, { runScripts: "outside-only" });
+  const w = d.window; w.esc = (x) => String(x); w.data = { share_ok: true }; w.eval(m[0].replace("function shareBtnsSync", "var shareBtnsSync = function") + ";var data = window.data;");
+  w.eval("shareBtnsSync()"); const sb = w.document.querySelector("[data-share]"); assert.ok(sb && sb.dataset.share === "L1", "허용이면 공유 버튼 붙음");
+  w.eval("shareBtnsSync()"); assert.strictEqual(w.document.querySelectorAll("[data-share]").length, 1, "두 번 붙지 않음");
+  w.eval("data = { share_ok: false }; shareBtnsSync()"); assert.ok(!w.document.querySelector("[data-share]"), "꺼지면 공유 버튼 뗌");
+}
