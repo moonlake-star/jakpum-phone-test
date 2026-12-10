@@ -16,4 +16,12 @@ texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts }, 2.
 assert.ok(!texts.includes("사랑했던"), "가사 없으면 안 그림");
 texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr }, 2.2, 0, { full: true, lyrOff: true });
 assert.ok(!texts.includes("사랑했던"), "lyrOff");
+// (12/10 사용자 '다음 줄 미리 대기 · 윗줄 끝나자마자 안 사라짐 · 빈 텀 없이 · 상자 깜빡임 없이')
+const D = (t) => { texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyr3 }, t, 0, { full: true }); return texts.slice(); };
+const lyr3 = { lines: [[1, 3, [[1, "사랑했던"], [2, "날들"]]], [3.5, 6, [[3.5, "다시"], [4.5, "오지"], [5, "않아"]]], [20, 22, [[20, "끝"], [21, "줄"]]]] };
+let x = D(0.2); assert.ok(x.includes("사랑했던") && x.includes("다시 오지 않아"), "첫 줄 전: 첫 줄 위·다음 줄 아래 대기");
+x = D(3.2); assert.ok(x.includes("사랑했던") && x.includes("다시 오지 않아"), "윗줄 끝나도 다음 줄 시작 전까지 그대로");
+x = D(3.4); assert.ok(x.includes("다시") && x.includes("끝 줄"), "다음 줄 시작 직전 올라오고 그다음 줄 대기");
+x = D(12); assert.ok(x.includes("끝") && !x.includes("다시"), "긴 간주: 다음 줄을 미리 위에");
+x = D(30); assert.ok(x.includes("끝"), "마지막 줄은 끝나도 유지");
 console.log("lyrics-draw ok");
