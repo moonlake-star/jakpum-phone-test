@@ -55,7 +55,7 @@ async function run(url, portal, drive, curve) {
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], sd: [[0, 1, -30]] });
   assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("tnLeg").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true);
   assert.equal(r.d.getElementById("ab").hidden, true); assert.equal(r.d.getElementById("noteP").textContent, ""); assert.equal(r.d.getElementById("tag").hidden, true);
-  assert.ok(r.st && r.st.tapFull && r.st.lightDef && r.st.stx.noLane && r.st.stx.beatsOn && !r.st.stx.noRaw && r.st.stx.sangAt === undefined && !r.st.setMode && !r.st.onFix && !r.st.onNote, "(12/10 사용자) 앱 '오늘의 베스트' 그래프·전체화면 그대로(밝은 화면 기본) · 고치기 없음 · 주황 선만 · 몇 반음 말풍선");
+  assert.ok(r.st && r.st.tapFull && r.st.lightDef && r.st.stx.noLane && r.st.stx.beatsOn && r.st.stx.noRaw && r.st.stx.sangAt === undefined && !r.st.setMode && !r.st.onFix && !r.st.onNote, "(12/10 사용자) 앱 '오늘의 베스트' 그래프·전체화면 그대로(밝은 화면 기본) · 고치기 없음 · 주황 선만 · 몇 반음 말풍선");
   assert.equal(r.full, 1, "열자마자 앱 전체화면");
   assert.ok(r.st.noClose && r.d.getElementById("ok").hidden, "(12/10 사용자 '이 페이지가 아예 안 뜨게') 재생 화면 없이 바로 그래프 · 닫기 없음");
   assert.equal(r.st.notes().length, 0, "피드백 자리 없는 옛 링크");
