@@ -2470,5 +2470,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan };
+  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan };
 })(typeof window !== "undefined" ? window : globalThis);

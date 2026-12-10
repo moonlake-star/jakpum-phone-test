@@ -43,6 +43,7 @@
   .ab button.on { background:var(--gold); color:#2a1f0a; font-weight:700; }
   html[data-theme="light"] .tn { background:#e9edf4; } html[data-theme="light"] .ab button.on { color:#fff; }
   [hidden] { display:none !important; }
+  .tnBox { position:relative; text-align:left; } .tnBox .tfPop .pH { display:none; }   /* (12/10) 피드백 말풍선: 글 대신 '… 강사 피드백'만 */
   html[data-theme="light"] { color-scheme:light; --bg:#f4f6fb; --ink:#1b2230; --mut:#5f6b7c; --gold:#2f6fe0; --gold2:#2f6fe0; --card:#ffffff; }
   html[data-theme="light"] body { background:radial-gradient(120% 80% at 50% 0%, #e3ebfb 0%, var(--bg) 60%); }
   html[data-theme="light"] .logo { box-shadow:0 0 0 3px #fff, 0 8px 30px rgba(47,111,224,.22); }
@@ -59,7 +60,7 @@
     <span class="tag" id="tag">보정본</span>
     <div class="wave" id="wave" aria-hidden="true"><canvas id="cv"></canvas></div>
     <div class="time" id="time"><span id="t0">0:00</span><span id="t1">0:00</span></div>
-    <canvas class="tn" id="tn" hidden aria-label="음정 그래프 — 소리에 맞춰 움직여요"></canvas>
+    <div class="tnBox" id="tnBox"><canvas class="tn" id="tn" hidden aria-label="음정 그래프 — 소리에 맞춰 움직여요"></canvas></div>
     <div class="tnLeg" id="tnLeg" hidden></div>
     <div class="ab" id="ab" role="group" aria-label="보정 전·후" hidden><button type="button" data-ab="o" aria-pressed="false">보정 전</button><button type="button" data-ab="p" class="on" aria-pressed="true">보정 후</button></div>
     <button type="button" class="play" id="play" aria-label="재생" disabled>▶</button>
@@ -68,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=7dc7af7e41"></script>
+<script src="../tune.js?v=7f2c21a2c7"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -127,7 +128,7 @@ const start = async () => {
       if (j.orig) { $("tn").style.height = "calc(100svh - 330px)"; $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
       else { tnSt.noLane = true; tnSt.sdTags = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(v => typeof v === "number" && isFinite(v))) : []; }   // 보정 후만: 고친 양 줄 없음 · 음마다 '몇 반음 높게·낮게' 꼬리표가 위쪽을 흘러감(옛 링크는 없음)
       // (12/10 사용자 '피드백 핸들·상자는 지나가게, 내용은 따옴표로') 서버가 준 피드백 시각만 — 글은 받지 않음
-      const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "“ ··· ”", status: "ok" })) : [];
+      const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];   // (12/10 사용자) 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·상자는 기본 켜짐
       if (fbN.length) tnSt.notes = () => fbN;
       tnSt.beatsOn = true;   // 마디·박 세로줄
       tnLoop();
@@ -147,7 +148,10 @@ const mkAudio = (ab, mime) => { const a = new Audio(URL.createObjectURL(new Blob
   a.onpause = a.onended = () => { if (a !== audio) return; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "재생"); draw(); };
   return a; };
 const tnSt = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, win: 12, light: LIGHT };   // (12/10 사용자 "기본적으로 너무 확대") 앱 전체화면 6초 → 12초 폭 · 폰 세로 화면 기준 높이(위아래는 곡 전체 음역)
-const tnLoop = () => { try { Tune.draw($("tn"), curve, audio ? audio.currentTime : 0, mode === "p" ? lv : 0, tnSt); } catch {} requestAnimationFrame(tnLoop); };
+const popP = { host: null, cvEl: null, st: tnSt, o: {}, popEls: new Map(), small: false, pause: () => {}, edit: () => {} };
+const tnLoop = () => { try { Tune.draw($("tn"), curve, audio ? audio.currentTime : 0, mode === "p" ? lv : 0, tnSt); } catch {}
+  try { if (tnSt.notes && typeof Tune.popSync === "function") { popP.host = $("tnBox"); popP.cvEl = $("tn"); Tune.popSync(popP); } } catch {}   // 피드백 상자(앱과 같은 말풍선)
+  requestAnimationFrame(tnLoop); };
 const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 상태 그대로
   const to = m === "o" ? aO : aP; if (!to || m === mode) return;
   const from = audio, t = from ? from.currentTime : 0, was = from && !from.paused; if (from) from.pause();
