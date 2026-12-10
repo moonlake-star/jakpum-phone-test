@@ -1721,11 +1721,11 @@
     const wrap = document.createElement("div"); wrap.id = "tuneFs"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "음정선 전체화면");
     const hasAb = typeof o.setMode === "function";
     wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button><button type="button" class="tfTheme" aria-label="밝은 화면으로">☀</button>
-      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span><span><i style="background:#29c9e6"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span><span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
+      <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span>${o.legOnlyTg ? "" : `<span><i style="background:#29c9e6"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span>`}<span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
       <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><i class="tfCk" aria-hidden="true"></i>💬 피드백 <b></b></button>
       <button type="button" class="tfX" aria-label="닫기"><i>✕</i>닫기</button></div>
       <div class="tfCvBox"><canvas class="tfCv"></canvas><span class="tfMid" aria-hidden="true"></span><button type="button" class="tfSkip off" title="(12/03 사용자 '노래 부분으로 점프 버튼 되살려') 아래 안내 칸(tfDock)은 고치기 창이 아니므로 이 버튼을 숨기지 않음">⏩ 노래 시작 1초 전으로</button><span class="tfBye" aria-live="polite">닫을 때는 <b>✕</b> 또는 폰의 <b>뒤로 가기</b></span></div>
-      <div class="tfBot"><span class="tfHint">톡 = 재생·멈춤 · 좌우로 밀면 이동<span class="tfSep"> · </span><br>두 손가락으로 벌리면 확대 · 기준선 왼쪽·오른쪽 두 번 톡 = 5초 뒤로·앞으로<span class="tfSep"> · </span><br>${typeof o.onFix === "function" ? "건반 = 그 음 소리 · 멈춘 뒤 초록 정음 막대 톡 = 정음 고치기" : "왼쪽 건반을 누르면 그 음 소리"}</span>
+      <div class="tfBot"><span class="tfHint">톡 = 재생·멈춤 · 좌우로 밀면 이동<span class="tfSep"> · </span><br>두 손가락으로 벌리면 확대${o.noDbl ? "" : " · 기준선 왼쪽·오른쪽 두 번 톡 = 5초 뒤로·앞으로"}<span class="tfSep"> · </span><br>${typeof o.onFix === "function" ? "건반 = 그 음 소리 · 멈춘 뒤 초록 정음 막대 톡 = 정음 고치기" : "왼쪽 건반을 누르면 그 음 소리"}</span>
       <span class="tfCtl">${hasAb ? `<span class="tfAbW"><span class="tfAbL">듣는 소리</span><span class="tfAb" role="group" aria-label="듣는 소리: 보정 전·보정 후"><button type="button" data-m="o">🎤 보정 전</button><i class="tfSwap" aria-hidden="true">⇄</i><button type="button" data-m="p">✨ 보정 후</button></span></span>` : ""}<span class="tfNav"><button type="button" data-j="0" aria-label="처음으로">⏮ 처음</button><button type="button" data-j="-5" aria-label="5초 뒤로">-5초</button><button type="button" class="tfPP" data-pp="1" aria-label="재생/일시정지">▶</button><button type="button" data-j="5" aria-label="5초 앞으로">+5초</button></span></span>
       <span class="tfNote">자동 단순 보정이라 정확하지 않을 수 있어요.<br>정식 음원은 전문 엔지니어가 한 음 한 음 더 정밀하게 다듬어요.</span></div></div>`;
     document.body.appendChild(wrap);
@@ -2269,7 +2269,7 @@
             if (Math.abs(gl.v) < 0.015 * spp || preview <= 0) { tGlide = null; const t = preview; preview = null; st.stopAt = 0; seek(t, true); return; } requestAnimationFrame(step); }; requestAnimationFrame(step); return; }
         const t = preview; preview = null; if (t != null) { st.stopAt = 0; seek(t, true); } return; }
       if (!d.mode && e.type === "pointerup") { const now = Date.now();   // 톡 = 재생/멈춤 · 기준선 왼쪽 두 번 톡 = 2초 뒤로, 오른쪽 = 2초 앞으로(11/03 10:24)
-        if (now - lastTap < 320) { toggle(); lastTap = 0;   // 첫 톡의 재생/멈춤은 되돌리고
+        if (!o.noDbl && now - lastTap < 320) { toggle(); lastTap = 0;   // 첫 톡의 재생/멈춤은 되돌리고 · (12/10 사용자) 공유 화면(noDbl)은 두 번 톡 이동 없음
           const r0 = cvEl.getBoundingClientRect(), le = loc(e.clientX, e.clientY, r0), L = (st.kb && st.kb.L) || 44, hx = L + HEAD * ((rot ? r0.height : r0.width) - L);
           const j = le.x < hx ? -DT_JUMP : DT_JUMP, nt = Math.max(0, Math.min(endT(), (+getT() || 0) + j)); st.panAt = 0; try { seek(nt, isPaused()); } catch {} showMid(j < 0 ? "back" : "fwd"); }
         else { toggle(); lastTap = now; } }   // 빈 곳 톡 = 재생/멈춤(음표를 고른 상태면 위에서 선택 해제만)
