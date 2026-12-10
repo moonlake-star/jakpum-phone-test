@@ -7,7 +7,7 @@ assert.ok(U.includes('if (toneCtx.state !== "running") toneCtx.resume().catch(()
 const src = U.match(/  function holdAt\(pr, t\) \{[^\n]*\n/)[0] + U.match(/  const TONE_MIN = [\s\S]*?\n  function toneOff\(\) \{[^\n]*\n[^\n]*\n/)[0];
 const ev = [], gain = { cancelAndHoldAtTime: (t) => ev.push(["hold", t]), setTargetAtTime: (v, t, k) => ev.push(["target", v, t, k]) }, os = [{ stop: (t) => ev.push(["stop", t]) }];
 const env = { toneWant: null, toneNow: { g: { gain }, os, t0: 10 }, toneCtx: { currentTime: 10.05 }, toneIdle: () => {} };
-new Function("E", "let { toneWant, toneNow, toneCtx, toneIdle } = E;" + src + "toneOff();")(env);
+new Function("E", "let { toneWant, toneNow, toneCtx, toneIdle } = E; let toneQ = null, toneQT = null;" + src + "toneOff();")(env);
 assert.deepStrictEqual(ev[0], ["hold", 10.3], "아주 짧게 눌러도 시작부터 0.3초는 울림");
 assert.ok(ev[1][0] === "target" && ev[1][1] === 0 && ev[1][3] === 0.12, "그 뒤 부드럽게 사라짐");
 assert.ok(ev[2][1] > 10.3 + 0.7, "소리 끝까지 멈추지 않음");

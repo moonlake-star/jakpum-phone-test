@@ -1035,11 +1035,16 @@
   function tone(m) {
     try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); } catch { return; }
     const c = toneCtx; if (toneNow && toneNow.m === m && performance.now() - toneNow.at < 80) return;
+    // (12/10 사용자 '피아노를 빠르게 훑을 때 부딪히거나 깨지는 소리 안 나게') 빠르게 훑으면 20ms짜리 소리 조각이 연달아 생기고 제한기가 눌려 깨짐
+    //  → 새 음은 앞 음 시작 뒤 최소 TONE_GAP(70ms) 지나서만 울림 · 그 사이 지나간 음은 건너뛰고 마지막 음만(화면의 누른 건반 표시는 그대로 바로 따라감)
+    const el_ = toneNow ? performance.now() - toneNow.at : 1e9;
+    if (el_ < TONE_GAP && c.state === "running") { toneQ = m; if (!toneQT) toneQT = setTimeout(() => { toneQT = null; const q = toneQ; toneQ = null; if (q != null) tone(q); }, Math.max(5, TONE_GAP - el_)); return; }
+    toneQ = null; clearTimeout(toneQT); toneQT = null;
     clearTimeout(toneIdleT);
     if (c.state !== "running") { const at = performance.now(); toneWant = { m, at }; try { c.resume().then(() => { if (toneWant && toneWant.at === at) { toneWant = null; toneStart(m, 0.03); } }, () => {}); } catch {} return; }
     toneStart(m, 0);
   }
-  let toneWant = null;
+  let toneWant = null, toneQ = null, toneQT = null; const TONE_GAP = 70;
   /* 녹음 피아노(발성연습과 같은 파일: C·D#·F#·A, 2~5옥타브, 단3도마다 1개) — 가까운 녹음을 ±2반음 안에서 높이·낮춰 씀. 다 받기 전·범위 밖은 예전 합성음.
      소리 크기: 0~0.6초 세기가 합성음보다 약 4dB 작아 1.2배(봉우리 약 0.8 < 제한기 −1dB) · 녹음 앞 무음 약 25ms는 건너뜀(누르자마자 소리) */
   const SMP_PC = { C: 0, Ds: 3, Fs: 6, A: 9 }, SMP = {}, SMP_G = 1.2, SMP_SKIP = 0.02;
@@ -1055,12 +1060,12 @@
     const c = toneCtx; if (!c) return;
     if (!toneOut) { try { toneOut = c.createDynamicsCompressor(); toneOut.threshold.value = -1; toneOut.knee.value = 0; toneOut.ratio.value = 20; toneOut.attack.value = 0.002; toneOut.release.value = 0.1; toneOut.connect(c.destination); } catch { toneOut = c.destination; } }
     let now = c.currentTime + 0.005 + (lead || 0);
-    if (toneNow) { const o_ = toneNow; toneNow = null; try { holdAt(o_.g.gain, now); o_.g.gain.linearRampToValueAtTime(0, now + 0.018); o_.os.forEach(o => o.stop(now + 0.04)); } catch {} now += 0.02; }   // 앞 소리를 먼저 다 끈 뒤 새 소리
+    if (toneNow) { const o_ = toneNow; toneNow = null; try { holdAt(o_.g.gain, now); o_.g.gain.linearRampToValueAtTime(0, now + 0.025); o_.os.forEach(o => o.stop(now + 0.05)); } catch {} now += 0.025; }   // (12/10) 18→25ms: 끊을 때 틱 줄임   // 앞 소리를 먼저 다 끈 뒤 새 소리
     const f = 440 * 2 ** ((m - 69) / 12), g = c.createGain();
     smpLoad(c);
     const sb = smpNear(m);
     if (sb != null) {   /* 녹음 피아노 + 길게 누를 때만 1초 뒤부터 합성음을 작게 깔아 계속 들리게(녹음은 실제 피아노처럼 3초 안에 사라짐) */
-      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + 0.003); g.connect(toneOut);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + 0.005); g.connect(toneOut);   // (12/10) 3→5ms: 녹음 중간부터 시작할 때 틱 줄임
       const s_ = c.createBufferSource(), gs = c.createGain(); s_.buffer = SMP[sb]; s_.playbackRate.value = 2 ** ((m - sb) / 12); gs.gain.value = SMP_G; s_.connect(gs); gs.connect(g); s_.start(now, SMP_SKIP);
       const gl = c.createGain(); gl.gain.setValueAtTime(0, now); gl.gain.setValueAtTime(0, now + 1.0); gl.gain.linearRampToValueAtTime(0.09, now + 2.4); gl.connect(g);
       const os = [[1, 1], [2, 0.25]].map(([k, a]) => { const o = c.createOscillator(), ga = c.createGain(); o.type = "sine"; o.frequency.value = f * k; ga.gain.value = a; o.connect(ga); ga.connect(gl); o.start(now); return o; });
@@ -1076,7 +1081,7 @@
   let toneIdleT = null; const toneIdle = () => { clearTimeout(toneIdleT); toneIdleT = setTimeout(() => { try { if (typeof document !== "undefined" && document.getElementById("tuneFs")) { toneIdle(); return; } if (toneCtx && !toneNow && toneCtx.state === "running") toneCtx.suspend(); } catch {} }, 2000); };   // (11/05) 건반 소리를 다 쓰면 소리 장치를 쉬게(블루투스 연결을 붙잡지 않게)
   // (12/09 사용자 '피아노를 아주 짧게 눌렀다 떼도 조금 서스테인') 떼도 시작부터 최소 0.3초는 울리고, 그 뒤 실제 피아노 댐퍼처럼 0.12초 시정수로 부드럽게 사라짐(예전: 떼자마자 0.12초에 뚝)
   const TONE_MIN = 0.3, TONE_REL = 0.12;
-  function toneOff() { toneWant = null; if (!toneNow || !toneCtx) return; const { g, os, t0 } = toneNow, now = toneCtx.currentTime + 0.005, rs = Math.max(now, (t0 || 0) + TONE_MIN); toneNow = null; toneIdle();
+  function toneOff() { toneWant = null; toneQ = null; clearTimeout(toneQT); toneQT = null; if (!toneNow || !toneCtx) return; const { g, os, t0 } = toneNow, now = toneCtx.currentTime + 0.005, rs = Math.max(now, (t0 || 0) + TONE_MIN); toneNow = null; toneIdle();
     try { holdAt(g.gain, rs); g.gain.setTargetAtTime(0, rs, TONE_REL); os.forEach(o => o.stop(rs + TONE_REL * 7)); } catch {} }
   const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
   // 정음 고치기 창: 초록 막대를 누르면(멈춘 상태) ▼▲로 고르고 저장 → onFix({t0,t1,midi}) · 원래대로 = midi:null
