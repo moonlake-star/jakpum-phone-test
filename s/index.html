@@ -69,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=e6b9c76061"></script>
+<script src="../tune.js?v=7fde3a3944"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -110,17 +110,19 @@ const start = async () => {
   if (j && j.title && typeof j.title === "object") setTitle(j.title);
   if (!j || !j.ok || !/^[A-Za-z0-9_-]{10,80}$/.test(j.file || "")) return show("gone");
   if (j.kind !== "p") { $("tag").textContent = "원음"; $("tag").classList.add("o"); $("noteP").textContent = "레슨에서 부른 한 소절이에요(보정하지 않은 원래 소리)."; }
-  show("ok");
+  const fsOnly = !!(j.curve && ID.test(j.curve) && typeof Tune !== "undefined");   // (12/10 사용자 '이 페이지가 아예 안 뜨게') 그래프 링크 = 재생 화면 없이 불러오는 중 → 바로 그래프 화면
+  if (!fsOnly) show("ok");
   try {
     const res = await fetch(DRV(j.file)), ab = await res.arrayBuffer();
     const mime = (res.headers && res.headers.get && res.headers.get("content-type")) || "audio/mpeg";
     try { const ac = new (window.AudioContext || window.webkitAudioContext)(); vbuf = await ac.decodeAudioData(ab.slice(0)); peaks = peaksOf(vbuf); ac.close && ac.close(); } catch { peaks = Array.from({ length: 72 }, () => 0.35); }
     audio = aP = mkAudio(ab, mime);
     $("play").disabled = false; draw();
-  } catch { $("noteP").textContent = "소리를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."; return; }
+  } catch { show("ok"); $("noteP").textContent = "소리를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."; return; }
   // (12/08 사용자 시안 '오늘의 베스트 공유') 음정 그래프가 움직이는 화면 — 음정선 복사본이 있을 때만(없거나 못 읽으면 위 파형 그대로)
   if (j.curve && ID.test(j.curve) && typeof Tune !== "undefined") {
     try { const cvJ = await (await fetch(DRV(j.curve))).json(); if (cvJ && Array.isArray(cvJ.pts) && cvJ.pts.length) { curve = cvJ; lv = +j.lv || 2; } } catch {}
+    if (!curve) show("ok");   // 음정선을 못 읽으면 예전 재생 화면
     if (curve) {
       // (12/10 사용자 '기존 보정 화면 거의 그대로, 보정 기능만 빼고') 수강생 앱 '오늘의 베스트'와 같은 그래프 + 같은 전체화면(톡 멈춤·좌우 밀기·두 손가락 확대·다크/라이트 버튼·보정 전/후) — 고치기 기능은 안 넘김
       $("tag").hidden = true; $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
@@ -132,12 +134,12 @@ const start = async () => {
       // 피드백: 서버가 준 시각만 — 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·말풍선은 기본 켜짐
       const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];
       VIEW = { stx, fbN };
-      const opts = { title: $("ttl").textContent, tapFull: true, lightDef: true, noDbl: true, legOnlyTg: !j.orig,   // (12/10 사용자) 두 번 톡 5초 이동 막음 · 보정 후만은 위 설명에서 부른 음·보정 후 뺌
+      const opts = { title: $("ttl").textContent, tapFull: true, lightDef: true, noDbl: true, noClose: true,   // 닫기·뒤로 가기로 아래 재생 화면이 나오지 않게(뒤로 가기 = 페이지 나가기) legOnlyTg: !j.orig,   // (12/10 사용자) 두 번 톡 5초 이동 막음 · 보정 후만은 위 설명에서 부른 음·보정 후 뺌
         play: () => $("play").click(), paused: () => !audio || audio.paused, mode: () => mode, lvDef: lv, notes: () => fbN, stx, vbuf: vbuf || undefined };
       if (j.orig) opts.setMode = (m) => setMode(m);
       const seek = (t, still) => { if (!audio) return; try { audio.currentTime = Math.max(0, t); if (still) audio.pause(); else if (audio.paused) audio.play().catch(() => {}); } catch {} };
       Tune.wire($("tn"), curve, smoothT, () => (mode === "p" ? lv : 0), seek, opts);
-      try { if ($("tn")._openFull) $("tn")._openFull(); } catch {}   // 열자마자 앱과 같은 전체화면 · ✕/뒤로 가기로 닫으면 이 화면(그래프 톡 = 다시 전체화면)
+      try { if ($("tn")._openFull) $("tn")._openFull(); else show("ok"); } catch { show("ok"); }   // 열자마자 앱과 같은 전체화면(닫기 없음) · 못 열면 재생 화면
     }
   }
   if (j.orig && ID.test(j.orig)) {   // 보낸 사람이 '보정 전 화면도' 고른 링크만
