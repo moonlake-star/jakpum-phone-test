@@ -2561,7 +2561,7 @@ function buildNote() {
   const sess = +cur.summary?.lesson?.session_number;   // (11/21 코덱스 검토) 회차는 선생님 앱과 같은 값을 노트에 실어 수강생 앱이 그대로 씀(예전: 공개 노트 순번으로 셈)
   return { ...(typeof academyName === "function" && academyName() ? { academy: academyName() } : {}), lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
     feedback: typeof datedGreet === "function" ? datedGreet($("fb").value, cur.folder.name) : $("fb").value, points: (rv.points || []).filter(Boolean), practice: noMission ? [] : (rv.practice || []).filter(Boolean), no_mission: noMission,
-    best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, ...(mk.ready_after ? { ready_after: mk.ready_after } : {}), msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
+    ...(rv.no_listen ? { no_listen: true } : {}), best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, ...(mk.ready_after ? { ready_after: mk.ready_after } : {}), msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
     cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
     ...(/^[A-Za-z0-9_-]{30,60}$/.test((typeof cfg !== "undefined" && cfg?.student_audio_key) || "") ? { audio_key: cfg.student_audio_key } : {}),   // 수강생 재생용(드라이브 API 키, 주소 제한)
     ...(typeof noteTeacher === "function" && noteTeacher() ? { teacher_name: noteTeacher() } : {}),
@@ -2897,6 +2897,7 @@ function contentSig(note, v = SIG_V) {
   const n = note || {}, id = (x) => x ? x.file_id || null : null;
   const base = [n.lesson_id, n.feedback, n.points, n.practice, !!n.no_mission, id(n.best), id(n.makeup), (n.extra_best || []).map(id), n.cheer || "", n.song || null, n.makeup?.msg || "",
     (n.clips || []).map(c => [c.file_id, c.label, c.note]), ...(n.full?.file_id ? [n.full.file_id] : []), ...(n.pairs || []).map(x => x.file_id)];
+  if (n.no_listen) base.push("no_listen");   // (12/10) '더 들어 보기' 뺌도 내용 바뀜(값이 없으면 예전 지문 그대로)
   if (v >= 2) base.push(["v2", (n.point_snd || []).map(x => [x?.p, x?.kind, x?.file_id]), n.compare ? [id(n.compare.then), id(n.compare.now), n.compare.label || ""] : null, n.fb_v || 0]);
   return fnv(JSON.stringify(base));
 }
@@ -3610,7 +3611,7 @@ function svLessonHtml(l, prev, mode = "normal") {
     ${has(l.feedback) ? `<div class="card letter"><h2>💬 ${l.teacher_name ? esc(l.teacher_name) + " " : ""}선생님 한마디</h2>${letter}${bestBlock}</div>` : bestBlock ? `<div class="card">${bestBlock}</div>` : ""}
     ${full && moment && !clips.some(c => (c.note || "").trim() === moment) && !points.some(t => t.trim() === moment) ? `<div class="card moment" role="region" aria-label="선생님이 발견한 오늘의 순간"><div class="muted">🔎 선생님이 발견한 오늘의 순간</div><p class="big">${esc(moment)}</p></div>` : ""}
     ${!ptsIn && !ptsTail && points.length ? `<div class="card"><h2>⭐ 오늘의 핵심 포인트</h2>${ptsHtml(points)}</div>` : ""}
-    ${full && (restC.length || restPairs.length) ? `<div class="card listen"><h2>🎧 더 들어 보기</h2>${restC.map(c => `<div class="clip">${has(c.note) ? `<div>${esc(c.note)}</div>` : ""}${svPill(c.file_id, "좋았던 순간 듣기", c.peaks)}</div>`).join("")}${restPairs.map(x => `<div class="clip"><div>${esc(x.label)}</div>${svPill(x.file_id + "#p", "🔁 지도 전 → 후 듣기", x.peaks)}</div>`).join("")}</div>` : ""}
+    ${full && !l.no_listen && (restC.length || restPairs.length) ? `<div class="card listen"><h2>🎧 더 들어 보기</h2>${restC.map(c => `<div class="clip">${has(c.note) ? `<div>${esc(c.note)}</div>` : ""}${svPill(c.file_id, "좋았던 순간 듣기", c.peaks)}</div>`).join("")}${restPairs.map(x => `<div class="clip"><div>${esc(x.label)}</div>${svPill(x.file_id + "#p", "🔁 지도 전 → 후 듣기", x.peaks)}</div>`).join("")}</div>` : ""}
     ${full && !l.best?.file_id && svMakeupOk(l.makeup, l.best) ? `<div class="card makeup"><div class="cardHead"><span class="badge mk">메이크업본</span><b>간단 음정보정 예시</b>${l.makeup.len ? `<span class="muted">${l.makeup.len}초</span>` : ""}</div><p class="muted" style="margin:4px 0 6px">음원 발매용으로 정식 보정하면 더 자연스럽고 좋아져요</p>${has(l.makeup.msg) ? `<p style="margin:0 0 8px">${esc(l.makeup.msg.trim())}</p>` : ""}${svPill(l.makeup.file_id + "#m", "메이크업 듣기", l.makeup.peaks, "mk")}</div>` : ""}
     ${(full && cheer) || mission.length || (full && song) ? `<div class="card cheer${mission.length || (full && song) ? " mission" : ""}">${full && cheer ? `<h2>💌 응원 메시지</h2><p class="pre" style="margin:0">${esc(cheer)}</p>` : ""}${mission.length || (full && song) ? `<h2${full && cheer ? ' class="mh"' : ""}>📋 다음 미션</h2>${mission.length ? svList(mission) : ""}${full && song ? `<div class="song"><div class="muted">🎵 추천 곡</div><b>${esc(song.title)}</b>${has(song.artist) ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${has(song.why) ? `<p style="margin:4px 0 0">${esc(song.why)}</p>` : ""}${yt(song.url) ? `<a class="yt" href="${esc(yt(song.url))}" target="_blank" rel="noopener noreferrer">▶ 유튜브에서 듣기</a>` : `<a class="yt find" href="https://www.youtube.com/results?search_query=${encodeURIComponent((song.title + " " + (song.artist || "")).trim())}" target="_blank" rel="noopener noreferrer">🔎 유튜브에서 찾아 듣기</a>`}</div>` : ""}` : ""}</div>` : ""}
     ${more && m === "detail" ? `<div class="card more">${more}</div>` : more && m === "normal" ? `<details class="card more"><summary>더 들여다보기</summary>${more}</details>` : ""}
@@ -3625,9 +3626,32 @@ function studentViewHTML(note, mode = "normal") {
 }
 const pvEditOk = () => !!(cur && document.getElementById("v3") && typeof v3Edit === "function");
 function pvEditTag(d) {   // 고칠 수 있는 글 칸 표시(누르는 자리만, 모양은 안 바꿈)
+  if (typeof pvDropArm === "function") pvDropArm(d);
   const tag = (sel, k) => d.querySelectorAll(sel).forEach(el => { if (!el.dataset.pve) el.dataset.pve = k; });
   tag("#pvFullBody .song", "song"); tag("#pvFullBody .card.cheer .pre", "cheer"); tag("#pvFullBody .card.cheer ul, #pvFullBody .card.cheer ol", "mission");
   tag("#pvFullBody ol.pts", "points"); tag("#pvFullBody .card.letter", "fb");
+}
+// (12/10 사용자 '이거 빼주고 빼고 싶은 경우 뺄 수도 있게') 미리보기의 '더 들어 보기'·'간단 음정보정 예시' 칸 = 레슨마다 노트에서 빼기/다시 넣기
+function pvDrop(k, on) {
+  if (!cur) return; const rv = cur.review;
+  if (k === "listen") { if (on) rv.no_listen = true; else delete rv.no_listen; }
+  else { const o = typeof bestPicked === "function" ? bestPicked() : null, m = o && typeof bestMakeupAudio === "function" ? bestMakeupAudio(o) : null; if (!m) return;
+    if (on) { rv.makeupInclude = false; rv.makeupIncludeId = m.file_id; } else { delete rv.makeupInclude; delete rv.makeupIncludeId; } }
+  if (typeof v3Changed === "function" && document.getElementById("v3")) v3Changed(cur); else { if (typeof markDirty === "function") markDirty(); if (typeof saveReview === "function") saveReview(true).catch(() => {}); }
+  if (typeof pvRefresh === "function") pvRefresh();
+  if (typeof toast === "function") toast(on ? (k === "listen" ? "이 레슨 노트에서 ‘더 들어 보기’를 뺐어요" : "이 레슨 노트에서 ‘간단 음정보정 예시’를 뺐어요") : "다시 넣었어요");
+}
+function pvDropArm(d) {
+  const body = d.querySelector("#pvFullBody"); if (!body || !cur) return;
+  const mkB = (k, lab) => { const b = document.createElement("button"); b.type = "button"; b.className = "small ghost pvDrop"; b.dataset.pvdrop = k; b.textContent = lab; b.style.cssText = "float:right;margin:-2px 0 0 8px;min-height:0;padding:4px 10px;font-size:.8rem"; return b; };
+  [["listen", ".card.listen"], ["makeup", ".card.makeup"]].forEach(([k, sel]) => { const c = body.querySelector(sel); if (c && !c.querySelector("[data-pvdrop]")) c.prepend(mkB(k, "✕ 노트에서 빼기")); });
+  const rv = cur.review, off = [rv.no_listen ? ["listen", "더 들어 보기"] : null, rv.makeupInclude === false ? ["makeup", "간단 음정보정 예시"] : null].filter(Boolean);
+  let bar = body.querySelector(".pvDropBar"); if (bar) bar.remove();
+  if (off.length) { bar = document.createElement("div"); bar.className = "card pvDropBar muted"; bar.style.cssText = "font-size:.85rem";
+    bar.innerHTML = "이 레슨 노트에서 뺀 칸: " + off.map(([k, n]) => `<b>${n}</b> <button type="button" class="small ghost" data-pvback="${k}" style="min-height:0;padding:3px 9px;font-size:.8rem">다시 넣기</button>`).join(" · ");
+    body.appendChild(bar); }
+  body.querySelectorAll("[data-pvdrop]").forEach(b => b.onclick = (e) => { e.stopPropagation(); pvDrop(b.dataset.pvdrop, true); });
+  body.querySelectorAll("[data-pvback]").forEach(b => b.onclick = (e) => { e.stopPropagation(); pvDrop(b.dataset.pvback, false); });
 }
 function pvEditArm(d) {
   if (!pvEditOk()) return;
@@ -3656,6 +3680,7 @@ function openStudentView(mode = "normal") {
     (typeof d.querySelectorAll === "function" ? d.querySelectorAll(".pvSendB") : [sendB]).forEach(b => { if (!can) b.hidden = true; else b.onclick = () => { closeStudentView(); v2SheetOpen(); }; });
   }
   if (document.body?.classList) document.body.classList.add("pvOpen");   // 레슨 녹음 재생바(#mini)가 미리보기 위로 올라오게
+  if (typeof pvDropArm === "function") pvDropArm(d);
   if (typeof pvEditArm === "function") pvEditArm(d);   // (12/09 사용자 '미리보기에서도 바로 고치기 — 오케이 진행') 글 칸을 누르면 그 칸만 고치는 창(수강생 화면 모양은 그대로)
   d.onclick = (e) => {
     const sg = e.target?.closest?.(".lp[data-svseg]");   // (10/29 12:42) 레슨 녹음 구간 버튼: 미리보기에선 레슨 녹음 재생기로 그 구간(재생바 노란 칸)
@@ -3676,7 +3701,7 @@ function openStudentView(mode = "normal") {
         else { const r = rangeAt(t, chipRanges(), (cur.segs || []).map(g => +g.start)); miniMarks([{ start: r[0], end: r[1] }], 0); miniLabel(`${fmt(r[0])}~${fmt(r[1])} (노란 부분)`); } } catch {} } if (typeof full !== "undefined" && typeof mediaUnlock === "function") mediaUnlock(full); document.querySelectorAll("#pvFull .fbub.now").forEach(x => x.classList.remove("now")); tt.classList?.add("now");
       return playAt(Math.max(0, t - 2)).catch(err => toast(err.message)); }   // 글 속 ▶시각·전사 말풍선 → 화면 아래 재생바(레슨 녹음)
     const b = e.target?.closest?.("[data-mode]"); if (!b) return;   // 심플/보통/자세히: 수강생 화면과 같은 방식으로 다시 그림
-    const body = d.querySelector("#pvFullBody"); if (body) body.innerHTML = svLessonHtml(buildNote(), null, b.dataset.mode); if (typeof svWaves === "function") svWaves(); try { svTuneWire(buildNote()); } catch {} if (typeof svPaint === "function") svPaint(); };
+    const body = d.querySelector("#pvFullBody"); if (body) body.innerHTML = svLessonHtml(buildNote(), null, b.dataset.mode); if (typeof pvDropArm === "function") pvDropArm(d); if (typeof svWaves === "function") svWaves(); try { svTuneWire(buildNote()); } catch {} if (typeof svPaint === "function") svPaint(); };
   d._esc = (e) => { if (e.key === "Escape") closeStudentView(); }; document.addEventListener("keydown", d._esc);
   try { svTuneWire(buildNote()); } catch {}
   if (typeof svWaves === "function") svWaves();
