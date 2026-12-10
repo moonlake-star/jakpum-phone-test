@@ -21,7 +21,7 @@ for (let i = 23; i <= 25; i++) assert.ok(pts[i][2] - before[i] > -8, `조각 첫
 const body = pts.slice(30, 48).map(p => p[2] - before[pts.indexOf(p)]); assert.ok(Math.abs(body.reduce((a, b) => a + b, 0) / body.length - 1) < 2, "몸통 = +1센트");
 // 미리듣기도 같은 규칙, 저장 파일엔 안 섞임(WeakMap)
 assert.ok(H.includes("const PV_LK = new WeakMap()") && H.includes("Tune.fixLinks(all)) PV_LK.set(f, v)") && H.includes("const lk = PV_LK.get(f) || null"));
-assert.ok(T.includes("G.Tune = { fixLinks,"));
+assert.ok(T.includes("G.Tune = { popSync: popSyncF, fixLinks,"));
 console.log("fix-cut-link ok");
 // 미리듣기 pvFixCenter(25칸/초)도 그래프와 같은 값: 자른 자리(올라가는 중) 첫 칸이 아래로 안 남음
 { const src2 = H.match(/function pvFixCenter\(f, raw, fps\) \{[\s\S]*?PV_CEN\.set\(f, \{ raw, out, lks \}\); return out;\n\}/)[0];

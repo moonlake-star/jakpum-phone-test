@@ -58,7 +58,7 @@ async function run(url, portal, drive, curve) {
   assert.ok(r.st && r.st.full && r.st.noLane && r.st.beatsOn && r.st.light && JSON.stringify(r.st.sdTags) === "[[0,1,-30]]", "전체화면 모양 · 라이트 · 마디줄 · 고친 양 줄 없음 · 음마다 흐르는 안내");
   assert.ok(!r.st.notes, "피드백 자리 없는 옛 링크");
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], fb: [[1, 2], ["x"]] });
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.st.notes())), [{ id: "f0", t0: 1, t1: 2, text: "“ ··· ”", status: "ok" }], "(12/10) 피드백은 자리만 · 글 대신 따옴표");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.st.notes())), [{ id: "f0", t0: 1, t1: 2, text: "… 강사 피드백", status: "ok" }], "(12/10) 피드백은 자리만 · 글 대신 … 강사 피드백"); assert.ok(!r.st.notesHidden, "기본 켜짐");
   // 보정 전까지 공유한 링크만 앱에서 쓰던 음정 화면·설명 그대로
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2, orig: "ORIGFILE00001" }, true, { pts: [[0, 6000, 6000]] });
   assert.equal(r.d.getElementById("ab").hidden, false); assert.ok(r.calls.some(c => c.u.includes("ORIGFILE00001")));
