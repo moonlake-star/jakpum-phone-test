@@ -894,10 +894,12 @@
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
       //  첫 줄 전·긴 간주(윗줄 끝난 지 3초↑, 다음 줄까지 5초↑)는 다음 줄을 미리 윗줄 자리에(아직 안 부름 = 흰 글씨) · 상자는 가사가 있는 동안 늘 그대로
       // (12/10 사용자 '아래줄이 올라오는 타이밍을 0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 시작 0.75초 앞 · 아랫줄이 0.28초 동안 윗자리로 미끄러져 커지고 옛 윗줄은 위로 흐려짐
-      const LEAD = 0.75, TR = 0.6;   // (12/10 사용자 '좀 더 감성적인 애니') 0.6초 동안 낱말이 하나씩 부드럽게 떠오름(흐림→또렷)
+      const LEAD = 1.3, TR = 0.6;   // (12/10 사용자 '좀 더 감성적인 애니') 0.6초 동안 낱말이 하나씩 부드럽게 떠오름(흐림→또렷)
       const LN = cv.lyr._s || (cv.lyr._s = cv.lyr.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0])); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ 
-      // (12/10 사용자 '여전히 아래 가사가 늦게 올라오는 경우') 윗줄을 다 부르면(줄 끝 + 0.3초) 다음 줄 시작 전이라도 바로 올라옴 — 쉬는 틈이 4초 넘는 간주만 예전처럼 시작 0.75초 앞
-      const ES = (j) => { const a = LN[j][0] - LEAD, p_ = LN[j - 1]; return p_ && isFinite(+p_[1]) && LN[j][0] - p_[1] < 4 ? Math.min(a, Math.max(p_[1] + 0.3, p_[0] + 0.5)) : a; };
+      // (12/10 사용자 '타이밍이 제각각 — 어떤 데는 맞고 어떤 데는 너무 급하게') 줄 끝 시각(정렬이 들쭉날쭉)은 안 쓰고 늘 같은 규칙:
+      //   다음 줄 첫 낱말 1.3초 앞 · 단 윗줄 마지막 낱말이 시작한 지 0.8초는 지나서 · 그래도 다음 줄 0.3초 앞보다 늦지 않게
+      const LW = (l) => { const ws = Array.isArray(l[2]) && l[2].length ? l[2] : null, v = ws ? +ws[ws.length - 1][0] : +l[0]; return isFinite(v) ? v : +l[0]; };
+      const ES = (j) => { const a = LN[j][0] - LEAD, p_ = LN[j - 1]; return p_ ? Math.min(LN[j][0] - 0.3, Math.max(a, LW(p_) + 0.8)) : a; };
       for (let j = 0; j < LN.length; j++) { if (t >= ES(j)) ci = j; else break; }
       let early = false; if (ci < 0 || (LN[ci + 1] && t > LN[ci][1] + 3 && LN[ci + 1][0] - t > 5)) { ci++; early = true; }
       const cur = LN[ci] || null, nxt = LN[ci + 1] || null, prv = !early && ci > 0 ? LN[ci - 1] : null;
@@ -910,7 +912,7 @@
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
         g.textBaseline = "middle"; g.textAlign = "left";
-        const BL = "filter" in g, STG = 0.09;   // 흐림 효과(안 되는 기기는 그냥 흐려지기만) · 낱말 사이 시차
+        const BL = "filter" in g, STG = 0;   /* (12/10 사용자 '앞 글자부터 차례로 말고 줄이 동시에') */   // 흐림 효과(안 되는 기기는 그냥 흐려지기만) · 낱말 사이 시차
         const wave = (p0, k, n) => ease(p0 * (1 + STG * (n - 1)) - STG * k);   // 낱말 k의 진행(앞 낱말부터 차례로)
         const drawLine = (ln, yy, size, alpha, sung, wa) => {   // 낱말별로 부른 만큼 주황(낱말 안은 글자 단위 — 끝 글자가 길게 끄는 동안 천천히 차오름)
           const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : [[ln[0], String(ln[2] || "")]]; g.font = `${WT} ${size}px ${FF}`; g.globalAlpha = alpha;
