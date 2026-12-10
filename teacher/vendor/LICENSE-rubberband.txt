@@ -1,0 +1,3 @@
+rubberband.wasm — Rubber Band Library 3.3.0 (Copyright 2007-2024 Particular Programs Ltd), compiled to WebAssembly by rubberband-wasm 3.3.0 (https://www.npmjs.com/package/rubberband-wasm, Dani Biro).
+License: GNU General Public License v2 or later. Source: https://breakfastquay.com/rubberband/ · https://github.com/Daninet/rubberband-wasm
+Used unmodified; r3-worklet.js loads it in an AudioWorklet to pitch/time-shift practice tracks.
