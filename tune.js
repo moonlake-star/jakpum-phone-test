@@ -882,9 +882,13 @@
     }
     // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (노트북이 보컬에 맞춘 낱말 시각)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff)) {
-      const LN = cv.lyr.lines; let i = LN.findIndex(l => t < l[1] + 0.35); if (i < 0) i = LN.length;
-      const cur = LN[i] && t >= LN[i][0] - 1.2 ? LN[i] : null, nxt = cur ? LN[i + 1] : LN[i];
-      if (cur || (nxt && nxt[0] - t < 4)) {
+      // (12/10 사용자 '다음 줄이 미리 올라와 대기 · 윗줄은 끝나자마자 사라지지 않게 · 위아래 빈 텀 없이 · 흰 상자는 깜빡이지 않게')
+      //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
+      //  첫 줄 전·긴 간주(윗줄 끝난 지 3초↑, 다음 줄까지 5초↑)는 다음 줄을 미리 윗줄 자리에(아직 안 부름 = 흰 글씨) · 상자는 가사가 있는 동안 늘 그대로
+      const LN = cv.lyr.lines; let ci = -1; for (let j = 0; j < LN.length; j++) { if (t >= LN[j][0] - 0.25) ci = j; else break; }
+      if (ci < 0 || (LN[ci + 1] && t > LN[ci][1] + 3 && LN[ci + 1][0] - t > 5)) ci++;
+      const cur = LN[ci] || null, nxt = LN[ci + 1] || null;
+      {
         const fs = Math.max(15, Math.min(19, (w - L) / 22)), fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22, by = T + HP - bh - 6, cx = (L + w) / 2;
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.textBaseline = "middle"; g.textAlign = "left";
@@ -2354,7 +2358,7 @@
     const OLD_LOAD = true, ldOld = document.createElement("div"); ldOld.className = "tfLoadOld"; ldOld.setAttribute("aria-live", "polite"); ldOld.innerHTML = `<i></i><b>노래 불러오는 중…</b><small>긴 곡은 처음 한 번 조금 걸려요</small>`;
     { const cb = wrap.querySelector(".tfCvBox"); if (cb) cb.appendChild(ldOld); }
     const openTips = (k) => { const L = ldTips.map(t => t.text()); if (!L.length) return; if (G.Brand && G.Brand.tipSheet) G.Brand.tipSheet(L, k >= 0 ? k : 0, wrap.querySelector(".tfBox") || wrap); };   // 돌린 화면 안에 띄워 같은 방향으로
-    { const hint = wrap.querySelector(".tfHint"); if (hint && ldTips.length) { const tb = document.createElement("button"); tb.type = "button"; tb.className = "tfTipsBtn"; tb.textContent = "💡 팁 보기"; tb.addEventListener("pointerdown", (e) => e.stopPropagation()); tb.onclick = () => openTips(-1); hint.appendChild(tb); } }   // 언제든 팁 목록
+    { const hint = wrap.querySelector(".tfHint"); if (hint && ldTips.length && G.Brand && G.Brand.tipSheet) { const tb = document.createElement("button"); tb.type = "button"; tb.className = "tfTipsBtn"; tb.textContent = "💡 팁 보기"; tb.addEventListener("pointerdown", (e) => e.stopPropagation()); tb.onclick = () => openTips(-1); hint.appendChild(tb); } }   // 언제든 팁 목록 · (12/10 사용자 '공유 화면 팁 보기는 기능이 없어 삭제') 팁 창(Brand.tipSheet)이 없는 화면(공유 링크)은 버튼을 안 만듦
     const tipLine = (v) => { const bot = wrap.querySelector(".tfBot"), hint = bot && bot.querySelector(".tfHint"); if (!bot || !hint) return;
       if (!tlEl) { tlEl = document.createElement("span"); tlEl.className = "tfTipLine"; tlEl.setAttribute("aria-live", "polite"); tlEl.setAttribute("role", "button"); tlEl.innerHTML = "<b>⏳ [Tip]</b> <span></span>"; bot.appendChild(tlEl);
         tlEl.addEventListener("pointerdown", (e) => e.stopPropagation()); tlEl.onclick = () => openTips(tipI); }   // (11/03 17:28 사용자) 아래 팁 한 줄 톡 = 팁 목록
