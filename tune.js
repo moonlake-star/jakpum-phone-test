@@ -635,9 +635,9 @@
     for (let m = Math.floor(hi / 100); m >= Math.ceil(lo / 100); m--) {
       const pc = ((m % 12) + 12) % 12, ins = !sc || sc.includes(pc), yy = Math.round(y(m * 100)) + 0.5;
       if (ins && sc) { g.fillStyle = TC("rgba(156,195,255,.06)", "rgba(40,70,120,.05)"); g.fillRect(L, yy - 4, w - L, 8); }
-      if (full && st && st.advOn && sc && ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.1)", "rgba(255,255,255,.7)") : TC("rgba(255,255,255,.05)", "rgba(255,255,255,.4)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }
-      if (full && st && st.advOn && sc && !ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === lead ? TC("rgba(0,0,0,.1)", "rgba(0,0,0,.02)") : TC("rgba(0,0,0,.3)", "rgba(0,0,0,.06)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }   // (11/18 18:02 사용자) 키를 알면 음계 밖 줄은 더 어둡게   // (11/06) 보정 모드 음계 격자: 음계 음 = 줄 전체 띠(으뜸음은 진하게), 음계 밖 = 어두운 칸
-      if (full && st && st.advOn && sc) { if (ins) { g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.42)", "rgba(30,40,55,.38)") : TC("rgba(255,255,255,.24)", "rgba(30,40,55,.2)"); g.fillRect(L, yy - (pc === tnc ? 0.75 : 0.5), w - L, pc === tnc ? 2 : 1.5); } else { g.fillStyle = pc === lead ? TC("rgba(255,255,255,.12)", "rgba(30,40,55,.12)") : TC("#1e232b", "#b9bdc4"); g.fillRect(L, yy, w - L, 1); } }   // (11/18 18:08 사용자 시안 '중간 정도만 밝게') 칸 가운데 = 정음 선
+      if (full && st && (st.advOn || st.gridBg) && sc && ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.1)", "rgba(255,255,255,.7)") : TC("rgba(255,255,255,.05)", "rgba(255,255,255,.4)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }
+      if (full && st && (st.advOn || st.gridBg) && sc && !ins) { const ya = y(m * 100 + 50), yb = y(m * 100 - 50); g.fillStyle = pc === lead ? TC("rgba(0,0,0,.1)", "rgba(0,0,0,.02)") : TC("rgba(0,0,0,.3)", "rgba(0,0,0,.06)"); g.fillRect(L, ya + 0.5, w - L, Math.max(1, yb - ya - 1)); }   // (11/18 18:02 사용자) 키를 알면 음계 밖 줄은 더 어둡게   // (11/06) 보정 모드 음계 격자: 음계 음 = 줄 전체 띠(으뜸음은 진하게), 음계 밖 = 어두운 칸
+      if (full && st && (st.advOn || st.gridBg) && sc) { if (ins) { g.fillStyle = pc === tnc ? TC("rgba(255,255,255,.42)", "rgba(30,40,55,.38)") : TC("rgba(255,255,255,.24)", "rgba(30,40,55,.2)"); g.fillRect(L, yy - (pc === tnc ? 0.75 : 0.5), w - L, pc === tnc ? 2 : 1.5); } else { g.fillStyle = pc === lead ? TC("rgba(255,255,255,.12)", "rgba(30,40,55,.12)") : TC("#1e232b", "#b9bdc4"); g.fillRect(L, yy, w - L, 1); } }   // (11/18 18:08 사용자 시안 '중간 정도만 밝게') 칸 가운데 = 정음 선
       else { g.fillStyle = ins ? TC("#2c3440", "#abb0b8") : TC("#1b1f26", "#babfc6"); g.fillRect(L, yy, w - L, 1); }
       if (yy > T + HP) continue;
       if (full && (HP - 12) / ((hi - lo) / 100) > 60) { g.fillStyle = TC("#171b21", "#c0c4cb"); for (const q of [25, 50, 75]) g.fillRect(L, Math.round(y(m * 100 - q)) + 0.5, w - L, 1); }   // 크게 확대하면 ¼반음 눈금
@@ -661,7 +661,7 @@
     const vis = []; for (const p of cv.pts || []) { if (p[0] < t0 - 0.3) continue; if (p[0] > t0 + W8 + 0.3) break; vis.push(p); }
     if (RB) { g.fillStyle = TC("#0c0e12", "#bdc1c8"); g.fillRect(L, T + HP, w - L, RB); g.fillStyle = TC("#232a34", "#abb0b8"); g.fillRect(L, T + HP, w - L, 1); }   // 주석 칸 자리(음정선 아래)
     g.save(); g.beginPath(); g.rect(L, T, w - L, HP); g.clip();
-    if (full && st && (st.advOn || st.beatsOn) && cv.beats && cv.beats.t) {   // (12/10) 공유 화면(beatsOn)도 마디·박 세로줄   // (11/09 사용자) 박자 세로줄은 늘 켜짐(맞춤만 스위치)
+    if (full && st && (st.advOn || st.beatsOn || st.gridBg) && cv.beats && cv.beats.t) {   // (12/10) 공유 화면(beatsOn)도 마디·박 세로줄   // (11/09 사용자) 박자 세로줄은 늘 켜짐(맞춤만 스위치)
        // (11/06) 🥁 반주 박자 격자: 박 = 옅은 세로줄, 마디 첫 박(추정) = 조금 진하게 + 마디 번호
       const B = cv.beats.t, dn = cv.beats.down || 0; g.font = "10px system-ui, sans-serif"; g.textBaseline = "top";
       const PS = cv.beats.pos && cv.beats.pos.length === B.length ? cv.beats.pos : null;   // (11/12 14:14 사용자 '마디 첫 박이 3박에') 서버가 음악 분석으로 찾은 박마다 마디 안 위치(0=첫 박) — 템포가 흔들리거나 3박자여도 맞게
@@ -829,7 +829,7 @@
         else { const wv = typeof st.wave === "function" ? waveOf(st.wave()) : null; if (wv && wv.per) { const ph = ((t - wv.ph) % wv.per + wv.per) % wv.per; a = Math.max(0, 1 - ph / (wv.per * 0.6)); } }
         return a; })(t + 0.07);
         if (a != null) { const X_ = Math.round(xs0(t)); g.fillStyle = `rgba(255,159,90,${(0.3 + 0.7 * a).toFixed(2)})`; g.beginPath(); g.arc(X_, T + HP * 0.1, 5 + 5 * a, 0, 7); g.fill(); } }
-      if (full && st && st.ghostOn && st.map && !st.dragging && !st.mMode) {   // (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
+      if (full && st && (st.ghostOn || st.dblHint) && st.map && !st.dragging && !st.mMode) {   // (12/11 사용자 '좌우 더블 터치 반투명' — 수강생 화면도) (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
         const pz_ = !st.isPaused || st.isPaused(); if (pz_) { if (!st._pzAt) st._pzAt = performance.now(); } else st._pzAt = 0;   // (11/18 18:35 사용자) 멈췄을 때만 0.4초 페이드인
         const fa_ = st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0;
         const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -1868,7 +1868,7 @@
     document.body.appendChild(wrap);
     wrap.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { wrap.style.transition = "opacity .18s ease"; wrap.style.opacity = "1"; }, 120)));   // (11/07 09:31 사용자 영상) 처음 0.2초 그래프·버튼이 자리 잡으며 움찔하던 걸 안 보이게: 자리 잡은 뒤 나타남
     wrap.addEventListener("dblclick", (e) => e.preventDefault());   // (11/03 10:50 아이패드) 버튼을 연타해도 화면이 확대되지 않게(확대는 두 손가락으로만)
-    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
+    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); if (stu) { st.gridBg = true; st.dblHint = !o.noDbl; } /* (12/11 사용자 '수강생 페이지에도 가로세로 배경 그대로') 건반 줄무늬·마디 세로줄 */ wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
     const rot = false;   // (10/30 17:51 사용자) 가로도 남김 — 세로로 들면 세로, 폰을 돌리면 가로
     const layout = () => { const W = G.innerWidth, H = G.innerHeight, port = H > W;
       box.style.width = W + "px"; box.style.height = H + "px"; box.style.transform = "translate(-50%,-50%)";
