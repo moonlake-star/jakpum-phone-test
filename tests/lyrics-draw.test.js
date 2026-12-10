@@ -52,3 +52,10 @@ console.log("lyrics-draw ok");
   assert.ok(F(cv, 0, 4, 4, 3.5) > 3.4 && F(cv, 0, 4, 4, 3.5) < 3.6, "넷째 음 절반");
   assert.ok(Math.abs(F({ pts: [] }, 0, 4, 4, 2) - 2) < 0.01, "음 정보 없으면 고르게");
   console.log("char onset ok"); }
+// (12/10 사용자 '가사창과 이 버튼도 겹치네') 아래쪽 단추는 가사 상자 위로
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "tune.js"), "utf8");
+  for (const k of ["const lyrTop = full && cv.lyr", "Y = abvL(T + HP - 46, H_)", "Y = abvL(T + HP - 42, H_)", "Y = abvL(Math.round(T + HP * 0.68) + 4, R)", "yh = abvL(T + HP * 0.78, 24)"]) require("assert").ok(src.includes(k), k); }
+// (12/10 사용자) '반음 높게/낮게' 말풍선 뺌 · 피드백 칸 줄 고정 · 가사 상자 위
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "tune.js"), "utf8");
+  require("assert").ok(!src.includes("const s = sangLabel(d)") && !src.includes("st.sangAt"));
+  for (const k of ["rows[k_] = used.includes(1) ? 0 : 1", "const y = rowOf(n) === 1", "Math.min(T + H, st._lyrTop)"]) require("assert").ok(src.includes(k), k); }
