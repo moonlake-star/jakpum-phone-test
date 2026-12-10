@@ -2195,7 +2195,8 @@
       mb.onclick = () => st.songMenu(); }
     if (nChip) { nChip.addEventListener("pointerdown", (e) => e.stopPropagation()); nChip.onclick = () => { st.noteShow = !st.noteShow; try { localStorage.setItem("tune_adv_notes", st.noteShow ? "1" : "0"); } catch {} }; }
     if (o.shareLay) {   // (12/11 사용자 그림 '공유된 페이지의 배열은 이렇게') 위 = 사용법 한 줄(색 설명 자리) · '⏮ 처음' = 그래프 왼쪽 아래 · 좌우 두 번 톡 = 5초
-      const hint = wrap.querySelector(".tfHint"), leg = wrap.querySelector(".tfLeg"); if (hint && leg) { hint.textContent = "톡 = 재생·멈춤 · 좌우로 밀면 이동 · 두 손가락으로 벌리면 확대 · 건반 = 그 음 소리"; hint.classList.add("tfHintTop"); leg.replaceWith(hint); }
+      const hint = wrap.querySelector(".tfHint"), leg = wrap.querySelector(".tfLeg"); if (o.shareLay === "leg") { if (hint) hint.remove(); }   // (12/11 사용자) 보정 전도 함께 공유한 링크 = 위 색 설명(정음·부른 음·보정 후) 그대로, 사용법 문구는 뺌
+      else if (hint && leg) { hint.textContent = "톡 = 재생·멈춤 · 좌우로 밀면 이동 · 두 손가락으로 벌리면 확대 · 건반 = 그 음 소리"; hint.classList.add("tfHintTop"); leg.replaceWith(hint); }
       const fb = wrap.querySelector('[data-j="0"]'), cb = wrap.querySelector(".tfCvBox"); if (fb && cb) { fb.classList.add("tfFirstF"); fb.addEventListener("pointerdown", (e) => e.stopPropagation()); cb.appendChild(fb); const nv = wrap.querySelector(".tfNav"); if (nv && !nv.children.length) nv.remove(); } }
     const ppB = wrap.querySelector("[data-pp]"); if (ppB) ppB.onclick = () => toggle();   // (10/31 08:11 사용자) 재생/일시정지 버튼
     const fmt = (x) => `${Math.floor((x || 0) / 60)}:${String(Math.floor((x || 0) % 60)).padStart(2, "0")}`;
