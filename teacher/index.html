@@ -7789,7 +7789,7 @@ const songBvOn = (sg) => { try { const v = localStorage.getItem("jk_bv_" + (sg &
 function songBvWire(pl, x) {
   const cb = pl.querySelector("[data-bv]"), msg = pl.querySelector("[data-bvm]"); if (!cb || !msg) return;
   const paint = () => { const d = x.d, on = songBvOn(d), rd = songBvReady(d), er = d.bv_done && d.bv_done.error; cb.checked = on;
-    msg.textContent = !on ? "" : rd ? "메인보컬만 빠진 반주(코러스 남김)로 듣는 중" : er && !d.bv_req ? "코러스 버전 만들기 실패 · 체크를 껐다 켜면 다시 해요" : "코러스 버전 만드는 중 · 노트북이 켜져 있으면 보통 5분 안 · 다 되면 곡을 다시 열면 바뀌어요"; };
+    msg.textContent = !on ? "" : rd ? "메인보컬만 빠진 반주(코러스 남김)로 듣는 중" : er && !d.bv_req ? "코러스 버전 만들기 실패 · 체크를 껐다 켜면 다시 해요" : !d.bv_req ? (x.ref ? "공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요" : "코러스 버전 부탁이 노트북에 안 갔어요 · 체크를 껐다 켜면 다시 부탁해요") : "코러스 버전 만드는 중 · 노트북이 켜져 있으면 보통 5분 안 · 다 되면 곡을 다시 열면 바뀌어요"; };
   paint();
   cb.onchange = () => { const cx = songLib.list.find(y => y.folder === x.folder) || x, on = cb.checked, rd = songBvReady(cx.d);
     try { localStorage.setItem("jk_bv_" + (cx.d.key || cx.d.title || ""), on ? "1" : "0"); } catch {}
@@ -8218,7 +8218,8 @@ function stretchEngine(d) {
     nm = m.node; nv = v.node; nm.connect(gm); nv.connect(gv); dur0 = m.dur; ss = true;
     if (R3) { r3Hot = 0; const watch = (m) => { if (dead || forceSS) return; if (m && (m.short >= 3 || m.spike >= 3)) return toSS();   // (12/10 코덱스 P1) 실제로 무음이 섞이거나 한 블록이 크게 늦으면 바로
         const lm = nm && nm.lastLoad || 0, lv_ = nv && nv.lastLoad || 0; if (lm + lv_ > 0.8) { if (++r3Hot >= 2) toSS(); } else r3Hot = 0; };
-      nm.onLoad = (x, m) => { if (nm) nm.lastLoad = x; watch(m); }; nv.onLoad = (x, m) => { if (nv) nv.lastLoad = x; watch(m); }; }   // (12/10) 두 트랙 합 부하가 0.85 넘게 두 번 연속이면 이 폰은 Signalsmith로
+      nm.onLoad = (x, m) => { if (nm) nm.lastLoad = x; watch(m); }; nv.onLoad = (x, m) => { if (nv) nv.lastLoad = x; watch(m); };
+      nm.onprocessorerror = nv.onprocessorerror = () => { if (!dead && !forceSS) toSS(); }; }   // (12/10 코덱스 P1) 재생 중 R3 처리기가 죽으면(소리 멎음) 그 자리에서 Signalsmith로   // (12/10) 두 트랙 합 부하가 0.85 넘게 두 번 연속이면 이 폰은 Signalsmith로
   };
   const toSS = async () => {   // R3가 이 폰에 버거움 → 표시해 두고 그 자리에서 Signalsmith로 이어 재생
     if (forceSS || dead) return; forceSS = true; r3Pref("0"); try { localStorage.setItem("jk_r3why", "재생 중 부하"); } catch {}
