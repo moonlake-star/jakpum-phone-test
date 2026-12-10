@@ -127,10 +127,8 @@ const start = async () => {
       // (12/10 사용자 '기존 보정 화면 거의 그대로, 보정 기능만 빼고') 수강생 앱 '오늘의 베스트'와 같은 그래프 + 같은 전체화면(톡 멈춤·좌우 밀기·두 손가락 확대·다크/라이트 버튼·보정 전/후) — 고치기 기능은 안 넘김
       $("tag").hidden = true; $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
       const stx = { beatsOn: true, noLane: true };   // 마디·박 세로줄 · 고친 양 줄 없음(앱 전체화면처럼)
-      if (j.orig) { $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
-      else {
-        stx.noRaw = true;   // 보정 후만: 주황 보정 선 하나만(부른 음 자리도 보정 후 값이라 청록을 겹치면 녹색으로 보임)
-        }   // (12/10 사용자) '몇 반음 높게·낮게' 말풍선은 앱 전체에서 뺌
+      // (12/10 사용자 '공유 페이지에 부른 음 그래프도 그냥 보여 주자 · 체크 안 했으면 보정 전 버튼이 없어 보정 후만 들어 볼 수 있게') 부른 음(하늘색) 선은 늘 · 보정 전 소리는 j.orig(체크한 링크)만
+      $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false;
       // 피드백: 서버가 준 시각만 — 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·말풍선은 기본 켜짐
       const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];
       VIEW = { stx, fbN };

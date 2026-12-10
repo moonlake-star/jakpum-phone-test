@@ -505,12 +505,12 @@ function shOpen(lesson) {
   const l = (data?.lessons || []).find(x => x.id === lesson), hasMk = !!(l && makeupOk(l.makeup, l.best));
   const sh = document.createElement("div"); sh.id = "shShade"; sh.onclick = shClose;
   const d = document.createElement("div"); d.id = "shSheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "오늘의 베스트 공유");
-  const SAFE = "기본적으로 보정 후 화면만 공유됩니다. 보정 전은 공유되지 않으니 안심 😊👌", OPEN = "받는 사람이 보정 전 소리와 그래프도 볼 수 있어요";
+  const SAFE = "기본적으로 보정 후 소리만 들을 수 있어요. 보정 전 소리는 공유되지 않으니 안심 😊👌 (그래프엔 부른 음 선도 보여요)", OPEN = "받는 사람이 보정 전 소리도 들어 볼 수 있어요";   // (12/10 사용자 '공유 페이지에 부른 음 그래프도 그냥 보여 주자')
   d.innerHTML = `<h3>✨ 오늘의 베스트 공유</h3>
     <p class="muted" style="font-size:.92rem">링크는 7일 뒤 저절로 끊겨요 · ‘공유 즉시 끊기’로 언제든 바로 끊을 수 있어요</p>
     ${hasMk ? `<div class="shSafe" id="shSafe">${SAFE}</div>` : ""}
     <button type="button" id="shGo" class="shGo">공유하기</button>
-    ${hasMk ? `<label class="shChk"><input type="checkbox" id="shBefore"> 보정 전 화면도 공유하길 원하는 경우에만 체크!!</label>` : ""}
+    ${hasMk ? `<label class="shChk"><input type="checkbox" id="shBefore"> 보정 전 소리도 공유하길 원하는 경우에만 체크!!</label>` : ""}
     <div id="shOut"></div>
     <div id="shList" style="margin-top:12px"></div>`;
   document.body.append(sh, d);

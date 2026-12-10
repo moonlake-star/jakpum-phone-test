@@ -53,9 +53,9 @@ async function run(url, portal, drive, curve) {
   assert.equal(r.d.getElementById("gone").hidden, false);
   // (12/10 사용자 '블롭이랑 다 포함') 보정 후만도 앱 전체화면과 같은 보정 화면(건반·음 덩어리) · 설명 줄·보정 전/후 버튼 없음 · 안내 = 서버 sd
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], sd: [[0, 1, -30]] });
-  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("tnLeg").hidden, true); assert.equal(r.d.getElementById("wave").hidden, true);
+  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("tnLeg").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true);
   assert.equal(r.d.getElementById("ab").hidden, true); assert.equal(r.d.getElementById("noteP").textContent, ""); assert.equal(r.d.getElementById("tag").hidden, true);
-  assert.ok(r.st && r.st.tapFull && r.st.lightDef && r.st.stx.noLane && r.st.stx.beatsOn && r.st.stx.noRaw && r.st.stx.sangAt === undefined && !r.st.setMode && !r.st.onFix && !r.st.onNote, "(12/10 사용자) 앱 '오늘의 베스트' 그래프·전체화면 그대로(밝은 화면 기본) · 고치기 없음 · 주황 선만 · 몇 반음 말풍선");
+  assert.ok(r.st && r.st.tapFull && r.st.lightDef && r.st.stx.noLane && r.st.stx.beatsOn && !r.st.stx.noRaw && r.st.stx.sangAt === undefined && !r.st.setMode && !r.st.onFix && !r.st.onNote, "(12/10 사용자) 앱 '오늘의 베스트' 그래프·전체화면 그대로(밝은 화면 기본) · 고치기 없음 · 주황 선만 · 몇 반음 말풍선");
   assert.equal(r.full, 1, "열자마자 앱 전체화면");
   assert.ok(r.st.noClose && r.d.getElementById("ok").hidden, "(12/10 사용자 '이 페이지가 아예 안 뜨게') 재생 화면 없이 바로 그래프 · 닫기 없음");
   assert.equal(r.st.notes().length, 0, "피드백 자리 없는 옛 링크");
@@ -85,7 +85,7 @@ async function run(url, portal, drive, curve) {
 // (12/08 사용자 확정 시안) 버튼 2개 '오늘의 베스트 공유'·'MP3 다운로드' — 선생님이 켠 경우만 · 공유 창: 7일·공유 취소 안내 → 안심 문구 → 공유하기 → 보정 전 체크(기본 꺼짐)
 assert.ok(S.includes('${l.id ? `<div class="shareBtns">${typeof data !== "undefined" && data?.share_ok ? `<button type="button" class="shareBest" data-share="${esc(l.id)}">✨ 오늘의 베스트 공유</button>` : ""}<button type="button" class="ghost shareBest" data-bestdl="${esc(l.id)}">⬇ MP3 다운로드</button></div>'), "(12/10) 다운로드는 늘, 공유는 허용된 수강생(기본 켜짐)");;
 assert.ok(S.includes("🎵 음정 그래프가 움직이는 멋진 화면으로 공유하기") && !S.includes("🔗 링크로 자랑하기"));
-for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 즉시 끊기’로 언제든 바로 끊을 수 있어요", "기본적으로 보정 후 화면만 공유됩니다. 보정 전은 공유되지 않으니 안심 😊👌", "보정 전 화면도 공유하길 원하는 경우에만 체크!!"]) assert.ok(S.includes(t), t);
+for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 즉시 끊기’로 언제든 바로 끊을 수 있어요", "보정 전 소리는 공유되지 않으니 안심 😊👌 (그래프엔 부른 음 선도 보여요)", "보정 전 소리도 공유하길 원하는 경우에만 체크!!"]) assert.ok(S.includes(t), t);
 { const sh = S.slice(S.indexOf("function shOpen("), S.indexOf("async function bestDownload("));
   assert.ok(sh.indexOf('id="shSafe"') < sh.indexOf('id="shGo"') && sh.indexOf('id="shGo"') < sh.indexOf('id="shBefore"'), "안내 → 공유하기 → 체크 순서");
   assert.ok(/<input type="checkbox" id="shBefore">/.test(sh), "체크는 기본 꺼짐");
