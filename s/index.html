@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>레슨 녹음 일부</title>
+<title>레슨 현장 클립</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#14110c">
 <!-- 메신저 미리보기는 모든 링크에 같은 그림·글(정적 페이지라 링크마다 바꿀 수 없음 · 이름·곡명 없음). 학원 이름·날짜는 공유 문구와 화면 제목에 -->
-<meta property="og:title" content="레슨 녹음 일부">
+<meta property="og:title" content="레슨 현장 클립">
 <meta property="og:description" content="">
 <meta property="og:image" content="https://moonlake-star.github.io/jakpum-phone-test/brand/app-512.png">
 <meta property="og:type" content="website">
@@ -69,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=35c2d63df3"></script>
+<script src="../tune.js?v=acb1e66491"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -78,9 +78,9 @@ const $ = (id) => document.getElementById(id);
 const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const show = (id) => { for (const k of ["ok", "wait", "gone"]) $(k).hidden = k !== id; };
 const QS = new URLSearchParams(location.search), token = QS.get("t") || "", TOKEN = /^(?:[a-f0-9]{40}|[A-Za-z0-9]{14})$/;   // 옛 40자 · (12/10 '주소 다이어트') 새 14자
-// (12/10 사용자) 제목 = '학원 이름 · OOO님의 몇월 며칠 레슨 녹음 일부' — 서버가 링크와 함께 저장한 값(짧은 주소), 없으면 옛 링크의 a·d, 그것도 없으면 '수강생의'
+// (12/10 사용자) 제목 = '학원 이름 · OOO님의 몇월 며칠 레슨 현장 클립' — 서버가 링크와 함께 저장한 값(짧은 주소), 없으면 옛 링크의 a·d, 그것도 없으면 '수강생의'
 const mkTitle = (o) => { o = o || {}; const cl = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n), a = cl(o.a, 30), nm = cl(o.n, 20), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(o.d || ""));
-  return (a ? a + " · " : "") + (nm ? nm + "님의 " : "수강생의 ") + (m ? `${+m[2]}월 ${+m[3]}일 ` : "") + "레슨 녹음 일부"; };
+  return (a ? a + " · " : "") + (nm ? nm + "님의 " : "수강생의 ") + (m ? `${+m[2]}월 ${+m[3]}일 ` : "") + "레슨 현장 클립"; };
 const setTitle = (o) => { const t = mkTitle(o); $("ttl").textContent = t; document.title = t; };
 setTitle({ a: QS.get("a"), d: QS.get("d") });
 let peaks = [], audio = null, vbuf = null;
@@ -135,7 +135,7 @@ const start = async () => {
       const opts = { title: $("ttl").textContent, tapFull: true, lightDef: true, play: () => $("play").click(), paused: () => !audio || audio.paused, mode: () => mode, lvDef: lv, notes: () => fbN, stx, vbuf: vbuf || undefined };
       if (j.orig) opts.setMode = (m) => setMode(m);
       const seek = (t, still) => { if (!audio) return; try { audio.currentTime = Math.max(0, t); if (still) audio.pause(); else if (audio.paused) audio.play().catch(() => {}); } catch {} };
-      Tune.wire($("tn"), curve, () => (audio ? audio.currentTime : 0), () => (mode === "p" ? lv : 0), seek, opts);
+      Tune.wire($("tn"), curve, smoothT, () => (mode === "p" ? lv : 0), seek, opts);
       try { if ($("tn")._openFull) $("tn")._openFull(); } catch {}   // 열자마자 앱과 같은 전체화면 · ✕/뒤로 가기로 닫으면 이 화면(그래프 톡 = 다시 전체화면)
     }
   }
@@ -153,6 +153,12 @@ const mkAudio = (ab, mime) => { const a = new Audio(URL.createObjectURL(new Blob
   a.onpause = a.onended = () => { if (a !== audio) return; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "재생"); draw(); };
   return a; };
 let VIEW = null;
+// (12/10 사용자 '재생할 때 그리드가 울렁거림') 폰 브라우저는 재생 시각을 띄엄띄엄(0.1~0.25초) 알려 줘 화면이 앞뒤로 튐 → 재생 중엔 시계로 이어 그리고, 알려 준 시각과는 천천히 맞춤
+const tb = { raw: -1, t: 0, at: 0 };
+const smoothT = () => { if (!audio) return 0; const ct = audio.currentTime || 0, now = performance.now(), rate = audio.playbackRate || 1;
+  if (audio.paused || audio.seeking) { tb.raw = ct; tb.t = ct; tb.at = now; return ct; }
+  if (ct !== tb.raw) { const pred = tb.t + (now - tb.at) / 1000 * rate; tb.raw = ct; tb.t = Math.abs(pred - ct) < 0.3 ? pred + (ct - pred) * 0.25 : ct; tb.at = now; }
+  return tb.t + (now - tb.at) / 1000 * rate; };
 const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 상태 그대로
   const to = m === "o" ? aO : aP; if (!to || m === mode) return;
   const from = audio, t = from ? from.currentTime : 0, was = from && !from.paused; if (from) from.pause();

@@ -516,7 +516,10 @@
       if ((!st.panAt || now - st.panAt > 4000) && !st.sel && !st.dragging && !st.msel) {   // (11/06 21:48 사용자 '음표를 위아래로 옮길 때 화면이 엉뚱하게 움직임') 음을 고르거나 옮기는 중엔 따라가지 않음 · 재생 중엔 지금 부르는 음(노란선 근처)을 화면 가운데로 따라감 — 화면 밖 음도 들어오게
         const v = []; for (const p of cv.pts || []) { if (p[0] < t - 0.6) continue; if (p[0] > t + 1.2) break; v.push(p[1]); }
         let c = null; if (v.length) { v.sort((a, b) => a - b); c = v[Math.floor(v.length / 2)]; } else { const f = fitAt(cv, t, 0); if (f) c = f[2]; }
-        if (c != null) st.yc = st.yc == null ? c : st.yc + (c - st.yc) * 0.15; }
+        // (12/10 사용자 '재생할 때 그리드가 울렁거림') 예전엔 매 순간 지금 음 가운데로 15%씩 따라가 음이 바뀔 때마다 화면 전체가 출렁였음 →
+        //  지금 음이 화면 가운데 45% 띠 안이면 그대로 두고, 벗어날 때만 그 음으로 한 번 부드럽게 옮김(옮긴 뒤엔 다시 멈춤)
+        if (c != null) { if (st.yc == null) st.yc = c; else if (Math.abs(c - st.yc) > half * 0.45) st.ycT = c;
+          if (st.ycT != null) { st.yc += (st.ycT - st.yc) * 0.12; if (Math.abs(st.ycT - st.yc) < 3) { st.yc = st.ycT; st.ycT = null; } } } }
       vClamp(st, cv); const c = st.yc ?? (lo + hi) / 2; lo = c - half; hi = c + half;
     } else if (full && st.yo) { vClamp(st, cv); lo += st.yo; hi += st.yo; }   // (11/02 19:48 사용자) 확대 안 해도 위아래로 밀어 보기
     if (full && st.focusC != null) {   // 고치기 창이 뜨며 그래프가 줄어들 때 고른 막대가 화면 안(위아래 20% 안쪽)에 오게 한 번 옮김
@@ -1803,7 +1806,7 @@
     const showUv = (k) => { try { undo(`이 자리 = ${({ s: "치찰음(ㅅ·ㅊ)", b: "호흡", n: "아님(보통 소리)" })[k] || k} · 한 번 더 톡 = 다음 이름`, () => { try { G.TuneAdv.undoLast(st, cv); } catch {} }); } catch {} };
     let lastTap = 0;
     if (isPaused()) setTimeout(() => showMid("pause"), 430);   // 처음 열었을 때 멈춰 있으면 ❚❚ 대기
-    const resetZoom = () => { st.xz = 1; st.yz = 1; st.yc = null; st.yo = 0; st.panAt = 0; };
+    const resetZoom = () => { st.xz = 1; st.yz = 1; st.yc = null; st.ycT = null; st.yo = 0; st.panAt = 0; };
     const endT = () => { const p = cv && cv.pts; return p && p.length ? +p[p.length - 1][0] || 0 : 1e9; };
     // (11/13 18:57 사용자) 1분이 넘는 곡: 맨 위에 가는 전체 타임라인 — 톡·끌기 = 그 자리로 이동 · 지금 보이는 구간(옅은 칸)과 재생 위치(점)
     if (endT() > 60 && endT() < 1e8) { const cb0 = wrap.querySelector(".tfCvBox"); if (cb0) {
@@ -2201,7 +2204,7 @@
       if (!drag.mode) { if (Math.max(Math.abs(dA), Math.abs(dB)) < 12) return; clearTimeout(drag.lp); st.hold = null; drag.mode = Math.abs(dB) > 1.35 * Math.abs(dA) ? "pitch" : "time"; if (drag.mode === "time") pauseNow(); }   // (11/26 사용자) 밀면 일시정지(11/25 '이어서 재생'은 되돌림)   // (11/14 19:38 사용자 '좌우 우선이 너무 강함 — 조금만 풀자') 2배 → 1.35배
       if (drag.mode === "time") { const nv = Math.max(0, drag.t - dA / span() * ((st.win || 6) / st.xz)), nw = performance.now();   // (11/14 22:14 사용자) 놓은 뒤 살짝 미끄러지게 — 빠르기(초/ms) 기록
         if (preview != null && drag.tm) { const dt_ = Math.max(1, nw - drag.tm); drag.tv = 0.7 * (drag.tv || 0) + 0.3 * ((nv - preview) / dt_); } drag.tm = nw; preview = nv; }
-      else if (st.yz > 1) { const [lo, hi] = range(cv), per = (hi - lo) / st.yz / tall(), pv = st.yc; st.yc = (drag.yc ?? (lo + hi) / 2) + dB * per * (rot ? -1 : 1); { const c0 = st.yc; vClamp(st, cv); if (st.yc !== c0) drag.yc = (drag.yc ?? (lo + hi) / 2) + (st.yc - c0); } st.panAt = Date.now(); vTrack(drag, "yc", pv, st.yc, per); }
+      else if (st.yz > 1) { const [lo, hi] = range(cv), per = (hi - lo) / st.yz / tall(), pv = st.yc; st.yc = (drag.yc ?? (lo + hi) / 2) + dB * per * (rot ? -1 : 1); { const c0 = st.yc; vClamp(st, cv); if (st.yc !== c0) drag.yc = (drag.yc ?? (lo + hi) / 2) + (st.yc - c0); } st.panAt = Date.now(); st.ycT = null; vTrack(drag, "yc", pv, st.yc, per); }
       else { const [lo, hi] = range(cv), per = (hi - lo) / tall(), pv = st.yo || 0; if (drag.yo == null) drag.yo = st.yo || 0; st.yo = drag.yo + dB * per * (rot ? -1 : 1); { const o0 = st.yo; vClamp(st, cv); drag.yo += st.yo - o0; } vTrack(drag, "yo", pv, st.yo, per); }   // 확대 안 했을 때도 위아래로(곡 음역의 60%까지)
     });
     const end = (e) => { if (pts.size <= 1) wrap.classList.remove("tfTouch");

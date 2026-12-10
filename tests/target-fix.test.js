@@ -32,7 +32,7 @@ console.log("intro ok");
 { const t = require("fs").readFileSync(__dirname + "/../tune.js", "utf8");
   assert.ok(t.includes("st.sel = { t0: b.t0, t1: b.t1 }; st.focusC = b.c;") && t.includes("if (full && st.focusC != null)"), "창이 뜨면 고른 막대 쪽으로");
   assert.ok(t.includes("} else if (full && st.yo) { vClamp(st, cv); lo += st.yo; hi += st.yo; }") && t.includes("drag.yo + dB * per * (rot ? -1 : 1)"), "1배에서도 위아래 밀기");
-  assert.ok(t.includes("st.yc = null; st.yo = 0; st.panAt = 0;"), "두 번 톡 = 원래대로"); }
+  assert.ok(t.includes("st.yc = null; st.ycT = null; st.yo = 0; st.panAt = 0;"), "두 번 톡 = 원래대로"); }
 // (11/02 20:26 사용자) '듣는 소리' 빼고 아래 버튼 높이 70% · 폰 뒤로 = 고치기 창만 닫기
 { const t = require("fs").readFileSync(__dirname + "/../tune.js", "utf8");
   assert.ok(t.includes("#tuneFs .tfAbL{display:none}") && t.includes("#tuneFs .port .tfCtl .tfAb button{min-height:32px}#tuneFs .port .tfNav button{height:32px}"));
