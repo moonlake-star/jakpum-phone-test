@@ -139,7 +139,7 @@ const mkAudio = (ab, mime) => { const a = new Audio(URL.createObjectURL(new Blob
   a.onplay = () => { if (a !== audio) return; $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "멈춤"); };
   a.onpause = a.onended = () => { if (a !== audio) return; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "재생"); draw(); };
   return a; };
-const tnSt = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, win: 6, light: LIGHT };
+const tnSt = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, win: 12, light: LIGHT };   // (12/10 사용자 "기본적으로 너무 확대") 앱 전체화면 6초 → 12초 폭(위아래는 곡 전체 음역)
 let lnSd = [];
 const sangAt = (t) => { for (const x of lnSd) if (t >= x[0] && t < x[1]) return x[2]; return null; };
 const tnLoop = () => { try { Tune.draw($("tn"), curve, audio ? audio.currentTime : 0, mode === "p" ? lv : 0, tnSt); } catch {} requestAnimationFrame(tnLoop); };
