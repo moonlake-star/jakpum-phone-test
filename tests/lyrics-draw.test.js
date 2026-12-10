@@ -25,12 +25,17 @@ x = D(3.4); assert.ok(x.includes("다시") && x.includes("끝 줄"), "다음 줄
 x = D(12); assert.ok(x.includes("끝") && !x.includes("다시"), "긴 간주: 다음 줄을 미리 위에");
 x = D(30); assert.ok(x.includes("끝"), "마지막 줄은 끝나도 유지");
 { texts.length = 0; const lyrX = { lines: [[3.5, 6, [[3.5, "둘째"]]], [1, 3, [[1, "첫째"]]]] }; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrX }, 1.5, 0, { full: true }); assert.ok(texts.includes("첫째") && texts.includes("둘째"), "뒤섞인 줄도 시작 순서대로"); }
-// (12/10 사용자 '0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 0.75초 앞 · 바뀌는 0.28초 동안 옛 윗줄·새 줄·그다음 줄 셋 다 그림
+// (12/10 사용자 '0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 0.75초 앞 · 바뀌는 0.6초 동안 옛 윗줄·새 줄·그다음 줄 셋 다 그림
 x = D(2.85); assert.ok(x.includes("사랑했던") && x.includes("다시") && x.includes("끝 줄"), "올라오는 중: 옛 윗줄도 흐려지며 같이");
-x = D(3.1); assert.ok(!x.includes("사랑했던") && x.includes("다시"), "애니 끝나면 옛 윗줄 없음");
+x = D(3.4); assert.ok(!x.includes("사랑했던") && x.includes("다시"), "애니 끝나면 옛 윗줄 없음");
 console.log("lyrics-draw ok");
 // (12/10 사용자 '44로 · 테두리로 조금 두껍게') 가사 글꼴: 앱 안 OFL 부분 글꼴 · 받기 전·실패면 기본 글꼴 · 같은 색 테두리
 { const src = fs.readFileSync(__dirname + "/../tune.js", "utf8");
   assert.ok(fs.existsSync(__dirname + "/../fonts/lyrics-dasi-sijaghae.woff2") && fs.existsSync(__dirname + "/../fonts/LICENSE-나눔손글씨.txt"), "글꼴·라이선스 파일");
   assert.ok(src.includes('new URL("fonts/lyrics-dasi-sijaghae.woff2", s)') && src.includes("g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy)"), "글꼴 받기·테두리");
   console.log("lyrics font ok"); }
+// (12/10 사용자 '여전히 아래 가사가 늦게 올라오는') 윗줄 끝 + 0.3초면 다음 줄 시작 전이라도 올라옴(틈 4초 미만)
+{ const lyrG = { lines: [[1, 2, [[1, "첫줄"]]], [5, 7, [[5, "둘째줄"]]], [7.5, 9, [[7.5, "셋째"]]]] };
+  const E = (t) => { texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrG }, t, 0, { full: true }); return texts.slice(); };
+  let y_ = E(2.5); assert.ok(y_.includes("둘째줄") && y_.includes("셋째"), "윗줄 끝 0.3초 뒤면 다음 줄이 올라오기 시작(셋째가 아래 대기)");
+  y_ = E(2.1); assert.ok(y_.includes("첫줄") && !y_.includes("셋째"), "윗줄 끝 직후엔 아직 그대로"); console.log("early rise ok"); }
