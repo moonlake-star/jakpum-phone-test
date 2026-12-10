@@ -3,13 +3,13 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 const P = fs.readFileSync(root + "/s/index.html", "utf8"), PO = fs.readFileSync(root + "/share/index.html", "utf8");
 // (12/10 사용자 '링크 다이어트') 옛 주소 share/ 는 같은 값으로 s/ 로 넘김
-assert.ok(PO.includes('location.replace("../s/" + location.search + location.hash)') && PO.includes('og:title" content="레슨 녹음 일부"'));
+assert.ok(PO.includes('location.replace("../s/" + location.search + location.hash)') && PO.includes('og:title" content="레슨 현장 클립"'));
 const S = fs.readFileSync(root + "/student/index.html", "utf8");
 const T = fs.readFileSync(root + "/teacher/index.html", "utf8");
 
 // 1) 받는 쪽 페이지: 검색 차단, 미리보기는 공통 글·그림(이름·곡명·날짜 없음), 내려받기 버튼 없음
 assert.ok(/<meta name="robots" content="noindex, nofollow">/.test(P));
-assert.ok(/og:title" content="레슨 녹음 일부"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
+assert.ok(/og:title" content="레슨 현장 클립"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
 assert.ok(!/download/i.test(P), "내려받기 버튼·속성 없음");
 
 // 2) 실제로 실행: 토큰 형식·서버 응답에 따라 끝난 링크 / 보정본 / 원음 화면
@@ -67,12 +67,12 @@ async function run(url, portal, drive, curve) {
   assert.ok(r.d.getElementById("tnLeg").textContent.includes("부른 음정"));
   // (12/10 사용자) 제목 = 학원 이름 · 수강생의 몇월 며칠 레슨 녹음(링크에 a·d) · 옛 링크는 '수강생의 레슨 녹음'
   r = await run("https://x.test/share/?t=" + tok + "&a=" + encodeURIComponent("작품 보컬") + "&d=2026-12-10", { ok: false, gone: true });
-  assert.equal(r.d.getElementById("ttl").textContent, "작품 보컬 · 수강생의 12월 10일 레슨 녹음 일부"); assert.equal(r.d.title, "작품 보컬 · 수강생의 12월 10일 레슨 녹음 일부");
+  assert.equal(r.d.getElementById("ttl").textContent, "작품 보컬 · 수강생의 12월 10일 레슨 현장 클립"); assert.equal(r.d.title, "작품 보컬 · 수강생의 12월 10일 레슨 현장 클립");
   r = await run("https://x.test/share/?t=" + tok, { ok: false, gone: true });
-  assert.equal(r.d.getElementById("ttl").textContent, "수강생의 레슨 녹음 일부");
+  assert.equal(r.d.getElementById("ttl").textContent, "수강생의 레슨 현장 클립");
   // (12/10 사용자 '수강생 → OOO님', '링크 다이어트') 새 14자 링크 · 제목은 서버가 저장한 값
   r = await run("https://x.test/s/?t=Ab3dEf9hIjKlMn", { ok: true, file: "COPYFILE00001", kind: "p", title: { a: "뮤직스튜디오 '작품'", d: "2026-11-26", n: "홍길동" } }, true);
-  assert.equal(r.d.getElementById("ttl").textContent, "뮤직스튜디오 '작품' · 홍길동님의 11월 26일 레슨 녹음 일부"); assert.equal(r.calls.length >= 1, true);
+  assert.equal(r.d.getElementById("ttl").textContent, "뮤직스튜디오 '작품' · 홍길동님의 11월 26일 레슨 현장 클립"); assert.equal(r.calls.length >= 1, true);
   r = await run("https://x.test/s/?t=Ab3dEf9hIjKlM", { ok: true }); assert.equal(r.d.getElementById("gone").hidden, false, "13자는 안 받음");
   // 음정선을 못 읽으면 예전 파형 화면
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, null);
@@ -95,8 +95,8 @@ assert.ok(S.includes("navigator.share({ text: shareTitle(l), url })") && /AbortE
 assert.ok(!S.includes("제 오늘의 베스트 들어 보세요") && S.includes("ready = shareUrl(j.token)"), "(12/10) 문구는 한 줄만 · 주소엔 토큰만");
 { const m = S.match(/const shareUrl = [\s\S]*?\nconst shareDay/); const f = new Function("Theme", "data", "const SHARE_PAGE = \"S/\";" + m[0].replace(/\nconst shareDay$/, "") + "; return { shareUrl, shareTitle };");
   const { shareUrl: su, shareTitle: stl } = f(undefined, { name: "홍길동", lessons: [{ academy: "작품 보컬" }] });
-  assert.equal(stl({ academy: "작품  보컬", date: "2026-12-10" }), "작품 보컬 · 홍길동님의 12월 10일 레슨 녹음 일부");
-  assert.equal(stl({ date: "2026-12-03" }), "작품 보컬 · 홍길동님의 12월 3일 레슨 녹음 일부", "학원 이름 적기 전 노트는 다른 레슨의 이름");
+  assert.equal(stl({ academy: "작품  보컬", date: "2026-12-10" }), "작품 보컬 · 홍길동님의 12월 10일 레슨 현장 클립");
+  assert.equal(stl({ date: "2026-12-03" }), "작품 보컬 · 홍길동님의 12월 3일 레슨 현장 클립", "학원 이름 적기 전 노트는 다른 레슨의 이름");
   assert.equal(su("Ab3dEf9hIjKlMn"), "S/?t=Ab3dEf9hIjKlMn", "주소 = 토큰만"); }
 
 // 4) 선생님: 원장 메뉴(stuMenu)에만 스위치, 켤 때 미성년자·회수 불가 확인, 서버 t_share_ok
