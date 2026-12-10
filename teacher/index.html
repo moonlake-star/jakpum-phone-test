@@ -12709,8 +12709,8 @@ function v3ShareHTML(me, note, pub) {
   const hasMk = !!note.makeup?.file_id;
   return `<section class="v3c" id="v3Sh"><div class="v3h"><b>📤 오늘의 베스트 공유·받기</b></div>
       <div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" id="v3ShGo" style="flex:1;margin:0"${pub ? "" : " disabled"}>🔗 공유하기</button><button type="button" class="ghost" id="v3ShDl" style="flex:1;margin:0">⬇ MP3 받기</button></div>
-      ${hasMk && pub ? `<label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:8px 0 0;color:inherit"><input type="checkbox" id="v3ShBf"${me._v3ShBf ? " checked" : ""}> 보정 전 화면도 공유(체크한 경우만)</label>` : ""}
-      <div class="v3ev" style="margin-top:6px">${pub ? `수강생 앱과 같은 링크 · 7일 뒤 저절로 끊겨요 · ${hasMk ? "기본은 보정 후 화면만" : "베스트 원음"}` : "노트를 공개한 뒤에 링크를 만들 수 있어요 · MP3 받기는 지금도 돼요"}</div>
+      ${hasMk && pub ? `<label class="v3ev" style="display:flex;align-items:center;gap:6px;margin:8px 0 0;color:inherit"><input type="checkbox" id="v3ShBf"${me._v3ShBf ? " checked" : ""}> 보정 전 소리도 공유(체크한 경우만)</label>` : ""}
+      <div class="v3ev" style="margin-top:6px">${pub ? `수강생 앱과 같은 링크 · 7일 뒤 저절로 끊겨요 · ${hasMk ? "기본은 보정 후 소리만(그래프엔 부른 음 선도 보여요)" : "베스트 원음"}` : "노트를 공개한 뒤에 링크를 만들 수 있어요 · MP3 받기는 지금도 돼요"}</div>
       <div id="v3ShOut"></div><div id="v3ShList"></div></section>`;
 }
 function v3ShareWire(me, note) {
