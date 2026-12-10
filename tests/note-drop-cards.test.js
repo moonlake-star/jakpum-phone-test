@@ -14,3 +14,5 @@ assert.ok(th.includes('bOff = key === "makeup"') && th.includes('베스트를 �
 assert.ok(th.includes("if (!(typeof window !== \"undefined\" && window.MORE_CLIPS_AUTO)) return [];"), "검토 페이지에 안 보이는 자동 추가 클립 없음");
 assert.ok(th.includes('rv.decisions[c.id] = "keep"') && th.includes('if (typeof renderToday === "function") renderToday();'), "미리보기 빼기 = 검토 페이지 하이라이트 '제외'와 같은 값 · 검토 페이지도 다시 그림");
 console.log("note-drop-cards sync ok");
+assert.ok(th.includes('base.push(["more_clips", n.more_clips.map(id)])') && th.includes('!inclOk(me.review || {}, "best", n.best.file_id)') && th.includes("베스트를 뺐으니 보정본도 안 가요") && th.includes("mc.disabled = !c.checked"), "(12/10 검토 반영) 옛 자동 클립 정리·공개 노트 보정본 재부착 막음·체크 즉시 반영");
+console.log("note-drop-cards review ok");

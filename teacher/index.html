@@ -2709,7 +2709,7 @@ async function noteCurveFill(me) {
   // (12/10 사용자 '왜 수강생 화면엔 전체 보기가 안 떠') 보정이 끝나기 전에 공개하면 노트에 보정본이 빠진 채 남던 문제:
   //   선생님이 '같이 보내기'를 끄지 않았으면(inclOk) 끝난 보정본째(전체 보기) 조용히 넣고, 승인 지문도 같이 맞춤(재승인 표시 안 뜨게)
   let mkAdd = !n.makeup?.file_id && n.best?.file_id ? bestMakeupAudio({ file_id: n.best.file_id }) : null;
-  if (mkAdd && !inclOk(me.review || {}, "makeup", mkAdd.file_id)) mkAdd = null;
+  if (mkAdd && (!inclOk(me.review || {}, "makeup", mkAdd.file_id) || !inclOk(me.review || {}, "best", n.best.file_id))) mkAdd = null;   // (12/10 검토) 베스트를 뺐으면 보정본도 안 붙임
   if (!mkAdd && (!n.makeup?.file_id || n.makeup.curve_id)) return false;
   const side = mkSideFiles({ file_id: n.best?.file_id }); if (!side.curve_id) return false;
   me._cvFill = true;
@@ -2898,7 +2898,8 @@ function contentSig(note, v = SIG_V) {
   const n = note || {}, id = (x) => x ? x.file_id || null : null;
   const base = [n.lesson_id, n.feedback, n.points, n.practice, !!n.no_mission, id(n.best), id(n.makeup), (n.extra_best || []).map(id), n.cheer || "", n.song || null, n.makeup?.msg || "",
     (n.clips || []).map(c => [c.file_id, c.label, c.note]), ...(n.full?.file_id ? [n.full.file_id] : []), ...(n.pairs || []).map(x => x.file_id)];
-  if (n.no_listen) base.push("no_listen");   // (12/10) '더 들어 보기' 뺌도 내용 바뀜(값이 없으면 예전 지문 그대로)
+  if (n.no_listen) base.push("no_listen");
+  if ((n.more_clips || []).length) base.push(["more_clips", n.more_clips.map(id)]);   // (12/10 검토) 예전 자동 추가 클립이 남은 공개 노트 = 내용이 달라진 것으로 → 다시 공개 때 빠짐(없으면 예전 지문 그대로)   // (12/10) '더 들어 보기' 뺌도 내용 바뀜(값이 없으면 예전 지문 그대로)
   if (v >= 2) base.push(["v2", (n.point_snd || []).map(x => [x?.p, x?.kind, x?.file_id]), n.compare ? [id(n.compare.then), id(n.compare.now), n.compare.label || ""] : null, n.fb_v || 0]);
   return fnv(JSON.stringify(base));
 }
@@ -3638,7 +3639,9 @@ function pvDrop(k, on) {
   if (k === "listen") {   // 검토 페이지와 같은 값: 이 칸에 나온 하이라이트 = '제외'(검토 페이지 하이라이트에서 다시 포함) · 지도 전→후 = '같이 보내기' 끔
     const body = document.getElementById("pvFullBody"), ids = new Set([...(body ? body.querySelectorAll(".card.listen [data-svau]") : [])].map(x => String(x.dataset.svau || "").replace(/#[a-z]$/, "")));
     rv.decisions = rv.decisions || {};
-    (typeof sendList === "function" ? sendList() : []).forEach(c => { const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (f && ids.has(f.id)) rv.decisions[c.id] = "keep"; });
+    let hit = 0; (typeof sendList === "function" ? sendList() : []).forEach(c => { const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (f && ids.has(f.id)) { rv.decisions[c.id] = "keep"; hit++; } });
+    hit += (cur.pairs || []).filter(x => x?.file_id && ids.has(x.file_id) && (rv.pairSend || []).includes(x.id)).length;
+    if (!hit) { if (typeof toast === "function") toast("이 칸은 예전에 자동으로 붙은 소리예요 · 저장·다시 공개하면 빠져요"); if (typeof markDirty === "function") markDirty(); return; }
     if (Array.isArray(rv.pairSend)) { const pid = new Set((cur.pairs || []).filter(x => x?.file_id && ids.has(x.file_id)).map(x => x.id)); rv.pairSend = rv.pairSend.filter(x => !pid.has(x)); }
     delete rv.no_listen; }
   else { const o = typeof bestPicked === "function" ? bestPicked() : null, m = o && typeof bestMakeupAudio === "function" ? bestMakeupAudio(o) : null; if (!m) return;
@@ -10376,7 +10379,7 @@ function inclHTML(o) {
   const rv = cur.review, mk = o && bestMakeupAudio(o), ms = makeupState(o);
   const row = (key, title, avail, id, hint) => {
     const v = rv[key + "Include"], on = (x) => avail && (key === "best" ? (x ? inclOk(rv, key, id) : v === false && rv.bestIncludeId === id) : v === x && rv[key + "IncludeId"] === id);
-    const state = !avail ? hint : on(true) ? "✓ 학생 노트에 포함돼요" : on(false) ? "제외(학생에게 안 보여요 · 파일은 그대로 남아요)" : "아직 안 골랐어요 — 지금은 학생에게 가지 않아요";
+    const state = !avail ? hint : key === "makeup" && o?.file_id && !inclOk(rv, "best", o.file_id) ? "베스트를 뺐으니 보정본도 안 가요" : on(true) ? "✓ 학생 노트에 포함돼요" : on(false) ? "제외(학생에게 안 보여요 · 파일은 그대로 남아요)" : "아직 안 골랐어요 — 지금은 학생에게 가지 않아요";
     return `<div class="inclRow" style="margin-top:8px"><b>${title}</b> <span class="muted" style="font-size:.85rem" role="status">${state}</span>
       <div class="pick2">${[[1, "포함"], [0, "제외"]].map(([x, t]) =>
         `<button class="small incl inclSm ${on(!!x) ? "on" : ""}${on(!!x) && !x ? " off" : ""}" data-k="${key}" data-v="${x}" aria-pressed="${on(!!x)}"${avail ? "" : " disabled"}>${on(!!x) ? "✓ " : ""}${t}</button>`).join("")}</div></div>`;
@@ -10739,6 +10742,8 @@ function wireIncl(o) {
     if (!id) { c.checked = false; return toast(key === "best" ? "보낼 편집본이 없어요" : "메이크업본 음원이 없어서 고를 수 없어요"); }
     if (c.checked) { rv[key + "Include"] = true; rv[key + "IncludeId"] = id; } else { rv[key + "Include"] = false; rv[key + "IncludeId"] = id; }   // 끔 = 이 파일만 명시적으로 뺌(10/30: 메이크업본도 기본 포함)
     c.closest(".inclChk")?.classList.toggle("on", c.checked);
+    if (key === "best") { const mc = typeof document.querySelector === "function" ? document.querySelector('input[data-incl="makeup"]') : null, mid = bestMakeupAudio(o)?.file_id;   // (12/10) 베스트를 빼면 '같이 보내기'도 꺼진 채 잠김, 다시 넣으면 원래 값
+      if (mc && mid) { const ok = c.checked && inclOk(rv, "makeup", mid); mc.checked = ok; mc.disabled = !c.checked; mc.closest(".inclChk")?.classList.toggle("on", ok); } }
     if (typeof markDirty === "function") markDirty();
     if (typeof paintDeliver === "function" && cur.folder) paintDeliver();
   });
