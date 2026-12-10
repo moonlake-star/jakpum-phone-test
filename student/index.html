@@ -183,7 +183,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=402bdcf4e4"></script>
+<script src="../tune.js?v=7dc7af7e41"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 <script src="../play.js?v=8e1dde7449"></script>
 <script src="../growth-badges.js?v=7dfb57a054"></script>
@@ -474,12 +474,12 @@ function growthHtml(g) {
 // (11/02 사용자 시안 ③) 같은 곡 처음 vs 지금 — 귀로 듣는 성장(20초씩, 다시 누르면 멈춤)
 let grAud = null, grBtn = null;
 // (12/05 사용자 결정 '3번 공개 링크') 오늘의 베스트 링크 공유 — 선생님이 켠 수강생만(data.share_ok). 링크는 서버가 만든 공유용 복사본(원본 아님)을 가리키고 7일 뒤 끊김
-const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";
-const shareUrl = (t, l) => SHARE_PAGE + "?t=" + encodeURIComponent(t) + (typeof Theme !== "undefined" && Theme.isLight(Theme.mode()) ? "&m=l" : "")   // (12/05) 보낸 사람이 라이트 모드면 받는 화면도 라이트
-  + (shAcad(l) ? "&a=" + encodeURIComponent(shAcad(l).slice(0, 30)) : "") + (l && /^\d{4}-\d{2}-\d{2}$/.test(l.date || "") ? "&d=" + l.date : "");   // (12/10 사용자) 받는 화면 제목 = 학원 이름 · 수강생의 몇월 며칠 레슨 녹음
+const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/s/";   // (12/10 사용자 '링크 다이어트') 짧은 주소 · 받는 화면은 늘 라이트 · 제목(학원·이름·날짜)은 서버가 링크와 함께 저장
+const shareUrl = (t) => SHARE_PAGE + "?t=" + encodeURIComponent(t);
 const shAcad = (l) => String((l && l.academy) || ((typeof data !== "undefined" && data?.lessons) || []).find(x => x && x.academy)?.academy || "").replace(/\s+/g, " ").trim();   // 학원 이름을 적기 전 노트는 다른 레슨의 학원 이름
-// (12/10 사용자 '딱 이렇게만') 공유 문구 = '학원 이름 · 수강생의 12월 10일 레슨 녹음' 한 줄
-const shareTitle = (l) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((l && l.date) || ""); return (shAcad(l) ? shAcad(l) + " · " : "") + "수강생의 " + (m ? `${+m[2]}월 ${+m[3]}일 ` : "") + "레슨 녹음"; };
+// (12/10 사용자) 공유 문구 = '학원 이름 · OOO님의 12월 10일 레슨 녹음 일부' 한 줄
+const shareTitle = (l) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((l && l.date) || ""), nm = String((typeof data !== "undefined" && data?.name) || "").replace(/\s+/g, " ").trim().slice(0, 20);
+  return (shAcad(l) ? shAcad(l) + " · " : "") + (nm ? nm + "님의 " : "수강생의 ") + (m ? `${+m[2]}월 ${+m[3]}일 ` : "") + "레슨 녹음 일부"; };
 const shareDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 let shLy = null;
 function shClose() { if (shLy) { const l = shLy; shLy = null; l.close(); } else { $("shSheet")?.remove(); $("shShade")?.remove(); } }
@@ -523,7 +523,7 @@ function shOpen(lesson) {
     let j; try { j = await call("share_make", { lesson, before: !!(chk && chk.checked) }); }
     catch (e) { go.disabled = false; go.textContent = "공유하기"; toastMsg("링크를 못 만들었어요: " + e.message); return; }
     if (!$("shGo")) return;
-    ready = shareUrl(j.token, l); go.disabled = false; paintList();
+    ready = shareUrl(j.token); go.disabled = false; paintList();
     // 링크를 만드는 몇 초 사이에 폰이 '누른 순간'을 잊으면 공유 창이 안 열림 → 한 번 더 누르게
     if (!(await send(ready))) go.textContent = "📤 지금 보내기"; else go.textContent = "공유하기";
   };
