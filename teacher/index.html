@@ -7358,7 +7358,7 @@ const SONG_F = { mr: "원곡_반주.mp3", voc: "원곡_보컬.mp3", orig: "원�
 let sgCur = null;   // { eng, el, folder, vol, blob:{} } — 곡 플레이어 한 개(엔진은 곡당 한 번만 만들고 목록이 다시 그려져도 유지)
 function songStop() { try { sgCur?.eng?.pause(); } catch {} const b = $("sgPb"); if (b) b.textContent = "▶"; }   // 일시정지만(다른 소리를 틀 때)
 function songDestroy() { const c = sgCur; sgCur = null; if (!c) return; clearTimeout(c.svT); clearTimeout(c.mrT); try { c.dispose?.(); } catch {} try { c.eng?.destroy(); } catch {} }   // 곡 바꿈·접기·화면 나감: 타이머·URL·AudioContext 정리
-const stemIds = (sg) => (sg && sg.stems && ["mr", "voc", "orig"].every(k => typeof sg.stems[k] === "string" && sg.stems[k]) ? { mr: sg.stems.mr, voc: sg.stems.voc, orig: sg.stems.orig } : null);   // (11/07) 서버가 적어 둔 원곡 보컬·반주 id(곡 서랍) 먼저
+const stemIds = (sg) => (sg && sg.stems && ["mr", "voc", "orig"].every(k => typeof sg.stems[k] === "string" && sg.stems[k]) ? (songBvReady(sg) && songBvOn(sg) ? { mr: sg.stems.mr_bv, voc: sg.stems.voc_lead, orig: sg.stems.orig } : { mr: sg.stems.mr, voc: sg.stems.voc, orig: sg.stems.orig }) : null);   // (12/10) 코러스 남기기를 켠 곡 = 반주+코러스 · 메인보컬   // (11/07) 서버가 적어 둔 원곡 보컬·반주 id(곡 서랍) 먼저
 function songFiles(by) { const o = {}; for (const [k, n] of Object.entries(SONG_F)) { const f = by(n); if (!f) return null; o[k] = f.id; } return o; }
 function songState(r, ids) {   // ready | home | wait | none | hide
   if (ids) return "ready";
@@ -7780,6 +7780,22 @@ function songSyncLayer() {
       if (pop) songGlide(0); });
   } else if (!open && songLy) { const l = songLy; songLy = null; try { l.close(); } catch {} }
 }
+// (12/10 사용자 '곡서랍에 코러스 남기는 MR 버전, 체크 하나로') 켜면: 반주 = 반주+코러스, 보컬 = 메인보컬만(노트북이 가라오케 모델로 나눔, 처음 한 번 몇 분)
+//   켠 상태는 곡(song.json bv_on)에 저장 · 공유받은 곡은 이 폰에만(localStorage) · 파일이 아직 없으면 bv_req로 노트북에 부탁
+const songBvReady = (sg) => !!(sg && sg.stems && typeof sg.stems.mr_bv === "string" && sg.stems.mr_bv && typeof sg.stems.voc_lead === "string" && sg.stems.voc_lead);
+const songBvOn = (sg) => { try { const v = localStorage.getItem("jk_bv_" + (sg && (sg.key || sg.title) || "")); if (v === "1" || v === "0") return v === "1"; } catch {} return !!(sg && sg.bv_on); };
+function songBvWire(pl, x) {
+  const cb = pl.querySelector("[data-bv]"), msg = pl.querySelector("[data-bvm]"); if (!cb || !msg) return;
+  const paint = () => { const d = x.d, on = songBvOn(d), rd = songBvReady(d), er = d.bv_done && d.bv_done.error; cb.checked = on;
+    msg.textContent = !on ? "" : rd ? "메인보컬만 빠진 반주(코러스 남김)로 듣는 중" : er && !d.bv_req ? "코러스 버전 만들기 실패 · 체크를 껐다 켜면 다시 해요" : "코러스 버전 만드는 중 · 노트북이 켜져 있으면 보통 5분 안 · 다 되면 곡을 다시 열면 바뀌어요"; };
+  paint();
+  cb.onchange = () => { const cx = songLib.list.find(y => y.folder === x.folder) || x, on = cb.checked, rd = songBvReady(cx.d);
+    try { localStorage.setItem("jk_bv_" + (cx.d.key || cx.d.title || ""), on ? "1" : "0"); } catch {}
+    if (!cx.ref) { cx.d.bv_on = on; if (on && !rd) { cx.d.bv_req = new Date().toISOString(); if (cx.d.bv_done && cx.d.bv_done.error) cx.d.bv_done = null; } quietSave(() => songWrite(cx)); }
+    else if (on && !rd) { toast("공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요"); }
+    x.d = cx.d; paint();
+    if (rd) { songDestroy(); songLib.open = x.folder; songPaintList(); toast(on ? "코러스 남긴 반주로 바꿨어요" : "원래 반주로 바꿨어요"); } };
+}
 function songPaintList() { songPaintList0(); try { songSyncLayer(); } catch {} }
 function songPaintList0() {
   const box = $("slList"); if (!box) return; songCachePut(); const q = songLib.q.toLowerCase();
@@ -7829,13 +7845,13 @@ function songPaintList0() {
           const wu = v.clear ? { at: new Date().toISOString() } : { url: String(v.url || "").trim().slice(0, 500), text: String(v.text || "").slice(0, 20000), files: ids.length ? ids : ((base.web_user || {}).files || []), at: new Date().toISOString() };
           cx.d = { ...base, web_user: wu }; await songWrite(cx); return wu; },   /* (11/22) 강제 정렬 낱말 시각이 화면에 안 넘어가던 것 · 인터넷 악보 대조 결과 */
         lyricsTry: x.d.lyrics_try, onLyrics: (L, t) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; if (L) cx.d.lyrics = L; cx.d.lyrics_try = t; quietSave(() => songWrite(cx)); },
-        fetchD: () => songReadD(x), onKeyReq: (l) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.key_req = l; quietSave(() => songWrite(cx)); }, mrVol: Number.isFinite(+x.d.mr_vol) ? +x.d.mr_vol : 100, head: `<div class="muted" style="font-size:.85rem">보컬·반주 볼륨을 움직여 들어 보세요</div>`, vol: Number.isFinite(+x.d.voc_vol) && +x.d.voc_vol !== 30 ? +x.d.voc_vol : 100,   /* (11/28 사용자 'MR·가이드·원곡 버튼 없애고 기본 30%도 없애고 둘 다 100') 예전 기본값(30)으로 저장된 곡도 100 */ name: x.d.title,
+        fetchD: () => songReadD(x), onKeyReq: (l) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.key_req = l; quietSave(() => songWrite(cx)); }, mrVol: Number.isFinite(+x.d.mr_vol) ? +x.d.mr_vol : 100, head: `<div class="muted" style="font-size:.85rem">보컬·반주 볼륨을 움직여 들어 보세요</div><label class="sgBv" style="display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:.92rem"><input type="checkbox" data-bv> 코러스 남기기<span class="muted" style="font-size:.8rem">(메인보컬만 빼기)</span></label><div class="muted" data-bvm style="font-size:.8rem"></div>`, vol: Number.isFinite(+x.d.voc_vol) && +x.d.voc_vol !== 30 ? +x.d.voc_vol : 100,   /* (11/28 사용자 'MR·가이드·원곡 버튼 없애고 기본 30%도 없애고 둘 다 100') 예전 기본값(30)으로 저장된 곡도 100 */ name: x.d.title,
         onVol: (vv) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.voc_vol = vv; quietSave(() => songWrite(cx)); },
         onMrVol: (vv) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.mr_vol = vv; quietSave(() => songWrite(cx)); },
         onWave: (w) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.wave = w; quietSave(() => songWrite(cx)); },
         onEdits: (e) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.edits = e; quietSave(() => songWrite(cx)); },
         onSections: (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.sections = v; quietSave(() => songWrite(cx)); } });
-      pl.querySelector(".sgC")?.classList.remove("card"); }
+      pl.querySelector(".sgC")?.classList.remove("card"); try { songBvWire(pl, x); } catch {} }
   });
   if (keep && !box.contains(keep.el)) songDestroy();   // 듣던 곡 카드가 목록에서 빠졌으면(검색·삭제) 소리도 끝냄
 }
