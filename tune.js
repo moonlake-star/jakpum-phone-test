@@ -509,6 +509,18 @@
   // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
   const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
   let LT = false; const TC = (d, l) => (LT ? l : d);
+  // (12/10 사용자 '올라오는 애니·그래프가 왼쪽으로 가는 게 버벅여(프레임이 적은 듯)') 폰 브라우저의 재생 시각은 띄엄띄엄(수십~백 ms마다) 바뀜 →
+  //   그림용 시각만 화면 프레임마다 이어 그림(마지막 값 + 흐른 시간 × 재생 속도 추정) · 뒤로 살짝 가는 건 붙잡고 · 0.4초 넘게 어긋나면(이동·멈춤) 바로 맞춤
+  function mkSmooth(paused) {
+    let r = null, at = 0, out = 0, rate = 1, pr = null, pat = 0;
+    return (raw) => { const now = performance.now();
+      if (!isFinite(raw)) return raw;
+      if (paused() || r == null || Math.abs(raw - out) > 0.4) { r = raw; at = now; out = raw; pr = null; return raw; }
+      if (raw !== r) { if (pr != null && now - pat > 30) { const e = (raw - pr) / ((now - pat) / 1000); if (e > 0.2 && e < 2.5) rate += (e - rate) * 0.3; } pr = raw; pat = now; r = raw; at = now; }
+      let p_ = r + Math.min(0.35, (now - at) / 1000 * rate);
+      if (p_ < out && out - p_ < 0.06) p_ = out;   // 뒤로 살짝 = 그대로(떨림 없게)
+      out = p_; return out; };
+  }
   // (12/10) 가사 글자 차오름: 낱말 [a, b] 안의 음 시작(소리 끊긴 뒤 다시 남 · 정음이 반음 이상 바뀜)을 글자 경계로 — 음마다 한 글자씩이라 '미리 갔다 멈춤' 없음
   function lyrOnsets(cv) {
     if (cv._lyOn) return cv._lyOn; const P = Array.isArray(cv.pts) ? cv.pts : [], ti = cv.target ? 2 + (cv.levels || []).length : -1, out = []; let pt = -1, pg = null;
@@ -532,7 +544,7 @@
     LT = !!(st && st.light);
     if (!el || !el.getContext || !cv) return;
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-    const r = G.devicePixelRatio || 1; if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
+    const r = Math.min(2, G.devicePixelRatio || 1); if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
     const g = el.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
     const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && (st.advOn || st.noLane)) ? (full ? 40 : LANE) : 0, H = h - lane, T = lane, kt = tgCol(cv);   // (10/30 15:39 사용자) 고친 양 = 그래프 위
     if (cv._orig || cv._kShift) { try { syncCorr(cv); } catch {} }
@@ -568,6 +580,9 @@
     if (full && st) { if (st.rbS == null || Math.abs(st.rbS - RB0) < 0.6) st.rbS = RB0; else st.rbS += (RB0 - st.rbS) * 0.22; RB = Math.round(st.rbS); }   // (11/07 09:31 사용자 영상) 🎛 고급을 켜면 주석 칸이 없어지며 음정선이 툭 내려갔음 → 0.3초 동안 부드럽게 옮겨 가 보던 음을 눈으로 따라갈 수 있게
     const HP = H - RB;
     const L = full ? 36 : 30, y = (c) => T + HP - 6 - (c - lo) / (hi - lo) * (HP - 12);
+    // (12/10 사용자 '아래 가사 상자만큼 그래프 아래쪽은 못 쓴다고 보고 그만큼 위에') 가사 상자가 있으면 음 간격은 그대로 두고 상자 높이의 절반만큼 위로 올려 그림(가운데 = 상자 위 남은 칸의 가운데)
+    if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && HP > 160) {
+      const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
     const t0 = t - W8 * HEAD, xs0 = (tt) => L + (tt - t0) / W8 * (w - L), sc = cv.scale;
     // (11/18 18:20) 으뜸음 = 서버 키의 tonic(scale은 정렬돼 있어 sc[0]은 으뜸음이 아니었음 — G장조인데 C가 진하게 보이던 것) · 단조면 이끔음(으뜸음 반음 아래, 화성단음계)도 반쯤 강조
     const tnc = cv.key && Number.isFinite(+cv.key.tonic) ? ((+cv.key.tonic % 12) + 12) % 12 : (sc ? sc[0] : 0), lead = cv.key && cv.key.mode === "minor" ? (tnc + 11) % 12 : -1;
@@ -931,7 +946,7 @@
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
         g.textBaseline = "middle"; g.textAlign = "left";
-        const BL = "filter" in g, STG = 0;   /* (12/10 사용자 '앞 글자부터 차례로 말고 줄이 동시에') */   // 흐림 효과(안 되는 기기는 그냥 흐려지기만) · 낱말 사이 시차
+        const BL = false, STG = 0;   /* (12/10 버벅임) 흐림 필터는 폰에서 무거워 뺌 — 투명도로만 */   /* (12/10 사용자 '앞 글자부터 차례로 말고 줄이 동시에') */   // 흐림 효과(안 되는 기기는 그냥 흐려지기만) · 낱말 사이 시차
         const wave = (p0, k, n) => ease(p0 * (1 + STG * (n - 1)) - STG * k);   // 낱말 k의 진행(앞 낱말부터 차례로)
         const drawLine = (ln, yy, size, alpha, sung, wa) => {   // 낱말별로 부른 만큼 주황(낱말 안은 글자 단위 — 끝 글자가 길게 끄는 동안 천천히 차오름)
           const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : [[ln[0], String(ln[2] || "")]]; g.font = `${WT} ${size}px ${FF}`; g.globalAlpha = alpha;
@@ -945,7 +960,7 @@
             if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]);
               const ch = charProg(cv, q[0], q[0] + d, n, t);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
-              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); g.shadowColor = TC("rgba(255,170,0,.55)", "rgba(224,120,0,.3)"); g.shadowBlur = size * 0.45; ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
+              g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
             if (an) yy = yy0; x += ww + sp; });
           g.globalAlpha = 1; if (BL) g.filter = "none"; };
         const lineTxt = (ln) => { const s2 = Array.isArray(ln[2]) ? ln[2].map(x => x[1]).join(" ") : String(ln[2] || ""); return s2.length > 40 ? s2.slice(0, 39) + "…" : s2; };
@@ -1032,7 +1047,8 @@
     const view = mkView(st, () => preview, (v) => { preview = v; }, getT, seek);
     const showMid = (kind) => { mid.textContent = kind === "pause" ? "❚❚" : "▶"; mid.className = "tuneMid " + (kind === "pause" ? "stay" : "flash"); void mid.offsetWidth; mid.classList.add("go"); shown = kind; };
     const smPop = { host: box, cvEl: el, st, o: opts || {}, popEls: new Map(), small: true, pause: () => {}, edit: () => {} };
-    const loop = () => { if (!el.isConnected) { bar.remove(); return; } draw(el, cv, preview ?? (+getT() || 0), +getLv() || 0, st);
+    const smT0 = mkSmooth(() => (ctl ? !!o.paused() : true));
+    const loop = () => { if (!el.isConnected) { bar.remove(); return; } draw(el, cv, preview ?? smT0(+getT() || 0), +getLv() || 0, st);
       mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";   // 말풍선이 떠 있으면 가운데 ❚❚는 숨김
       try { smPop.host = box; popSyncF(smPop); } catch {}   // (11/07 10:48) 작은 그래프도 말풍선(보기만)
       if (ctl) { const p = !!o.paused(); if (p && shown !== "pause" && !document.getElementById("tuneFs")) showMid("pause"); else if (!p && shown === "pause") showMid("play"); }
@@ -1863,7 +1879,7 @@
       if (kb && kn) { kb.hidden = false; kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
     skipB.addEventListener("pointerdown", (e) => e.stopPropagation());
     skipB.onclick = () => { if (st.gapNext != null) { st.panAt = 0; try { seek(Math.max(0, st.gapNext - 1), typeof o.paused === "function" ? o.paused() : true); } catch {} } };
-    const isPaused = () => (typeof o.paused === "function" ? o.paused() : true); st.isPaused = isPaused; st.onAddRange = typeof o.onAdd === "function" ? (a, b) => o.onAdd(a, b) : null; st.buMode = typeof o.onTime === "function" && typeof o.onFix === "function";   // (11/06 22:54) 기본 모드도 음표 손잡이·잡고 끌기·꾹 미세(고급과 같은 손짓)
+    const isPaused = () => (typeof o.paused === "function" ? o.paused() : true); st.isPaused = isPaused; const smT = mkSmooth(isPaused); st.onAddRange = typeof o.onAdd === "function" ? (a, b) => o.onAdd(a, b) : null; st.buMode = typeof o.onTime === "function" && typeof o.onFix === "function";   // (11/06 22:54) 기본 모드도 음표 손잡이·잡고 끌기·꾹 미세(고급과 같은 손짓)
     // 가운데 표시: 멈추면 ❚❚가 살짝 튀어나와 머묾, 재생하면 ▶가 잠깐 떴다가 사라짐(10/30 14:27 사용자)
     const showMid = (kind) => { mid.textContent = kind === "pause" ? "❚❚" : kind === "back" ? "⏪" + DT_JUMP : kind === "fwd" ? DT_JUMP + "⏩" : "▶"; mid.className = "tfMid " + (kind === "pause" ? "stay" : "flash"); void mid.offsetWidth; mid.classList.add("go"); };
     st.voice = typeof o.voice === "function" ? o.voice : null;
@@ -2453,7 +2469,7 @@
           nChip.classList.toggle("blink", st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }
         else nChip.classList.remove("blink"); }
       try { popSync(); } catch (e) { console.warn("주석 말풍선", e); }
-      if (ppB) { const s = ppB.classList.contains("ld") ? "⏳" : isPaused() ? "▶" : "❚❚"; if (ppB.textContent !== s) { ppB.textContent = s; ppB.setAttribute("aria-label", isPaused() ? "재생" : "일시정지"); } } const t = preview ?? (+getT() || 0); draw(cvEl, cv, t, +getLv() || 0, st); mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";
+      if (ppB) { const s = ppB.classList.contains("ld") ? "⏳" : isPaused() ? "▶" : "❚❚"; if (ppB.textContent !== s) { ppB.textContent = s; ppB.setAttribute("aria-label", isPaused() ? "재생" : "일시정지"); } } const t = preview ?? smT(+getT() || 0); draw(cvEl, cv, t, +getLv() || 0, st); mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";
       tm.textContent = fmt(t);   // (11/11 사용자) 현재 위치 시간은 기본·고급 모두 보임 · 배율(×1.4) 표시는 뺌
       { const show = st.gapNext != null && st.gapNext - t > 2; if (skipB.classList.contains("off") === show) skipB.classList.toggle("off", !show); }   // (11/03 16:19 사용자) 사라질 땐 1.8초 페이드
       if (hasAb) { const m = o.mode ? o.mode() : "p"; wrap.querySelectorAll("[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === m)); const pe = wrap.querySelector(".tfAdvPv"); if (pe && pe.hidden !== (m === "o")) pe.hidden = m === "o"; }   // 원음을 듣는 중엔 미리듣기 표시 숨김
