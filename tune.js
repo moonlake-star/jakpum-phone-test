@@ -590,8 +590,15 @@
       const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
     // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
     const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
-    if (st) st._lyrTop = lyrTop;
-    const abvL = (yy, hh) => lyrTop == null ? yy : Math.min(yy, lyrTop - hh - 8);
+    // (12/11 사용자 '이 버튼들 중첩되지 않게 배치') 아래에서부터 차례로: 가사 상자 → '방금 고친 곳 듣기'(가사 상자 바로 위) → ◀앞 음·지금 음 → ✂ · 5초 안내
+    let floorY = lyrTop;
+    { const box = full && st && el.closest ? el.closest(".tfCvBox") : null, pvE = box ? box.querySelector(".tfAdvPv") : null;
+      if (pvE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = lyrTop != null ? Math.round(h - lyrTop + 8 + off) : 58;
+        if (pvE._bt !== bt) { pvE._bt = bt; pvE.style.bottom = bt + "px"; }
+        const ph = pvE.hidden ? 0 : pvE.offsetHeight; if (ph) floorY = Math.min(floorY == null ? h : floorY, h + off - bt - ph - 4); } }
+    if (st) st._lyrTop = floorY;
+    const CHIP_H = full && st && st.ghostOn ? 46 : 0;   // 앞 음·지금 음 단추 줄 높이 — ✂·5초 안내는 그 위로
+    const abvL = (yy, hh) => floorY == null ? yy : Math.min(yy, floorY - hh - 8);
     const t0 = t - W8 * HEAD, xs0 = (tt) => L + (tt - t0) / W8 * (w - L), sc = cv.scale;
     // (11/18 18:20) 으뜸음 = 서버 키의 tonic(scale은 정렬돼 있어 sc[0]은 으뜸음이 아니었음 — G장조인데 C가 진하게 보이던 것) · 단조면 이끔음(으뜸음 반음 아래, 화성단음계)도 반쯤 강조
     const tnc = cv.key && Number.isFinite(+cv.key.tonic) ? ((+cv.key.tonic % 12) + 12) % 12 : (sc ? sc[0] : 0), lead = cv.key && cv.key.mode === "minor" ? (tnc + 11) % 12 : -1;
@@ -787,7 +794,7 @@
         const sb = cutSel ? (st.tbars || []).find(x => Math.abs(x.t0 - st.sel.t0) < 0.02) : cutFree, mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         // (11/13 18:45 사용자 '쪼개기 버튼 조금만 더 아래로') 길이 손잡이(음표 끝 동그라미) 줄보다 조금 아래 — 손잡이 가까이면 더 아래
         const nearEnd = sb && (Math.abs(X - sb.x0) < 40 || Math.abs(X - sb.x1) < 40);
-        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = abvL(Math.round(T + HP * 0.68) + 4, R);   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
+        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = abvL(Math.round(T + HP * 0.68) + 4, R + CHIP_H);   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
           g.beginPath(); g.arc(X, Y, R, 0, Math.PI * 2); g.fillStyle = "rgba(255,110,199,.92)"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1a0714"; g.stroke();
           g.fillStyle = "#1a0714"; g.font = "bold 18px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✂", X, Y + 1); g.textAlign = "left"; g.textBaseline = "alphabetic";
           st.cutHit = { x: X, y: Y, r: R + 8, bar: cutSel ? null : sb }; } }
@@ -800,7 +807,7 @@
       if (full && st && st.ghostOn && st.map && !st.dragging && !st.mMode) {   // (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
         const pz_ = !st.isPaused || st.isPaused(); if (pz_) { if (!st._pzAt) st._pzAt = performance.now(); } else st._pzAt = 0;   // (11/18 18:35 사용자) 멈췄을 때만 0.4초 페이드인
         const fa_ = st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0;
-        const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24); g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
         if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); } }
         g.restore(); }
