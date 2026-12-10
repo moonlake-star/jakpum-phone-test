@@ -799,9 +799,11 @@
           st.cutHit = { x: X, y: Y, r: R + 8, bar: cutSel ? null : sb }; } }
       if (st) st.qHit = null;
       if (full && st && st.map) {   // (11/18 18:25 사용자 '간주 중일 때처럼 박자 비트가 계속') 세로줄 위쪽에 박마다 커졌다 작아지는 주황 점 — 서버 박자(cv.beats) 우선, 없으면 반주 파형 추정
-        let a = null; const B = cv.beats && cv.beats.t;
+        // (12/11 사용자 '박자 공 타이밍이 사알짝 느린 감') 박 계산만 0.07초 앞당김 — 공이 커지는 순간이 소리와 맞게(점 위치는 그대로)
+        const B = cv.beats && cv.beats.t, a = ((t) => { let a = null;
         if (B && B.length > 1) { let lo_ = 0, hi_ = B.length - 1; if (t >= B[0]) { while (hi_ - lo_ > 1) { const md = (lo_ + hi_) >> 1; if (B[md] <= t) lo_ = md; else hi_ = md; } const b0 = B[t >= B[hi_] ? hi_ : lo_], b1 = B[Math.min(B.length - 1, (t >= B[hi_] ? hi_ : lo_) + 1)], per = Math.max(0.25, Math.min(1.5, (b1 - b0) || 0.5)); if (t - b0 < 2) a = Math.max(0, 1 - (t - b0) / (per * 0.6)); } }
         else { const wv = typeof st.wave === "function" ? waveOf(st.wave()) : null; if (wv && wv.per) { const ph = ((t - wv.ph) % wv.per + wv.per) % wv.per; a = Math.max(0, 1 - ph / (wv.per * 0.6)); } }
+        return a; })(t + 0.07);
         if (a != null) { const X_ = Math.round(xs0(t)); g.fillStyle = `rgba(255,159,90,${(0.3 + 0.7 * a).toFixed(2)})`; g.beginPath(); g.arc(X_, T + HP * 0.1, 5 + 5 * a, 0, 7); g.fill(); } }
       if (full && st && st.ghostOn && st.map && !st.dragging && !st.mMode) {   // (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
         const pz_ = !st.isPaused || st.isPaused(); if (pz_) { if (!st._pzAt) st._pzAt = performance.now(); } else st._pzAt = 0;   // (11/18 18:35 사용자) 멈췄을 때만 0.4초 페이드인
