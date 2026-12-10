@@ -880,6 +880,24 @@
       else if (msg) { g.save(); g.font = (full ? "bold 16px" : "bold 13px") + " system-ui, sans-serif"; g.textAlign = "center"; const mx = L + (w - L) / 2, my = T + HP / 2, tw = g.measureText(msg).width;
         g.fillStyle = "rgba(17,20,26,.88)"; g.fillRect(mx - tw / 2 - 10, my - 15, tw + 20, 30); g.fillStyle = "#ffe066"; g.fillText(msg, mx, my); g.restore(); }
     }
+    // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (노트북이 보컬에 맞춘 낱말 시각)
+    if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff)) {
+      const LN = cv.lyr.lines; let i = LN.findIndex(l => t < l[1] + 0.35); if (i < 0) i = LN.length;
+      const cur = LN[i] && t >= LN[i][0] - 1.2 ? LN[i] : null, nxt = cur ? LN[i + 1] : LN[i];
+      if (cur || (nxt && nxt[0] - t < 4)) {
+        const fs = Math.max(15, Math.min(19, (w - L) / 22)), fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22, by = T + HP - bh - 6, cx = (L + w) / 2;
+        g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
+        g.textBaseline = "middle"; g.textAlign = "left";
+        if (cur) { const ws = Array.isArray(cur[2]) && cur[2].length ? cur[2] : [[cur[0], String(cur[2] || "")]]; g.font = `800 ${fs}px system-ui, sans-serif`;
+          const parts = ws.map(x => String(x[1])), sp = g.measureText(" ").width, tw = parts.reduce((a, s_) => a + g.measureText(s_).width, 0) + sp * (parts.length - 1);
+          let x = Math.max(L + 14, cx - tw / 2); const yy = by + 10 + fs / 2;
+          ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : cur[1], on = t >= q[0];
+            g.fillStyle = TC("#eceff3", "#1c2027"); g.fillText(s_, x, yy);
+            if (on) { const f = Math.max(0, Math.min(1, (t - q[0]) / Math.max(0.08, Math.min(nx, q[0] + 1.2) - q[0]))); g.save(); g.beginPath(); g.rect(x, yy - fs, ww * f, fs * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); g.fillText(s_, x, yy); g.restore(); }   // 낱말 안에서도 부른 만큼 차오름
+            x += ww + sp; }); }
+        if (nxt) { g.font = `600 ${fs2}px system-ui, sans-serif`; g.textAlign = "center"; g.fillStyle = TC("rgba(236,239,243,.55)", "rgba(28,32,39,.5)"); const s2 = (Array.isArray(nxt[2]) ? nxt[2].map(x => x[1]).join(" ") : String(nxt[2] || ""));
+          g.fillText(s2.length > 40 ? s2.slice(0, 39) + "…" : s2, cx, by + bh - 8 - fs2 / 2); }
+        g.restore(); } }
     if (st && (st.notesHidden || popM)) { st.hits = []; st.popNH = (popM || (full && st.advOn)) ? drawFlags(g, st, t, xs, L, w, T, HP, vis, y, popM ? !st.notesHidden : !!st.advNotes) : null; }   // (11/26 사용자) 강사: 핸들은 늘 보임 · 💬 피드백 체크 = 내용(말풍선)도 · 수강생: 체크 없이 늘 둘 다
     else if (st) { let oy0 = 1e9, oy1 = -1e9; for (const p of vis) { for (const kk of [1, k]) { if (!kk || p[kk] == null) continue; const Y = y(p[kk]); if (Y < oy0) oy0 = Y; if (Y > oy1) oy1 = Y; } }   // 지금 화면의 음정선 높이 범위
       drawNotes(g, st, t, xs, L, w, T, H, full, tagB, oy0 <= oy1 ? [oy0, oy1] : null, vis, y); }
