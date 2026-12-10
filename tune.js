@@ -509,6 +509,25 @@
   // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
   const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
   let LT = false; const TC = (d, l) => (LT ? l : d);
+  // (12/10) 가사 글자 차오름: 낱말 [a, b] 안의 음 시작(소리 끊긴 뒤 다시 남 · 정음이 반음 이상 바뀜)을 글자 경계로 — 음마다 한 글자씩이라 '미리 갔다 멈춤' 없음
+  function lyrOnsets(cv) {
+    if (cv._lyOn) return cv._lyOn; const P = Array.isArray(cv.pts) ? cv.pts : [], ti = cv.target ? 2 + (cv.levels || []).length : -1, out = []; let pt = -1, pg = null;
+    for (const p of P) { const tt = +p[0]; if (!isFinite(tt)) continue; const tg = ti >= 0 && p[ti] != null ? +p[ti] : null;
+      if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
+    return (cv._lyOn = out);
+  }
+  function charProg(cv, a, b, n, t) {   // 0 … n (몇 글자째까지 찼나)
+    if (n <= 1 || b <= a) return Math.max(0, Math.min(n, (t - a) / Math.max(0.08, b - a) * n));
+    const key = a + "|" + b + "|" + n, C = cv._lyB || (cv._lyB = new Map()); let bd = C.get(key);
+    if (!bd) { const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04); bd = [a]; let lo = a;
+      for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n, slot = (b - a) / n; let best = null;
+        for (const o of on) if (o > lo + 0.04 && Math.abs(o - u) < slot * 0.75 && (best == null || Math.abs(o - u) < Math.abs(best - u))) best = o;
+        lo = best != null ? best : Math.max(lo + 0.02, u); bd.push(lo); }
+      bd.push(b); C.set(key, bd); }
+    if (t <= a) return 0; if (t >= b) return n;
+    let i = 0; while (i < n - 1 && t >= bd[i + 1]) i++;
+    return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
+  }
   function draw(el, cv, t, lv, st) {
     LT = !!(st && st.light);
     if (!el || !el.getContext || !cv) return;
@@ -923,8 +942,8 @@
           ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : ln[1];
             const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
-            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]), per = Math.min(0.22, d / n), el = t - q[0];
-              const ch = el < per * (n - 1) ? el / per : (n - 1) + Math.min(1, (el - per * (n - 1)) / Math.max(0.08, d - per * (n - 1)));   // 앞 글자는 빠르게, 마지막 글자가 남은 시간 동안
+            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]);
+              const ch = charProg(cv, q[0], q[0] + d, n, t);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
               g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); g.shadowColor = TC("rgba(255,170,0,.55)", "rgba(224,120,0,.3)"); g.shadowBlur = size * 0.45; ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
             if (an) yy = yy0; x += ww + sp; });

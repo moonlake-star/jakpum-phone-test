@@ -42,3 +42,13 @@ console.log("lyrics-draw ok");
   { const lyrH = { lines: [[1, 2, [[1, "가"], [1.9, "나"]]], [2.3, 4, [[2.3, "다음"]]]] }; texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrH }, 1.95, 0, { full: true });
     assert.ok(texts.includes("나") && texts.includes("다음"), "마지막 낱말 시작 직후엔 아직(최소 0.3초 앞까지 기다림)"); }
   console.log("early rise ok"); }
+// (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 낱말 안 실제 음 시작
+{ const src = fs.readFileSync(__dirname + "/../tune.js", "utf8"), m = src.match(/function lyrOnsets[\s\S]*?\n  }\n  function charProg[\s\S]*?\n  }\n/);
+  assert.ok(m, "charProg 있음"); const F = new Function(m[0] + "return charProg;")();
+  const pts = []; for (let t = 0; t < 4; t += 0.02) { if (t > 1.95 && t < 2.1) continue; pts.push([+t.toFixed(2), 6000, 6000, t < 1 ? 6000 : t < 3 ? 6200 : 6400]); }   // 음 시작: 0, 1.0(정음 바뀜), 2.1(끊긴 뒤), 3.0
+  const cv = { pts, target: true, levels: [1] };
+  assert.ok(Math.abs(F(cv, 0, 4, 4, 0.99) - 0.99) < 0.05, "첫 음 동안 첫 글자");
+  assert.ok(Math.abs(F(cv, 0, 4, 4, 2.05) - 1.95) < 0.1, "둘째 음(1.0~2.1) 끝 무렵 둘째 글자 거의 참");
+  assert.ok(F(cv, 0, 4, 4, 3.5) > 3.4 && F(cv, 0, 4, 4, 3.5) < 3.6, "넷째 음 절반");
+  assert.ok(Math.abs(F({ pts: [] }, 0, 4, 4, 2) - 2) < 0.01, "음 정보 없으면 고르게");
+  console.log("char onset ok"); }
