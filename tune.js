@@ -840,7 +840,7 @@
         const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = TC(0.2, 0.6) * fa_;   /* (12/11 코덱스 P2) 라이트 모드 대비 */ if (fa_ > 0) { g.fillStyle = TC("#cfd5de", "#3a4250");   /* (12/11 코덱스 P2) 라이트 모드는 진한 색 */ g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
         if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); }
-        if (st.dblHint) { const ym = Math.round(T + HP * 0.5 + 62); if (ym < yh - 92) { g.font = "bold 15px system-ui, sans-serif"; g.fillText("↔ 밀어서 이동", X_, ym); g.font = "11px system-ui, sans-serif"; g.fillText("두 손가락 = 확대·축소", X_, ym + 16); } } }   // (12/11 사용자 그림) 멈췄을 때 기준선 위(▶와 5초 안내 사이)에 좌우 밀기·핀치 표시
+        if (st.dblHint) { const ym = Math.round(Math.min(T + HP * 0.5 + 62, yh - 80)); if (ym > T + HP * 0.5 + 40) {   /* (12/11 폰 화면에서 안 보임) 자리 계산을 느슨하게: ▶ 아래 · 처음 버튼 위 */ g.font = "bold 15px system-ui, sans-serif"; g.fillText("↔ 밀어서 이동", X_, ym); g.font = "11px system-ui, sans-serif"; g.fillText("두 손가락 = 확대·축소", X_, ym + 16); } } }   // (12/11 사용자 그림) 멈췄을 때 기준선 위(▶와 5초 안내 사이)에 좌우 밀기·핀치 표시
         st._ffAt = X_ - L > 90 ? { x: (L + X_) / 2, y: yh } : null;   // (12/11 사용자 '처음 버튼은 5초 뒤 안내 위로 정렬')
         g.restore(); }
       // (11/18 17:51 사용자 '들어본 직후 손가락을 많이 안 움직이고 고르기') 멈춰 있을 때 세로줄 아래(엄지 자리)에 '방금 지나간 음'·'지금 음' 단추 — 톡 = 그 음 고르기
