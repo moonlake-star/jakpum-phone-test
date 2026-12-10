@@ -22,3 +22,6 @@ assert.ok(th.includes('&& !stale && me.review.approved_sig === approvedSigOf(me.
 assert.ok(/await openLink\(id\);\n    if \(mkAdd && \(!inclOk\(me\.review/.test(th), "공개 직전 포함 여부 다시 확인");
 assert.ok(th.includes('if (k === "listen" && !on) delete rv.no_listen;') && th.includes('rv.no_listen ? ["listen", "더 들어 보기"] : null'), "no_listen 다시 넣기");
 console.log("note-drop-cards review ok");
+assert.ok(th.includes("nm.onprocessorerror = nv.onprocessorerror = () => { if (!dead && !forceSS) toSS(); };"), "R3 처리기 오류 → Signalsmith");
+assert.ok(th.includes('!d.bv_req ? (x.ref ?') , "부탁 없으면 만드는 중 아님");
+console.log("codex 3·5 ok");
