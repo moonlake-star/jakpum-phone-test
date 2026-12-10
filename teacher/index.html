@@ -2536,7 +2536,7 @@ function nextTpl(sid) { const key = "vn_tpl_" + sid, k = ((LS.get(key) ?? -1) + 
 // (2026-10-30 11:55 사용자 결정 변경) 메이크업본도 기본 포함 — 원본과 한 곡으로 합쳐 [원음 | 보정본]으로 들려줌. 선생님이 '그 파일'을 뺀 경우만 제외
 const inclOk = (rv, key, id) => !!id && !(rv[key + "Include"] === false && rv[key + "IncludeId"] === id);
 function bestForNote() { const o = bestPicked(); return o && inclOk(cur.review, "best", o.file_id) ? o : null; }
-function makeupForNote() { const o = bestPicked(), m = o && bestMakeupAudio(o); return m && inclOk(cur.review, "makeup", m.file_id) ? m : null; }
+function makeupForNote() { const o = bestPicked(), m = o && inclOk(cur.review, "best", o.file_id) && bestMakeupAudio(o); return m && inclOk(cur.review, "makeup", m.file_id) ? m : null; }   // (12/10 사용자 '검토 페이지에서 뺐는데 미리보기에 나와') 베스트를 빼면 보정본도 같이 빠짐
 // (10/31 08:42 사용자) 오늘의 베스트와 같은 부분(레슨 녹음 시간이 겹침)인 '좋았던 순간'은 위 글에서 빼고 베스트 하나만 — 앞으로도 자동으로
 function bestSpans(o) { if (!o) return []; const ok = (a, b) => Number.isFinite(a) && Number.isFinite(b) && b > a;
   const g = (o.segments || []).map(x => [+x?.start, +x?.end]).filter(([a, b]) => ok(a, b)); if (g.length) return g;
@@ -2643,6 +2643,7 @@ async function segPeaks(t0, t1) {
 }
 // (10/29 13:35 사용자) '더 들어 보기'에 3~5개: 선생님이 보내기로 고른 클립이 적으면 칭찬 점수가 높은 후보 클립으로 채움(선생님이 '빼기'한 건 제외, 미리보기에서 확인)
 function moreClipsForNote(clips) {
+  if (!(typeof window !== "undefined" && window.MORE_CLIPS_AUTO)) return [];   // (12/10 사용자 '검토 페이지 포함 0/5인데 미리보기엔 좋았던 순간이 나와 · 검토 페이지에서 마무리') 검토 페이지에 안 보이는 자동 추가 없음
   const rv = cur?.review || {}, have = new Set((clips || []).map(c => c.file_id)), out = [], bsp = typeof bestDupSpans === "function" ? bestDupSpans() : [];
   try {
     const list = (typeof allCands === "function" ? allCands() : []).filter(c => !["send", "drop", "keep"].includes(rv.decisions?.[c.id]))   /* (12/09 사용자 '하이라이트 다 제외 눌렀는데 포함돼 있네') 제외(keep)도 더 듣기에서 뺌 */.sort((a, b) => (+b.score || 0) - (+a.score || 0));
@@ -3634,18 +3635,24 @@ function pvEditTag(d) {   // 고칠 수 있는 글 칸 표시(누르는 자리�
 // (12/10 사용자 '이거 빼주고 빼고 싶은 경우 뺄 수도 있게') 미리보기의 '더 들어 보기'·'간단 음정보정 예시' 칸 = 레슨마다 노트에서 빼기/다시 넣기
 function pvDrop(k, on) {
   if (!cur) return; const rv = cur.review;
-  if (k === "listen") { if (on) rv.no_listen = true; else delete rv.no_listen; }
+  if (k === "listen") {   // 검토 페이지와 같은 값: 이 칸에 나온 하이라이트 = '제외'(검토 페이지 하이라이트에서 다시 포함) · 지도 전→후 = '같이 보내기' 끔
+    const body = document.getElementById("pvFullBody"), ids = new Set([...(body ? body.querySelectorAll(".card.listen [data-svau]") : [])].map(x => String(x.dataset.svau || "").replace(/#[a-z]$/, "")));
+    rv.decisions = rv.decisions || {};
+    (typeof sendList === "function" ? sendList() : []).forEach(c => { const f = (cur.clips || []).find(x => x.name.startsWith(c.id)); if (f && ids.has(f.id)) rv.decisions[c.id] = "keep"; });
+    if (Array.isArray(rv.pairSend)) { const pid = new Set((cur.pairs || []).filter(x => x?.file_id && ids.has(x.file_id)).map(x => x.id)); rv.pairSend = rv.pairSend.filter(x => !pid.has(x)); }
+    delete rv.no_listen; }
   else { const o = typeof bestPicked === "function" ? bestPicked() : null, m = o && typeof bestMakeupAudio === "function" ? bestMakeupAudio(o) : null; if (!m) return;
     if (on) { rv.makeupInclude = false; rv.makeupIncludeId = m.file_id; } else { delete rv.makeupInclude; delete rv.makeupIncludeId; } }
   if (typeof v3Changed === "function" && document.getElementById("v3")) v3Changed(cur); else { if (typeof markDirty === "function") markDirty(); if (typeof saveReview === "function") saveReview(true).catch(() => {}); }
+  try { if (typeof renderToday === "function") renderToday(); } catch {}   // 검토 페이지(하이라이트 포함 수·같이 보내기 체크)도 같은 값으로 다시 그림
   if (typeof pvRefresh === "function") pvRefresh();
-  if (typeof toast === "function") toast(on ? (k === "listen" ? "이 레슨 노트에서 ‘더 들어 보기’를 뺐어요" : "이 레슨 노트에서 ‘간단 음정보정 예시’를 뺐어요") : "다시 넣었어요");
+  if (typeof toast === "function") toast(on ? (k === "listen" ? "‘더 들어 보기’ 소리를 뺐어요 · 검토 페이지 하이라이트에서 다시 포함할 수 있어요" : "이 레슨 노트에서 ‘간단 음정보정 예시’를 뺐어요") : "다시 넣었어요");
 }
 function pvDropArm(d) {
   const body = d.querySelector("#pvFullBody"); if (!body || !cur) return;
   const mkB = (k, lab) => { const b = document.createElement("button"); b.type = "button"; b.className = "small ghost pvDrop"; b.dataset.pvdrop = k; b.textContent = lab; b.style.cssText = "float:right;margin:-2px 0 0 8px;min-height:0;padding:4px 10px;font-size:.8rem"; return b; };
   [["listen", ".card.listen"], ["makeup", ".card.makeup"]].forEach(([k, sel]) => { const c = body.querySelector(sel); if (c && !c.querySelector("[data-pvdrop]")) c.prepend(mkB(k, "✕ 노트에서 빼기")); });
-  const rv = cur.review, off = [rv.no_listen ? ["listen", "더 들어 보기"] : null, rv.makeupInclude === false ? ["makeup", "간단 음정보정 예시"] : null].filter(Boolean);
+  const rv = cur.review, off = [rv.makeupInclude === false ? ["makeup", "간단 음정보정 예시"] : null].filter(Boolean);
   let bar = body.querySelector(".pvDropBar"); if (bar) bar.remove();
   if (off.length) { bar = document.createElement("div"); bar.className = "card pvDropBar muted"; bar.style.cssText = "font-size:.85rem";
     bar.innerHTML = "이 레슨 노트에서 뺀 칸: " + off.map(([k, n]) => `<b>${n}</b> <button type="button" class="small ghost" data-pvback="${k}" style="min-height:0;padding:3px 9px;font-size:.8rem">다시 넣기</button>`).join(" · ");
@@ -10361,8 +10368,9 @@ function makeupState(o) {   // none | working | error | nofile | ready
 // 수강생에게 보내기 = 제목 옆 체크박스 하나(10/28 22:52 사용자: 포함/제외 큰 버튼 대신). 체크 = '그 파일'을 명시적으로 포함, 해제 = 안 보냄(기본 미선택)
 function inclChk(key, o) {
   const rv = cur.review, f = key === "best" ? o : (o && bestMakeupAudio(o)), id = f?.file_id;
-  const on = typeof inclOk === "function" ? inclOk(rv, key, id) : !!id && rv[key + "Include"] === true && rv[key + "IncludeId"] === id;
-  return `<label class="inclChk${on ? " on" : ""}"${id ? "" : ` title="아직 보낼 파일이 없어요"`}><input type="checkbox" data-incl="${key}" ${on ? "checked" : ""}${id ? "" : " disabled"}> 피드백에 포함</label>`;
+  const bOff = key === "makeup" && o?.file_id && typeof inclOk === "function" && !inclOk(rv, "best", o.file_id);   // (12/10) 베스트를 뺐으면 보정본도 안 나감 — 체크도 꺼진 채 잠김
+  const on = !bOff && (typeof inclOk === "function" ? inclOk(rv, key, id) : !!id && rv[key + "Include"] === true && rv[key + "IncludeId"] === id);
+  return `<label class="inclChk${on ? " on" : ""}"${!id ? ` title="아직 보낼 파일이 없어요"` : bOff ? ` title="베스트를 피드백에 포함해야 같이 보내져요"` : ""}><input type="checkbox" data-incl="${key}" ${on ? "checked" : ""}${id && !bOff ? "" : " disabled"}> 피드백에 포함</label>`;
 }
 function inclHTML(o) {
   const rv = cur.review, mk = o && bestMakeupAudio(o), ms = makeupState(o);

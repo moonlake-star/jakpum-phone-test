@@ -30,7 +30,7 @@ for (const best of [{ status: "ok", best: { file_id: "B1", len: 30 } }, B({ stat
 assert.deepStrictEqual(lite(run(inc(true), B(), [JOB()])), both);
 assert.deepStrictEqual(lite(run(inc(undefined, true), B(), [JOB()])), { best: "C1", makeup: "M1", extra: 0, ids: ["C1", "M1"] });
 assert.deepStrictEqual(lite(run(inc(true, true), B(), [JOB()])), { best: "C1", makeup: "M1", extra: 0, ids: ["C1", "M1"] });
-assert.deepStrictEqual(lite(run(inc(false, true), B(), [JOB()])), { best: null, makeup: "M1", extra: 0, ids: ["M1"] });   // 제외 = 숨김일 뿐
+assert.deepStrictEqual(lite(run(inc(false, true), B(), [JOB()])), none);   // (12/10 사용자 '검토 페이지에서 뺐는데 미리보기에 나와') 베스트 제외 = 보정본도 안 나감
 assert.deepStrictEqual(lite(run(inc(true, false), B(), [JOB()])), { best: "C1", makeup: null, extra: 0, ids: ["C1"] });
 // 메이크업 음원이 없는 모든 경우: 포함이라 기록돼 있어도 실리지 않음(없는 음원 공유 금지)
 for (const jobs of [[], [JOB({ status: "queued" })], [JOB({ status: "error" })], [JOB({}, [])], [JOB({}, [{ id: "X", name: "vocal_dry.mp3" }])],
