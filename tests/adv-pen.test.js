@@ -21,7 +21,7 @@ assert.strictEqual(at(1), 6000, "지우면 원래 선");
 A.flatNote(st, cv, { t0: 0.2, t1: 0.6 }); assert.strictEqual(st._adv.ne.notes[0].drift, 0, "두 번 톡: 흐름 평평");
 // tune.js·선생님 앱 연결
 const tj = fs.readFileSync(__dirname + "/../tune.js", "utf8"), th = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
-assert.ok(tj.includes("full && st && st.advOn && sc && ins") && tj.includes("const HANDLE_R = 15") && tj.includes("st.hdl = { l:") && tj.includes('mk("advPenB"'));
+assert.ok(tj.includes("full && st && (st.advOn || st.gridBg) && sc && ins") && tj.includes("const HANDLE_R = 15") && tj.includes("st.hdl = { l:") && tj.includes('mk("advPenB"'));
 assert.ok(tj.includes('e.pointerType === "pen" || e.pointerType === "mouse" || !st.penSeen'), "펜을 쓰면 손가락은 이동만");
 assert.ok(!tj.includes("st.advOn && st.snapSel && !d.hdl && Date.now() - (st._bt || 0) < 350"))   // (11/18 16:54 사용자) 두 번 톡 맞춤 없앰 · 🧲 자석만;
 assert.ok(th.includes("if (Array.isArray(o.draw)) o.draw = o.draw.map(") && th.includes("((mkPv.advG || {}).draw || [])"), "시간 바꿔 저장 + 미리듣기");
@@ -37,7 +37,7 @@ console.log("adv-pen ok");
 { const t4 = require("fs").readFileSync(__dirname + "/../tune.js", "utf8"), A_ = require("assert");
   const beatNear = new Function(t4.match(/const beatNear = [^\n]*\n/)[0] + "return beatNear;")();
   A_.strictEqual(beatNear({ beats: { t: [0.35, 1.05, 1.75, 2.45] } }, 1.5), 1.75); A_.strictEqual(beatNear({ beats: { t: [0.35, 1.05] } }, 0.6), 0.35); A_.strictEqual(beatNear({}, 1), null);
-  A_.ok(t4.includes("if (st.beatOn && edge !== \"r\") { const bt = beatNear(cv, n0); if (bt != null && Math.abs(bt - n0) <= BEAT_SNAP)") && t4.includes('mk("advBeatB"') && t4.includes("(st.advOn || st.beatsOn) && cv.beats && cv.beats.t")); }
+  A_.ok(t4.includes("if (st.beatOn && edge !== \"r\") { const bt = beatNear(cv, n0); if (bt != null && Math.abs(bt - n0) <= BEAT_SNAP)") && t4.includes('mk("advBeatB"') && t4.includes("(st.advOn || st.beatsOn || st.gridBg) && cv.beats && cv.beats.t")); }
 // (11/06 16:13·16:20 사용자) 음 가운데: 바로 위아래 = 반음, 좌우 = 자리, 꾹 = 미세 · 양 끝 화살표는 꾹 눌러야 길이 · 건반 꾹 진동 없음
 { const t5 = require("fs").readFileSync(__dirname + "/../tune.js", "utf8"), A_ = require("assert");
   A_.ok(t5.includes("const LONG_MS = 500, FINE = 0.25;") && t5.includes("drag.fine ? Math.round(c * FINE * 100) / 100 : Math.round(c)"), "반음/미세");
