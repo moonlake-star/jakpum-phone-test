@@ -7,7 +7,7 @@ const T = fs.readFileSync(root + "/teacher/index.html", "utf8");
 
 // 1) 받는 쪽 페이지: 검색 차단, 미리보기는 공통 글·그림(이름·곡명·날짜 없음), 내려받기 버튼 없음
 assert.ok(/<meta name="robots" content="noindex, nofollow">/.test(P));
-assert.ok(/og:title" content="Vocal Note · 오늘의 베스트"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
+assert.ok(/og:title" content="수강생의 레슨 녹음"/.test(P) && /og:image" content="https:\/\/moonlake-star\.github\.io\/jakpum-phone-test\/brand\/app-512\.png"/.test(P));
 assert.ok(!/download/i.test(P), "내려받기 버튼·속성 없음");
 
 // 2) 실제로 실행: 토큰 형식·서버 응답에 따라 끝난 링크 / 보정본 / 원음 화면
@@ -17,10 +17,10 @@ async function run(url, portal, drive, curve) {
   const dom = new JSDOM(P, { url, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
   w.ResizeObserver = class { observe() {} };
-  w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, fillRect() {}, set fillStyle(v) {} });
+  w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, set fillStyle(v) {} });
   w.URL.createObjectURL = () => "blob:x";
   w.AudioContext = class { decodeAudioData() { return Promise.resolve({ getChannelData: () => new Float32Array(800).map((_, i) => Math.sin(i / 9)) }); } close() {} };
-  w.Tune = { draw() {} }; w.requestAnimationFrame = () => 0;
+  w.Tune = { draw() {}, legend: () => '<div class="tuneLeg"><span>부른 음정</span><span>보정 후</span></div>', sangLabel: (d) => ({ txt: d < 0 ? "↑ 높게 불렀어요" : "↓ 낮게 불렀어요", c: "#fff" }) }; w.requestAnimationFrame = () => 0;
   w.fetch = async (u, o) => { calls.push({ u: String(u), body: o && o.body }); if (String(u).includes("script.google.com")) return { json: async () => portal };
     if (String(u).includes("CURVEFILE")) return { json: async () => { if (!curve) throw new Error("x"); return curve; } }; return { headers: { get: () => "audio/mpeg" }, arrayBuffer: async () => (drive ? new ArrayBuffer(16) : Promise.reject(new Error("x"))) }; };
   const code = P.match(/<script>\n([\s\S]*?)<\/script>/)[1];
@@ -49,12 +49,23 @@ async function run(url, portal, drive, curve) {
   // 이상한 파일 ID는 받지 않음
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "../x?y" });
   assert.equal(r.d.getElementById("gone").hidden, false);
-  // (12/08) 음정선 복사본이 있으면 그래프 화면(파형 숨김) · 보정 전 소리가 있을 때만 보정 전/후 버튼 · '보정본이에요' 문구 없음
+  // (12/10 사용자) 보정 후만: 설명·눈금 그래프 없이 파형 + 보정 후 음정선 + 위에 '몇 반음 높게·낮게' · 보정 전/후 버튼 없음
+  r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]], sd: [[0, 1, -30]] });
+  assert.equal(r.d.getElementById("tn").hidden, true); assert.equal(r.d.getElementById("tnLeg").hidden, true); assert.equal(r.d.getElementById("wave").hidden, false);
+  assert.equal(r.d.getElementById("ln").hidden, false); assert.equal(r.d.getElementById("sang").hidden, false); assert.equal(r.d.getElementById("ab").hidden, true);
+  assert.equal(r.d.getElementById("noteP").textContent, ""); assert.equal(r.d.getElementById("tag").hidden, true);
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, { pts: [[0, 6000, 6000]] });
-  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true); assert.equal(r.d.getElementById("ab").hidden, true);
-  assert.equal(r.d.getElementById("noteP").textContent, ""); assert.ok(r.d.getElementById("tnLeg").textContent.includes("보정된 노래"));
+  assert.equal(r.d.getElementById("sang").hidden, true, "옛 링크(안내 자료 없음)는 안내 줄 없음");
+  // 보정 전까지 공유한 링크만 앱에서 쓰던 음정 화면·설명 그대로
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2, orig: "ORIGFILE00001" }, true, { pts: [[0, 6000, 6000]] });
   assert.equal(r.d.getElementById("ab").hidden, false); assert.ok(r.calls.some(c => c.u.includes("ORIGFILE00001")));
+  assert.equal(r.d.getElementById("tn").hidden, false); assert.equal(r.d.getElementById("wave").hidden, true); assert.equal(r.d.getElementById("ln").hidden, true);
+  assert.ok(r.d.getElementById("tnLeg").textContent.includes("부른 음정"));
+  // (12/10 사용자) 제목 = 학원 이름 · 수강생의 몇월 며칠 레슨 녹음(링크에 a·d) · 옛 링크는 '수강생의 레슨 녹음'
+  r = await run("https://x.test/share/?t=" + tok + "&a=" + encodeURIComponent("작품 보컬") + "&d=2026-12-10", { ok: false, gone: true });
+  assert.equal(r.d.getElementById("ttl").textContent, "작품 보컬 · 수강생의 12월 10일 레슨 녹음"); assert.equal(r.d.title, "작품 보컬 · 수강생의 12월 10일 레슨 녹음");
+  r = await run("https://x.test/share/?t=" + tok, { ok: false, gone: true });
+  assert.equal(r.d.getElementById("ttl").textContent, "수강생의 레슨 녹음");
   // 음정선을 못 읽으면 예전 파형 화면
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, null);
   assert.equal(r.d.getElementById("tn").hidden, true); assert.equal(r.d.getElementById("wave").hidden, false);
@@ -72,7 +83,13 @@ for (const t of ["링크는 7일 뒤 저절로 끊겨요 · ‘공유 취소’�
   assert.ok(!sh.includes('id="shCopy"'), "링크 복사 버튼 없음(폰 공유 창에 있음)"); }
 for (const a of ['call("share_make", { lesson, before: !!(chk && chk.checked) })', 'call("share_list")', 'call("share_revoke", { token: b.dataset.shx })']) assert.ok(S.includes(a), a);
 assert.ok(S.includes('const SHARE_PAGE = "https://moonlake-star.github.io/jakpum-phone-test/share/";'));
-assert.ok(/navigator\.share\(\{ title: "Vocal Note · 오늘의 베스트"/.test(S) && /AbortError/.test(S), "공유창 취소 시 복사로 넘어가지 않음");
+assert.ok(S.includes("navigator.share({ text: shareTitle(l), url })") && /AbortError/.test(S), "공유창 취소 시 복사로 넘어가지 않음");
+assert.ok(!S.includes("제 오늘의 베스트 들어 보세요") && S.includes("ready = shareUrl(j.token, l)"), "(12/10) 문구는 한 줄만");
+{ const m = S.match(/const shareUrl = [\s\S]*?\nconst shareDay/); const f = new Function("Theme", "data", "const SHARE_PAGE = \"S/\";" + m[0].replace(/\nconst shareDay$/, "") + "; return { shareUrl, shareTitle };");
+  const { shareUrl: su, shareTitle: stl } = f(undefined, { lessons: [{ academy: "작품 보컬" }] });
+  assert.equal(stl({ academy: "작품  보컬", date: "2026-12-10" }), "작품 보컬 · 수강생의 12월 10일 레슨 녹음");
+  assert.equal(stl({ date: "2026-12-03" }), "작품 보컬 · 수강생의 12월 3일 레슨 녹음", "학원 이름 적기 전 노트는 다른 레슨의 이름");
+  assert.ok(su("a".repeat(40), { date: "2026-12-10" }).endsWith("&a=" + encodeURIComponent("작품 보컬") + "&d=2026-12-10")); }
 
 // 4) 선생님: 원장 메뉴(stuMenu)에만 스위치, 켤 때 미성년자·회수 불가 확인, 서버 t_share_ok
 assert.ok(T.includes('id="smShare" disabled') && T.includes("if ($(\"smShare\")) shareOkWire(sid);"));
@@ -82,7 +99,7 @@ assert.ok(T.includes("(서버 업데이트 뒤 사용 가능)"), "서버가 아�
 console.log("share-link 정적 검사 OK");
 
 // (12/05 사용자) 받는 화면 라이트 모드: 보낸 사람이 라이트면 m=l → 밝은 화면, 옛 링크(m 없음)는 어두운 그대로
-assert.ok(/shareUrl = \(t\) => SHARE_PAGE \+ "\?t=" \+ encodeURIComponent\(t\) \+ \(typeof Theme !== "undefined" && Theme\.isLight\(Theme\.mode\(\)\) \? "&m=l" : ""\)/.test(S), "보낸 사람 라이트 모드면 링크에 m=l");
+assert.ok(S.includes('shareUrl = (t, l) => SHARE_PAGE + "?t=" + encodeURIComponent(t) + (typeof Theme !== "undefined" && Theme.isLight(Theme.mode()) ? "&m=l" : "")'), "보낸 사람 라이트 모드면 링크에 m=l");
 assert.ok(/get\("m"\) === "l"/.test(P) && P.includes('setAttribute("data-theme", "light")'), "받는 화면은 m=l이면 라이트");
 assert.ok(P.includes('html[data-theme="light"] {') && P.includes("--bg:#f4f6fb") && P.includes("--gold:#2f6fe0"), "라이트 색은 앱과 같은 화이트·블루");
 assert.ok(P.indexOf('get("m")') < P.indexOf("<style>"), "깜빡임 없게 스타일보다 먼저 정함");
