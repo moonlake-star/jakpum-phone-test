@@ -183,7 +183,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=f443b6db9a"></script>
+<script src="../tune.js?v=35c2d63df3"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 <script src="../play.js?v=8e1dde7449"></script>
 <script src="../growth-badges.js?v=7dfb57a054"></script>
@@ -254,12 +254,25 @@ function loginView(msg) {
   go();
 }
 
-async function call(action, extra = {}) {
+async function call(action, extra = {}, again) {
   const r = await fetch(PORTAL_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ action, id_token: idToken, ...extra }) });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error || "연결 실패");
+  // (12/10 사용자 '왜 못 끊어') 앱을 오래 열어 두면 구글 로그인 증명(1시간)이 끝나 공유 끊기 등이 실패 → 조용히 새 증명을 받아 한 번 더
+  if (!j.ok && !again && /만료/.test(String(j.error || "")) && await freshTok()) return call(action, extra, true);
+  if (!j.ok) throw new Error(/만료/.test(String(j.error || "")) ? "로그인이 만료됐어요 · 화면을 새로고침해 주세요" : (j.error || "연결 실패"));
   return j;
+}
+let tokWait = null;
+function freshTok() {   // 구글 자동 로그인으로 새 증명(최대 8초) — 성공하면 true
+  if (tokWait) return tokWait;
+  tokWait = new Promise(res => {
+    const done = (ok) => { clearTimeout(to); tokWait = null; res(ok); }, to = setTimeout(() => done(false), 8000);
+    const go = (n) => { const gi = window.google?.accounts?.id; if (!gi) return n > 0 ? setTimeout(() => go(n - 1), 300) : done(false);
+      try { gi.initialize({ client_id: STUDENT_CLIENT_ID, auto_select: true, callback: (r) => { if (r && r.credential) { LS.set("sn_tok", r.credential); idToken = r.credential; done(true); } else done(false); } });
+        gi.prompt((nf) => { try { if (nf && (nf.isNotDisplayed?.() || nf.isSkippedMoment?.())) done(false); } catch {} }); } catch { done(false); } };
+    go(20); });
+  return tokWait;
 }
 
 // (11/04 사용자 승인) 사용 기록 — 열기·재생·끝까지 듣기·음정선 화면 (녹음·글 내용은 안 보냄). 모아서 20초마다·화면 떠날 때 한 번에
@@ -506,7 +519,7 @@ function shOpen(lesson) {
       box.innerHTML = j.links?.length ? `<div class="muted" style="font-size:.9rem;margin-bottom:6px">공유 중인 링크 ${j.links.length}개</div>` + j.links.map(x => `<div class="shRow" style="align-items:center;margin-bottom:6px"><span style="flex:2 1 160px">${x.kind === "p" ? (x.before ? "보정 전·후" : "보정 후") : "원음"} · ${esc(shareDay(x.exp))}까지</span><button type="button" class="ghost" data-shx="${esc(x.token)}">공유 즉시 끊기</button></div>`).join("") : "";
       box.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => {   // (12/07 '수정하면 바로 화면에') 줄을 먼저 빼고 서버는 뒤에서 · 실패하면 다시 보이고 알림
         const row = b.closest(".shRow"); if (row) row.style.display = "none"; toastMsg("링크를 끊었어요");
-        try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { if (row) row.style.display = ""; b.disabled = false; b.textContent = "다시 시도"; toastMsg("링크를 못 끊었어요 · 다시 눌러 주세요"); } });
+        try { await call("share_revoke", { token: b.dataset.shx }); paintList(); } catch (e) { if (row) row.style.display = ""; b.disabled = false; b.textContent = "다시 시도"; toastMsg("링크를 못 끊었어요 · " + (e && e.message ? e.message : "다시 눌러 주세요")); } });
     } catch {} };
   paintList();
   const go = $("shGo"); let ready = null;   // 만든 링크(같은 선택이면 서버도 같은 링크를 돌려줌)

@@ -51,7 +51,7 @@ assert.ok(css2.includes('html[data-theme="light"] #s .row button.on{background-c
 // 10) 라이트 모드를 고르면 보정 화면(tune.js ☀)도 밝게, 다크 모드면 어둡게 — tune.js가 읽는 칸과 같은 이름
 { const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
   Theme.tuneSync("light"); assert.equal(store.tune_theme, "light"); Theme.tuneSync("dark"); assert.equal(store.tune_theme, "dark"); delete global.localStorage; }
-assert.ok(fs.readFileSync(root + "/tune.js", "utf8").includes('localStorage.getItem("tune_theme") === "light"'), "tune.js가 읽는 칸 이름");
+assert.ok(fs.readFileSync(root + "/tune.js", "utf8").includes('const v_ = localStorage.getItem("tune_theme"); if (v_) lt0 = v_ === "light";'), "tune.js가 읽는 칸 이름");
 assert.ok(J.includes("ls.set(m === \"light\" ? \"light\" : \"dark\"); tuneSync(m);"));
 console.log("theme OK");
 // (12/06 사용자 '이런 부분은 필요없잖아') 목록 화면 맨 아래 빈칸: 레슨 화면용 120px 여백을 목록에선 뺌(미니 플레이어가 떠 있으면 그대로)

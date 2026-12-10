@@ -931,7 +931,7 @@
   const themeLight = () => { try { return !!(G.document && G.document.documentElement && G.document.documentElement.getAttribute("data-theme") === "light"); } catch { return false; } };
   function wire(el, cv, getT, getLv, seek, opts) {
     if (!el || !cv) return; getT = latWrap(getT, !!(opts && opts.webAudio), opts && opts.latency);
-    const st = { zoom: true, lo: null, hi: null, notes: opts && opts.notes, teacher: !!(opts && opts.teacher), lvDef: opts && opts.lvDef, noX: !!(opts && opts.tapFull), light: themeLight() };   // (12/06 사용자 '카드 안 음정 그래프도 라이트 모드') 앱이 라이트 모드면 전체화면 ☀와 같은 색
+    const st = { zoom: true, lo: null, hi: null, notes: opts && opts.notes, teacher: !!(opts && opts.teacher), lvDef: opts && opts.lvDef, noX: !!(opts && opts.tapFull), light: themeLight() }; if (opts && opts.stx) Object.assign(st, opts.stx);   // (12/10) 공유 화면 전용 표시 설정(stx)   // (12/06 사용자 '카드 안 음정 그래프도 라이트 모드') 앱이 라이트 모드면 전체화면 ☀와 같은 색
     const bar = document.createElement("div"); bar.className = "tuneZoom";
     // (10/30 14:20 사용자) 작은 화면은 확대(지금 음 근처)로 고정 — 버튼은 '전체화면' 하나만, 잘 보이게
     bar.innerHTML = `<button type="button" data-fs="1" class="tfOpen" aria-label="음정선 전체화면으로 크게 보기"><span class="ic" aria-hidden="true">⛶</span>전체화면으로 크게 보기</button>`;
@@ -1728,7 +1728,7 @@
     document.body.appendChild(wrap);
     wrap.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { wrap.style.transition = "opacity .18s ease"; wrap.style.opacity = "1"; }, 120)));   // (11/07 09:31 사용자 영상) 처음 0.2초 그래프·버튼이 자리 잡으며 움찔하던 걸 안 보이게: 자리 잡은 뒤 나타남
     wrap.addEventListener("dblclick", (e) => e.preventDefault());   // (11/03 10:50 아이패드) 버튼을 연타해도 화면이 확대되지 않게(확대는 두 손가락으로만)
-    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
+    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
     const rot = false;   // (10/30 17:51 사용자) 가로도 남김 — 세로로 들면 세로, 폰을 돌리면 가로
     const layout = () => { const W = G.innerWidth, H = G.innerHeight, port = H > W;
       box.style.width = W + "px"; box.style.height = H + "px"; box.style.transform = "translate(-50%,-50%)";
@@ -1769,7 +1769,7 @@
     const tm = wrap.querySelector(".tfTime"), mid = wrap.querySelector(".tfMid"), skipB = wrap.querySelector(".tfSkip");
     // (11/18 13:00 사용자 '여기쯤에 key가 나오면 어떨까') 위 줄 시간 옆에 곡의 키(서버가 알아냈거나 선생님이 정한 키) — 톡 하면 무슨 뜻인지 한 줄
     { const thB = wrap.querySelector(".tfTheme");   // (12/02 사용자 'D+C로 확정') ☀ 밝은 화면(배경 연회색 · 눈부심 방지) / 🌙 어두운 화면 — 선 색은 그대로, 폰에 기억
-      let lt0 = false; try { lt0 = localStorage.getItem("tune_theme") === "light"; } catch {}
+      let lt0 = !!o.lightDef; try { const v_ = localStorage.getItem("tune_theme"); if (v_) lt0 = v_ === "light"; } catch {}   // (12/10) 공유 화면은 기본 밝은 화면(lightDef) · 고른 적 있으면 그대로
       const thPaint = () => { wrap.classList.toggle("lt", !!st.light); if (thB) { thB.textContent = st.light ? "🌙" : "☀"; thB.setAttribute("aria-label", st.light ? "어두운 화면으로" : "밝은 화면으로"); thB.setAttribute("aria-pressed", st.light ? "true" : "false"); } };
       st.light = lt0; thPaint();
       if (thB) thB.onclick = (e) => { e.stopPropagation(); st.light = !st.light; try { localStorage.setItem("tune_theme", st.light ? "light" : "dark"); } catch {} thPaint(); }; }
