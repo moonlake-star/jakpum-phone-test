@@ -507,7 +507,7 @@
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     const r = G.devicePixelRatio || 1; if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
     const g = el.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
-    const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && st.advOn) ? (full ? 40 : LANE) : 0, H = h - lane, T = lane, kt = tgCol(cv);   // (10/30 15:39 사용자) 고친 양 = 그래프 위
+    const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && (st.advOn || st.noLane)) ? (full ? 40 : LANE) : 0, H = h - lane, T = lane, kt = tgCol(cv);   // (10/30 15:39 사용자) 고친 양 = 그래프 위
     if (cv._orig || cv._kShift) { try { syncCorr(cv); } catch {} }
     let [lo, hi] = range(cv);
     if (full && st && st.yAn) { const k_ = Math.min(1, (performance.now() - st.yAn.t) / 280), e_ = 1 - (1 - k_) ** 3; st[st.yAn.k] = st.yAn.a + (st.yAn.b - st.yAn.a) * e_; if (k_ >= 1) st.yAn = null; }   // (11/18 17:47) 고른 음으로 옮길 때 애니
@@ -849,7 +849,7 @@
     }
     // (10/31 15:38 사용자) 세로줄 오른쪽(아직 안 부른 쪽)도 어둡게 하지 않음 — 음정 선이 끝까지 같은 밝기
     g.fillStyle = TC("#e9ecf2", "#2a2f38"); g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4);   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
-    const kL = k || col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]), d = delta(cv, kL, t);   // 원음으로 들을 때도 '어떻게 불렀나'는 보여 줌
+    const kL = k || col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]), d = st && typeof st.sangAt === "function" ? st.sangAt(t) : delta(cv, kL, t);   // (12/10) 공유 화면(보정 후만): 서버가 준 음 단위 고친 양으로 안내   // 원음으로 들을 때도 '어떻게 불렀나'는 보여 줌
     let tagB = T + 8 + (full ? 22 : 16) + (st && st.teacher ? (full ? 16 : 12) : 0);   // 말풍선 자리 고정: '높게/낮게' 표시가 떴다 사라져도 말풍선은 안 움직임(10/30 16:18 사용자)
     const lb = st ? (st.lab = st.lab || { a: 0, d: null, seen: 0, at: 0 }) : { a: 1, d, seen: 0, at: 0 }, nowL = performance.now();   // (10/30 17:18 사용자) 0.15초 페이드
     if (st) { const dtl = Math.min(100, nowL - (lb.at || nowL)); lb.at = nowL;

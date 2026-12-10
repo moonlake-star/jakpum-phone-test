@@ -35,10 +35,7 @@
   .play:focus-visible { outline:3px solid #fff; outline-offset:3px; }
   .play[disabled] { opacity:.5; }
   .note { margin-top:26px; color:var(--mut); font-size:14px; line-height:1.6; }
-  .sang { min-height:30px; margin:6px 0 0; } .sang span { display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(13,16,22,.85); font-weight:800; font-size:15px; transition:opacity .15s; }
-  .ln { display:block; width:100%; height:150px; margin:6px 0 4px; cursor:pointer; }
-  html[data-theme="light"] .sang span { background:#fff; box-shadow:0 2px 10px rgba(30,50,90,.12); }
-  .tn { display:block; width:100%; height:230px; border-radius:14px; background:#11141a; margin:22px 0 6px; cursor:pointer; }
+  .tn { display:block; width:100%; height:min(60vh, 520px); border-radius:14px; background:#11141a; margin:22px 0 6px; cursor:pointer; }
   .tnLeg .tuneLeg { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; color:var(--mut); font-size:12.5px; } .tnLeg i { display:inline-block; width:16px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
   .ab { display:flex; background:var(--card); border-radius:12px; padding:4px; margin:14px auto 0; max-width:300px; }
   .ab button { flex:1; border:0; background:transparent; color:var(--mut); font:inherit; font-size:15px; padding:9px 0; border-radius:9px; cursor:pointer; }
@@ -59,9 +56,7 @@
   <div class="hd"><div class="logo" role="img" aria-label="Vocal Note 로고"></div><div class="ttl" id="ttl">수강생의 레슨 녹음</div></div>
   <section id="ok" hidden>
     <span class="tag" id="tag">보정본</span>
-    <div class="sang" id="sang" hidden aria-live="off"><span id="sangT"></span></div>
     <div class="wave" id="wave" aria-hidden="true"><canvas id="cv"></canvas></div>
-    <canvas class="ln" id="ln" hidden aria-label="보정 후 음정 — 소리에 맞춰 움직여요"></canvas>
     <div class="time" id="time"><span id="t0">0:00</span><span id="t1">0:00</span></div>
     <canvas class="tn" id="tn" hidden aria-label="음정 그래프 — 소리에 맞춰 움직여요"></canvas>
     <div class="tnLeg" id="tnLeg" hidden></div>
@@ -72,7 +67,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=8027f969d7"></script>
+<script src="../tune.js?v=402bdcf4e4"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -124,12 +119,11 @@ const start = async () => {
     try { const cvJ = await (await fetch(DRV(j.curve))).json(); if (cvJ && Array.isArray(cvJ.pts) && cvJ.pts.length) { curve = cvJ; lv = +j.lv || 2; } } catch {}
     if (curve) {
       $("tag").hidden = true;
-      if (j.orig) {   // (12/10 사용자) '보정 전 화면도' 링크만 앱에서 쓰던 음정 화면·설명 그대로
-        $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
-        $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; tnLoop();
-      } else {   // 보정 후만: 설명·눈금 그래프 없이 파형 + 보정 후 음정선 + 위에 '몇 반음 높게·낮게 불렀어요'
-        lnPrep(); $("ln").hidden = false; $("sang").hidden = !lnSd.length; lnLoop();   // 옛 링크(안내 자료 없음)는 안내 줄 없이
-      }
+      // (12/10 사용자 '너무 단촐 · 블롭이랑 다 포함') 앱 전체화면과 같은 보정 화면(건반·초록 음 덩어리·보정 후 선·'몇 반음 높게·낮게' 안내)
+      $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
+      if (j.orig) { $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
+      else { lnSd = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(v => typeof v === "number" && isFinite(v))) : []; tnSt.noLane = true; tnSt.sangAt = sangAt; }   // 보정 후만: 고친 양 줄 없음 · 안내 = 서버가 준 음 단위 고친 양(옛 링크는 안내 없음)
+      tnLoop();
     }
   }
   if (j.orig && ID.test(j.orig)) {   // 보낸 사람이 '보정 전 화면도' 고른 링크만
@@ -145,39 +139,9 @@ const mkAudio = (ab, mime) => { const a = new Audio(URL.createObjectURL(new Blob
   a.onplay = () => { if (a !== audio) return; $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "멈춤"); };
   a.onpause = a.onended = () => { if (a !== audio) return; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "재생"); draw(); };
   return a; };
-const tnSt = { zoom: true, light: LIGHT };
-// 보정 후 음정선(눈금·음 이름 없음): 지금 앞뒤 8초, 지금 = 왼쪽 35% · 위아래 = 곡 전체 음역
-let lnPts = [], lnLo = 0, lnHi = 1, lnSd = [], lnA = 0, lnD = null, lnAt = 0;
-const lnPrep = () => {
-  const num = (v) => typeof v === "number" && isFinite(v);
-  lnPts = curve.pts.filter(p => Array.isArray(p) && num(p[0])).map(p => [p[0], num(p[2]) ? p[2] : num(p[1]) ? p[1] : null]);
-  const a = lnPts.map(p => p[1]).filter(num).sort((x, y) => x - y);
-  if (a.length) { lnLo = a[Math.floor(a.length * 0.005)] - 250; lnHi = a[Math.min(a.length - 1, Math.floor(a.length * 0.995))] + 250; }
-  lnSd = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(num)) : [];
-};
+const tnSt = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, win: 6, light: LIGHT };
+let lnSd = [];
 const sangAt = (t) => { for (const x of lnSd) if (t >= x[0] && t < x[1]) return x[2]; return null; };
-const lnDraw = () => {
-  const cv = $("ln"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
-  const g = cv.getContext("2d"), W = cv.width, H = cv.height, t = audio ? audio.currentTime : 0, SPAN = 8, x0 = t - SPAN * 0.35;
-  const X = (tt) => (tt - x0) / SPAN * W, Y = (c) => H - 6 * dpr - (c - lnLo) / Math.max(1, lnHi - lnLo) * (H - 12 * dpr);
-  g.clearRect(0, 0, W, H);
-  const seg = (past) => { g.beginPath(); let on = false, pt = -1;   // 지나온 쪽 = 진하게, 앞으로 = 흐리게 · 0.13초 넘게 끊긴 곳은 잇지 않음
-    for (const p of lnPts) { if (p[0] < x0 - 0.2 || p[0] > x0 + SPAN + 0.2) continue;
-      if ((past ? p[0] > t : p[0] < t) || p[1] == null) { on = false; continue; }
-      if (on && p[0] - pt >= 0.13) on = false;
-      if (on) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); on = true; pt = p[0]; }
-    g.lineWidth = (past ? 3.2 : 2.4) * dpr; g.lineJoin = g.lineCap = "round"; g.strokeStyle = past ? (LIGHT ? "#2f6fe0" : "#ffd27a") : (LIGHT ? "rgba(47,111,224,.35)" : "rgba(255,210,122,.35)"); g.stroke(); };
-  seg(false); seg(true);
-  g.fillStyle = LIGHT ? "#1b2230" : "#f1ebe0"; g.fillRect(Math.round(X(t)) - dpr, 0, 2 * dpr, H);
-  // 위 안내: 지금 음을 어떻게 불렀나(앱과 같은 글 · 0.15초 페이드 · 0.2초 안에 다시 나오면 유지)
-  const d = sangAt(t), now = performance.now(), dt = Math.min(100, now - (lnAt || now)); lnAt = now;
-  if (d != null && Math.abs(d) >= 5) { lnD = d; lnA = Math.min(1, lnA + dt / 150); } else lnA = Math.max(0, lnA - dt / 150);
-  const el = $("sangT");
-  if (lnD != null && typeof Tune !== "undefined" && Tune.sangLabel) { const s = Tune.sangLabel(lnD); if (el.textContent !== s.txt) el.textContent = s.txt; el.style.color = LIGHT ? (lnD < 0 ? "#d9640f" : "#2f6fe0") : s.c; }
-  el.style.opacity = String(lnA);
-};
-const lnLoop = () => { try { lnDraw(); } catch {} requestAnimationFrame(lnLoop); };
 const tnLoop = () => { try { Tune.draw($("tn"), curve, audio ? audio.currentTime : 0, mode === "p" ? lv : 0, tnSt); } catch {} requestAnimationFrame(tnLoop); };
 const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 상태 그대로
   const to = m === "o" ? aO : aP; if (!to || m === mode) return;
@@ -187,7 +151,7 @@ const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 �
   document.querySelectorAll("#ab [data-ab]").forEach(b => { const on = b.dataset.ab === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
 };
 document.querySelectorAll("#ab [data-ab]").forEach(b => b.onclick = () => setMode(b.dataset.ab));
-$("tn").onclick = $("ln").onclick = () => $("play").click();
+$("tn").onclick = () => $("play").click();
 $("play").onclick = () => { if (!audio) return; if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
 $("wave").onclick = (e) => { if (!audio || !audio.duration) return; const r = $("wave").getBoundingClientRect(); audio.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * audio.duration; draw(); };
 const ro = new ResizeObserver(draw); ro.observe($("wave"));
