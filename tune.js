@@ -832,7 +832,7 @@
       if (full && st && (st.ghostOn || st.dblHint) && st.map && !st.dragging && !st.mMode) {   // (12/11 사용자 '좌우 더블 터치 반투명' — 수강생 화면도) (11/18 18:23 사용자) 세로줄 왼쪽·오른쪽 아래에 연하게 '두 번 톡 = 5초' 표시(버튼 아님)
         const pz_ = !st.isPaused || st.isPaused(); if (pz_) { if (!st._pzAt) st._pzAt = performance.now(); } else st._pzAt = 0;   // (11/18 18:35 사용자) 멈췄을 때만 0.4초 페이드인
         const fa_ = st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0;
-        const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = 0.2 * fa_; if (fa_ > 0) { g.fillStyle = "#cfd5de"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = TC(0.2, 0.42) * fa_; if (fa_ > 0) { g.fillStyle = TC("#cfd5de", "#3a4250");   /* (12/11 코덱스 P2) 라이트 모드는 진한 색 */ g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
         if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); } }
         g.restore(); }
@@ -1026,7 +1026,9 @@
       const want = H_.filter(h => h.act); if (st.popPin) { const h = H_.find(q => q.k === st.popPin.k); if (h && !want.includes(h)) want.push(h); }
       const keys = new Set(want.map(h => h.k));
       for (const [k, el] of popEls) if (keys.has(k) && el._side) usedSide.add(el._side);   // 이미 떠 있는 말풍선 쪽은 새 것이 피함
-      for (const [k, el] of popEls) if (!keys.has(k)) { popEls.delete(k); el.classList.add("out"); setTimeout(() => el.remove(), 720); }
+      const fade = st._popFade || (st._popFade = new Map());
+      for (const [k, el] of popEls) if (!keys.has(k)) { popEls.delete(k); el.classList.add("out"); fade.set(k, el); el._fadeT = setTimeout(() => { el.remove(); if (fade.get(k) === el) fade.delete(k); }, 720); }
+      for (const k of keys) if (!popEls.has(k) && fade.has(k)) { const el = fade.get(k); fade.delete(k); clearTimeout(el._fadeT); el.classList.remove("out"); popEls.set(k, el); }   // (12/11 코덱스 P2) 사라지는 중에 같은 상자가 다시 필요하면 새로 만들지 않고 되살림
       const tch = !!o.teacher || typeof o.onNote === "function", adv = !!st.advOn, hw = host.clientWidth, act = !small;   // 작은 그래프: 보기만(톡은 그래프로 → 전체화면)
       for (const h of want) { let el = popEls.get(h.k), n = h.n;
         if (!el || el._txt !== n.text + "|" + n.status + "|" + adv) {
