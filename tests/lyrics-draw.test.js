@@ -24,4 +24,5 @@ x = D(3.2); assert.ok(x.includes("사랑했던") && x.includes("다시 오지 �
 x = D(3.4); assert.ok(x.includes("다시") && x.includes("끝 줄"), "다음 줄 시작 직전 올라오고 그다음 줄 대기");
 x = D(12); assert.ok(x.includes("끝") && !x.includes("다시"), "긴 간주: 다음 줄을 미리 위에");
 x = D(30); assert.ok(x.includes("끝"), "마지막 줄은 끝나도 유지");
+{ texts.length = 0; const lyrX = { lines: [[3.5, 6, [[3.5, "둘째"]]], [1, 3, [[1, "첫째"]]]] }; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrX }, 1.5, 0, { full: true }); assert.ok(texts.includes("첫째") && texts.includes("둘째"), "뒤섞인 줄도 시작 순서대로"); }
 console.log("lyrics-draw ok");

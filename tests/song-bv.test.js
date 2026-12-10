@@ -12,6 +12,6 @@ const sg = { key: "k", bv_on: true, stems: { ...base, mr_bv: "MB", voc_lead: "VL
 assert.deepStrictEqual(f.stemIds(sg), { mr: "MB", voc: "VL", orig: "O" }, "켜고 파일 있으면 반주+코러스 · 메인보컬");
 store.jk_bv_k = "0"; assert.deepStrictEqual(f.stemIds(sg), base, "이 폰에서 끈 값이 우선");
 assert.ok(H.includes('<input type="checkbox" data-bv> 코러스 남기기'), "체크 상자");
-assert.ok(H.includes("cx.d.bv_req = new Date().toISOString()"), "파일 없으면 노트북에 부탁");
+assert.ok(H.includes("cx.d.bv_req = new Date().toISOString()") && H.includes("부탁을 저장하지 못했어요") && H.includes("if (o.bv && keyWant !== 0)"), "파일 없으면 노트북에 부탁 · 저장 실패 표시 · 키 파일 기기 막음");
 assert.ok(H.includes("try { songBvWire(pl, x); } catch {}"), "곡 열 때 연결");
 console.log("song-bv ok");
