@@ -10,6 +10,7 @@ assert.ok(/isIOS\(\) && !isStandalone\(\)/.test(H) && H.includes("홈 화면에 
 assert.ok(H.includes('<link rel="manifest" href="manifest.webmanifest">') && M.display === "standalone" && M.start_url === "./", "매니페스트");
 assert.ok(/addEventListener\('push'[\s\S]*showNotification\('🆕 새 레슨 노트가 왔어요'/.test(W), "푸시가 오면 늘 알림(빈 본문)");
 assert.ok(/addEventListener\('notificationclick'[\s\S]*openWindow\(url\)/.test(W), "알림 누르면 앱 열기");
+assert.ok(/badge: '\.\.\/brand\/badge-96\.png\?v=\w+'/.test(W), "상태표시줄 작은 알림 아이콘은 단색 badge-96(색 있는 앱 아이콘이면 흰 네모로 보임)");
 const b64 = new Function(H.slice(H.indexOf("function b64uBytes"), H.indexOf("\n", H.indexOf("function b64uBytes"))) + "; return b64uBytes;")();
 assert.deepStrictEqual(Array.from(b64("AQID_-8")), [1, 2, 3, 255, 239], "base64url → 바이트");
 console.log("student-push ok");

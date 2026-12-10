@@ -18,7 +18,7 @@ async function assetFirst(req) {
 }
 // (12/10 사용자 '카톡 링크 안 보내도 새 피드백이 알림으로') 새 노트 알림 — 서버는 본문 없이 보내고 글은 여기 고정(노트 내용은 알림 서버를 안 지나감)
 self.addEventListener('push', (e) => {
-  e.waitUntil(self.registration.showNotification('🆕 새 레슨 노트가 왔어요', { body: '선생님이 레슨 노트를 올렸어요 · 눌러서 확인해 보세요', icon: '../brand/app-192.png?v=20261209V', badge: '../brand/app-192.png?v=20261209V', tag: 'vn-new-note', renotify: true }));
+  e.waitUntil(self.registration.showNotification('🆕 새 레슨 노트가 왔어요', { body: '선생님이 레슨 노트를 올렸어요 · 눌러서 확인해 보세요', icon: '../brand/app-192.png?v=20261209V', badge: '../brand/badge-96.png?v=20261210B', tag: 'vn-new-note', renotify: true }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
