@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>레슨 녹음 일부</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -36,14 +36,14 @@
   .play:focus-visible { outline:3px solid #fff; outline-offset:3px; }
   .play[disabled] { opacity:.5; }
   .note { margin-top:26px; color:var(--mut); font-size:14px; line-height:1.6; }
-  .tn { display:block; width:100%; height:calc(100svh - 230px); min-height:340px; max-height:640px; border-radius:14px; background:#c9cdd3; touch-action:none; margin:4px 0 6px; cursor:pointer; }
+  .tn { display:block; width:100%; height:300px; border-radius:14px; background:#c9cdd3; margin:4px 0 6px; cursor:pointer; }
   .tnLeg .tuneLeg { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; color:var(--mut); font-size:12.5px; } .tnLeg i { display:inline-block; width:16px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
   .ab { display:flex; background:var(--card); border-radius:12px; padding:4px; margin:14px auto 0; max-width:300px; }
   .ab button { flex:1; border:0; background:transparent; color:var(--mut); font:inherit; font-size:15px; padding:9px 0; border-radius:9px; cursor:pointer; }
   .ab button.on { background:var(--gold); color:#2a1f0a; font-weight:700; }
   html[data-theme="light"] .tn { background:#c9cdd3; }   /* 앱 전체화면 라이트와 같은 회색 */ html[data-theme="light"] .ab button.on { color:#fff; }
   [hidden] { display:none !important; }
-  .tnBox { position:relative; text-align:left; } .tnBox .tfPop .pH { display:none; }   /* (12/10) 피드백 말풍선: 글 대신 '… 강사 피드백'만 */
+  .tfPop .pH { display:none; }   /* (12/10) 피드백 말풍선: 글 대신 '… 강사 피드백'만 */
   html[data-theme="light"] { color-scheme:light; --bg:#f4f6fb; --ink:#1b2230; --mut:#5f6b7c; --gold:#2f6fe0; --gold2:#2f6fe0; --card:#ffffff; }
   html[data-theme="light"] body { background:radial-gradient(120% 80% at 50% 0%, #e3ebfb 0%, var(--bg) 60%); }
   html[data-theme="light"] .logo { box-shadow:0 0 0 3px #fff, 0 8px 30px rgba(47,111,224,.22); }
@@ -60,7 +60,7 @@
     <span class="tag" id="tag">보정본</span>
     <div class="wave" id="wave" aria-hidden="true"><canvas id="cv"></canvas></div>
     <div class="time" id="time"><span id="t0">0:00</span><span id="t1">0:00</span></div>
-    <div class="tnBox" id="tnBox"><canvas class="tn" id="tn" hidden aria-label="음정 그래프 — 소리에 맞춰 움직여요"></canvas></div>
+    <canvas class="tune tn" id="tn" hidden aria-label="음정 그래프 — 누르면 크게 보기"></canvas>
     <div class="tnLeg" id="tnLeg" hidden></div>
     <div class="ab" id="ab" role="group" aria-label="보정 전·후" hidden><button type="button" data-ab="o" aria-pressed="false">보정 전</button><button type="button" data-ab="p" class="on" aria-pressed="true">보정 후</button></div>
     <button type="button" class="play" id="play" aria-label="재생" disabled>▶</button>
@@ -69,7 +69,7 @@
   <section id="wait"><p class="note">불러오는 중…</p></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=f443b6db9a"></script>
+<script src="../tune.js?v=35c2d63df3"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -122,19 +122,21 @@ const start = async () => {
   if (j.curve && ID.test(j.curve) && typeof Tune !== "undefined") {
     try { const cvJ = await (await fetch(DRV(j.curve))).json(); if (cvJ && Array.isArray(cvJ.pts) && cvJ.pts.length) { curve = cvJ; lv = +j.lv || 2; } } catch {}
     if (curve) {
-      $("tag").hidden = true;
-      // (12/10 사용자 '너무 단촐 · 블롭이랑 다 포함') 앱 전체화면과 같은 보정 화면(건반·초록 음 덩어리·보정 후 선·'몇 반음 높게·낮게' 안내)
-      $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
-      if (j.orig) { $("tn").style.height = "calc(100svh - 330px)"; $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
+      // (12/10 사용자 '기존 보정 화면 거의 그대로, 보정 기능만 빼고') 수강생 앱 '오늘의 베스트'와 같은 그래프 + 같은 전체화면(톡 멈춤·좌우 밀기·두 손가락 확대·다크/라이트 버튼·보정 전/후) — 고치기 기능은 안 넘김
+      $("tag").hidden = true; $("wave").hidden = true; $("time").hidden = true; $("tn").hidden = false;
+      const stx = { beatsOn: true, noLane: true };   // 마디·박 세로줄 · 고친 양 줄 없음(앱 전체화면처럼)
+      if (j.orig) { $("tnLeg").innerHTML = typeof Tune.legend === "function" ? Tune.legend(true) : ""; $("tnLeg").hidden = false; }   // '보정 전 화면도' 링크만 부른 음정(하늘색)·설명
       else { const sd = Array.isArray(curve.sd) ? curve.sd.filter(x => Array.isArray(x) && x.length >= 3 && x.every(v => typeof v === "number" && isFinite(v))) : [];
-        tnSt.noRaw = true;   // 보정 후만: 주황 보정 선 하나만(청록 '부른 음' 선 없음)
-        tnSt.sangAt = (t) => { if ((tnSt.popNH || []).some(h => h.act)) return null; for (const x of sd) if (t >= x[0] && t < x[1]) return x[2]; return null; }; }   // 피드백 말풍선이 떠 있는 동안은 겹치지 않게 잠시 숨김   // 보정 후만: 앱과 같은 '몇 반음 높게·낮게' 말풍선(서버가 준 음 단위 고친 양 · 옛 링크는 없음)
-      tnSt.noLane = true;   // (12/10 사용자 '기존 보정 화면 디자인 그대로') 앱 전체화면처럼 고친 양 줄 없음
-      // (12/10 사용자 '피드백 핸들·상자는 지나가게, 내용은 따옴표로') 서버가 준 피드백 시각만 — 글은 받지 않음
-      const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];   // (12/10 사용자) 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·상자는 기본 켜짐
-      if (fbN.length) tnSt.notes = () => fbN;
-      tnSt.beatsOn = true;   // 마디·박 세로줄
-      tnLoop();
+        stx.noRaw = true;   // 보정 후만: 주황 보정 선 하나만(부른 음 자리도 보정 후 값이라 청록을 겹치면 녹색으로 보임)
+        stx.sangAt = (t) => { for (const x of sd) if (t >= x[0] && t < x[1]) return x[2]; return null; }; }   // 앱과 같은 '몇 반음 높게·낮게' 말풍선(서버가 준 음 단위 고친 양 · 옛 링크는 없음)
+      // 피드백: 서버가 준 시각만 — 글 대신 "… 강사 피드백"(AI·강사 직접 모두) · 핸들·말풍선은 기본 켜짐
+      const fbN = Array.isArray(curve.fb) ? curve.fb.filter(x => Array.isArray(x) && Number.isFinite(+x[0]) && +x[1] >= +x[0]).slice(0, 12).map((x, i) => ({ id: "f" + i, t0: +x[0], t1: +x[1], text: "… 강사 피드백", status: "ok" })) : [];
+      VIEW = { stx, fbN };
+      const opts = { title: $("ttl").textContent, tapFull: true, lightDef: true, play: () => $("play").click(), paused: () => !audio || audio.paused, mode: () => mode, lvDef: lv, notes: () => fbN, stx, vbuf: vbuf || undefined };
+      if (j.orig) opts.setMode = (m) => setMode(m);
+      const seek = (t, still) => { if (!audio) return; try { audio.currentTime = Math.max(0, t); if (still) audio.pause(); else if (audio.paused) audio.play().catch(() => {}); } catch {} };
+      Tune.wire($("tn"), curve, () => (audio ? audio.currentTime : 0), () => (mode === "p" ? lv : 0), seek, opts);
+      try { if ($("tn")._openFull) $("tn")._openFull(); } catch {}   // 열자마자 앱과 같은 전체화면 · ✕/뒤로 가기로 닫으면 이 화면(그래프 톡 = 다시 전체화면)
     }
   }
   if (j.orig && ID.test(j.orig)) {   // 보낸 사람이 '보정 전 화면도' 고른 링크만
@@ -150,11 +152,7 @@ const mkAudio = (ab, mime) => { const a = new Audio(URL.createObjectURL(new Blob
   a.onplay = () => { if (a !== audio) return; $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "멈춤"); };
   a.onpause = a.onended = () => { if (a !== audio) return; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "재생"); draw(); };
   return a; };
-const tnSt = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, win: 6, light: LIGHT, vbuf: () => vbuf };   // (12/10 사용자 '확대 2배') 앱 전체화면과 같은 6초 폭 · vbuf = 소리 크기 → 음 덩어리(블롭) 굵기   // (12/10 사용자 "기본적으로 너무 확대") 앱 전체화면 6초 → 12초 폭 · 폰 세로 화면 기준 높이(위아래는 곡 전체 음역)
-const popP = { host: null, cvEl: null, st: tnSt, o: {}, popEls: new Map(), small: false, pause: () => {}, edit: () => {} };
-const tnLoop = () => { try { Tune.draw($("tn"), curve, audio ? audio.currentTime : 0, mode === "p" ? lv : 0, tnSt); } catch {}
-  try { if (tnSt.notes && typeof Tune.popSync === "function") { popP.host = $("tnBox"); popP.cvEl = $("tn"); Tune.popSync(popP); } } catch {}   // 피드백 상자(앱과 같은 말풍선)
-  requestAnimationFrame(tnLoop); };
+let VIEW = null;
 const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 상태 그대로
   const to = m === "o" ? aO : aP; if (!to || m === mode) return;
   const from = audio, t = from ? from.currentTime : 0, was = from && !from.paused; if (from) from.pause();
@@ -163,18 +161,6 @@ const setMode = (m) => {   // 보정 전·후 바꾸기: 지금 위치·재생 �
   document.querySelectorAll("#ab [data-ab]").forEach(b => { const on = b.dataset.ab === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
 };
 document.querySelectorAll("#ab [data-ab]").forEach(b => b.onclick = () => setMode(b.dataset.ab));
-// (12/10 사용자 '보는 사람이 확대해도 피아노·틀은 그대로') 그래프 안에서만 두 손가락 확대: 가로 = 시간 폭(xz), 세로 = 음 높이(yz) · 건반·테두리는 그대로 · 화면 전체 확대는 막음
-{ const pts = new Map(); let z0 = null, moved = false;
-  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
-  const spread = () => { const a = [...pts.values()]; return { dx: Math.max(30, Math.abs(a[0].x - a[1].x)), dy: Math.max(30, Math.abs(a[0].y - a[1].y)) }; };
-  const cv = $("tn");
-  cv.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const s0 = spread(); z0 = { ...s0, xz: tnSt.xz, yz: tnSt.yz }; moved = true; } else if (pts.size === 1) moved = false; });
-  cv.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2 && z0) { const s1 = spread(); tnSt.xz = cl(z0.xz * s1.dx / z0.dx, 1, 4);   /* (12/10 사용자 '이 정도 배율을 축소 한계로') 처음 6초 폭보다 넓게는 안 줄어듦 */ tnSt.yz = cl(z0.yz * s1.dy / z0.dy, 1, 5); } });
-  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) z0 = null; };
-  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-  cv.addEventListener("click", () => { if (moved) { moved = false; return; } $("play").click(); });
-}
 $("play").onclick = () => { if (!audio) return; if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
 $("wave").onclick = (e) => { if (!audio || !audio.duration) return; const r = $("wave").getBoundingClientRect(); audio.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * audio.duration; draw(); };
 const ro = new ResizeObserver(draw); ro.observe($("wave"));
