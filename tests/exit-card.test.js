@@ -65,7 +65,7 @@ console.log("align ok");
   assert.ok(A.includes("#tuneFs .advSc,#tuneFs .advSc *,.advSc,.advSc *{touch-action:none!important}") && A.includes('const dd = d.ax === "v" ? dy_ : d.ax === "h" ? dx_ : 0;'));
   console.log("touch drag ok"); }
 // (11/06 19:59 사용자 B) 핀치: 어느 방향이든 위아래·좌우 같은 비율(최대 8배씩)
-assert.ok(T.includes("st.yz = Math.max(1, Math.min(8, pinch.yz * r ** pinch.ep)); st.xz = Math.max(1, Math.min(8, pinch.xz * r ** pinch.et));") && T.includes("et: 0.5 + 0.5 * h_, ep: 1 - 0.5 * h_") && !T.includes("pinch.ax"));   // (20:07) A·B 절충
+assert.ok(T.includes("st.yz = Math.max(YZ_MIN, Math.min(8, pinch.yz * r ** pinch.ep)); st.xz = Math.max(1, Math.min(8, pinch.xz * r ** pinch.et));") && T.includes("et: 0.5 + 0.5 * h_, ep: 1 - 0.5 * h_") && !T.includes("pinch.ax"));   // (20:07) A·B 절충
 console.log("pinch uniform ok");
 // (11/06 21:47~21:51 사용자) 고르지 않은 음 꾹 = 고르며 미세 + 진동 · 옮길 때 화면 안 따라감·눈금 고정 · 하늘색 선 같이 움직임
 assert.ok(T.includes("음표 위 꾹은 여러 음 고르기보다 이것이 먼저") && T.includes("&& !st.sel && !st.dragging && !st.msel) {") && T.includes("function syncCorr(cv)") && T.includes("drag.cpp = st.kb.inv(drag.y0) - st.kb.inv(drag.y0 + 1)"));
