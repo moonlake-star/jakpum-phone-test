@@ -12693,7 +12693,10 @@ function v3PjWire(me) {
 }
 function v3Paint(me) {
   const d = document.getElementById("v3"); if (!d || cur !== me) return;
-  const m = v3Model(me), S0 = v3Status(m), S = me.sched?.busy && S0.can ? { ...S0, msg: "서버에 공개 상태를 확인하는 중…" } : S0, rv = m.rv, note = m.note, y = d.scrollTop;
+  // (12/10 사용자 '공개하기를 했으면 버튼이 바로 비활성화') 공개를 누른 순간부터(성공 뒤 서버가 아직 '공개됨'을 안 알려 줘도) 내용을 안 고쳤으면 '✓ 공개함'으로 잠금
+  let sg = null; try { sg = approvedSigOf(me.review, buildNote()); } catch {}
+  const m = v3Model(me), S1 = v3Status(m), jp = (me._v3Busy || (me._v3PubSig && me._v3PubSig === sg)) && S1.can ? { msg: me._v3Busy ? "공개하는 중…" : "✓ 공개했어요 · 서버 상태 확인 중", btn: me._v3Busy ? "공개하는 중…" : "✓ 공개함", can: false, tone: "ok" } : S1,
+    S0 = jp, S = me.sched?.busy && S0.can ? { ...S0, msg: "서버에 공개 상태를 확인하는 중…" } : S0, rv = m.rv, note = m.note, y = d.scrollTop;
   const warnRow = (w) => `<div class="v3wr" data-sk="${esc(w.key)}"><div>“${esc(w.text)}”</div><div class="row" style="gap:6px;margin-top:6px">${w.t != null ? `<button type="button" class="small ghost" data-v3t="${+w.t}">▶ ${fmt(+w.t)} 듣기</button>` : ""}<button type="button" class="small" data-v3a="ok">맞아요</button><button type="button" class="small ghost" data-v3a="drop">빼기</button></div></div>`;
   const inPts = (w) => m.pts.some(t => sentKey(t) === w.key) || m.pr.some(t => sentKey(t) === w.key);
   const wLetter = m.warn.filter(w => !inPts(w)), wFields = m.warn.filter(inPts);
@@ -12803,6 +12806,7 @@ async function v3Publish(me) {
   let ok = false; try { me._pubP = null; ok = await saveReview(false); if (ok && me._pubP) await me._pubP; } catch {} finally { me._v3Busy = false; pubLockOff(me); }
   if (cur !== me) return;
   const st = v2State(me);
+  if (ok) { try { me._v3PubSig = approvedSigOf(me.review, buildNote()); } catch {} }   // (12/10) 공개한 그 내용이면 버튼 잠금 유지(고치면 다시 열림)
   if (ok && (st === "published")) { v3Paint(me); v3Kakao(me); }
   else { toast(ok ? ($("saveMsg")?.textContent || "저장했어요").replace(/\s+$/, "") : "저장하지 못했어요. 다시 눌러 주세요"); v3Paint(me); }
 }
