@@ -5,7 +5,7 @@ assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·�
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/);
 const [sylTimes, charBounds, charProg] = new Function("tgCol", src + "return [sylTimes, charBounds, charProg];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
@@ -68,3 +68,10 @@ console.log("lyr-note OK");
   const s1 = sylTimes(mk(0.22)).find(x => x.s === "나"); assert.ok(Math.abs(s1.t - 1.36) < 0.03, "0.22초 앞섬 → 목소리 0.06초 앞 " + s1.t);
   const s2 = sylTimes(mk(0.08)).find(x => x.s === "나"); assert.ok(Math.abs(s2.t - 1.2) < 1e-6, "0.08초 앞섬(무성 자음)은 그대로 " + s2.t);
   const c3 = mk(0.22); sylTimes(c3); assert.strictEqual(c3.lyr.lines[1][2][0][0], 1.2, "원본 가사 시각은 안 바꿈"); }
+// (12/11 [29] 코덱스 P1) 무성 자음(ㅎ 숨)이 이미 들리는 자리면 안 옮김 · 줄 중간 낱말도 같은 규칙 · 둘째 낱말에 막히면 덜 옮김
+{ const mk = (envFrom) => { const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 1.42; t < 3; t += 0.02) P.push([+t.toFixed(2), 6210, 6200]);
+    const v = []; for (let i = 0; i < 160; i++) { const t = i / 50; v.push(t < 1 ? 60 : t >= envFrom && t < 3 ? (t < 1.42 ? 20 : 70) : 0); }
+    return { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[0, 3, [[0, "가"], [1.2, "나다"], [2.2, "라"]]]] } }; };
+  const h = sylTimes(mk(1.2)).find(x => x.s === "나"); assert.ok(Math.abs(h.t - 1.2) < 1e-6, "숨소리가 이미 들리면 그대로 " + h.t);
+  const m = sylTimes(mk(1.4)).find(x => x.s === "나"); assert.ok(Math.abs(m.t - 1.4) < 0.03, "줄 중간 낱말도 들리는 시작으로 " + m.t);
+  const c = mk(1.4); c.lyr.lines[0][2][2][0] = 1.45; const b = sylTimes(c).find(x => x.s === "나"); assert.ok(b.t <= 1.37 + 1e-6 && b.t > 1.2, "다음 낱말 앞 0.08초까지만 " + b.t); }
