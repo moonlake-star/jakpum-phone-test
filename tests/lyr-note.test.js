@@ -62,3 +62,9 @@ const pz = []; for (let t = 0; t < 3; t += 0.02) pz.push([+t.toFixed(2), 6010, 6
 const cvZ = { pts: pz, target: true, levels: [], lyr: { lines: [[0, 2.5, [[0, "가나"]]], [5.5, 7.5, [[5.5, "다라"]]]] } };
 assert.deepStrictEqual(sylTimes(cvZ).map(x => x.s), ["가", "나"], "말소리 줄 뺌");
 console.log("lyr-note OK");
+// (12/11 [28] 실측) 줄 첫 낱말이 앞 소리 끝 숨 자리(소리 없는 곳)에 0.1초 넘게 앞서 붙으면 목소리 0.06초 앞으로 · 무성 자음 정도(0.1초 안)는 그대로
+{ const mk = (gap) => { const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 1.2 + gap; t < 2.5; t += 0.02) P.push([+t.toFixed(2), 6210, 6200]);
+    return { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가"]]], [1.2, 2.5, [[1.2, "나다"], [2, "라"]]]] } }; };
+  const s1 = sylTimes(mk(0.22)).find(x => x.s === "나"); assert.ok(Math.abs(s1.t - 1.36) < 0.03, "0.22초 앞섬 → 목소리 0.06초 앞 " + s1.t);
+  const s2 = sylTimes(mk(0.08)).find(x => x.s === "나"); assert.ok(Math.abs(s2.t - 1.2) < 1e-6, "0.08초 앞섬(무성 자음)은 그대로 " + s2.t);
+  const c3 = mk(0.22); sylTimes(c3); assert.strictEqual(c3.lyr.lines[1][2][0][0], 1.2, "원본 가사 시각은 안 바꿈"); }
