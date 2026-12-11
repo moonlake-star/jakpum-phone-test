@@ -10,7 +10,7 @@ const fs = require("fs"), path = require("path");
 const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 const grab = (re) => { const m = T.match(re); if (!m) throw new Error("tune.js에서 못 찾음: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/);
 const tgCol = (cv) => cv.target ? 2 + (cv.levels || []).length : 0;
 const [sylTimes, lyrLines] = new Function("tgCol", src + "return [sylTimes, lyrLines];")(tgCol);
 

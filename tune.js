@@ -50,13 +50,19 @@
     const at = (x) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x) lo = m + 1; else hi = m; } return lo; };
     const sung = (a, b) => { for (let i = at(a); i < P.length && +P[i][0] <= b; i++) if (P[i][kt] != null) return true; return false; };
     const L = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]).filter(l => !kt || !P.length || sung(+l[0] - 0.3, (isFinite(+l[1]) ? +l[1] : +l[0] + 2) + 0.3));
-    // (12/11 [28] 실측 · 코덱스 P1) 줄 첫 낱말이 소리 없는 곳에 붙고 0.1~0.6초 뒤에야 목소리가 나면(앞 소리 꼬리 끝·숨 자리에 붙음) 첫 글자를 그 소리 0.06초 앞으로
-    //  무성 자음(ㅊ·ㅎ·ㅅ)은 목소리보다 0.05~0.1초 먼저 들리므로 0.1초 안 앞섬은 그대로 · 원본 줄은 안 바꾸고 화면용 사본만
-    const vo = (p) => p[1] != null || p[2] != null;
-    for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws || !P.length) continue; const a = +ws[0][0]; if (!isFinite(a)) continue;
-      let i = at(a - 0.02); if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) continue; while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
-      const t1 = +P[i][0], na = t1 - 0.06, lim = ws[1] ? +ws[1][0] - 0.08 : (isFinite(+l[1]) ? +l[1] - 0.08 : Infinity);
-      if (t1 - a > 0.105 && t1 - a <= 0.6 && na < lim) L[j] = [Math.max(+l[0], na), l[1], [[na, ws[0][1]], ...ws.slice(1)], ...l.slice(3)]; }
+    // (12/11 [28]·[29] 실측 · 코덱스 P1·P2) 낱말 시작이 소리 없는 곳(앞 소리 끝 숨 자리)에 붙고 0.1~0.6초 뒤에야 목소리가 나면 그 낱말을 들리는 시작으로 옮김(줄 첫 낱말·줄 중간 낱말 모두)
+    //  들리는 시작 = 보컬 크기(cv.env)가 그 소리 크기의 15%를 처음 넘는 곳(무성 자음 ㅎ·ㅊ·ㅅ 숨·터짐 포함) — 지금 자리가 이미 그 시작과 0.06초 안이면 그대로 · env가 없으면 목소리 0.06초 앞
+    //  옮긴 뒤에도 낱말 순서(다음 낱말 −0.08초)를 지키고, 앞 낱말이 같이 이르면 함께 옮김 · 원본 가사는 안 바꾸고 화면용 사본만
+    const vo = (p) => p[1] != null || p[2] != null, EV = envCv(cv);
+    const heard = (a, t1) => { if (!EV) return t1 - 0.06; const f = (x) => Math.max(0, Math.min(EV.e.length - 1, Math.round(x / EV.hop))); let M = 0; for (let q = f(t1); q <= f(t1 + 0.2); q++) M = Math.max(M, EV.e[q]); if (!(M > 0)) return t1 - 0.06;
+      for (let q = f(a); q <= f(t1); q++) if (EV.e[q] >= M * 0.15) return Math.min(t1, q * EV.hop); return t1 - 0.06; };
+    if (P.length) for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws) continue;
+      const nw = ws.map(w => +w[0]); let ch = false;
+      for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02); if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) continue; while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
+        const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 0.6)) continue; const hs = heard(a, t1); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
+      if (!ch) continue;
+      const end = isFinite(+l[1]) ? +l[1] : Infinity; for (let k = ws.length - 1; k >= 0; k--) { const lim = (k + 1 < ws.length ? nw[k + 1] : end) - 0.08; if (nw[k] > lim) nw[k] = Math.max(+ws[k][0], lim); }   // 순서 지킴(못 옮기면 덜 옮김)
+      L[j] = [nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : [nw[k], w[1]]), ...l.slice(3)]; }
     ly._ll = { key, L }; return L;
   }
   function sylTimes(cv) {
