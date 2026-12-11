@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=26160144c0"></script>
+<script src="../tune.js?v=eaf511f5ec"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -9831,7 +9831,7 @@ async function openMkJob(j, backTo) {
       { title: `${j.st?.name || ""} · ${r.title || "메이크업"}`, tapFull: true, teacher: true, editLock: () => { if (!["queued", "working"].includes(r.status)) return false; toast(`고음질 완성본을 만드는 중이에요${r.progress?.pct ? " " + r.progress.pct + "%" : ""} · 다 되면 고칠 수 있어요`); return true; },   /* (12/06 사용자 '만드는 동안엔 고치면 안 되지') */ webAudio: true, latency: mkLat, lvDef: +(r.pitch_level ?? 2), play: () => $("mkPP")?.click(), paused: () => !mkPlaying, mode: () => (lvNow() > 0 ? "p" : "o"),
         setMode: (m) => document.querySelector(`#mkAb [data-ab="${m === "p" ? 1 : 0}"]`)?.click(), histKey: "mk:" + (j.reqId || j.folder.id), histEmpty: JSON.stringify({ fx: [], te: [], ne: null }), saveState: () => ({ busy: mkBusy, fail: mkFail }), saveRetry: () => mkWrite().then(() => paintFixN()), remake: () => $("mkFinal")?.click(), phoneMix: () => $("mkPhoneMix")?.click(), phoneDiff: () => (["fail", "off"].includes(window.PvPraat) ? "이 폰에선 서버와 같은 엔진을 못 불러와 소리가 조금 다를 수 있어요" : ""),   /* (12/06 사용자) 폰·서버가 부득이 다를 때만 안내 */ doneState: () => ({ dirty: (() => { try { return mkDirty(); } catch { return null; } })(), total: (r.target_fixes || []).filter(x => !x.cut).length + (r.time_edits || []).length + (r.note_edits?.notes || []).length }), onFix, onFixMany, histGet, histSet, onTime, ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange: (t0, t1) => resetSome(true, true, [t0, t1]), countRange: (a, b) => (r.target_fixes || []).concat(r.time_edits || []).filter(x => toA(x.t0) < b && toA(x.t1) > a).length, voice: voiceTone, wave: () => mkTracks.mr?.buf || mkTracks.before?.buf || null, vbuf: () => { const t_ = ["bv", "p3", "q3", "p2", "p1", "p0", "dry", "before"].map(n => mkTracks[n]).find(x => x && x.buf); if (t_) return t_.buf;   // (11/14 19:09 사용자 '다시 막대로') 재생 전엔 보컬 소리를 아직 안 받아서 덩어리 모양을 못 그렸음 → 보컬 하나를 미리 받아 둠
           const fb_ = by("before_vocal.mp3"), f_ = by("vocal_dry_p0.mp3") || by("vocal_dry.mp3");   // (11/14 20:49) 원래 부른 보컬(보정 전)을 먼저 — 셈여림이 그대로
-          if (fb_ && !mkTracks.bv) mkLoad("bv", fb_.id).catch(() => {}); else if (!fb_ && f_ && !mkTracks.p0 && !mkTracks.dry) mkLoad(by("vocal_dry_p0.mp3") ? "p0" : "dry", f_.id).catch(() => {}); return null; }, ...tnOpts });
+          if (fb_ && !mkTracks.bv) mkLoad("bv", fb_.id).catch(() => {}); else if (!fb_ && f_ && !mkTracks.p0 && !mkTracks.dry) mkLoad(by("vocal_dry_p0.mp3") ? "p0" : "dry", f_.id).catch(() => {}); return null; }, ...tnOpts, onLyrSave: (u) => lyrSave(j, curveF, u) });
   }).catch((e) => { tuneWired = true; console.warn("음정선", e); const c = $("mkTune"); if (c) c.replaceWith(Object.assign(document.createElement("p"), { className: "muted", textContent: "음정선을 불러오지 못했어요 (" + String(e?.message || e).slice(0, 60) + ")" })); });
   // 슬라이더가 기본값에 닿으면 짧고 약한 진동(안드로이드). 기본값: 보컬 0dB · 리버브 40% · MR 0dB · 음정 켬
   const DEF = { mkVol: 0, mkRev: REV_DEF, mkMr: 0, mkPitch: 3 };
@@ -10350,6 +10350,25 @@ async function tnLoad(job) {
   const f = tnFile(job); let doc = null; if (f) { try { doc = await readJSON(f.id); } catch {} }
   if (!doc || typeof doc !== "object") doc = { v: 1, notes: [] }; if (!Array.isArray(doc.notes)) doc.notes = [];
   return (tnCache[k] = { doc, fileId: f?.id || null, folder: k });
+}
+// (12/11 사용자 '하나씩 제보·수동 수정은 너무 힘듦 → 글자 시작 찍기') 강사가 그래프에서 끌어 맞춘 글자 시작:
+//  ① 이 클립 음정선(pitch_curve.json)의 가사(lyr.lines)를 바로 고침(처음 한 번 원래 가사를 pitch_curve.lyr_bak.json에 보관)
+//  ② 같은 폴더 '가사글자시각.json'에 낱말별 손 값(+고친 기록)을 남김 — 음정선을 다시 만들어도 서버가 이 값을 다시 씀 · 자동 정렬 정답 자료
+const LYR_MAN = "가사글자시각.json", LYR_BAK = "pitch_curve.lyr_bak.json";
+let lyrSaveQ = Promise.resolve();
+function lyrSave(job, curveF, u) {
+  const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !u?.lines || !u.rec) return; const fs = (job.files ||= []), by = (n) => fs.find(x => x.name === n);
+    const doc = await readJSON(curveF.id); if (!doc || typeof doc !== "object" || !Array.isArray(doc.pts)) throw new Error("음정선 형식");
+    if (!by(LYR_BAK) && doc.lyr) { const id = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id, name: LYR_BAK }); }
+    doc.lyr = { ...(doc.lyr || {}), lines: u.lines, manual_at: new Date().toISOString() }; await writeJSON(folder, "pitch_curve.json", doc, curveF.id);
+    const mf = by(LYR_MAN); let m = null; if (mf) { try { m = await readJSON(mf.id); } catch {} } if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; if (!Array.isArray(m.words)) m.words = []; if (!Array.isArray(m.log)) m.log = [];
+    const r = u.rec, ln = u.lines[r.li], wq = ln && Array.isArray(ln[2]) ? ln[2][r.wi] : null;
+    m.words = m.words.filter(x => !(x.li === r.li && x.wi === r.wi && x.w === r.w)); if (wq && wq[3] === "m") m.words.push({ li: r.li, wi: r.wi, w: r.w, a: wq[0], c: wq[2], at: r.at });
+    m.log.push({ li: r.li, wi: r.wi, ci: r.ci, old: r.old, t: r.t, at: r.at, ...(r.undo ? { undo: true } : {}) }); if (m.log.length > 2000) m.log = m.log.slice(-2000);
+    if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
+    const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN }); };
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.rec.undo ? "글자 자리를 되돌렸어요" : "글자 자리를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("글자 자리 저장 실패: " + errMsg(e)));
+  return lyrSaveQ;
 }
 async function tnSave(job, c) {   // 메이크업 폴더의 주석 기록(JSON)만 고침 — 녹음 파일은 건드리지 않음
   c.doc.edited_at = new Date().toISOString();
