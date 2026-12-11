@@ -75,3 +75,8 @@ console.log("lyr-note OK");
   const h = sylTimes(mk(1.2)).find(x => x.s === "나"); assert.ok(Math.abs(h.t - 1.2) < 1e-6, "숨소리가 이미 들리면 그대로 " + h.t);
   const m = sylTimes(mk(1.4)).find(x => x.s === "나"); assert.ok(Math.abs(m.t - 1.4) < 0.03, "줄 중간 낱말도 들리는 시작으로 " + m.t);
   const c = mk(1.4); c.lyr.lines[0][2][2][0] = 1.45; const b = sylTimes(c).find(x => x.s === "나"); assert.ok(b.t <= 1.37 + 1e-6 && b.t > 1.2, "다음 낱말 앞 0.08초까지만 " + b.t); }
+// (12/11 [30] 실측) 앞 소리 꼬리가 약하게 남아(최대의 15%보다 큼) 있어도 골짜기 뒤 다시 커지는 곳으로 옮김
+{ const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 1.42; t < 3; t += 0.02) P.push([+t.toFixed(2), 6210, 6200]);
+  const v = []; for (let i = 0; i < 160; i++) { const t = i / 50; v.push(t < 1 ? 60 : t < 1.2 ? 14 : t < 1.4 ? 6 : t < 3 ? 60 : 0); }
+  const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[0, 3, [[0, "가"], [1.2, "나다"], [2.2, "라"]]]] } };
+  const x = sylTimes(c).find(q => q.s === "나"); assert.ok(Math.abs(x.t - 1.4) < 0.03, "꼬리 뒤 골짜기 다음 소리로 " + x.t); }

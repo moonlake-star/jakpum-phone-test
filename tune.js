@@ -51,11 +51,12 @@
     const sung = (a, b) => { for (let i = at(a); i < P.length && +P[i][0] <= b; i++) if (P[i][kt] != null) return true; return false; };
     const L = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]).filter(l => !kt || !P.length || sung(+l[0] - 0.3, (isFinite(+l[1]) ? +l[1] : +l[0] + 2) + 0.3));
     // (12/11 [28]·[29] 실측 · 코덱스 P1·P2) 낱말 시작이 소리 없는 곳(앞 소리 끝 숨 자리)에 붙고 0.1~0.6초 뒤에야 목소리가 나면 그 낱말을 들리는 시작으로 옮김(줄 첫 낱말·줄 중간 낱말 모두)
-    //  들리는 시작 = 보컬 크기(cv.env)가 그 소리 크기의 15%를 처음 넘는 곳(무성 자음 ㅎ·ㅊ·ㅅ 숨·터짐 포함) — 지금 자리가 이미 그 시작과 0.06초 안이면 그대로 · env가 없으면 목소리 0.06초 앞
+    //  들리는 시작 = 낱말 자리~목소리 사이 보컬 크기(cv.env) 골짜기 뒤 처음 골짜기 + 25%×(최대 − 골짜기)를 넘는 곳(무성 자음 ㅎ·ㅊ·ㅅ 숨·터짐 포함) — 지금 자리가 이미 그 시작과 0.06초 안이면 그대로 · env가 없으면 목소리 0.06초 앞
     //  옮긴 뒤에도 낱말 순서(다음 낱말 −0.08초)를 지키고, 앞 낱말이 같이 이르면 함께 옮김 · 원본 가사는 안 바꾸고 화면용 사본만
     const vo = (p) => p[1] != null || p[2] != null, EV = envCv(cv);
     const heard = (a, t1) => { if (!EV) return t1 - 0.06; const f = (x) => Math.max(0, Math.min(EV.e.length - 1, Math.round(x / EV.hop))); let M = 0; for (let q = f(t1); q <= f(t1 + 0.2); q++) M = Math.max(M, EV.e[q]); if (!(M > 0)) return t1 - 0.06;
-      for (let q = f(a); q <= f(t1); q++) if (EV.e[q] >= M * 0.15) return Math.min(t1, q * EV.hop); return t1 - 0.06; };
+      let vq = f(a - 0.15); for (let q = f(a - 0.15); q <= f(t1); q++) if (EV.e[q] < EV.e[vq]) vq = q; const th = EV.e[vq] + 0.25 * (M - EV.e[vq]);   // (12/11 [30] 실측) 앞 소리 꼬리·숨(크기 9~20)이 '최대의 15%'를 넘어 이른 자리가 '들림'으로 잡히던 것 → 골짜기 뒤에서 골짜기 + 25%×(최대 − 골짜기)를 처음 넘는 곳
+      for (let q = vq; q <= f(t1); q++) if (EV.e[q] >= th) return Math.min(t1, q * EV.hop); return t1 - 0.06; };
     if (P.length) for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws) continue;
       const nw = ws.map(w => +w[0]); let ch = false;
       for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02); if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) continue; while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
