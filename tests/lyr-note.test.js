@@ -135,3 +135,11 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 3; t < 5; t += 0.02) P.push([+t.toFixed(2), 5200, null]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 5, [[0, "가"], [3, "나"]]]] } }, S = sylTimes(c);
   const na = S.find(x => x.s === "나"); assert.ok(na && na.ns, "말소리 위 글자는 안 그림 " + JSON.stringify(na)); }
+// (12/11 사용자 '슬로프 내려가기 직전에 걸린 가사는 내려간 뒤가 맞음') 글자 시작이 내려가기 0.08초 전이어도 그림 자리는 새 음 도착
+{ const P = []; for (let t = 0; t < 1.08; t += 0.02) P.push([+t.toFixed(2), 6600, 6600]); for (let t = 1.08; t < 2.5; t += 0.02) { const r = t < 1.2 ? 6600 - (t - 1.08) / 0.12 * 400 : 6200; P.push([+t.toFixed(2), r, t < 1.12 ? 6600 : 6200]); }
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 2.5, [[0, "가나"]]]] } }; c.lyr.lines[0][2] = [[0, "가나", [0, 1.0]]];
+  const x = sylTimes(c)[1]; assert.ok(Math.abs(x.t - 1.0) < 0.03 && x.v >= 1.16 && x.v <= 1.24, "내려간 뒤 " + x.t + " " + x.v); }
+// (코덱스 [46] P1) 끝 낱말: 정음이 0.16초 빈 칸(원음은 앞 정음 근처) 뒤 긴 음도 이어 봄 · 노래 끝 말소리로는 안 늘어남
+{ const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 5900, 5900]); for (let t = 1; t < 1.16; t += 0.02) P.push([+t.toFixed(2), 5850, null]); for (let t = 1.16; t < 2.2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 2.4; t < 3.5; t += 0.02) P.push([+t.toFixed(2), 5000, null]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 0.8, [[0, "가나"]]], [4, 5, [[4, "다"]]]] } }, S = sylTimes(c), na = S.find(x => x.s === "나");
+  assert.ok(na.e > 2.1 && na.e < 2.3, "빈 칸 건너 긴 음까지 " + na.e); }

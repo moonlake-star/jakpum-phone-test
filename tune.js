@@ -28,7 +28,8 @@
         if (e == null) { const P = Array.isArray(cv.pts) ? cv.pts : []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
           // (12/11 코덱스 [26] 실측) 끝 낱말 안 쉼은 0.8초까지 건너 이어 봄(한 번만) — 단 건너간 소리가 다음 줄 시작까지 이어지면(다음 줄 첫 소리를 먹는 레가토) 쉼 앞에서 끊음
           // (12/11 사용자 '노래 끝난 뒤 말소리에 가사가 붙음') 정음 있는 곡선에서는 정음 점(노래)만 이어 봄 — 말소리·잡음까지 늘지 않게
-          const kt_ = tgCol(cv); let last = a, pend = null, run = false; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) { run = capN && cap - last <= 0.35; break; } if (kt_ ? p[kt_] == null : (p[1] == null && p[2] == null)) continue; const gp = tt - last; if (gp > 0.8) break; if (gp > 0.35) { if (pend != null) break; pend = last; } last = tt; }
+          const kt_ = tgCol(cv); let last = a, pend = null, run = false, br_ = -1e9, lg_ = null; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) { run = capN && cap - last <= 0.35; break; } if (p[1] == null && p[2] == null) continue; if (kt_ && p[kt_] == null) { if (lg_ != null && p[1] != null && Math.abs(+p[1] - lg_) <= 200) br_ = tt; continue; }   /* (12/11 코덱스 [46] P1) 정음이 잠깐 빈 칸도 원음이 앞 정음 ±200센트 안이면 이어진 소리로(뒤 긴 음을 놓치지 않게) · 끝은 정음 점에서만 */
+            const gp = tt - Math.max(last, br_); if (gp > 0.8) break; if (gp > 0.35) { if (pend != null) break; pend = last; } last = tt; if (kt_) lg_ = +p[kt_]; }
           if (pend != null && run) last = pend;
           e = Math.min(cap, last + 0.04); C.set(key, e); }
         b = Math.max(b0, e); } }
@@ -102,8 +103,9 @@
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
     { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
         { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; }   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
-        if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.25); let tg = null;
-        for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60) { x.v = +P[i][0]; break; } } } }
+        if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.35); let tg = null;
+        const pt_ = P[lo - 1][kt] != null ? +P[lo - 1][kt] : null; { for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][kt] != null && (pt_ == null || Math.abs(+P[i][kt] - pt_) >= 50)) { tg = +P[i][kt]; break; } }   /* 글자 시작이 앞 음 끝(슬로프 직전)에 걸려도 새 음을 찾음 */
+        for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60 && P[i + 1] && P[i + 1][1] != null && Math.abs(+P[i + 1][1] - tg) <= 60) { x.v = +P[i][0]; break; }   /* (12/11 코덱스 [46] P2) 한 점 스침 말고 두 점 연속으로 닿은 곳 · (12/11 사용자 '슬로프 내려가기 직전 가사는 대부분 내려간 뒤가 맞음') 미끄러짐 끝(새 음 도착)에 그림 */ } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   // (12/11 사용자 '엔진이 직접 맞추면') 서버가 낱말에 글자(음절)별 시작 시각을 붙여 주면([시작, 낱말, [글자1, 글자2, …]]) 그 시각을 그대로 글자 경계로 — 아래 가사창·블록 위 글자 같이 씀 · 수·순서가 안 맞으면 앱 추정
@@ -993,7 +995,7 @@
         const X_ = Math.round(xs0(t)), yh = abvL(T + HP * 0.78, 24 + CHIP_H); g.save(); g.globalAlpha = TC(0.2, 0.6) * fa_;   /* (12/11 코덱스 P2) 라이트 모드 대비 */ if (fa_ > 0) { g.fillStyle = TC("#cfd5de", "#3a4250");   /* (12/11 코덱스 P2) 라이트 모드는 진한 색 */ g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         if (X_ - L > 90) { g.fillText(`⏪ ${DT_JUMP}초`, (L + X_) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (L + X_) / 2, yh + 16); g.font = "bold 15px system-ui, sans-serif"; }
         if (w - X_ > 90) { g.fillText(`${DT_JUMP}초 ⏩`, (X_ + w) / 2, yh); g.font = "11px system-ui, sans-serif"; g.fillText("두 번 톡", (X_ + w) / 2, yh + 16); }
-        if (st.dblHint) { const ym = Math.round(Math.min(T + HP * 0.5 + 62, yh - 80)); if (ym > T + HP * 0.5 + 40) {   /* (12/11 폰 화면에서 안 보임) 자리 계산을 느슨하게: ▶ 아래 · 처음 버튼 위 */ g.font = "bold 15px system-ui, sans-serif"; g.fillText("↔ 밀어서 이동", X_, ym); g.font = "11px system-ui, sans-serif"; g.fillText("두 손가락 = 확대·축소", X_, ym + 16); } } }   // (12/11 사용자 그림) 멈췄을 때 기준선 위(▶와 5초 안내 사이)에 좌우 밀기·핀치 표시
+        if (st.dblHint) { const ym = Math.round(Math.min(T + HP * 0.35 + 62, yh - 80)); if (ym > T + HP * 0.35 + 40) {   /* (12/11 폰 화면에서 안 보임) 자리 계산을 느슨하게: ▶ 아래 · 처음 버튼 위 */ g.font = "bold 15px system-ui, sans-serif"; g.fillText("↔ 밀어서 이동", X_, ym); g.font = "11px system-ui, sans-serif"; g.fillText("두 손가락 = 확대·축소", X_, ym + 16); } } }   // (12/11 사용자 그림) 멈췄을 때 기준선 위(▶와 5초 안내 사이)에 좌우 밀기·핀치 표시
         if (st.dblHint && fa_ > 0) { const yk = Math.round(T + HP * 0.2); if (yk < T + HP * 0.5 - 70) { g.textAlign = "left"; g.font = "bold 15px system-ui, sans-serif"; g.fillText("👈 피아노 톡", L + 10, yk); g.font = "11px system-ui, sans-serif"; g.fillText("그 음 소리", L + 40, yk + 16); g.textAlign = "center"; } else if (HP > 140) { g.textAlign = "left"; g.font = "bold 13px system-ui, sans-serif"; g.fillText("👈 피아노 톡", L + 8, Math.round(T + 20)); g.textAlign = "center"; } }   /* (12/11 코덱스 P2) 낮은 그래프는 한 줄로 */   // (12/11 사용자) 실제 화면: 반투명 글자 그대로 · 피아노만 왼쪽을 가리키는 손가락
         st._ffAt = X_ - L > 90 ? { x: (L + X_) / 2, y: yh } : null;   // (12/11 사용자 '처음 버튼은 5초 뒤 안내 위로 정렬')
         g.restore(); }
