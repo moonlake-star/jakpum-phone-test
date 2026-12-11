@@ -84,7 +84,7 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 3; t < 4; t += 0.02) P.push([+t.toFixed(2), 6210, 6200]); for (let t = 4; t < 5; t += 0.02) P.push([+t.toFixed(2), 6410, 6400]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가"]]], [2, 5, [[2, "나다"], [4.5, "라"]]]] } }, S = sylTimes(c);
   const na = S.find(x => x.s === "나"); assert.ok(na.t > 2.9 && na.t < 3.01, "1초 이른 낱말도 소리 시작으로 " + na.t);
-  const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[2.9, 5, [[2.9, "나"]]]] } }; const x = sylTimes(c2)[0]; assert.ok(Math.abs(x.t - 2.9) < 1e-6 && Math.abs(x.v - 3) < 1e-6, "글자 자리는 목소리 점 " + x.t + " " + x.v); }
+  const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[2.9, 5, [[2.9, "나"]]]] } }; const x = sylTimes(c2)[0]; assert.ok(Math.abs(x.t - 2.9) < 1e-6 && Math.abs(x.v - 2.9) < 1e-6, "소리 끊긴 뒤 글자 자리는 t 그대로 " + x.t + " " + x.v); }
 // (12/11 [32] 제보 줄 모양) 줄 첫 낱말이 앞 줄 꼬리(정음 없는 0.16초 소리) 위에 놓이고 1.8초 뒤 정음 노래 시작 → 노래 시작으로
 { const P = []; for (let t = 20; t < 27; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 27.24; t < 27.4; t += 0.02) P.push([+t.toFixed(2), 4900, null]); P.push([27.68, 4800, null]);
   for (let t = 29.12; t < 29.8; t += 0.02) P.push([+t.toFixed(2), 5800, 5700]); for (let t = 29.9; t < 31; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]);
@@ -120,3 +120,11 @@ console.log("lyr-note OK");
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3, [[0.5, "가나다", [0.5, 1.7, 2.3]]]], [6, 7, [[6, "라"]]]] } };
   assert.deepStrictEqual(sylTimes(c).slice(0, 3).map(x => x.t), [0.5, 1.7, 2.3], "엔진 글자 시각 그대로");
   const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3, [[0.5, "가나다", [0.5, 1.7]]]]] } }; assert.ok(sylTimes(c2).length === 3, "수가 안 맞으면 앱 추정"); }
+// (12/11 사용자 '어·도가 왼쪽') 이어 부르며 음이 바뀌는 글자 = 음정선이 새 음에 닿는 곳에 그림(가사창 t는 그대로)
+{ const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 1; t < 2; t += 0.02) { const r = t < 1.12 ? 5700 + (t - 1) / 0.12 * 200 : 5900; P.push([+t.toFixed(2), r, 5900]); }
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 2, [[0, "가나"]]]] } }, x = sylTimes(c)[1];
+  assert.ok(Math.abs(x.t - 1) < 0.03 && x.v > 1.06 && x.v < 1.14, "닿는 곳 " + x.t + " " + x.v); }
+// (12/11 사용자 '노래 끝난 뒤 말소리에 가사가 붙어 있음') 끝 낱말은 정음 있는 노래까지만 늘고 뒤 말소리(정음 없음)로 안 감
+{ const P = []; for (let t = 0; t < 2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 2.2; t < 5; t += 0.02) P.push([+t.toFixed(2), 5200, null]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가나"]]], [5.5, 7, [[5.5, "다"]]]] } }, S = sylTimes(c), na = S.find(x => x.s === "나");
+  assert.ok(na.t < 2 && na.e <= 2.1, "말소리로 안 늘어남 " + na.t + " " + na.e); }

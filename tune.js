@@ -27,7 +27,8 @@
       if (cap > b0) { const key = a + "|" + cap, C = cv._lyE || (cv._lyE = new Map()); let e = C.get(key);
         if (e == null) { const P = Array.isArray(cv.pts) ? cv.pts : []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
           // (12/11 코덱스 [26] 실측) 끝 낱말 안 쉼은 0.8초까지 건너 이어 봄(한 번만) — 단 건너간 소리가 다음 줄 시작까지 이어지면(다음 줄 첫 소리를 먹는 레가토) 쉼 앞에서 끊음
-          let last = a, pend = null, run = false; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) { run = capN && cap - last <= 0.35; break; } if (p[1] == null && p[2] == null) continue; const gp = tt - last; if (gp > 0.8) break; if (gp > 0.35) { if (pend != null) break; pend = last; } last = tt; }
+          // (12/11 사용자 '노래 끝난 뒤 말소리에 가사가 붙음') 정음 있는 곡선에서는 정음 점(노래)만 이어 봄 — 말소리·잡음까지 늘지 않게
+          const kt_ = tgCol(cv); let last = a, pend = null, run = false; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) { run = capN && cap - last <= 0.35; break; } if (kt_ ? p[kt_] == null : (p[1] == null && p[2] == null)) continue; const gp = tt - last; if (gp > 0.8) break; if (gp > 0.35) { if (pend != null) break; pend = last; } last = tt; }
           if (pend != null && run) last = pend;
           e = Math.min(cap, last + 0.04); C.set(key, e); }
         b = Math.max(b0, e); } }
@@ -97,9 +98,11 @@
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
-    // (12/11 사용자 '전체적으로 0.07초쯤 왼쪽에 붙음') 블록 위 글자 자리(v) = 그 글자 구간 안 첫 목소리 점(0.35초 안) — 자음·숨 자리 대신 음정선이 시작하는 곳 · 아래 가사창 차오름(t)은 그대로
-    { const P = Array.isArray(cv.pts) ? cv.pts : []; for (const x of S) { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; } x.v = x.t;
-        const lim = Math.min(x.e, x.t + 0.35); for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][1] != null || P[i][2] != null) { x.v = +P[i][0]; break; } } }
+    // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
+    //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
+    { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
+        if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.25); let tg = null;
+        for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60) { x.v = +P[i][0]; break; } } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   // (12/11 사용자 '엔진이 직접 맞추면') 서버가 낱말에 글자(음절)별 시작 시각을 붙여 주면([시작, 낱말, [글자1, 글자2, …]]) 그 시각을 그대로 글자 경계로 — 아래 가사창·블록 위 글자 같이 씀 · 수·순서가 안 맞으면 앱 추정
@@ -747,7 +750,7 @@
         if (pvE._bt !== bt) { pvE._bt = bt; pvE.style.bottom = bt + "px"; }
         const ph = pvE.hidden || pvE.classList.contains("gone") ? 0 : (pvE._ph || (pvE._ph = pvE.offsetHeight));   /* (12/11 코덱스 P2) 사라진 뒤엔 자리 안 잡음 · 높이는 내용 바뀔 때만 잼 */ if (ph) floorY = Math.min(floorY == null ? h : floorY, h + off - bt - ph - 4); } }
     { const box = full && st && el.closest ? el.closest(".tfCvBox") : null, ffE = box ? box.querySelector(".tfFirstF") : null;   // (12/11 사용자 그림) 공유 화면 '⏮ 처음' = 그래프 왼쪽 아래(가사 상자 바로 위)
-      if (ffE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = (floorY != null ? Math.round(h - floorY + 8) : 14) + off; const fp = st._ffAt; if (fp) { const fw = ffE.offsetWidth || 70, fh = ffE.offsetHeight || 40, lx = Math.round(el.offsetLeft + fp.x - fw / 2), ty = st.teacher ? Math.round(el.offsetTop + Math.min(T + HP * 0.5, fp.y - 40) - fh / 2) : Math.round(el.offsetTop + fp.y - 14 - fh);   /* (12/11 사용자 그림 '강사 화면 처음 = 정지 때만 · D4쯤(그래프 50% 높이 — 사용자 '좀만 더 위로')') */ if (ty < el.offsetTop + T + 4) { fp.no = 1; }   /* (12/11 코덱스 P2) 낮은 화면에서 위로 잘리면 예전 자리(왼쪽 아래) */ if (!fp.no && (ffE._lx !== lx || ffE._ty !== ty)) { ffE._lx = lx; ffE._ty = ty; ffE._bt = null; ffE.style.left = lx + "px"; ffE.style.top = ty + "px"; ffE.style.bottom = "auto"; } }
+      if (ffE) { const off = Math.max(0, box.clientHeight - (el.offsetTop + h)), bt = (floorY != null ? Math.round(h - floorY + 8) : 14) + off; const fp = st._ffAt; if (fp) { const fw = ffE.offsetWidth || 70, fh = ffE.offsetHeight || 40, lx = Math.round(el.offsetLeft + fp.x - fw / 2), ty = st.teacher ? Math.round(el.offsetTop + Math.min(T + HP * 0.35, fp.y - 40) - fh / 2) : Math.round(el.offsetTop + fp.y - 14 - fh);   /* (12/11 사용자 그림 '강사 화면 처음 = 정지 때만 · D4쯤(그래프 50% 높이 — 사용자 '좀만 더 위로')') */ if (ty < el.offsetTop + T + 4) { fp.no = 1; }   /* (12/11 코덱스 P2) 낮은 화면에서 위로 잘리면 예전 자리(왼쪽 아래) */ if (!fp.no && (ffE._lx !== lx || ffE._ty !== ty)) { ffE._lx = lx; ffE._ty = ty; ffE._bt = null; ffE.style.left = lx + "px"; ffE.style.top = ty + "px"; ffE.style.bottom = "auto"; } }
         if ((!fp || fp.no) && ffE._bt !== bt) { ffE._bt = bt; ffE._lx = ffE._ty = null; ffE.style.left = ""; ffE.style.top = ""; ffE.style.bottom = bt + "px"; }
         const pz = !st.isPaused || st.isPaused(), fa = pz && st._pzAt ? Math.min(1, (performance.now() - st._pzAt) / 400) : 0, op = (fa * (LT ? 0.6 : 0.2)).toFixed(3);   // (12/11 사용자 '정지했을 때만 · 5초 두 번 톡 안내와 같은 반투명 모양')
         if (ffE._op !== op) { ffE._op = op; ffE.style.opacity = op; ffE.style.pointerEvents = fa > 0.5 ? "auto" : "none"; ffE.disabled = !(fa > 0.5);   /* (12/11 코덱스 P2) 안 보일 땐 키보드로도 안 눌림 */ ffE.classList.toggle("lt", LT); } } }
@@ -849,7 +852,7 @@
           for (let u = vAt(xa); u < vis.length; u++) { const p = vis[u]; if (xs(p[0]) > xb) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
         const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
         for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k]; if (sy.e < tL) continue;
-          const x0_ = xs(sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].t) : w + 40;   /* (12/11 사용자 '아래 가사창은 맞는데 블록 가사는 0.05~0.1초 늦음') 첫 목소리 점(v) 대신 가사창과 같은 시각(t)에 */ if (x0_ > w + 20) break;
+          const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40;   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */ if (x0_ > w + 20) break;
           let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
           g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width, near = Math.abs(xs(sy.t + 0.5) - x0_);
           const topAt = (xa) => { const v_ = topIn(xa - 4, xa + tw + 4); return v_ < 1e8 ? v_ : topIn(xa - near, xa + tw + near); };
