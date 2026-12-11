@@ -26,6 +26,16 @@
   /* (12/10 사용자 '로고·글씨가 위를 너무 많이 차지하지 않게') 작은 로고 + 한 줄 제목 */
   .hd { display:flex; align-items:center; justify-content:center; gap:10px; margin:4px 0 18px; }
   .logo { flex:none; width:36px; height:36px; border-radius:50%; background:url(../brand/logo-96.webp) center/cover; box-shadow:0 0 18px rgba(255,190,90,.2); }
+  .tut { position:relative; height:min(640px, calc(100vh - 190px)); margin:10px 0 0; border-radius:16px; overflow:hidden; background:repeating-linear-gradient(180deg,#d9dde3 0 28px,#c9ced6 28px 56px); }
+  .tut .tKeys { position:absolute; left:0; top:0; bottom:0; width:56px; background:repeating-linear-gradient(180deg,#fff 0 27px,#9aa1ab 27px 28px,#2f343c 28px 55px,#9aa1ab 55px 56px); }
+  .tut .tLine { position:absolute; left:40%; top:0; bottom:0; width:3px; background:#2a3140; opacity:.8; }
+  .tut .tPlay { position:absolute; left:50%; top:50%; width:76px; height:76px; margin:-38px 0 0 -38px; border-radius:50%; background:rgba(255,255,255,.5); border:1.5px solid rgba(0,0,0,.15); color:rgba(30,30,40,.6); font-style:normal; font-size:30px; display:grid; place-items:center; }
+  .tut .tB { position:absolute; display:flex; align-items:center; gap:8px; padding:5px 14px 5px 9px; border-radius:17px; background:rgba(255,255,255,.72); color:#2a3140; font-size:20px; white-space:nowrap; transform:translateY(-50%); animation:tutIn .5s ease both; }
+  .tut .tB.tC { transform:translate(-50%,-50%); }
+  .tut .tB b { display:flex; flex-direction:column; font-size:14px; line-height:1.25; }
+  .tut .tB small { font-size:11px; font-weight:500; }
+  .tut .tB.tF { font-size:16px; }
+  @keyframes tutIn { from { opacity:0 } to { opacity:1 } }
   .ttl { font-size:16px; font-weight:700; text-align:left; line-height:1.35; }
   .tag { display:inline-block; padding:4px 14px; border-radius:999px; font-weight:700; font-size:15px; background:var(--gold); color:#2a1f0a; }
   .tag.o { background:#3a3326; color:var(--ink); border:1.5px solid var(--gold2); }
@@ -66,10 +76,18 @@
     <button type="button" class="play" id="play" aria-label="재생" disabled>▶</button>
     <p class="note" id="noteP"></p>
   </section>
-  <section id="wait"><p class="note">불러오는 중…</p></section>
+  <section id="wait"><p class="note">불러오는 중…</p>
+    <div class="tut" aria-label="사용법 미리 보기"><!-- (12/11 사용자 '로딩 때는 시안 B로') 그래프 화면과 같은 배치로 손가락 안내 -->
+      <i class="tKeys"></i><i class="tLine"></i><i class="tPlay">▶</i>
+      <span class="tB" style="left:70px;top:20%">👆<b>← 피아노 톡<small>그 음 소리</small></b></span>
+      <span class="tB tC" style="left:40%;top:calc(50% + 64px)">👆<b>밀어서 이동<small>두 손가락 = 확대·축소</small></b></span>
+      <span class="tB tC tF" style="left:calc(20% + 28px);top:calc(78% - 58px)">⏮<b>처음</b></span>
+      <span class="tB tC" style="left:calc(20% + 28px);top:78%">👆<b>⏪ 5초<small>두 번 톡</small></b></span>
+      <span class="tB tC" style="left:70%;top:78%">👆<b>5초 ⏩<small>두 번 톡</small></b></span>
+    </div></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=1a7c73185d"></script>
+<script src="../tune.js?v=40b669d03e"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
