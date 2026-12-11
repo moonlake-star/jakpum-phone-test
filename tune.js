@@ -25,17 +25,23 @@
     if (k === ws.length - 1) { const cap = Math.min(a + 8, j >= 0 && LN[j + 1] ? +LN[j + 1][0] - 0.05 : Infinity);
       if (cap > b0) { const key = a + "|" + cap, C = cv._lyE || (cv._lyE = new Map()); let e = C.get(key);
         if (e == null) { const P = Array.isArray(cv.pts) ? cv.pts : []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
-          let last = null; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) break; if (p[1] == null && p[2] == null) continue; if (last != null && tt - last > 0.35) break; last = tt; }
-          e = last == null ? b0 : Math.min(cap, last + 0.04); C.set(key, e); }
+          let last = a; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) break; if (p[1] == null && p[2] == null) continue; if (last != null && tt - last > 0.35) break; last = tt; }
+          e = Math.min(cap, last + 0.04); C.set(key, e); }
         b = Math.max(b0, e); } }
-    return Math.max(0.08, b - a);
+    return [Math.max(0.08, b - a), Math.max(0.08, b0 - a)];   // [늘린 길이, 원래 길이]
+  }
+  // (12/11 코덱스 [25] P1) 늘린 끝 낱말: 음 시작이 글자 수 − 1과 딱 맞으면 음마다 한 글자, 아니면 앞 글자들은 원래 길이 안에서 나누고 마지막 글자만 끄는 소리 끝까지(늘린 길이를 고르게 나눠 앞 글자까지 늦어지지 않게)
+  function charBoundsX(cv, a, b0, b, n) {
+    if (!(b > b0 + 1e-6) || n <= 1) return charBounds(cv, a, b, n);
+    if (lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04).length === n - 1) return charBounds(cv, a, b, n);
+    const bd = charBounds(cv, a, b0, n).slice(); bd[n] = b; return bd;
   }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
     lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
-      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], d = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBounds(cv, a, a + d, Math.max(1, cs.length));
+      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
@@ -566,8 +572,8 @@
   // (12/10) 가사 글자 차오름: 낱말 [a, b] 안의 음 시작(소리 끊긴 뒤 다시 남 · 정음이 반음 이상 바뀜)을 글자 경계로 — 음마다 한 글자씩이라 '미리 갔다 멈춤' 없음
   function lyrOnsets(cv) {
     // (12/11 코덱스 [22] P2) 글자 시각 = 실제로 부른 대로: 선생님이 고친 정음(cv._orig에 원래 값)이 아니라 원래 정음으로 셈 → 보정해도 가사 시각은 그대로(캐시도 안전)
-    const P = Array.isArray(cv.pts) ? cv.pts : []; if (cv._lyOn && cv._lyOnN === P.length) return cv._lyOn;
-    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = P.length;
+    const P = Array.isArray(cv.pts) ? cv.pts : []; const nk_ = P.length + "|" + (P.length ? +P[0][0] + "|" + +P[P.length - 1][0] : ""); if (cv._lyOn && cv._lyOnN === nk_) return cv._lyOn;
+    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = nk_;
     for (let i = 0; i < P.length; i++) { const p = P[i], tt = +p[0]; if (!isFinite(tt)) continue; const v_ = ti >= 0 ? (i in O ? O[i] : p[ti]) : null, tg = v_ != null ? +v_ : null;
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
@@ -583,9 +589,9 @@
       bd.push(b); C.set(key, bd); }
     return bd;
   }
-  function charProg(cv, a, b, n, t) {   // 0 … n (몇 글자째까지 찼나)
+  function charProg(cv, a, b, n, t, b0) {   // 0 … n (몇 글자째까지 찼나) · b0 = 끝 낱말을 늘리기 전 끝(있으면)
     if (n <= 1 || b <= a) return Math.max(0, Math.min(n, (t - a) / Math.max(0.08, b - a) * n));
-    const bd = charBounds(cv, a, b, n);
+    const bd = b0 != null ? charBoundsX(cv, a, b0, b, n) : charBounds(cv, a, b, n);
     if (t <= a) return 0; if (t >= b) return n;
     let i = 0; while (i < n - 1 && t >= bd[i + 1]) i++;
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
@@ -1050,8 +1056,8 @@
           ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : ln[1];
             const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
-            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = wordLen(cv, LN, LN.indexOf(ln), ln, ws, k, +q[0], nx);
-              const ch = charProg(cv, q[0], q[0] + d, n, t);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
+            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), [d, d0] = wordLen(cv, LN, LN.indexOf(ln), ln, ws, k, +q[0], nx);
+              const ch = charProg(cv, q[0], q[0] + d, n, t, q[0] + d0);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
               g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
             if (an) yy = yy0; x += ww + sp; });
