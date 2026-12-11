@@ -39,7 +39,7 @@ for (let seed = 1; seed < 300; seed++) {
   assert.ok(qs[0].iv >= 7 && qs[1].iv >= 5 && qs[2].iv >= 3 && qs[2].iv <= 4 && qs[4].iv <= 3, "음 차이가 점점 작아짐");
   for (const q of qs) {
     if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1);
-    else { assert.strictEqual(q.notes.length, 3); assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 0 : 1); }
+    else { assert.strictEqual(q.notes.length, 3); assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 1 : 0); }   // (12/11) 0 = 내려가요(왼쪽) · 1 = 올라가요(오른쪽)
     assert.ok(q.notes.every((m) => m >= 48 && m <= 72), "편한 음역");
   }
 }
@@ -68,7 +68,7 @@ assert.ok(J(P.actDays(D, { days: ["2026-12-02"] })).includes("2026-12-02") && J(
 // 카드 화면
 store.vn_pitch_me = JSON.stringify(D); delete store.sn_play;
 let h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-05", cheer: "숨이 길어졌어요" }], status: null }, today);
-assert.ok(h.includes("오늘의 놀거리") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="quiz"'), "미션·퀴즈");
+assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="quiz"'), "미션·퀴즈");
 assert.ok(h.includes("선생님 응원 1/3") && h.includes("plPips") && !h.includes("숨이 길어졌어요"), "잠긴 응원은 글이 안 보임(오늘 연습 1일)");
 assert.ok(h.includes("과거의 나와 한 판") && h.includes("한 달 전 11/4") && h.includes("오늘의 나") && h.includes("+2.5초"), "과거의 나 막대");
 assert.ok(!/undefined|NaN|null/.test(h), "빈 값 없음");
@@ -90,7 +90,7 @@ assert.ok(/a === "next"\) \{[^}]*paint\(\); const pb = box\.querySelector\("\[da
 for (let seed = 1; seed < 200; seed++) for (const lv of ["l2", "mid", "l4", "hard", "l6", "l7", "l8"]) {
   const qs = P.quizQs(P.rng(seed), lv), lim = { l2: 5, mid: 3, l4: 1, hard: 0.75, l6: 0.5, l7: 0.3, l8: 0.2 }[lv];
   assert.strictEqual(qs.length, 5);
-  for (const q of qs) { assert.ok(q.iv > 0 && q.iv <= lim, lv + " 음 차이"); if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1); else assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 0 : 1); }
+  for (const q of qs) { assert.ok(q.iv > 0 && q.iv <= lim, lv + " 음 차이"); if (q.t === "hi") assert.strictEqual(q.ans, q.notes[0] > q.notes[1] ? 0 : 1); else assert.strictEqual(q.ans, q.notes[2] > q.notes[0] ? 1 : 0); }   // (12/11) 0 = 내려가요(왼쪽) · 1 = 올라가요(오른쪽)
 }
 assert.strictEqual(J(P.quizQs(P.rng(9), "easy")), J(P.quizQs(P.rng(9))), "쉬움 = 예전 문제");
 P.quizEnd(4, 4, today, "hard"); P.quizEnd(2, 2, today, "hard");
@@ -111,3 +111,14 @@ for (let seed = 1; seed < 100; seed++) { const q = P.droneQ(P.rng(seed), seed % 
 for (let seed = 1; seed < 100; seed++) { const q = P.slideQ(P.rng(seed)); assert.ok(Math.abs(q.off) >= 40 && Math.abs(q.off) <= 90, "슬라이더 시작은 40~90센트 어긋남"); }
 assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(50)[0], "🎵");
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
+{ const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
+  a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
+  a.ok(!/setTimeout\(\(\) => \{ if \(!S\.answered\) x\.disabled = false; \}, ms\)/.test(P) && !/\(ms \|\| 0\) \* 0\.55/.test(P), "소리 중에도 답 받음");
+  console.log("play order/answer-while-playing ok"); }
+{ const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
+  const fn = new Function(P.slice(P.indexOf("const DRONE_D"), P.indexOf("// ③ 슬라이더")) + "; return droneQ;")();
+  let r = 0; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+  for (let i = 0; i < 300; i++) { const q = fn(rnd, 6); a.ok(q.iv !== 4, "차이가 작을 땐 3도 안 냄"); }
+  let saw3 = false; for (let i = 0; i < 300; i++) if (fn(rnd, 0).iv === 4) saw3 = true; a.ok(saw3, "큰 차이에선 장3도도 나옴");
+  a.ok(P.includes("(장3도 위 · 도→미)"), "장3도 표시");
+  console.log("drone third ok"); }
