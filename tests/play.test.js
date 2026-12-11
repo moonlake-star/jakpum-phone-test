@@ -115,12 +115,19 @@ for (let seed = 1; seed < 200; seed++) { const qs = P.fallQs(P.rng(seed)); asser
   assert.ok(qs[0].sec === 7 && qs[qs.length - 1].sec === 4 && qs.every((q, i) => !i || q.sec <= qs[i - 1].sec), "떨어지는 시간 7→4초");
   for (const q of qs) assert.ok(Math.abs(q.off) >= 60 && Math.abs(q.off) <= 250 && Math.abs(q.off) < P.FALL_MAX && q.base >= 50 && q.base <= 59, "정답 자리가 슬라이더 범위 안"); }
 assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
-assert.strictEqual(P.fallPoints(5, 1, 1), 120, "완벽 + 바로 받음 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(5, 0, 3), 110, "3연속 +10");
-assert.strictEqual(P.fallPoints(40, 1, 5), 40, "아깝다는 보너스 없음"); assert.strictEqual(P.fallPoints(99, 1, 0), 0);
+assert.strictEqual(P.fallPoints(5, 1, 1, "lock"), 120, "완벽 + 바로 받음 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(5, 0, 3, "lock"), 110, "3연속 +10");
+assert.strictEqual(P.fallPoints(5, 1, 1, "land"), 100, "땅에 닿아 자동 판정이면 시간 보너스 없음");
+assert.strictEqual(P.fallPoints(P.FALL_COUNTER, 1, 1, "counter"), 70 + 20 + P.FALL_COUNTER_BONUS, "반격 성공(범위 안) = 추가 점수");
+assert.strictEqual(P.fallPoints(20, 1, 1, "counter"), 70, "반격 실패 = 추가 점수·시간 보너스 없음");
+assert.strictEqual(P.fallPoints(40, 1, 5, "lock"), 40, "아깝다는 보너스 없음"); assert.strictEqual(P.fallPoints(99, 1, 0, "counter"), 0);
+// 반음 조각 표시(사용자 '39센트 체감 어렵다 → 1/Y반음')
+assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(10), "약 1/10반음"); assert.strictEqual(P.semi(-25), "약 1/4반음");
+assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음"); assert.strictEqual(P.semi(90), "약 1반음");
+assert.ok(/cFail \? "반격 실패" : k === "perfect"/.test(src) && /tg\.style\.display = "block"/.test(src), "반격 실패는 큰 글씨로 실패 표시 · 🎯 실제로 보임(코덱스)");
 assert.strictEqual(P.fallGrade(800)[0], "👑"); assert.strictEqual(P.fallGrade(0)[0], "🎵");
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall"/.test(src), "종목 카드·한 번 더·기록");
 assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");
-assert.ok(/F\.done \? F\.i - 1 : F\.i/.test(src) && /data-q="fnext"|dataset\.q = "fnext"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "판정 뒤 다시 듣기 = 방금 음 · 다음 단추 · 뒤로 가기에도 소리 끔");
+assert.ok(/F\.done \? F\.i - 1 : F\.i/.test(src) && !/data-q="fnext"/.test(src) && /FALL_GAP/.test(src) && /data-q="fctr"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "멈춤 없이 다음 구슬 · 반격 단추 · 판정 뒤 다시 듣기 = 방금 음 · 뒤로 가기에도 소리 끔");
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
