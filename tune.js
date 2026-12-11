@@ -20,14 +20,14 @@
   //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
-    const key = lySig(ly) + "|" + lyrOnsets(cv).length; if (ly._st && ly._st.key === key) return ly._st.S;
+    lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]), S = [];
     for (const ln of LN) { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) continue;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - a), cs = [...String(q[1])], bd = charBounds(cv, a, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
-  const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
+  const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100) * 7 + Math.round(+l[1] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
 
   // ↑ BAR_GAP 설명:   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
@@ -553,8 +553,10 @@
   }
   // (12/10) 가사 글자 차오름: 낱말 [a, b] 안의 음 시작(소리 끊긴 뒤 다시 남 · 정음이 반음 이상 바뀜)을 글자 경계로 — 음마다 한 글자씩이라 '미리 갔다 멈춤' 없음
   function lyrOnsets(cv) {
-    if (cv._lyOn) return cv._lyOn; const P = Array.isArray(cv.pts) ? cv.pts : [], ti = cv.target ? 2 + (cv.levels || []).length : -1, out = []; let pt = -1, pg = null;
-    for (const p of P) { const tt = +p[0]; if (!isFinite(tt)) continue; const tg = ti >= 0 && p[ti] != null ? +p[ti] : null;
+    // (12/11 코덱스 [22] P2) 글자 시각 = 실제로 부른 대로: 선생님이 고친 정음(cv._orig에 원래 값)이 아니라 원래 정음으로 셈 → 보정해도 가사 시각은 그대로(캐시도 안전)
+    const P = Array.isArray(cv.pts) ? cv.pts : []; if (cv._lyOn && cv._lyOnN === P.length) return cv._lyOn;
+    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = P.length;
+    for (let i = 0; i < P.length; i++) { const p = P[i], tt = +p[0]; if (!isFinite(tt)) continue; const v_ = ti >= 0 ? (i in O ? O[i] : p[ti]) : null, tg = v_ != null ? +v_ : null;
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
   }
@@ -564,7 +566,7 @@
     if (!bd) { const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04); bd = [a]; let lo = a;
       for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n, slot = (b - a) / n; let best = null;
         for (const o of on) if (o > lo + 0.04 && Math.abs(o - u) < slot * 0.75 && (best == null || Math.abs(o - u) < Math.abs(best - u))) best = o;
-        lo = best != null ? best : Math.max(lo + 0.02, u); bd.push(lo); }
+        const mg = Math.min(0.02, (b - a) / n); lo = Math.min(best != null ? best : Math.max(lo + mg, u), b - (n - i) * mg); bd.push(lo); }   // (12/11 코덱스 [22] P1) 남은 글자가 낱말 끝 안에 들어가게(경계 순서 역전 없음)
       bd.push(b); C.set(key, bd); }
     return bd;
   }
@@ -733,20 +735,21 @@
         delete r.seg; bars.push(r); }
       // (12/11 사용자 '가사가 블롭·그래프와 겹치지 않게 · 왼쪽에 걸쳐 있지 말고 그대로 퇴장 · 아래 가사창처럼 정밀하게') 글자 = 아래 가사창이 그 글자를 채우기 시작하는 시각
       //  그 글자 구간 안에서 처음 소리 나는 점에 붙임(소리 없는 구간 글자는 생략) · 블록과 음정선 둘 다 위 · 화면 왼쪽으로 그대로 사라짐 · 앞 글자와 위아래로도 겹칠 때만 오른쪽으로 밂
-      if (LYN_ && vis.length) {
+      if (LYN_ && vis.length) {   // (12/11 코덱스 [22] P1) 글자 자리 = 곡 전체에서 정한 글자 시각(화면 이동과 무관) · 높이만 그 아래 블록·음정선으로 · 아래에 소리가 없으면 0.5초 안 가까운 소리 높이, 그것도 없으면 생략
         const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", tL = vis[0][0] - 0.5, tR = vis[vis.length - 1][0] + 0.5;
-        let lo = 0, hi = SY_.length; while (lo < hi) { const m = (lo + hi) >> 1; if (SY_[m].e < tL) lo = m + 1; else hi = m; }
-        let vi = 0, pR = -1e9, pY = -1e9; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
-        for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k];
-          while (vi < vis.length && vis[vi][0] < sy.t - 0.02) vi++;
-          let sp = null; for (let u = vi; u < vis.length && vis[u][0] < Math.max(sy.e, sy.t + 0.06); u++) if (vis[u][1] != null || vis[u][kt] != null) { sp = vis[u]; break; }
-          if (!sp) continue;
-          const nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].t) : w + 40, x0_ = xs(sp[0]); let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
-          g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width;
-          const topAt = (xa) => { let tp = 1e9; for (const b of bars) { if (b.x1 < xa - 4 || b.x0 > xa + tw + 4) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
-            for (const p of vis) { const X = xs(p[0]); if (X < xa - 6) continue; if (X > xa + tw + 6) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
-          let xs_ = x0_ - 2, ys_ = topAt(xs_); if (Math.abs(ys_ - pY) < fz + 2 && xs_ < pR + 2) { xs_ = pR + 2; ys_ = topAt(xs_); }
-          if (ys_ > 1e8 || xs_ > w + 20) continue; pR = xs_ + tw; pY = ys_;
+        let lo = 0, hi = SY_.length; while (lo < hi) { const m = (lo + hi) >> 1; if (SY_[m].t < tL - 6) lo = m + 1; else hi = m; }
+        const vAt = (xa) => { let a_ = 0, b_ = vis.length; while (a_ < b_) { const m = (a_ + b_) >> 1; if (xs(vis[m][0]) < xa) a_ = m + 1; else b_ = m; } return a_; };
+        const topIn = (xa, xb) => { let tp = 1e9; for (const b of bars) { if (b.x1 < xa || b.x0 > xb) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
+          for (let u = vAt(xa); u < vis.length; u++) { const p = vis[u]; if (xs(p[0]) > xb) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
+        const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
+        for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k]; if (sy.e < tL) continue;
+          const x0_ = xs(sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].t) : w + 40; if (x0_ > w + 20) break;
+          let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
+          g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width, near = Math.abs(xs(sy.t + 0.5) - x0_);
+          const topAt = (xa) => { const v_ = topIn(xa - 4, xa + tw + 4); return v_ < 1e8 ? v_ : topIn(xa - near, xa + tw + near); };
+          let xs_ = x0_ - 2, ys_ = topAt(xs_);
+          for (let it = 0; it < 4; it++) { const hit = PL.find(q => xs_ < q[1] + 2 && xs_ + tw > q[0] - 2 && Math.abs(ys_ - q[2]) < Math.max(fz, q[3]) + 2); if (!hit) break; xs_ = hit[1] + 2; ys_ = topAt(xs_); }   // 이미 놓은 글자 어느 것과도 안 겹치게
+          if (ys_ > 1e8) continue; PL.push([xs_, xs_ + tw, ys_, fz]);
           g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
         g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
