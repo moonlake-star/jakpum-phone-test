@@ -47,4 +47,14 @@ assert.ok(SP[3].t < 1.6 && SP[3].e > 5.9, "앞 글자는 원래 길이 안 · �
 const pg = [[0, 0.5], [2.5, 4]].flatMap(([u, v]) => { const r = []; for (let t = u; t < v; t += 0.02) r.push([+t.toFixed(2), 6010, 6000]); return r; });
 const cvG = { pts: pg, target: true, levels: [], lyr: { lines: [[0, 0.3, [[0, "가"]]], [6, 7, [[6, "나"]]]] } };
 assert.ok(sylTimes(cvG)[0].e < 1, "무음 뒤 소리는 끝 낱말에 안 붙임");
+// (코덱스 [26] 실측 모양) B3 → A3 → 0.66초 쉼 → G3 긴 음 → 2.9초 쉼 → 다음 줄: 끝 낱말 4글자 = B3·A3·G3 시작·G3 안
+const segs = [[38.72, 38.96, 59], [39.2, 40.04, 57], [40.72, 42.56, 55], [45.44, 46.5, 62]];
+const pr = []; for (const [u, v, m] of segs) for (let t = u; t < v; t += 0.02) pr.push([+t.toFixed(2), m * 100 + 10, m * 100]);
+const cvR = { pts: pr, target: true, levels: [], lyr: { lines: [[36.81, 39.75, [[36.81, "가나"], [38.73, "다라마바"]]], [45.37, 47, [[45.37, "사"]]]] } };
+const SR = sylTimes(cvR).filter(x => x.t >= 38.7 && x.t < 45).map(x => +x.t.toFixed(2));
+assert.deepStrictEqual(SR.slice(0, 3), [38.73, 39.2, 40.72], "B3·A3·G3 " + SR); assert.ok(SR[3] > 40.8 && SR[3] < 42.5, "넷째 글자는 G3 안");
+// 쉼 뒤 소리가 다음 줄까지 이어지면(레가토) 쉼 앞에서 끊음
+const segL = [[10, 11, 60], [11.6, 14, 62]]; const pq = []; for (const [u, v, m] of segL) for (let t = u; t < v; t += 0.02) pq.push([+t.toFixed(2), m * 100 + 10, m * 100]);
+const cvL2 = { pts: pq, target: true, levels: [], lyr: { lines: [[10, 10.5, [[10, "가나"]]], [12.5, 14, [[12.5, "다"]]]] } };
+assert.ok(sylTimes(cvL2)[1].e < 11.2, "다음 줄로 이어 부른 소리는 안 먹음");
 console.log("lyr-note OK");
