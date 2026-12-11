@@ -59,8 +59,12 @@
       for (let q = vq; q <= f(t1 + 0.1); q++) if (EV.e[q] >= th) return Math.min(t1, q * EV.hop); return t1 - 0.06; };   // (12/11 [31]) 크기가 목소리 첫 점 직후에야 넘으면 목소리 자리로
     if (P.length) for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws) continue;
       const nw = ws.map(w => +w[0]); let ch = false;
-      for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02); if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) continue; while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
-        const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 2)) continue;   /* (12/11 사용자 '가끔 가사를 생략') 0.6초보다 멀리 이른 낱말도(다음 낱말 앞까지만) — 이른 첫 글자가 소리 없는 곳에 놓여 안 그려지던 것 */ const hs = heard(a, t1); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
+      for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02), from = a; if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) {
+          // (12/11 [32] 실측 · 코덱스 P1) 줄 첫 낱말이 앞 줄의 짧은 꼬리 소리(정음 없음 · 0.5초 안에 끝남) 위에 놓였으면 그 꼬리를 건너 정음 있는 노래 시작을 찾음
+          if (k || !kt) continue; let r = i, tail = true; while (r < P.length && vo(P[r]) && (r === i || +P[r][0] - +P[r - 1][0] <= 0.1)) { if (P[r][kt] != null || +P[r][0] - a > 0.5) { tail = false; break; } r++; } if (!tail) continue;
+          while (r < P.length && P[r][kt] == null) r++; if (r >= P.length) continue; i = r; from = +P[r - 1][0]; }
+        else while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
+        const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 2)) continue;   /* (12/11 사용자 '가끔 가사를 생략') 0.6초보다 멀리 이른 낱말도(다음 낱말 앞까지만) — 이른 첫 글자가 소리 없는 곳에 놓여 안 그려지던 것 */ const hs = Math.max(from, heard(from, t1)); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
       if (!ch) continue;
       const end = isFinite(+l[1]) ? +l[1] : Infinity; for (let k = ws.length - 1; k >= 0; k--) { const lim = (k + 1 < ws.length ? nw[k + 1] : end) - 0.08; if (nw[k] > lim) nw[k] = Math.max(+ws[k][0], lim); }   // 순서 지킴(못 옮기면 덜 옮김)
       L[j] = [nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : [nw[k], w[1]]), ...l.slice(3)]; }

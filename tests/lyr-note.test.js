@@ -85,3 +85,10 @@ console.log("lyr-note OK");
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가"]]], [2, 5, [[2, "나다"], [4.5, "라"]]]] } }, S = sylTimes(c);
   const na = S.find(x => x.s === "나"); assert.ok(na.t > 2.9 && na.t < 3.01, "1초 이른 낱말도 소리 시작으로 " + na.t);
   const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[2.9, 5, [[2.9, "나"]]]] } }; const x = sylTimes(c2)[0]; assert.ok(Math.abs(x.t - 2.9) < 1e-6 && Math.abs(x.v - 3) < 1e-6, "글자 자리는 목소리 점 " + x.t + " " + x.v); }
+// (12/11 [32] 제보 줄 모양) 줄 첫 낱말이 앞 줄 꼬리(정음 없는 0.16초 소리) 위에 놓이고 1.8초 뒤 정음 노래 시작 → 노래 시작으로
+{ const P = []; for (let t = 20; t < 27; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 27.24; t < 27.4; t += 0.02) P.push([+t.toFixed(2), 4900, null]); P.push([27.68, 4800, null]);
+  for (let t = 29.12; t < 29.8; t += 0.02) P.push([+t.toFixed(2), 5800, 5700]); for (let t = 29.9; t < 31; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[20, 27, [[20, "가"]]], [27.32, 31, [[27.32, "나다"], [29.6, "라마"]]]] } }, S = sylTimes(c);
+  const na = S.find(x => x.s === "나"); assert.ok(na.t > 29.0 && na.t < 29.15, "앞 줄 꼬리 건너 노래 시작으로 " + na.t);
+  const c2 = { pts: P.map(p => p[0] >= 27.24 && p[0] < 27.4 ? [p[0], p[1], 5000] : p), target: true, levels: [], lyr: c.lyr.lines && { lines: JSON.parse(JSON.stringify(c.lyr.lines)) } };
+  assert.ok(Math.abs(sylTimes(c2).find(x => x.s === "나").t - 27.32) < 1e-6, "그 소리에 정음이 있으면(노래) 그대로"); }
