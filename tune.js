@@ -1148,6 +1148,7 @@
   //   틱 원인 셋 막음: ① 쉬던 소리 장치를 깨운 직후 바로 울리면 첫 소리가 튐 → 깨어난 뒤 울림 ② 앞 음 끌 때 볼륨값을 잘못 읽어 순간 뚝 → 지금 값 그대로 잡고(cancelAndHold) 끔
   //   ③ 앞 음 꺼지는 중에 새 음이 겹쳐 제한기가 순간 눌림 → 앞 음이 다 꺼진 뒤(20ms) 새 음 시작
   const TONE_PK = 0.55, TONE_SUS = 0.236;
+  const TONE_VOL = 0.708;   // (12/11 사용자 '왼쪽 피아노 소리 3dB 줄여 — 모든 왼쪽 피아노') 제한기 뒤 전체 볼륨 −3dB(녹음 피아노·합성음 모두 · 선생님·수강생·공유 화면 공통)
   function holdAt(pr, t) { if (pr.cancelAndHoldAtTime) { pr.cancelAndHoldAtTime(t); return; } const v = pr.value; pr.cancelScheduledValues(t); pr.setValueAtTime(v, t); }
   function tone(m) {
     try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); } catch { return; }
@@ -1175,7 +1176,7 @@
   function tonePre() { try { toneCtx ??= new (G.AudioContext || G.webkitAudioContext)(); smpLoad(toneCtx); if (toneCtx.state !== "running") toneCtx.resume().catch(() => {}); toneIdle(); } catch {} }   // (12/09) 화면 여는 순간(누른 손길) 소리 장치를 미리 깨워 둠 → 첫 건반도 바로   /* 보정 화면을 열 때 미리 받아 둠(첫 건반부터 녹음 피아노) */
   function toneStart(m, lead) {
     const c = toneCtx; if (!c) return;
-    if (!toneOut) { try { toneOut = c.createDynamicsCompressor(); toneOut.threshold.value = -1; toneOut.knee.value = 0; toneOut.ratio.value = 20; toneOut.attack.value = 0.002; toneOut.release.value = 0.1; toneOut.connect(c.destination); } catch { toneOut = c.destination; } }
+    if (!toneOut) { try { toneOut = c.createDynamicsCompressor(); toneOut.threshold.value = -1; toneOut.knee.value = 0; toneOut.ratio.value = 20; toneOut.attack.value = 0.002; toneOut.release.value = 0.1; const tv = c.createGain(); tv.gain.value = TONE_VOL; toneOut.connect(tv); tv.connect(c.destination); } catch { toneOut = c.destination; } }
     let now = c.currentTime + 0.005 + (lead || 0);
     if (toneNow) { const o_ = toneNow; toneNow = null; try { holdAt(o_.g.gain, now); o_.g.gain.linearRampToValueAtTime(0, now + 0.025); o_.os.forEach(o => o.stop(now + 0.05)); } catch {} now += 0.025; }   // (12/10) 18→25ms: 끊을 때 틱 줄임   // 앞 소리를 먼저 다 끈 뒤 새 소리
     const f = 440 * 2 ** ((m - 69) / 12), g = c.createGain();
