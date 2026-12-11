@@ -1333,8 +1333,10 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").ca
 // (12/11 사용자 '수강생 화면에 왜 마디 세로선이 없냐') 앱을 켜 둔 채로 쓰면 아침 버전이 그대로 남아 새로 고친 화면이 안 보였음
 //  → 앱으로 돌아올 때(그리고 30분마다) 새 버전이 올라왔는지 보고, 재생·전체화면 중이 아니면 조용히 새로 불러옴
 (() => { const mine = (document.querySelector('script[src*="tune.js?v="]') || {}).src || ""; const vOf = (t) => { const m = /tune\.js\?v=([\w]+)/.exec(t || ""); return m ? m[1] : ""; }, cur = vOf(mine); if (!cur) return;
-  let at = Date.now(); const busy = () => !!document.getElementById("tuneFs") || [...document.querySelectorAll("audio")].some(a => !a.paused) || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-  const check = async () => { if (Date.now() - at < 60000) return; at = Date.now(); try { const r = await fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = vOf(await r.text()); if (v && v !== cur && !busy()) location.reload(); } catch {} };
+  const MED = new Set(); try { const pl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { MED.add(this); return pl.apply(this, arguments); }; } catch {}   // (12/11 코덱스 [21] P2) new Audio()로 만든 소리도 재생 중인지 앎
+  let at = Date.now(); const busy = () => !!document.getElementById("tuneFs") || [...MED, ...document.querySelectorAll("audio")].some(a => !a.paused)
+    || [...document.querySelectorAll("textarea, input[type=text], input:not([type])")].some(el => el.disabled || (el.value || "").trim());   // (12/11 코덱스 [21] P1) 써 둔 답신·보내는 중이면 미룸
+  const check = async () => { if (Date.now() - at < 60000) return; at = Date.now(); try { const r = await fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = vOf(await r.text()); if (v && v !== cur && !busy()) { const k = "vn_reload_" + v; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch {} location.reload(); } } catch {} };   // 같은 새 버전으로는 한 번만(캐시가 엇갈려도 되풀이 안 함)
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); }); setInterval(() => { if (document.visibilityState === "visible") check(); }, 30 * 60000); })();   // (11/16 속도) 버전 붙은 스크립트 캐시
 
 // (11/16 속도) 주소 끝에 ?perf=1을 붙이면 맨 아래에 '어디서 시간이 걸렸는지' 표시(평소엔 아무 일도 없음)
