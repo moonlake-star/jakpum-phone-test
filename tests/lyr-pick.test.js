@@ -63,3 +63,9 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
   assert.ok(H.includes('onLyrGt: (ev) => lyrGtSave(j, ev)') && H.includes('const LYR_GT = "가사정답.json"') && H.includes('vn_lyrgt_'), "강사 화면에서 가사정답.json에 저장 · 못 보낸 기록은 폰에");
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });
+
+// (12/11 사용자 '윤 12-03·박 11-26 이것에도 편집작업') 베스트 카드에서 여는 보컬 그래프에도 편집 연결
+{ const fs_ = require("fs"), path_ = require("path"), h_ = fs_.readFileSync(path_.join(__dirname, "..", "teacher", "index.html"), "utf8");
+  const i_ = h_.indexOf('editFromBest(job, t); },'); if (i_ < 0) throw new Error("베스트 카드 onEdit 없음");
+  const seg = h_.slice(i_, i_ + 400); for (const k of ["onLyrSave: (u) => lyrSave(job, cf, u)", "onLyrGt: (ev) => lyrGtSave(job, ev)", "lyrGtLoad: () => lyrGtLoad(job)"]) if (!seg.includes(k)) throw new Error("베스트 카드 편집 연결 빠짐: " + k);
+  console.log("ok 베스트 카드 보컬 그래프 편집 연결"); }

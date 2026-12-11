@@ -10896,7 +10896,9 @@ function wireBest() {
         try { const [r, id] = active(); if ((tpRoot !== r || tpFile !== id) && !(await tpLoad(r, id))) return; player.currentTime = t; if (still) player.pause(); else if (player.paused) { pauseOthers(player); await player.play(); } tpPaint(); } catch (e) { toast(e.message); } },
       { title: "오늘의 베스트", tapFull: true, play: () => box?.querySelector('[data-abp="play"]')?.click(), paused: () => player.paused || !(tpFile === m.file_id || tpFile === o.file_id),
         mode: () => (tpFile === m.file_id ? "p" : "o"), setMode: (md) => box?.querySelector(`[data-ver="${md === "p" ? "mk" : "orig"}"]`)?.click(), ...tnOpts,
-        onEdit: (t) => { try { player.pause(); } catch {} editFromBest(job, t); } });
+        onEdit: (t) => { try { player.pause(); } catch {} editFromBest(job, t); },
+        // (12/11 사용자 '윤 12-03·박 11-26 이것에도 편집작업') 베스트 카드에서 연 보컬 그래프에서도 🎯 정답·가 글자 편집
+        ...(job && cf ? { onLyrSave: (u) => lyrSave(job, cf, u), onLyrGt: (ev) => lyrGtSave(job, ev), lyrGtLoad: () => lyrGtLoad(job) } : {}) });
     }).catch(() => {}); }
   const pairs = [[broot, o.file_id], ...(m && mroot ? [[mroot, m.file_id]] : [])];
   // 파형 미리 그리기: 녹음을 받아 둔 적이 있으면 바로, 아니면 받아서(편집본·메이크업 각 한 번, 레슨 화면에 있는 동안 다시 받지 않음)
