@@ -892,7 +892,7 @@
           const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
           if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), ys_ + 3, on_ ? 2 : 1, on_ ? HP : 12); }
           g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
-        if (st.lyrGt) for (const mk of st.lyrGt.list) { if (mk.t < tL || mk.t > tR) continue; const X = xs(mk.t); g.font = "bold 20px " + ff_; const yv = topIn(X - 4, X + 24), Y = yv < 1e8 ? yv : T + 30;   // (12/11 정답 찍기) 찍은 글자만 찍은 자리에(초록)
+        if (st.lyrGt) for (const mk of st.lyrGt.done.values()) { if (mk.t < tL || mk.t > tR) continue; const X = xs(mk.t); g.font = "bold 20px " + ff_; const yv = topIn(X - 4, X + 24), Y = yv < 1e8 ? yv : T + 30;   // (12/11 정답 찍기) 찍은 글자만 찍은 자리에(초록)
           g.fillStyle = "#7fd99a"; g.fillRect(Math.round(X) - 1, Y + 3, 2, 14); g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.6)", "rgba(255,255,255,.9)"); g.strokeText(mk.s, X - 2, Y); g.fillStyle = TC("#7fd99a", "#1d6b3c"); g.fillText(mk.s, X - 2, Y); }
         g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
@@ -2137,31 +2137,37 @@
           Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec })).catch(() => {});
           undo(`‘${d.s}’ 시작을 ${rec.old.toFixed(2)} → ${rec.t.toFixed(2)}초로 옮겼어요`, () => { lyrRestore(cv, d.q, d.before); Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec: { ...rec, undo: true } })).catch(() => {}); }); };
         wrap.addEventListener("pointerup", lup, true); wrap.addEventListener("pointercancel", (e) => { if (ld && e.pointerId === ld.id) { e.stopPropagation(); if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; } }, true); } }
-    // (12/11 코덱스 [50]·[54] '앱·정렬기 값을 가린 정답 300~500음절') 🎯 정답 찍기: 자동 글자 자리·가사창을 가리고, 기준선(세로줄)을 글자 시작에 맞춘 뒤 '📍 여기'를 누르면 그 글자 정답 시각
-    //  아래 띠에 지금 줄 글자 · 다음 찍을 글자 강조 · 띠의 글자를 톡하면 그 글자로 · ↶ = 마지막 찍은 것 지움 · 건너뛰기 = 모르겠는 글자 · 찍을 때마다 저장(onLyrGt)
-    { const gb = wrap.querySelector(".tfGtB"), S0 = (cv && cv.lyr) ? (sylTimes(cv) || []) : [];
-      if (gb && S0.length) { gb.hidden = false; let bar = null;
-        const keyOf = (sy) => { const ln = sy.wd.ln, li = cv.lyr.lines.indexOf(ln); return { li, wi: Array.isArray(ln[2]) ? ln[2].indexOf(sy.wd.q) : -1, ci: sy.ci }; };
-        const SY = () => sylTimes(cv) || [];
-        const paintBar = () => { if (!bar || !st.lyrGt) return; const G_ = st.lyrGt, S = SY(), cur = S[G_.k]; if (!cur) { bar.querySelector(".gtL").textContent = "끝까지 찍었어요 · 고마워요!"; bar.querySelector("[data-g=here]").disabled = true; return; }
-          const ln = cur.wd.ln, row = S.filter(x => x.wd.ln === ln), done = new Set(G_.list.map(m => m.k)), skip = new Set(G_.skip);
-          bar.querySelector(".gtL").innerHTML = row.map(x => { const k = S.indexOf(x); return `<b data-k="${k}" class="${k === G_.k ? "cur" : done.has(k) ? "ok" : skip.has(k) ? "sk" : ""}">${x.s.replace(/[<>&]/g, "")}</b>`; }).join("");
-          bar.querySelector("[data-g=here]").disabled = false; bar.querySelector("[data-g=here]").textContent = `📍 여기 ‘${cur.s}’`; bar.querySelector("[data-g=n]").textContent = `${G_.list.length}개`;
+    // (12/11 코덱스 [50]·[54]·[55] '앱·정렬기 값을 가린 정답') 🎯 정답 찍기: 자동 글자 자리·가사창·정음 블록·보정선·노래 시작 안내를 가리고(부른 음 선만), 기준선(세로줄)을 글자 발음 시작에 맞춘 뒤 '📍 여기'
+    //  찍을 글자·순서 = 원본 가사 그대로(자동 결과로 고르거나 빼지 않음) · 띠의 글자 톡 = 그 글자로 · ↶ = 마지막 찍은 것 취소 · 건너뛰기 = 모르겠는 글자
+    //  기록(onLyrGt): 고유 번호·클립 지문·줄 원문·글자 순번·기준(발음 시작)·재생 조건 · 저장 못 한 기록은 폰에 남겨 다음에 다시 보냄(부르는 쪽)
+    let gtCvC = null; const gtCv = () => { if (gtCvC && gtCvC._src === cv.pts) return gtCvC; gtCvC = { pts: (cv.pts || []).map(p => [p[0], p[1]]), lyr: cv.lyr, env: cv.env, uv: cv.uv, _src: cv.pts }; return gtCvC; };
+    { const gb = wrap.querySelector(".tfGtB"), LL = cv && cv.lyr && Array.isArray(cv.lyr.lines) ? cv.lyr.lines : [];
+      const U = []; LL.forEach((l, li) => { if (!Array.isArray(l) || !Array.isArray(l[2])) return; const ws = l[2], txt = ws.map(w => String(w && w[1] || "")).join(" ");
+        ws.forEach((w, wi) => { if (!Array.isArray(w)) return; const cs = [...String(w[1])]; let last = null; cs.forEach((ch, ci) => { if (/\s/.test(ch)) return; if (last && !/[\p{L}\p{N}]/u.test(ch)) { last.s += ch; return; } last = { li, wi, ci, s: ch, line: txt, l0: +l[0] }; U.push(last); }); }); });
+      if (gb && U.length) { gb.hidden = false; let bar = null; const sid = Math.random().toString(36).slice(2, 10);
+        const fp = (() => { const P = cv.pts || []; return { n: P.length, end: P.length ? +P[P.length - 1][0] : 0, lyr_v: cv.lyr && cv.lyr.v != null ? cv.lyr.v : null, lyr_at: cv.lyr && (cv.lyr.manual_at || cv.lyr.at) || null }; })();
+        const autoOf = (u) => { const S = sylTimes(cv) || []; const x = S.find(y => { const ln = y.wd.ln; return LL.indexOf(ln) === u.li && Array.isArray(ln[2]) && ln[2].indexOf(y.wd.q) === u.wi && y.ci === u.ci; }); return x ? { auto_t: Math.round(x.t * 1000) / 1000, auto_v: Math.round((x.v != null ? x.v : x.t) * 1000) / 1000, auto_m: !!x.wd.m } : { auto_t: null, auto_v: null }; };
+        const paintBar = () => { if (!bar || !st.lyrGt) return; const G_ = st.lyrGt, cur = U[G_.k], hb = bar.querySelector("[data-g=here]"); bar.querySelector("[data-g=n]").textContent = `${G_.done.size}개`;
+          if (!cur) { bar.querySelector(".gtL").textContent = "끝까지 찍었어요 · 고마워요!"; hb.disabled = true; return; }
+          const row = U.filter(x => x.li === cur.li);
+          bar.querySelector(".gtL").innerHTML = row.map(x => { const k = U.indexOf(x); return `${k > 0 && U[k - 1].li === x.li && U[k - 1].wi !== x.wi ? " " : ""}<b data-k="${k}" class="${k === G_.k ? "cur" : G_.done.has(k) ? "ok" : G_.skip.has(k) ? "sk" : ""}">${x.s.replace(/[<>&]/g, "")}</b>`; }).join("");
+          hb.disabled = false; hb.textContent = `📍 여기 ‘${cur.s}’`;
           bar.querySelectorAll(".gtL b").forEach(b => b.onclick = (e) => { e.stopPropagation(); G_.k = +b.dataset.k; paintBar(); }); };
-        const nextK = (k) => { const S = SY(), done = new Set(st.lyrGt.list.map(m => m.k)); for (let i = k + 1; i < S.length; i++) if (!done.has(i) && !S[i].ns) return i; return S.length; };
-        const save = (ev) => { try { Promise.resolve(o.onLyrGt({ ...ev, at: new Date().toISOString() })).catch(() => {}); } catch {} };
+        const nextK = (k) => { const G_ = st.lyrGt; for (let i = k + 1; i < U.length; i++) if (!G_.done.has(i) && !G_.skip.has(i)) return i; return U.length; };
+        const evId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        const save = (ev) => { try { Promise.resolve(o.onLyrGt({ id: evId(), sess: sid, at: new Date().toISOString(), clip: fp, basis: "onset", rate: 1, src: (typeof o.mode === "function" ? o.mode() : null) === "p" ? "tuned" : "orig", ...ev })).catch(() => {}); } catch {} };
+        const keyOf = (u) => ({ li: u.li, wi: u.wi, ci: u.ci, ch: u.s, line: u.line });
         gb.onclick = (e) => { e.stopPropagation();
           if (st.lyrGt) { st.lyrGt = null; if (bar) { bar.remove(); bar = null; } gb.classList.remove("on"); gb.setAttribute("aria-pressed", "false"); return; }
           if (st.lyrEd) wrap.querySelector(".tfLyrB:not(.tfGtB)")?.click();
-          const t0 = +getT() || 0, S = SY(); let k = S.findIndex(x => !x.ns && x.e >= t0); if (k < 0) k = 0;
-          st.lyrGt = { k, list: [], skip: [] }; gb.classList.add("on"); gb.setAttribute("aria-pressed", "true");
-          bar = document.createElement("div"); bar.className = "tfGtBar"; bar.innerHTML = `<div class="gtT">기준선을 글자 시작에 맞추고 📍 · 자동 자리는 가려져요 <i data-g="n">0개</i></div><div class="gtL"></div><div class="gtR"><button type="button" data-g="undo">↶</button><button type="button" data-g="skip">건너뛰기</button><button type="button" data-g="here">📍 여기</button></div>`;
+          const t0 = +getT() || 0; let k = 0; for (let i = 0; i < U.length; i++) if (isFinite(U[i].l0) && U[i].l0 <= t0) k = i; while (k > 0 && U[k - 1].li === U[k].li) k--;   // 지금 자리 앞 줄의 첫 글자(줄 시각만 씀)
+          st.lyrGt = { k, done: new Map(), skip: new Set(), last: [] }; gb.classList.add("on"); gb.setAttribute("aria-pressed", "true");
+          bar = document.createElement("div"); bar.className = "tfGtBar"; bar.innerHTML = `<div class="gtT">들으며 기준선을 글자 <b>발음 시작</b>에 맞추고 📍 · 자동 자리는 가려져요 <i data-g="n">0개</i></div><div class="gtL"></div><div class="gtR"><button type="button" data-g="undo">↶</button><button type="button" data-g="skip">건너뛰기</button><button type="button" data-g="here">📍 여기</button></div>`;
           ["pointerdown", "pointerup"].forEach(ev => bar.addEventListener(ev, (x) => x.stopPropagation()));
-          bar.querySelector("[data-g=here]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, S = SY(), cur = S[G_.k]; if (!cur) return; const t = Math.round((+getT() || 0) * 1000) / 1000, kk = keyOf(cur);
-            G_.list = G_.list.filter(m => m.k !== G_.k); G_.list.push({ k: G_.k, t, s: cur.s }); save({ type: "mark", ...kk, ch: cur.s, t, auto_t: Math.round(cur.t * 1000) / 1000, auto_v: Math.round((cur.v != null ? cur.v : cur.t) * 1000) / 1000 });
-            G_.k = nextK(G_.k); paintBar(); };
-          bar.querySelector("[data-g=skip]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, S = SY(), cur = S[G_.k]; if (!cur) return; G_.skip.push(G_.k); save({ type: "skip", ...keyOf(cur), ch: cur.s }); G_.k = nextK(G_.k); paintBar(); };
-          bar.querySelector("[data-g=undo]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, m = G_.list.pop(); if (!m) return; const S = SY(); G_.k = m.k; if (S[m.k]) save({ type: "undo", ...keyOf(S[m.k]), ch: m.s }); paintBar(); };
+          bar.querySelector("[data-g=here]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, cur = U[G_.k]; if (!cur) return; const t = Math.round((+getT() || 0) * 1000) / 1000, id = evId();
+            G_.done.set(G_.k, { t, s: cur.s, id }); G_.skip.delete(G_.k); G_.last.push(G_.k); save({ id, type: "mark", ...keyOf(cur), t, ...autoOf(cur) }); G_.k = nextK(G_.k); paintBar(); };
+          bar.querySelector("[data-g=skip]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, cur = U[G_.k]; if (!cur) return; const m = G_.done.get(G_.k); G_.done.delete(G_.k); G_.skip.add(G_.k); save({ type: "skip", ...keyOf(cur), ...(m ? { cancels: m.id } : {}) }); G_.k = nextK(G_.k); paintBar(); };
+          bar.querySelector("[data-g=undo]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt; let kk; while ((kk = G_.last.pop()) != null && !G_.done.has(kk)); if (kk == null) return; const m = G_.done.get(kk); G_.done.delete(kk); G_.k = kk; save({ type: "undo", ...keyOf(U[kk]), cancels: m.id }); paintBar(); };
           wrap.querySelector(".tfCvBox").appendChild(bar); paintBar(); }; } }
     { const kb = wrap.querySelector(".tfKey"), kn = cv && cv.key && cv.key.name ? String(cv.key.name).replace(/\s+/g, "") : "";
       if (kb && kn) { kb.hidden = false; kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
@@ -2772,9 +2778,10 @@
           nChip.classList.toggle("blink", st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }
         else nChip.classList.remove("blink"); }
       try { popSync(); } catch (e) { console.warn("주석 말풍선", e); }
-      if (ppB) { const s = ppB.classList.contains("ld") ? "⏳" : isPaused() ? "▶" : "❚❚"; if (ppB.textContent !== s) { ppB.textContent = s; ppB.setAttribute("aria-label", isPaused() ? "재생" : "일시정지"); } } const t = preview ?? smT(+getT() || 0); draw(cvEl, cv, t, +getLv() || 0, st); mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";
+      if (ppB) { const s = ppB.classList.contains("ld") ? "⏳" : isPaused() ? "▶" : "❚❚"; if (ppB.textContent !== s) { ppB.textContent = s; ppB.setAttribute("aria-label", isPaused() ? "재생" : "일시정지"); } } const t = preview ?? smT(+getT() || 0); draw(cvEl, st.lyrGt ? gtCv() : cv, t, st.lyrGt ? 0 : +getLv() || 0, st); if (st.lyrGt && st.map) { const m_ = st.map, g_ = cvEl.getContext("2d"), dp_ = cvEl.width / Math.max(1, cvEl.clientWidth); g_.save(); g_.setTransform(dp_, 0, 0, dp_, 0, 0); g_.font = "bold 20px system-ui, sans-serif"; g_.textBaseline = "alphabetic";   // (12/11 정답 찍기) 찍은 글자: 그 시각에 초록 세로선 + 글자(맨 위 줄)
+        for (const mk of st.lyrGt.done.values()) { const X = m_.L + (mk.t - m_.t0) / m_.W8 * (m_.w - m_.L); if (X < m_.L - 20 || X > m_.w + 20) continue; g_.fillStyle = "rgba(127,217,154,.45)"; g_.fillRect(Math.round(X) - 1, 34, 2, cvEl.clientHeight - 40); g_.lineWidth = 3; g_.strokeStyle = "rgba(17,20,26,.8)"; g_.strokeText(mk.s, X - 2, 30); g_.fillStyle = "#7fd99a"; g_.fillText(mk.s, X - 2, 30); } g_.restore(); } mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";
       tm.textContent = fmt(t);   // (11/11 사용자) 현재 위치 시간은 기본·고급 모두 보임 · 배율(×1.4) 표시는 뺌
-      { const show = st.gapNext != null && st.gapNext - t > 2; if (skipB.classList.contains("off") === show) skipB.classList.toggle("off", !show); }   // (11/03 16:19 사용자) 사라질 땐 1.8초 페이드
+      { const show = !st.lyrGt && st.gapNext != null && st.gapNext - t > 2; if (skipB.classList.contains("off") === show) skipB.classList.toggle("off", !show); }   // (11/03 16:19 사용자) 사라질 땐 1.8초 페이드
       if (hasAb) { const m = o.mode ? o.mode() : "p"; wrap.querySelectorAll("[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === m)); const pe = wrap.querySelector(".tfAdvPv"); if (pe && pe.hidden !== (m === "o")) pe.hidden = m === "o"; }   // 원음을 듣는 중엔 미리듣기 표시 숨김
       requestAnimationFrame(loop); };
     requestAnimationFrame(loop);

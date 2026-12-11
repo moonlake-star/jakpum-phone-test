@@ -57,7 +57,9 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
   // (12/11 코덱스 [50]·[54]) 🎯 정답 찍기: 자동 자리·가사창을 가리고 기준선 시각을 정답으로
   assert.ok(T.includes("for (let k = st.lyrGt ? SY_.length : lo;"), "정답 찍기 중엔 자동 글자 자리를 안 그림");
   assert.ok(T.includes("!(st && (st.lyrOff || st.lyrGt)) && lyrLines(cv).length"), "아래 가사창(자동 시각으로 차오름)도 가림");
-  assert.ok(/type: "mark", \.\.\.kk, ch: cur\.s, t, auto_t:/.test(T), "찍은 시각과 그때의 자동 값을 함께 기록");
-  assert.ok(H.includes('onLyrGt: (ev) => lyrGtSave(j, ev)') && H.includes('const LYR_GT = "가사정답.json"'), "강사 화면에서 가사정답.json에 저장");
+  assert.ok(T.includes('save({ id, type: "mark", ...keyOf(cur), t, ...autoOf(cur) })') && T.includes('basis: "onset"') && T.includes("clip: fp"), "찍은 시각·자동 값·기준·클립 지문 기록");
+  assert.ok(T.includes("draw(cvEl, st.lyrGt ? gtCv() : cv,"), "정답 찍기 중엔 부른 음 선만(정음 블록·보정선 가림)");
+  assert.ok(T.includes("const U = []; LL.forEach((l, li) =>"), "찍을 글자·순서 = 원본 가사(자동 결과로 빼지 않음)");
+  assert.ok(H.includes('onLyrGt: (ev) => lyrGtSave(j, ev)') && H.includes('const LYR_GT = "가사정답.json"') && H.includes('vn_lyrgt_'), "강사 화면에서 가사정답.json에 저장 · 못 보낸 기록은 폰에");
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });
