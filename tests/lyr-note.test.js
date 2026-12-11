@@ -4,7 +4,7 @@ const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·강사/원장)에서 블록 위 가사 글자");
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
-const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t\) \{[\s\S]*?\n  \}\n/)
+const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0\) \{[\s\S]*?\n  \}\n/)
   + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
 const [sylTimes, charBounds, charProg] = new Function(src + "return [sylTimes, charBounds, charProg];")();
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
@@ -39,4 +39,12 @@ const cvH = { pts: ph, target: true, levels: [], lyr: { lines: [[0, 1.6, [[0, "�
 assert.deepStrictEqual(sylTimes(cvH).slice(0, 5).map(x => +x.t.toFixed(2)), [0, 1, 2, 3, 4], "끄는 마지막 낱말도 음마다 한 글자");
 assert.ok(sylTimes(cvH)[4].e > 7.5 && sylTimes(cvH)[4].e < 8.95, "다음 줄 앞까지만");
 assert.ok(Math.abs(charProg(cvH, 0, 7.94, 5, 3.5) - 3.5) < 0.01, "아래 가사창도 같은 경계");
+// (코덱스 [25] P1) 음 변화 없이 마지막 글자만 길게 끌면 앞 글자는 원래 길이 안에서 · 마지막 글자만 끝까지
+const pl = []; for (let i = 0; i < 400; i++) { const t = +(i * 0.02).toFixed(2); if (t < 6) pl.push([t, 6010, 6000]); }
+const cvP = { pts: pl, target: true, levels: [], lyr: { lines: [[0, 1.6, [[0, "가나다라"]]], [8, 9, [[8, "바"]]]] } }, SP = sylTimes(cvP);
+assert.ok(SP[3].t < 1.6 && SP[3].e > 5.9, "앞 글자는 원래 길이 안 · 마지막 글자만 끝까지 " + SP.map(x => x.t.toFixed(2) + "-" + x.e.toFixed(2)));
+// 낱말 뒤 긴 무음 다음 소리는 붙이지 않음
+const pg = [[0, 0.5], [2.5, 4]].flatMap(([u, v]) => { const r = []; for (let t = u; t < v; t += 0.02) r.push([+t.toFixed(2), 6010, 6000]); return r; });
+const cvG = { pts: pg, target: true, levels: [], lyr: { lines: [[0, 0.3, [[0, "가"]]], [6, 7, [[6, "나"]]]] } };
+assert.ok(sylTimes(cvG)[0].e < 1, "무음 뒤 소리는 끝 낱말에 안 붙임");
 console.log("lyr-note OK");
