@@ -43,7 +43,7 @@
     if (EV) { const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))); r = r.slice();
       for (let i = 1; i < n; i++) { const o = r[i]; let q = f(o - 0.2); for (let u = f(o - 0.2); u <= f(o); u++) if (E[u] < E[q]) q = u; let ref = 0; for (let u = f(o); u <= f(o + 0.2); u++) ref = Math.max(ref, E[u]);
         if (!(ref > 0.05 && E[q] < 0.6 * ref)) continue; const th = E[q] + 0.25 * (ref - E[q]); let x = null; for (let u = q; u <= f(o); u++) if (E[u] >= th) { x = u * EV.hop; break; }
-        if (vGap(o)) { let lo_ = 1; for (let u = f(o - 0.2); u <= f(o - 0.04); u++) { if (E[u] < lo_) lo_ = E[u]; else if (lo_ < 0.3 * ref && E[u] >= 0.3 * ref && E[u] >= lo_ + 0.1 * ref && E[u + 1] >= 0.3 * ref && E[u + 2] >= 0.3 * ref) {   /* (12/11 [40]) 0.06초 넘게 이어지는 솟음만(한두 칸 숨소리 제외) */   /* (12/11 [39]) 조용히 꺼진 뒤 솟는 곳만 — 앞 음 꼬리가 줄어드는 중인 건 제외 */ x = Math.min(x == null ? 9e9 : x, u * EV.hop + 0.03); break; } } }   // (12/11 [38] '없') 소리 끊긴 뒤 첫 음이면 그 앞 무음 안에 숨 섞인 모음 시작(크기가 잠깐 솟음)이 있는지도 봄
+        if (vGap(o)) { let lo_ = 1; for (let u = f(o - 0.2); u <= f(o - 0.04); u++) { if (E[u] < lo_) lo_ = E[u]; else if (lo_ < 0.3 * ref && E[u] >= 0.3 * ref && E[u] >= lo_ + 0.1 * ref) {   /* (12/11 [41]) '세 칸 연속' 조건은 사용자가 확인한 숨 섞인 시작(0.04초)까지 막아 되돌림 — 보컬 크기만으로는 숨과 구분 안 됨 */   /* (12/11 [39]) 조용히 꺼진 뒤 솟는 곳만 — 앞 음 꼬리가 줄어드는 중인 건 제외 */ x = Math.min(x == null ? 9e9 : x, u * EV.hop + 0.03); break; } } }   // (12/11 [38] '없') 소리 끊긴 뒤 첫 음이면 그 앞 무음 안에 숨 섞인 모음 시작(크기가 잠깐 솟음)이 있는지도 봄
         if (x == null) continue;
         const nb = Math.max(Math.min(o, x - 0.03), o - 0.15); if (nb < o && nb >= r[i - 1] + 0.12) r[i] = nb; } }   /* (12/11 [37]) 앞 글자를 0.12초 밑으로 찌그러뜨려야 하면(골짜기가 앞 글자 쪽) 안 앞당김 */
     C.set(key, r); return r;
