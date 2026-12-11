@@ -10401,7 +10401,7 @@ function lyrGtSave(job, ev) {
 // (12/11 사용자 '학습 자료로 공부해서 나머지 베스트 곡들에 적용 → 내가 확인') 노트북이 만든 새 가사 자리 후보(같은 폴더 '가사자리_후보.json') — 보기·적용
 const LYR_ALT = "가사자리_후보.json", LYR_ALT_BAK = "pitch_curve.lyr_bak_후보전.json";
 const lyrWords = (L) => (Array.isArray(L) ? L : []).map(l => (Array.isArray(l) && Array.isArray(l[2]) ? l[2] : []).map(w => String(w && w[1] || "")).join(" ")).join("\n");
-async function lyrAltLoad(job) { const f = (job?.files || []).find(x => x.name === LYR_ALT); if (!f) return null; const d = await readJSON(f.id); return d && Array.isArray(d.lines) && d.lines.length ? d : null; }
+async function lyrAltLoad(job) { const f = job?.folder?.id ? await lyrFind(job, LYR_ALT) : null; if (!f) return null;   /* 노트북이 나중에 만든 후보도(목록 다시 읽기) */ const d = await readJSON(f.id); return d && Array.isArray(d.lines) && d.lines.length ? d : null; }
 function lyrAltApply(job, curveF, d) {
   const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !d || !Array.isArray(d.lines)) throw new Error("후보·폴더 없음"); const fs = (job.files ||= []), by = (n) => fs.find(x => x.name === n);
     const doc = await readJSON(curveF.id); if (!doc || typeof doc !== "object" || !Array.isArray(doc.pts) || !doc.lyr || !Array.isArray(doc.lyr.lines)) throw new Error("음정선 형식");
