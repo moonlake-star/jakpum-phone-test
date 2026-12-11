@@ -1966,7 +1966,7 @@
     const hasAb = typeof o.setMode === "function";
     wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button><button type="button" class="tfTheme" aria-label="밝은 화면으로">☀</button>
       <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span>${o.legOnlyTg ? "" : `<span><i style="background:#29c9e6"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span>`}<span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
-      <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><i class="tfCk" aria-hidden="true"></i>💬 피드백 <b></b></button>
+      <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><span class="tfNcL">💬 피드백 끄기</span> <b></b></button>
       <button type="button" class="tfX" aria-label="닫기"><i>✕</i>닫기</button></div>
       <div class="tfCvBox"><canvas class="tfCv"></canvas>${stu ? `<button type="button" class="tfMid" aria-label="재생/일시정지"></button>` : `<span class="tfMid" aria-hidden="true"></span>`}<button type="button" class="tfSkip off" title="(12/03 사용자 '노래 부분으로 점프 버튼 되살려') 아래 안내 칸(tfDock)은 고치기 창이 아니므로 이 버튼을 숨기지 않음">⏩ 노래 시작 1초 전으로</button><span class="tfBye" aria-live="polite">닫을 때는 <b>✕</b> 또는 폰의 <b>뒤로 가기</b></span></div>
       <div class="tfBot"><span class="tfHint">톡 = 재생·멈춤 · 좌우로 밀면 이동<span class="tfSep"> · </span><br>두 손가락으로 벌리면 확대${o.noDbl ? "" : " · 기준선 왼쪽·오른쪽 두 번 톡 = 5초 뒤로·앞으로"}<span class="tfSep"> · </span><br>${typeof o.onFix === "function" ? "건반 = 그 음 소리 · 멈춘 뒤 초록 정음 막대 톡 = 정음 고치기" : "왼쪽 건반을 누르면 그 음 소리"}</span>
@@ -2034,7 +2034,9 @@
     // (11/04 17:41 사용자) 기본 = '기본 보정 모드'. '고급 보정 모드'는 원장·원장이 열어 준 강사에게만 버튼이 보이고, 눌러야 켜짐(adv.js)
     st.onAdv = typeof o.onAdv === "function" && G.TuneAdv ? o.onAdv : null; st.advGet = o.advGet; st.engGet = typeof o.engGet === "function" ? o.engGet : null; st.engSet = o.engSet; st.engPlay = o.engPlay; st.title = o.title; st.advOn = false; if (st.fixMode === "a") st.fixMode = "p";
     st.ghostOn = typeof o.onFix === "function";   // 회색 막대는 고칠 수 있는 화면(선생님)에서만
-    try { st.noteShow = localStorage.getItem("tune_adv_notes") !== "0"; } catch { st.noteShow = true; }   // (11/14 22:22 사용자) 일반·고급 피드백 체크 하나로 연동(저장됨) · 보정본에서 [💬 주석]으로 켜 둔 동안은 계속 보임(이 화면을 닫을 때까지)
+    const fbTch = !!(o && (o.teacher || typeof o.onNote === "function"));   // (12/11 사용자) 수강생은 피드백 늘 켜진 채로 시작 · 강사는 직전 설정 기억
+    st.fbLab = () => (st.noteShow ? "💬 피드백 끄기" : "💬 피드백 켜기"); st.fbSave = () => { if (fbTch) { try { localStorage.setItem("tune_adv_notes", st.noteShow ? "1" : "0"); } catch {} } };
+    try { st.noteShow = fbTch ? localStorage.getItem("tune_adv_notes") !== "0" : true; } catch { st.noteShow = true; }   // (11/14 22:22 사용자) 일반·고급 피드백 체크 하나로 연동(저장됨) · 보정본에서 [💬 주석]으로 켜 둔 동안은 계속 보임(이 화면을 닫을 때까지)
     st.o = o; st.mMode = false; st.msel = null;   // (11/03 13:08) 타이밍·길이 고치기(선생님 메이크업 화면만)
     const popP = { host: null, cvEl, st, o, popEls: new Map(), pause: () => pauseNow(), edit: (nn) => { lastView = view; o.onNote(nn); } };
     const popSync = () => { popP.host = wrap.querySelector(".tfCvBox"); popSyncF(popP); };
@@ -2095,11 +2097,11 @@
       st.placeAdv = () => { const botEl = wrap.querySelector(".tfBot"); if (!botEl || !gl.parentNode) return; if (box.classList.contains("port")) { if (advRow.parentNode !== botEl) botEl.appendChild(advRow); } else if (advRow.nextSibling !== xb || advRow.parentNode !== xb.parentNode) xb.parentNode.insertBefore(advRow, xb); }; st.placeAdv();   // 가로(그리드 레이아웃)에선 아래 줄이 칸을 늘려 그래프를 누르므로 위 줄
       const nbB = typeof o.notes === "function" ? mk("advNoteB", "💬 피드백") : null;
       Object.defineProperty(st, "advNotes", { get: () => st.noteShow, set: (v) => { st.noteShow = !!v; }, configurable: true }); st.nbB = nbB;   // (11/14 22:22 사용자) 일반 보정도 이 버튼(같은 자리·같은 체크값)
-      if (nbB) { nbB.innerHTML = `<i aria-hidden="true"></i>💬 피드백`; nbB.onclick = () => { st.advNotes = !st.advNotes; try { localStorage.setItem("tune_adv_notes", st.advNotes ? "1" : "0"); } catch {} if (!st.advNotes) st.popPin = null; paintAdv(); }; }
+      if (nbB) { nbB.textContent = st.fbLab(); nbB.classList.add("fbTxt"); nbB.onclick = () => { st.advNotes = !st.advNotes; st.fbSave(); if (!st.advNotes) st.popPin = null; paintAdv(); }; }   // (12/11 사용자) 체크 상자 없이 '피드백 끄기/켜기' 글자로
       bt.onclick = () => { if (!(cv.beats && cv.beats.t && cv.beats.t.length)) { undo("이 곡은 아직 박자 정보가 없어요 · 완성본을 다시 만들면 생겨요(반주가 있는 곡)", null, 4500, "확인"); return; }
         st.beatOn = !st.beatOn; if (st.beatOn) undo(`박자 맞춤 켜짐 · ${Math.round(cv.beats.bpm)}BPM · 음을 끌어 옮기면 시작이 가까운 박에 붙어요${cv.beats.conf < 0.3 ? " · 박 찾기가 불확실한 곡이에요" : ""}`, null, 4500, "확인"); paintAdv(); };   // (11/06) 박자 격자·맞춤
       pen.setAttribute("aria-pressed", "false");
-      const paintAdv = () => { gl.hidden = !st.advOn; pen.hidden = true; bt.hidden = true; st.beatOn = false; st.penTool = false;   /* (11/18 16:20 사용자) 펜·박자 기능·버튼 없앰 */ if (nbB) { nbB.hidden = !((o.notes() || []).length) || !(st.advOn || st._chipOn); nbB.classList.toggle("on", !!st.advNotes); nbB.setAttribute("aria-pressed", st.advNotes ? "true" : "false"); } bt.classList.toggle("on", !!st.beatOn); bt.setAttribute("aria-pressed", st.beatOn ? "true" : "false"); if (!st.advOn) st.penTool = false; pen.classList.toggle("on", !!st.penTool); pen.setAttribute("aria-pressed", st.penTool ? "true" : "false"); pen.textContent = st.penTool ? "✏️ 그리는 중 · 끝" : "✏️ 펜"; wrap.classList.toggle("advOn", st.advOn);
+      const paintAdv = () => { gl.hidden = !st.advOn; pen.hidden = true; bt.hidden = true; st.beatOn = false; st.penTool = false;   /* (11/18 16:20 사용자) 펜·박자 기능·버튼 없앰 */ if (nbB) { nbB.hidden = !((o.notes() || []).length) || !(st.advOn || st._chipOn); nbB.classList.toggle("on", !!st.advNotes); nbB.setAttribute("aria-pressed", st.advNotes ? "true" : "false"); if (nbB.textContent !== st.fbLab()) nbB.textContent = st.fbLab(); } bt.classList.toggle("on", !!st.beatOn); bt.setAttribute("aria-pressed", st.beatOn ? "true" : "false"); if (!st.advOn) st.penTool = false; pen.classList.toggle("on", !!st.penTool); pen.setAttribute("aria-pressed", st.penTool ? "true" : "false"); pen.textContent = st.penTool ? "✏️ 그리는 중 · 끝" : "✏️ 펜"; wrap.classList.toggle("advOn", st.advOn);
         seg.querySelectorAll("[data-md2]").forEach(x => { const on_ = !!st.advOn; x.classList.toggle("on", on_); x.setAttribute("aria-pressed", on_ ? "true" : "false"); x.textContent = "🎛 고급"; /* (11/10 19:42 사용자 고) 켜짐 글자 대신 밝게 빛남 */ }); };
       st.dock = () => { if (!st.advOn || typeof st.onTime !== "function" || !st.onAdv || !G.TuneAdv || wrap.querySelector(".tfFix")) return;   // (11/05 사용자) 보정 모드 = 늘 떠 있는 고치기 창(음을 안 골랐으면 안내만)
         return;   // (12/11 사용자 '음표를 누르면… 안내 막대는 튜토리얼에 있어도 되니 늘 자리를 차지할 필요 없음 · 상하 다이어트') 안내만 있는 빈 창은 안 띄움 — 그 자리만큼 그래프가 큼(문구는 튜토리얼 팁으로)
@@ -2297,7 +2299,7 @@
         (wrap.querySelector(".tfBox") || wrap).appendChild(d); };
       if (wrap.querySelector(".tfTop .advGlB")) mb.style.display = "none";   // 고급 화면은 '🎛 보정 설정' 하나로(같은 창)
       mb.onclick = () => st.songMenu(); }
-    if (nChip) { nChip.addEventListener("pointerdown", (e) => e.stopPropagation()); nChip.onclick = () => { st.noteShow = !st.noteShow; try { localStorage.setItem("tune_adv_notes", st.noteShow ? "1" : "0"); } catch {} }; }
+    if (nChip) { nChip.addEventListener("pointerdown", (e) => e.stopPropagation()); nChip.onclick = () => { st.noteShow = !st.noteShow; st.fbSave(); }; }
     if (o.shareLay) {   // (12/11 사용자 그림 '공유된 페이지의 배열은 이렇게') 위 = 사용법 한 줄(색 설명 자리) · '⏮ 처음' = 그래프 왼쪽 아래 · 좌우 두 번 톡 = 5초
       const hint = wrap.querySelector(".tfHint"), leg = wrap.querySelector(".tfLeg"); if (o.shareLay === "leg") { if (hint) hint.remove(); }   // (12/11 사용자) 보정 전도 함께 공유한 링크 = 위 색 설명(정음·부른 음·보정 후) 그대로, 사용법 문구는 뺌
       else if (leg) { const nt = wrap.querySelector(".tfNote"); if (hint) hint.remove(); if (nt) { nt.classList.add("tfHintTop", "tfNoteTop"); leg.replaceWith(nt); const fit = () => { nt.style.fontSize = ""; let f = 11.5; while (nt.scrollWidth > nt.clientWidth + 1 && f > 8) { f -= 0.5; nt.style.fontSize = f + "px"; } }; requestAnimationFrame(fit); G.addEventListener && G.addEventListener("resize", fit); }   /* (12/11 사용자 '줄바꿈 생기지 않게') 두 줄 그대로 · 폭에 맞춰 글자 크기만 줄임 */ else leg.remove(); }   // (12/11 사용자 그림) 위 사용법 문구 삭제 → 아래 '자동 단순 보정…' 안내를 그 자리로
@@ -2617,8 +2619,8 @@
       if (nChip) {   // 강사 화면 + 보정본 + 주석 있음 → 주석 칸 숨기고 [💬 주석 N] · 숨긴 주석 자리를 지날 때 버튼이 반짝(11/03 16:55 사용자)
         const ns = typeof o.notes === "function" ? (o.notes() || []) : [], tNow = +getT() || 0, pm = !!o.teacher && ns.length > 0 && (typeof o.mode === "function" ? o.mode() === "p" : false);
         st.notesHidden = (pm && !st.noteShow) || (!!st.advOn && ns.length > 0); const chipOn0 = pm && !st.advOn, nb_ = st.nbB, chipOn = chipOn0 && !nb_; st._chipOn = chipOn0; if (nChip.hidden === chipOn) nChip.hidden = !chipOn;
-        if (nb_) { const sh = ns.length > 0 && (!!st.advOn || chipOn0); if (nb_.hidden === sh) nb_.hidden = !sh; nb_.classList.toggle("on", !!st.noteShow); nb_.setAttribute("aria-pressed", st.noteShow ? "true" : "false"); nb_.classList.toggle("blink", chipOn0 && st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }   // (11/05 사용자 '확인|보정') 보정 모드 = 주석·고친 양 줄을 접어 그래프를 크게
-        if (chipOn) { const cnt = String(ns.length), bE = nChip.querySelector("b"); if (bE.textContent !== cnt) bE.textContent = cnt; nChip.classList.toggle("on", st.noteShow);
+        if (nb_) { const sh = ns.length > 0 && (!!st.advOn || chipOn0); if (nb_.hidden === sh) nb_.hidden = !sh; nb_.classList.toggle("on", !!st.noteShow); nb_.setAttribute("aria-pressed", st.noteShow ? "true" : "false"); if (nb_.textContent !== st.fbLab()) nb_.textContent = st.fbLab(); nb_.classList.toggle("blink", chipOn0 && st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }   // (11/05 사용자 '확인|보정') 보정 모드 = 주석·고친 양 줄을 접어 그래프를 크게
+        if (chipOn) { const cnt = String(ns.length), bE = nChip.querySelector("b"); if (bE.textContent !== cnt) bE.textContent = cnt; nChip.classList.toggle("on", st.noteShow); const lE = nChip.querySelector(".tfNcL"); if (lE && lE.textContent !== st.fbLab()) lE.textContent = st.fbLab();
           nChip.classList.toggle("blink", st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }
         else nChip.classList.remove("blink"); }
       try { popSync(); } catch (e) { console.warn("주석 말풍선", e); }
