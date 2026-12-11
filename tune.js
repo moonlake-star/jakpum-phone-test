@@ -42,7 +42,7 @@
     if (EV) { const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))); r = r.slice();
       for (let i = 1; i < n; i++) { const o = r[i]; let q = f(o - 0.2); for (let u = f(o - 0.2); u <= f(o); u++) if (E[u] < E[q]) q = u; let ref = 0; for (let u = f(o); u <= f(o + 0.2); u++) ref = Math.max(ref, E[u]);
         if (!(ref > 0.05 && E[q] < 0.6 * ref)) continue; const th = E[q] + 0.25 * (ref - E[q]); let x = null; for (let u = q; u <= f(o); u++) if (E[u] >= th) { x = u * EV.hop; break; } if (x == null) continue;
-        const nb = Math.max(r[i - 1] + 0.08, Math.min(o, x - 0.03), o - 0.15); if (nb < o) r[i] = nb; } }
+        const nb = Math.max(Math.min(o, x - 0.03), o - 0.15); if (nb < o && nb >= r[i - 1] + 0.12) r[i] = nb; } }   /* (12/11 [37]) 앞 글자를 0.12초 밑으로 찌그러뜨려야 하면(골짜기가 앞 글자 쪽) 안 앞당김 */
     C.set(key, r); return r;
     function bx0() {
     if (!(b > b0 + 1e-6) || n <= 1) return charBounds(cv, a, b, n);
@@ -649,7 +649,8 @@
     const EV = envCv(cv); if (!EV) return null; const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))), mx = (u, v) => { let m = 0; for (let q = f(u); q <= f(v); q++) m = Math.max(m, E[q]); return m; };
     const sc = on.map(o => { let mn = 1; for (let q = f(o - 0.08); q <= f(o + 0.04); q++) mn = Math.min(mn, E[q]); const ref = Math.min(mx(o - 0.3, o - 0.08), mx(o + 0.04, o + 0.3)); return { o, d: ref > 0.05 ? 1 - mn / ref : 0 }; });
     // (12/11 [36] 실측) 깊은 순으로 고르면 끝음 꾸밈의 숨 골짜기·다음 글자 바로 앞 끊김이 먼저 뽑혀 글자가 찌그러짐 → 시간 순으로 · 글자 길이 0.15초 넘게만
-    const a = on.a, b = on.b, out = []; let last = a; for (const x of sc) { if (out.length >= n - 1) break; if (x.d >= 0.35 && x.o - last >= 0.15 && b - x.o >= 0.15) { out.push(x.o); last = x.o; } }
+    const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv), sung = (o) => { if (!kt) return true; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < o - 0.02) lo = m + 1; else hi = m; } for (let i = lo; i < P.length && +P[i][0] <= o + 0.1; i++) if (P[i][kt] != null) return true; return false; };   // (12/11 [37]) 정음(노래) 있는 자리만 — 긴 음 끝 뒤 숨·잡음 제외
+    const a = on.a, b = on.b, out = []; let last = a; for (const x of sc) { if (out.length >= n - 1) break; if (x.d >= 0.35 && x.o - last >= 0.15 && b - x.o >= 0.15 && sung(x.o)) { out.push(x.o); last = x.o; } }
     return out.length === n - 1 || (part && out.length) ? out : null;
   }
   function charBounds(cv, a, b, n) {   // 글자 경계 시각 [a, …, b] (n+1개) — 아래 가사창 차오름과 블록 위 글자가 같이 씀
