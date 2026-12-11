@@ -95,10 +95,10 @@
     return (PLANS[lv] || PLAN).map(([t, a, b]) => {
       const iv = Number.isInteger(a) && Number.isInteger(b) ? a + Math.floor(rnd() * (b - a + 1)) : Math.round((a + rnd() * (b - a)) * 100) / 100, base = 50 + Math.floor(rnd() * 10);   // 기준음 D3~B3(편한 높이, 가장 높은 음도 B4 아래)
       if (t === "hi") { const firstHi = rnd() < 0.5; return { t, iv, notes: firstHi ? [base + iv, base] : [base, base + iv], ans: firstHi ? 0 : 1 }; }
-      const up = rnd() < 0.5; return { t, iv, notes: up ? [base, base + iv, base + 2 * iv] : [base + 2 * iv, base + iv, base], ans: up ? 0 : 1 };
+      const up = rnd() < 0.5; return { t, iv, notes: up ? [base, base + iv, base + 2 * iv] : [base + 2 * iv, base + iv, base], ans: up ? 1 : 0 };
     });
   }
-  const Q_TEXT = { hi: ["어느 소리가 더 높아요?", ["첫 번째", "두 번째"]], dir: ["음이 올라가요, 내려가요?", ["⬆ 올라가요", "⬇ 내려가요"]] };
+  const Q_TEXT = { hi: ["어느 소리가 더 높아요?", ["첫 번째", "두 번째"]], dir: ["음이 내려가요, 올라가요?", ["⬇ 내려가요", "⬆ 올라가요"]] };   // (12/11 사용자) 내려가요 왼쪽 · 올라가요 오른쪽(음 맞추기 막대의 낮게·높게와 같은 방향)
   let AC = null;
   function playNotes(q) {   // 부드러운 시작·끝(딸깍 소리 없게), 작은 소리
     const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return 0;
@@ -126,7 +126,8 @@
   // ② 드론 위 샵·플랫: 기준음(드론) 위에 같은 음·5도·옥타브를 얹고 −d/0/+d 센트. 10문제, 맞힐수록 d가 작아짐
   const DRONE_D = [50, 40, 32, 25, 20, 16, 12, 10, 8, 6];
   function droneQ(rnd, step) {
-    const iv = [0, 7, 12, 4][Math.floor(rnd() * 4)], base = 50 + Math.floor(rnd() * 8), off = [-1, 0, 1][Math.floor(rnd() * 3)], d = DRONE_D[Math.max(0, Math.min(DRONE_D.length - 1, step))];
+    const d = DRONE_D[Math.max(0, Math.min(DRONE_D.length - 1, step))], pool = d >= 25 ? [0, 7, 12, 4] : [0, 7, 12];   // (12/11 사용자 '문제 이상해') 3도는 '장3도'만 · 차이가 작아지면(25센트 미만) 3도는 안 냄 — 순정 장3도는 평균율보다 14센트 낮게 들려 '딱 맞아요'가 오히려 높게 느껴지고, 많이 낮춘 장3도(−40센트)는 단3도와 헷갈림
+    const iv = pool[Math.floor(rnd() * pool.length)], base = 50 + Math.floor(rnd() * 8), off = [-1, 0, 1][Math.floor(rnd() * 3)];
     return { base, iv, cents: off * d, ans: off + 1, d };   // ans: 0 플랫 · 1 맞음 · 2 샵
   }
   // ③ 슬라이더 음 맞추기: 시작 위치를 ±40~90센트 어긋나게, 손으로 맞춘 오차(센트)
@@ -270,7 +271,7 @@
       <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
     const qb = +(s.quiz && s.quiz.best) || 0;
     const quiz = `<div class="plSec"><button type="button" class="ghost full" data-pl="quiz" style="width:100%">👂 귀로 푸는 10초 퀴즈${qb ? ` · 최고 연속 ${qb}` : ""}</button></div>`;
-    return `<div class="card play" id="playCard" role="region" aria-label="오늘의 놀거리"><h2>🎲 오늘의 놀거리</h2>${mis}${cheer}${past}${quiz}</div>`;
+    return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${cheer}${past}${quiz}</div>`;
   }
   function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
   function toast(t) { try { if (typeof G.toastMsg === "function") return G.toastMsg(t); } catch (e) {} }
@@ -371,7 +372,7 @@
       autoPlay();
     };
     const autoPlay = () => { const r = A.r, base = 50 + Math.floor(r() * 10), iv = A.sv.c / 100, hi = r() < 0.5; A.q = { t: "hi", iv, notes: hi ? [base + iv, base] : [base, base + iv], ans: hi ? 0 : 1 };
-      const ms = playNotes(A.q); box.querySelectorAll("[data-q^=aa]").forEach((x) => { x.disabled = true; setTimeout(() => { x.disabled = false; }, ms || 0); }); };
+      const ms = playNotes(A.q); box.querySelectorAll("[data-q^=aa]").forEach((x) => { x.disabled = false; }); void ms; };   // (12/11) 소리 중에도 답 받음
     // ② 드론 샵·플랫
     const D = {};
     const paintDrone = () => {
@@ -383,13 +384,13 @@
       }
       D.q = droneQ(D.r, D.step);
       box.innerHTML = `<h3>🎼 샵·플랫 판별 <span class="muted" style="font-size:.9rem">${D.i + 1}/10 · 차이 ${D.q.d}센트</span></h3>
-        <div class="muted">기준음이 먼저 울리고, 위에 음이 하나 더 얹혀요${D.q.iv ? (D.q.iv === 12 ? " (옥타브 위)" : D.q.iv === 7 ? " (5도 위)" : " (3도 위)") : " (같은 음)"}</div>
+        <div class="muted">기준음이 먼저 울리고, 위에 음이 하나 더 얹혀요${D.q.iv ? (D.q.iv === 12 ? " (옥타브 위)" : D.q.iv === 7 ? " (5도 위 · 도→솔)" : " (장3도 위 · 도→미)") : " (같은 음)"}</div>
         <div class="plQ">얹힌 음이 어때요?</div><button type="button" class="full" data-q="dplay">🔊 다시 듣기</button>
         <div class="plAns" style="grid-template-columns:1fr 1fr 1fr"><button type="button" class="ghost" data-q="da0" disabled>⬇ 낮아요<br><small>플랫</small></button><button type="button" class="ghost" data-q="da1" disabled>✓ 딱 맞아요</button><button type="button" class="ghost" data-q="da2" disabled>⬆ 높아요<br><small>샵</small></button></div>
         <div class="plFb" aria-live="polite"></div>`;
       dronePlay();
     };
-    const dronePlay = () => { const q = D.q, ms = playPair(q.base, q.base + q.iv + q.cents / 100, 1.8, -1); D.ans = false; box.querySelectorAll("[data-q^=da]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!D.ans) x.disabled = false; }, (ms || 0) * 0.55); }); };
+    const dronePlay = () => { const q = D.q, ms = playPair(q.base, q.base + q.iv + q.cents / 100, 1.8, -1); D.ans = false; box.querySelectorAll("[data-q^=da]").forEach((x) => { x.disabled = false; }); void ms; };   // (12/11) 소리 중에도 답 받음
     // ③ 슬라이더
     const L = {};
     const paintSlide = () => {
@@ -443,7 +444,7 @@
       if (a === "pick") { S.lv = null; return paint(); }
       if (a === "next") { S.i++; S.heard = false; S.answered = false; paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); return; }   // (12/09 사용자) 다음 문제 = 바로 소리 재생(버튼은 '다시 듣기')
       const q = qs[S.i];
-      if (a === "play") { const ms = playNotes(q); if (!ms) { box.querySelector(".plFb").textContent = "이 폰에서는 소리를 낼 수 없어요"; return; } S.heard = true; b.textContent = "🔊 다시 듣기"; box.querySelectorAll("[data-q^=a]").forEach((x) => { x.disabled = true; setTimeout(() => { if (!S.answered) x.disabled = false; }, ms); }); return; }
+      if (a === "play") { const ms = playNotes(q); if (!ms) { box.querySelector(".plFb").textContent = "이 폰에서는 소리를 낼 수 없어요"; return; } S.heard = true; b.textContent = "🔊 다시 듣기"; if (!S.answered) box.querySelectorAll("[data-q^=a]").forEach((x) => { x.disabled = false; }); return; }   // (12/11 사용자) 소리가 끝나기 전에 눌러도 바로 받음
       if (a[0] === "a" && !S.answered) {
         S.answered = true; const pick = +a.slice(1), ok = pick === q.ans, fb = box.querySelector(".plFb");
         if (ok) { S.score++; S.run++; S.bestRun = Math.max(S.bestRun, S.run); } else S.run = 0;
