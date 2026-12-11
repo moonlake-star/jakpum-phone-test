@@ -38,10 +38,13 @@
     // (12/11 [36] 사용자 '없·다·는 0.05~0.1초 앞으로') 음 시작(목소리·음 바뀜)은 모음 쪽이라 자음보다 늦음 → 바로 앞 0.2초 안에 보컬 크기 골짜기가 있으면 골짜기에서 다시 커지는 곳 0.03초 앞으로(앞 경계 + 0.08초 뒤까지만 · 0.15초 안)
     //  아래 가사창과 블록 위 글자가 같이 씀 · 한 번 계산해 둠
     const key = a + "|" + b0 + "|" + b + "|" + n, C = cv._lyX || (cv._lyX = new Map()); let r = C.get(key); if (r) return r;
-    r = bx0(); const EV = n > 1 ? envCv(cv) : null;
+    r = bx0(); const EV = n > 1 ? envCv(cv) : null, P_ = Array.isArray(cv.pts) ? cv.pts : [];
+    const vGap = (o) => { let lo = 0, hi = P_.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P_[m][0] < o - 0.1) lo = m + 1; else hi = m; } for (let i = lo; i < P_.length && +P_[i][0] < o - 0.01; i++) if (P_[i][1] != null || P_[i][2] != null) return false; return true; };
     if (EV) { const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))); r = r.slice();
       for (let i = 1; i < n; i++) { const o = r[i]; let q = f(o - 0.2); for (let u = f(o - 0.2); u <= f(o); u++) if (E[u] < E[q]) q = u; let ref = 0; for (let u = f(o); u <= f(o + 0.2); u++) ref = Math.max(ref, E[u]);
-        if (!(ref > 0.05 && E[q] < 0.6 * ref)) continue; const th = E[q] + 0.25 * (ref - E[q]); let x = null; for (let u = q; u <= f(o); u++) if (E[u] >= th) { x = u * EV.hop; break; } if (x == null) continue;
+        if (!(ref > 0.05 && E[q] < 0.6 * ref)) continue; const th = E[q] + 0.25 * (ref - E[q]); let x = null; for (let u = q; u <= f(o); u++) if (E[u] >= th) { x = u * EV.hop; break; }
+        if (vGap(o)) { let lo_ = 1; for (let u = f(o - 0.2); u <= f(o - 0.04); u++) { if (E[u] < lo_) lo_ = E[u]; else if (E[u] >= 0.3 * ref && E[u] >= lo_ + 0.1 * ref) { x = Math.min(x == null ? 9e9 : x, u * EV.hop + 0.03); break; } } }   // (12/11 [38] '없') 소리 끊긴 뒤 첫 음이면 그 앞 무음 안에 숨 섞인 모음 시작(크기가 잠깐 솟음)이 있는지도 봄
+        if (x == null) continue;
         const nb = Math.max(Math.min(o, x - 0.03), o - 0.15); if (nb < o && nb >= r[i - 1] + 0.12) r[i] = nb; } }   /* (12/11 [37]) 앞 글자를 0.12초 밑으로 찌그러뜨려야 하면(골짜기가 앞 글자 쪽) 안 앞당김 */
     C.set(key, r); return r;
     function bx0() {
@@ -650,7 +653,8 @@
     const sc = on.map(o => { let mn = 1; for (let q = f(o - 0.08); q <= f(o + 0.04); q++) mn = Math.min(mn, E[q]); const ref = Math.min(mx(o - 0.3, o - 0.08), mx(o + 0.04, o + 0.3)); return { o, d: ref > 0.05 ? 1 - mn / ref : 0 }; });
     // (12/11 [36] 실측) 깊은 순으로 고르면 끝음 꾸밈의 숨 골짜기·다음 글자 바로 앞 끊김이 먼저 뽑혀 글자가 찌그러짐 → 시간 순으로 · 글자 길이 0.15초 넘게만
     const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv), sung = (o) => { if (!kt) return true; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < o - 0.02) lo = m + 1; else hi = m; } for (let i = lo; i < P.length && +P[i][0] <= o + 0.1; i++) if (P[i][kt] != null) return true; return false; };   // (12/11 [37]) 정음(노래) 있는 자리만 — 긴 음 끝 뒤 숨·잡음 제외
-    const a = on.a, b = on.b, out = []; let last = a; for (const x of sc) { if (out.length >= n - 1) break; if (x.d >= 0.35 && x.o - last >= 0.15 && b - x.o >= 0.15 && sung(x.o)) { out.push(x.o); last = x.o; } }
+    const quiet = (o) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < o - 0.25) lo = m + 1; else hi = m; } for (let i = lo; i < P.length && +P[i][0] < o - 0.02; i++) if (P[i][1] != null || P[i][2] != null) return false; return true; };   // (12/11 [38]) 0.25초 넘게 무음 뒤 새로 시작하는 소리(긴 음 끝난 뒤 앞소리·말소리)는 끝 낱말 글자로 안 씀
+    const a = on.a, b = on.b, out = []; let last = a; for (const x of sc) { if (out.length >= n - 1) break; if (x.d >= 0.35 && x.o - last >= 0.15 && b - x.o >= 0.15 && sung(x.o) && !quiet(x.o)) { out.push(x.o); last = x.o; } }
     return out.length === n - 1 || (part && out.length) ? out : null;
   }
   function charBounds(cv, a, b, n) {   // 글자 경계 시각 [a, …, b] (n+1개) — 아래 가사창 차오름과 블록 위 글자가 같이 씀
