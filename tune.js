@@ -2770,7 +2770,7 @@
 #tuneFs .tfV4R>.tfV4Key .advScL{color:#ffb86b!important;font-size:10.5px!important;bottom:2px}#tuneFs .tfV4R>.tfV4Key .advV{font-size:12px!important;color:#fff;top:19px}
 #tuneFs .tfV4B{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid #3b4250;background:#11141a;color:#eceff3}
 #tuneFs .tfV4B i{font-style:normal;font-size:17px;line-height:1}#tuneFs .tfV4B small{font-size:9.5px;color:#a9b1bc;line-height:1}
-#tuneFs .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs .tfV4B.hold{border-color:#ffb86b}
+#tuneFs .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs .tfV4B.hold{border-color:#ffb86b}#tuneFs.lt .tfBot .tfV4B,#tuneFs.lt .tfV4B{background:#11141a;color:#eceff3;border-color:#3b4250}#tuneFs.lt .tfBot .tfV4B.on,#tuneFs.lt .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs.lt .tfBot .tfV4B.hold{border-color:#ffb86b}
 #tuneFs .tfV4P{display:flex;gap:6px;align-items:stretch;margin:0}#tuneFs .tfV4P>button{min-height:40px;margin:0}
 #tuneFs .tfV4P .tfFixN{flex:1 1 auto!important}#tuneFs .tfV4P>[data-d]{flex:none!important;width:56px!important;min-width:0!important}#tuneFs .tfV4P .tfV4O{flex:none!important;width:44px!important;min-width:0!important;padding:0!important;font-size:12px}#tuneFs .tfV4P .tfV4Sw{flex:none!important}
 #tuneFs .tfV4Sw{flex:none;width:34px;min-width:0;padding:0;font-size:10px;border-radius:10px;border:1px dashed #3b4250;background:transparent;color:#7f8794}
