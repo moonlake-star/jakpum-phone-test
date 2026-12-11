@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=66dee84120"></script>
+<script src="../tune.js?v=88b783beca"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -10376,13 +10376,18 @@ function lyrSave(job, curveF, u) {
   return lyrSaveQ;
 }
 // (12/11 코덱스 [50]·[54]) 🎯 정답 찍기 기록: 자동 자리를 가린 채 강사·사용자가 찍은 글자 시작(정렬기·앱 비교용 정답) — 같은 폴더 '가사정답.json'에 이어 붙임(지우기·건너뛰기도 기록)
-const LYR_GT = "가사정답.json"; let lyrGtQ = Promise.resolve(); const lyrGtC = {};
+const LYR_GT = "가사정답.json"; let lyrGtQ = Promise.resolve();
+// (코덱스 [55] P1) 저장할 때마다 최신 파일을 다시 읽어 고유 번호로 합침(다른 탭 기록을 덮지 않음) · 못 보낸 기록은 폰(localStorage)에 남겨 다음 저장 때 같이 보냄
 function lyrGtSave(job, ev) {
-  const run = async () => { const folder = job?.folder?.id; if (!folder || !ev) return; const fs = (job.files ||= []), f = fs.find(x => x.name === LYR_GT);
-    let d = lyrGtC[folder]; if (!d) { d = f ? await readJSON(f.id) : null; if (!d || typeof d !== "object") d = { v: 1, events: [] }; if (!Array.isArray(d.events)) d.events = []; lyrGtC[folder] = d; }   // 읽기 실패면 여기서 멈춤(덮지 않음)
-    d.events.push(ev); if (!d.student_id && job?.req?.student_id) d.student_id = job.req.student_id;
-    const id = await writeJSON(folder, LYR_GT, d, f?.id); if (!f) fs.push({ id, name: LYR_GT }); };
-  lyrGtQ = lyrGtQ.then(run).catch((e) => toast("정답 저장 실패: " + errMsg(e))); return lyrGtQ;
+  const folder = job?.folder?.id; if (!folder || !ev) return Promise.resolve(); const PK = "vn_lyrgt_" + folder;
+  try { const q = JSON.parse(localStorage.getItem(PK) || "[]"); q.push(ev); localStorage.setItem(PK, JSON.stringify(q.slice(-3000))); } catch {}
+  const run = async () => { let pend = []; try { pend = JSON.parse(localStorage.getItem(PK) || "[]"); } catch {} if (!pend.length) return;
+    const fs = (job.files ||= []), f = fs.find(x => x.name === LYR_GT); let d = f ? await readJSON(f.id) : null;   // 읽기 실패면 여기서 멈춤(덮지 않음 · 폰에 남음)
+    if (!d || typeof d !== "object") d = { v: 2, events: [] }; if (!Array.isArray(d.events)) d.events = []; const have = new Set(d.events.map(x => x && x.id));
+    for (const x of pend) if (!have.has(x.id)) d.events.push(x); if (!d.student_id && job?.req?.student_id) d.student_id = job.req.student_id; d.v = 2;
+    const id = await writeJSON(folder, LYR_GT, d, f?.id); if (!f) fs.push({ id, name: LYR_GT });
+    try { const now = JSON.parse(localStorage.getItem(PK) || "[]"), sent = new Set(pend.map(x => x.id)); localStorage.setItem(PK, JSON.stringify(now.filter(x => !sent.has(x.id)))); } catch {} };
+  lyrGtQ = lyrGtQ.then(run).catch((e) => toast("정답 저장 실패(폰에 남겨 두고 다음에 다시 보내요): " + errMsg(e))); return lyrGtQ;
 }
 async function tnSave(job, c) {   // 메이크업 폴더의 주석 기록(JSON)만 고침 — 녹음 파일은 건드리지 않음
   c.doc.edited_at = new Date().toISOString();
