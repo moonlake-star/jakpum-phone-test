@@ -110,10 +110,16 @@ assert.strictEqual(P.LEVELS.length, 8, "8단계");
 for (let seed = 1; seed < 100; seed++) { const q = P.droneQ(P.rng(seed), seed % 12); assert.ok([0, 1, 2].includes(q.ans) && q.cents === (q.ans - 1) * q.d && P.DRONE_D.includes(q.d)); }
 for (let seed = 1; seed < 100; seed++) { const q = P.slideQ(P.rng(seed)); assert.ok(Math.abs(q.off) >= 40 && Math.abs(q.off) <= 90, "슬라이더 시작은 40~90센트 어긋남"); }
 assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(50)[0], "🎵");
-// ④ 떨어지는 음 받기(12/12): 8개, 뒤로 갈수록 시간이 짧고 더 어긋남, 정답 자리는 늘 슬라이더 안
-for (let seed = 1; seed < 200; seed++) { const qs = P.fallQs(P.rng(seed)); assert.strictEqual(qs.length, P.FALL_N);
-  assert.ok(qs[0].sec === 7 && qs[qs.length - 1].sec === 4 && qs.every((q, i) => !i || q.sec <= qs[i - 1].sec), "떨어지는 시간 7→4초");
-  for (const q of qs) assert.ok(Math.abs(q.off) >= 60 && Math.abs(q.off) <= 250 && Math.abs(q.off) < P.FALL_MAX && q.base >= 50 && q.base <= 59, "정답 자리가 슬라이더 범위 안"); }
+// ④ 떨어지는 음 받기(12/12): 3라운드 × (잔챙이 5 → 보스) · 보스 음 간격은 반음 정수(피아노 음정)만 · 라운드마다 넓어지고 빨라짐 · 마지막 보스는 3개
+for (let seed = 1; seed < 300; seed++) { const W = P.fallPlan(P.rng(seed)); assert.strictEqual(W.length, 18);
+  const bosses = W.filter((w) => w.boss); assert.deepStrictEqual(Array.from(bosses.map((b) => b.boss)), [1, 2, 3]); assert.deepStrictEqual(Array.from(bosses.map((b) => b.cums.length)), [2, 2, 3], "보스 공 2·2·3개");
+  bosses.forEach((b) => { const R = P.FALL_ROUNDS[b.boss - 1].boss; b.cums.forEach((c, i) => { assert.ok(Number.isInteger(c), "반음 정수만(미세 간격 없음)"); if (i) assert.ok(R.iv.includes(Math.abs(c - b.cums[i - 1])), "단계별 음정"); });
+    b.cums.forEach((c) => { const v = c * 100 - b.off; assert.ok(Math.abs(v) <= b.range - 100, "보스 공 자리가 막대 안"); }); });
+  assert.ok(P.FALL_ROUNDS[0].boss.iv.every((x) => x <= 2) && P.FALL_ROUNDS[2].boss.iv.every((x) => x >= 5), "낮은 단계 = 단2·장2도, 높은 단계 = 넓은 음정");
+  assert.ok(bosses[0].sec > bosses[1].sec && bosses[1].sec > bosses[2].sec, "보스 공이 점점 빨라짐");
+  const mins = W.filter((w) => !w.boss); assert.strictEqual(mins.length, 15); assert.ok(mins[0].sec === 7 && mins[14].sec === 3.5, "잔챙이도 7→3.5초");
+  for (const q of mins) assert.ok(Math.abs(q.off) >= 60 && Math.abs(q.off) <= 250 && q.range === P.FALL_MAX, "잔챙이 정답 자리가 막대 안"); }
+assert.strictEqual(P.IV_NAME[2], "장2도"); assert.strictEqual(P.IV_NAME[7], "완전5도");
 assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
 assert.strictEqual(P.fallPoints(20, 1, 1, "hit"), 90, "좋아요 + 바로 받아침 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(20, 0, 3, "hit"), 80, "3연속 +10");
 assert.strictEqual(P.fallPoints(5, 1, 1, "land"), 100, "땅에 닿아 자동 판정이면 시간 보너스 없음");
@@ -123,20 +129,22 @@ assert.strictEqual(P.fallPoints(40, 1, 5, "hit"), 40, "아깝다는 보너스 �
 // 반음 조각 표시(사용자 '39센트 체감 어렵다 → 1/Y반음')
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(10), "약 1/10반음"); assert.strictEqual(P.semi(-25), "약 1/4반음");
 assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음"); assert.strictEqual(P.semi(90), "약 1반음");
-assert.ok(!/data-q="flock"/.test(src) && /class="plWave" data-q="fctr">⚡ 음파공격/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(음파공격) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
+assert.ok(!/data-q="flock"/.test(src) && /class="plWave" data-q="fctr">⚡ 음파공격/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(음파공격) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
 // 반격으로 상대 밀쳐내기(12/12 사용자): 정확할수록 많이 밀림 → 떨어지는 시간이 길어짐
 assert.strictEqual(P.fallPush(0), 0.4); assert.strictEqual(P.fallPush(P.FALL_COUNTER), 0.1); assert.strictEqual(P.fallPush(P.FALL_COUNTER + 1), 0, "반격 범위 밖이면 안 밀림");
 assert.ok(P.fallPush(3) > P.fallPush(10), "정확할수록 더 밀림");
 assert.strictEqual(P.fallSec(5, 0), 5); assert.strictEqual(P.fallSec(5, 1), 9); assert.strictEqual(P.fallSec(5, 0.5), 7); assert.strictEqual(P.fallSec(5, 3), 9, "거리는 최대 1");
-assert.ok(/F\.left = Math\.max\(0, 1 - t \/ q\.sec\)/.test(src) && /const moved = F\.dist > d0/.test(src), "시간 보너스는 원래 낙하 시간 기준 · 실제로 밀렸을 때만 안내(코덱스)");
+assert.ok(/b\.left = Math\.max\(0, 1 - b\.t \/ b\.secBase\)/.test(src) && /const moved = F\.dist > d0/.test(src), "시간 보너스는 원래 낙하 시간 기준 · 실제로 밀렸을 때만 안내(코덱스)");
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:120px/.test(src), "전체화면: 늦게 진입해도 닫았으면 해제 · 기기 뒤로 가기 상태 맞춤 · 작은 화면에서 단추가 안 밀림(코덱스)");
-assert.ok(/fallBolt\(area, el, lvl\)/.test(src) && /function zap\(lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src) && /class="ghost plRe" data-q="fref"/.test(src), "음파공격 번개·지지직 소리 · 막대 칸마다 진동 · 다시 듣기 따로");
+assert.ok(/fallBolt\(area, el, lvl\)/.test(src) && /function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src) && /class="ghost plRe" data-q="fref"/.test(src), "음파공격 번개·지지직 소리 · 막대 칸마다 진동 · 다시 듣기 따로");
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src), "몬스터가 쏠 때: 소리 두 번에 맞춰 음표 지글지글·진동 두 번");
-assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; fallClr\(\)/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src) && /ns\.onended/.test(src) && /fallBolt\(area, el, lvl\); fx\(\)/.test(src), "예약 정리 · 진동 우선순위 · 오디오 정리 · 번개와 점수 효과 동시(코덱스)");
-assert.strictEqual(P.fallGrade(800)[0], "👑"); assert.strictEqual(P.fallGrade(0)[0], "🎵");
-assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall"/.test(src), "종목 카드·한 번 더·기록");
+assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\)/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src) && /src\.onended/.test(src) && /fallBolt\(area, el, lvl\); fallFx\(/.test(src), "예약 정리 · 진동 우선순위 · 오디오 정리 · 번개와 점수 효과 동시(코덱스)");
+assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
+assert.ok(/F\.hp = Math\.max\(0, F\.hp - 1\)/.test(src) && /const fallBossEnd = /.test(src) && /fallFront\(\)/.test(src) && /F\.launched < W\.cums\.length/.test(src), "보스: 체력·처치/도망·땅에 가까운 공부터 공격·공이 남으면 물결 계속");
+assert.ok(/const fallRetry = /.test(src) && /if \(tok === F\.tok && box\.isConnected\) fallBossEnd/.test(src) && /F\.waves\[F\.w - 1\]/.test(src) && /function sfxCut\(\)/.test(src) && /b\.y = b\.top \+ dy \+ 28/.test(src), "놓친 잔챙이 한 번 더 · 옛 판 보스 콜백 막기 · 물결 사이 다시 듣기 · 효과음 끊기 · 공 위치 공유(코덱스)");
+assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall2"/.test(src), "종목 카드·한 번 더·기록");
 assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");
-assert.ok(/F\.done \? F\.i - 1 : F\.i/.test(src) && !/data-q="fnext"/.test(src) && /FALL_GAP/.test(src) && /data-q="fctr"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "멈춤 없이 다음 구슬 · 반격 단추 · 판정 뒤 다시 듣기 = 방금 음 · 뒤로 가기에도 소리 끔");
+assert.ok(/const fallReplay = /.test(src) && /playSeq\(W\.cums\.map/.test(src) && !/data-q="fnext"/.test(src) && /FALL_GAP/.test(src) && /data-q="fctr"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "멈춤 없이 다음 공 · 공격 단추 · 다시 듣기(보스 = 음 간격 차례로) · 뒤로 가기에도 소리 끔");
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
