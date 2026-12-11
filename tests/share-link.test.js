@@ -68,12 +68,12 @@ async function run(url, portal, drive, curve) {
   assert.ok(r.d.getElementById("tnLeg").textContent.includes("부른 음정"));
   // (12/10 사용자) 제목 = 학원 이름 · 수강생의 몇월 며칠 레슨 녹음(링크에 a·d) · 옛 링크는 '수강생의 레슨 녹음'
   r = await run("https://x.test/share/?t=" + tok + "&a=" + encodeURIComponent("작품 보컬") + "&d=2026-12-10", { ok: false, gone: true });
-  assert.equal(r.d.getElementById("ttl").textContent, "작품 보컬 · 수강생의 12월 10일 레슨 현장 클립"); assert.equal(r.d.title, "작품 보컬 · 수강생의 12월 10일 레슨 현장 클립");
+  assert.equal(r.d.getElementById("ttl").textContent, "작품 보컬수강생의 12월 10일 레슨 현장 클립"); assert.equal(r.d.querySelector("#ttl .ttA").textContent, "작품 보컬"); assert.equal(r.d.title, "작품 보컬 · 수강생의 12월 10일 레슨 현장 클립");
   r = await run("https://x.test/share/?t=" + tok, { ok: false, gone: true });
   assert.equal(r.d.getElementById("ttl").textContent, "수강생의 레슨 현장 클립");
   // (12/10 사용자 '수강생 → OOO님', '링크 다이어트') 새 14자 링크 · 제목은 서버가 저장한 값
   r = await run("https://x.test/s/?t=Ab3dEf9hIjKlMn", { ok: true, file: "COPYFILE00001", kind: "p", title: { a: "뮤직스튜디오 '작품'", d: "2026-11-26", n: "홍길동" } }, true);
-  assert.equal(r.d.getElementById("ttl").textContent, "뮤직스튜디오 '작품' · 홍길동님의 11월 26일 레슨 현장 클립"); assert.equal(r.calls.length >= 1, true);
+  assert.equal(r.d.getElementById("ttl").textContent, "뮤직스튜디오 '작품'홍길동님의 11월 26일 레슨 현장 클립"); assert.equal(r.d.title, "뮤직스튜디오 '작품' · 홍길동님의 11월 26일 레슨 현장 클립"); assert.equal(r.calls.length >= 1, true);
   r = await run("https://x.test/s/?t=Ab3dEf9hIjKlM", { ok: true }); assert.equal(r.d.getElementById("gone").hidden, false, "13자는 안 받음");
   // 음정선을 못 읽으면 예전 파형 화면
   r = await run("https://x.test/share/?t=" + tok, { ok: true, file: "COPYFILE00001", kind: "p", curve: "CURVEFILE0001", lv: 2 }, true, null);
