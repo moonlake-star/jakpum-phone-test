@@ -1,7 +1,7 @@
 // (12/11 사용자) '💬 피드백' 체크 상자 → '피드백 끄기 / 켜기' 글자 · 수강생은 늘 켜진 채 시작 · 강사는 직전 설정 기억
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const U = fs.readFileSync(path.join(__dirname, "../tune.js"), "utf8");
-assert.ok(U.includes('st.fbLab = () => (st.noteShow ? "💬 피드백 끄기" : "💬 피드백 켜기")'), "글자 바뀜");
+assert.ok(U.includes('st.fbLab = () => (st.noteShow ? "💬 피드백 켬" : "💬 피드백 끔")'), "글자 바뀜");
 assert.ok(!U.includes('<i class="tfCk" aria-hidden="true"></i>💬 피드백') && !U.includes('nbB.innerHTML = `<i aria-hidden="true"></i>💬 피드백`'), "체크 상자 없음");
 assert.ok(U.includes('st.noteShow = fbTch ? localStorage.getItem("tune_adv_notes") !== "0" : true'), "수강생 늘 켜짐 · 강사 기억");
 assert.ok(U.includes('if (fbTch) { try { localStorage.setItem("tune_adv_notes"'), "수강생 조작은 강사 설정을 안 바꿈");

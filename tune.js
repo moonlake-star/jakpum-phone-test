@@ -2017,7 +2017,7 @@
     const hasAb = typeof o.setMode === "function";
     wrap.innerHTML = `<div class="tfBox"><div class="tfTop"><b class="tfTitle">${String(o.title || "음정선").replace(/[<>&]/g, "")}</b><span class="tfTime"></span><button type="button" class="tfKey" hidden aria-label="곡의 키"></button><button type="button" class="tfTheme" aria-label="밝은 화면으로">☀</button>
       <button type="button" class="tfX tfXp" aria-label="닫기"><i>✕</i>닫기</button><span class="tfBr"></span><span class="tfLeg"><span><i style="background:rgba(127,217,154,.6);height:8px"></i>정음</span>${o.legOnlyTg ? "" : `<span><i style="background:#29c9e6"></i>부른 음</span><span><i style="background:#ffaa00"></i>보정 후</span>`}<span class="tfLegC"><i style="background:#f472b6"></i>고친 곳</span></span>
-      <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><span class="tfNcL">💬 피드백 끄기</span> <b></b></button>
+      <button type="button" class="tfNoteChip" hidden aria-label="선생님 피드백 보기"><span class="tfNcL">💬 피드백 켬</span> <b></b></button>
       <button type="button" class="tfX" aria-label="닫기"><i>✕</i>닫기</button></div>
       <div class="tfCvBox"><canvas class="tfCv"></canvas>${stu ? `<button type="button" class="tfMid" aria-label="재생/일시정지"></button>` : `<span class="tfMid" aria-hidden="true"></span>`}<button type="button" class="tfSkip off" title="(12/03 사용자 '노래 부분으로 점프 버튼 되살려') 아래 안내 칸(tfDock)은 고치기 창이 아니므로 이 버튼을 숨기지 않음">⏩ 노래 시작 1초 전으로</button><span class="tfBye" aria-live="polite">닫을 때는 <b>✕</b> 또는 폰의 <b>뒤로 가기</b></span></div>
       <div class="tfBot"><span class="tfHint">톡 = 재생·멈춤 · 좌우로 밀면 이동<span class="tfSep"> · </span><br>두 손가락으로 벌리면 확대${o.noDbl ? "" : " · 기준선 왼쪽·오른쪽 두 번 톡 = 5초 뒤로·앞으로"}<span class="tfSep"> · </span><br>${typeof o.onFix === "function" ? "건반 = 그 음 소리 · 멈춘 뒤 초록 정음 막대 톡 = 정음 고치기" : "왼쪽 건반을 누르면 그 음 소리"}</span>
@@ -2086,7 +2086,7 @@
     st.onAdv = typeof o.onAdv === "function" && G.TuneAdv ? o.onAdv : null; st.advGet = o.advGet; st.engGet = typeof o.engGet === "function" ? o.engGet : null; st.engSet = o.engSet; st.engPlay = o.engPlay; st.title = o.title; st.advOn = false; if (st.fixMode === "a") st.fixMode = "p";
     st.ghostOn = typeof o.onFix === "function";   // 회색 막대는 고칠 수 있는 화면(선생님)에서만
     const fbTch = !!(o && (o.teacher || typeof o.onNote === "function"));   // (12/11 사용자) 수강생은 피드백 늘 켜진 채로 시작 · 강사는 직전 설정 기억
-    st.fbLab = () => (st.noteShow ? "💬 피드백 끄기" : "💬 피드백 켜기"); st.fbSave = () => { if (fbTch) { try { localStorage.setItem("tune_adv_notes", st.noteShow ? "1" : "0"); } catch {} } };
+    st.fbLab = () => (st.noteShow ? "💬 피드백 켬" : "💬 피드백 끔");   /* (12/11 사용자) 지금 상태를 글자로: 켬 = 피드백 보임 */ st.fbSave = () => { if (fbTch) { try { localStorage.setItem("tune_adv_notes", st.noteShow ? "1" : "0"); } catch {} } };
     try { st.noteShow = fbTch ? localStorage.getItem("tune_adv_notes") !== "0" : true; } catch { st.noteShow = true; }   // (11/14 22:22 사용자) 일반·고급 피드백 체크 하나로 연동(저장됨) · 보정본에서 [💬 주석]으로 켜 둔 동안은 계속 보임(이 화면을 닫을 때까지)
     st.o = o; st.mMode = false; st.msel = null;   // (11/03 13:08) 타이밍·길이 고치기(선생님 메이크업 화면만)
     const popP = { host: null, cvEl, st, o, popEls: new Map(), pause: () => pauseNow(), edit: (nn) => { lastView = view; o.onNote(nn); } };
