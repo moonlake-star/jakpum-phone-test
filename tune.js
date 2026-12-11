@@ -130,7 +130,7 @@
   //  낱말이 줄 첫 낱말이면 줄 시작도 같이 · 원본 가사(cv.lyr.lines)를 고침 → 저장은 부르는 쪽 · 되돌리기용 이전 값을 돌려줌
   function lyrMove(cv, q, ci, tn) {
     const S = sylTimes(cv) || [], sy = S.find(x => x.wd.q === q && x.ci === ci); if (!sy) return null; const wd = sy.wd, ln = wd.ln, ly = cv.lyr;
-    const before = { q: q.slice(), l0: ln[0] }, c = wd.bd.slice(0, wd.n).map(Number); for (const it of wd.it) c[it.ci] = it.v != null ? it.v : it.t; c[ci] = tn;
+    const before = { q: q.slice(), l0: ln[0] }, c = wd.bd.slice(0, wd.n).map(Number); for (const it of wd.it) c[it.ci] = it.t; c[ci] = tn;   /* (코덱스 [58] P2) 안 건드린 글자는 발음 시작(t) 그대로 */
     for (let i = 1; i < c.length; i++) if (!(c[i] >= c[i - 1] + 0.01)) c[i] = c[i - 1] + 0.01; for (let i = 0; i < c.length; i++) c[i] = Math.round(c[i] * 100) / 100;
     q[0] = c[0]; q[2] = c; q[3] = "m"; if (Array.isArray(ln[2]) && ln[2][0] === q) ln[0] = c[0]; ly._st = null; ly._ll = null;
     return { li: ly.lines.indexOf(ln), wi: Array.isArray(ln[2]) ? ln[2].indexOf(q) : -1, w: String(q[1]), c, before };
@@ -892,7 +892,7 @@
           const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
           if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), ys_ + 3, on_ ? 2 : 1, on_ ? HP : 12); }
           g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
-        if (st.lyrGt) for (const mk of st.lyrGt.done.values()) { if (mk.t < tL || mk.t > tR) continue; const X = xs(mk.t); g.font = "bold 20px " + ff_; const yv = topIn(X - 4, X + 24), Y = yv < 1e8 ? yv : T + 30;   // (12/11 정답 찍기) 찍은 글자만 찍은 자리에(초록)
+        if (st.lyrGt) for (const [kk_, mk] of st.lyrGt.done) { if (mk.t < tL || mk.t > tR) continue; const X = xs(mk.t); g.font = "bold 20px " + ff_; const yv = topIn(X - 4, X + 24), Y = yv < 1e8 ? yv : T + 30; mk.gy = Y; void kk_;   // (12/11 정답 찍기) 찍은 글자만 찍은 자리에(초록)
           g.fillStyle = "rgba(127,217,154,.35)"; g.fillRect(Math.round(X) - 1, Y + 3, 2, T + HP - Y - 3); g.fillStyle = "#7fd99a"; g.fillRect(Math.round(X) - 1, Y + 3, 2, 14); g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.6)", "rgba(255,255,255,.9)"); g.strokeText(mk.s, X - 2, Y); g.fillStyle = TC("#7fd99a", "#1d6b3c"); g.fillText(mk.s, X - 2, Y); }
         g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
@@ -2173,30 +2173,31 @@
         const evId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         const save = (ev) => { try { Promise.resolve(o.onLyrGt({ id: evId(), sess: sid, at: new Date().toISOString(), clip: fp, basis: "onset", rate: 1, src: (typeof o.mode === "function" ? o.mode() : null) === "p" ? "tuned" : "orig", ...ev })).catch(() => {}); } catch {} };
         const keyOf = (u) => ({ li: u.li, wi: u.wi, ci: u.ci, ch: u.s, line: u.line });
-        st.gtMove = (kk, t, from) => { const G_ = st.lyrGt; if (!G_ || !U[kk]) return; const id = evId(); G_.done.set(kk, { t, s: U[kk].s, id }); save({ id, type: "mark", ...keyOf(U[kk]), t, from, ...autoOf(U[kk]) }); paintBar(); };   // (12/11 사용자 '이미 박은 것도 마우스로 끌어') 끌어 옮긴 표시 = 새 찍기(옛 값은 from)
+        st.gtMove = (kk, t, from) => { const G_ = st.lyrGt; if (!G_ || !U[kk]) return; const id = evId(); G_.done.set(kk, { t, s: U[kk].s, id }); G_.touched.add(kk); save({ id, type: "mark", ...keyOf(U[kk]), t, from, ...autoOf(U[kk]) }); paintBar(); };   // (12/11 사용자 '이미 박은 것도 마우스로 끌어') 끌어 옮긴 표시 = 새 찍기(옛 값은 from)
         gb.onclick = (e) => { e.stopPropagation();
           if (st.lyrGt) { st.lyrGt = null; if (bar) { bar.remove(); bar = null; } gb.classList.remove("on"); gb.setAttribute("aria-pressed", "false"); return; }
           if (st.lyrEd) wrap.querySelector(".tfLyrB:not(.tfGtB)")?.click();
           const t0 = +getT() || 0; let k = 0; for (let i = 0; i < U.length; i++) if (isFinite(U[i].l0) && U[i].l0 <= t0) k = i; while (k > 0 && U[k - 1].li === U[k].li) k--;   // 지금 자리 앞 줄의 첫 글자(줄 시각만 씀)
-          st.lyrGt = { k, done: new Map(), skip: new Set(), last: [] }; gb.classList.add("on"); gb.setAttribute("aria-pressed", "true");
+          st.lyrGt = { k, done: new Map(), skip: new Set(), last: [], touched: new Set() }; gb.classList.add("on"); gb.setAttribute("aria-pressed", "true");
           // (12/11 사용자 '도중 저장도 되게') 찍을 때마다 저장 · 다시 켜면 전에 찍은 것을 불러와 안 찍은 첫 글자부터 이어서
           if (typeof o.lyrGtLoad === "function") Promise.resolve(o.lyrGtLoad()).then((evs) => { const G_ = st.lyrGt; if (!G_ || !Array.isArray(evs) || !evs.length) return; const ix = (e) => U.findIndex(u => u.li === e.li && u.wi === e.wi && u.ci === e.ci && u.s === e.ch);
-            for (const e of evs) { if (!e || !e.type) continue; const kk = ix(e); if (kk < 0) continue;
+            for (const e of evs) { if (!e || !e.type) continue; const kk = ix(e); if (kk < 0 || G_.touched.has(kk)) continue;   /* (코덱스 [58] P1) 불러오는 사이 이번에 찍은 글자는 덮지 않음 */
               if (e.type === "mark" && isFinite(+e.t)) { G_.done.set(kk, { t: +e.t, s: U[kk].s, id: e.id }); G_.skip.delete(kk); }
-              else if (e.type === "skip") { G_.done.delete(kk); G_.skip.add(kk); } else if (e.type === "undo") { const m = G_.done.get(kk); if (m && (!e.cancels || m.id === e.cancels)) G_.done.delete(kk); } }
+              else if (e.type === "skip") { const m = G_.done.get(kk); if (m && e.cancels && m.id !== e.cancels) continue; G_.done.delete(kk); G_.skip.add(kk); }   /* (코덱스 [58] P1) 다른 탭의 새 표시는 지우지 않음 */ else if (e.type === "undo") { const m = G_.done.get(kk); if (m && (!e.cancels || m.id === e.cancels)) G_.done.delete(kk); } }
             if (G_.done.has(G_.k) || G_.skip.has(G_.k)) { let f = 0; while (f < U.length && (G_.done.has(f) || G_.skip.has(f))) f++; G_.k = f; } G_.loaded = G_.done.size; paintBar(); }).catch(() => {});
-          bar = document.createElement("div"); bar.className = "tfGtBar"; bar.innerHTML = `<div class="gtT">클릭 = 그 자리로 · 초록 표시는 끌어서 옮김 · ←→ 미세 이동 · <b>Enter</b> = 📍 여기 · 찍을 때마다 저장 <i data-g="n">0개</i></div><div class="gtL"></div><div class="gtR"><button type="button" data-g="undo">↶</button><button type="button" data-g="skip">건너뛰기</button><button type="button" data-g="here">📍 여기</button></div>`;
+          bar = document.createElement("div"); bar.className = "tfGtBar"; bar.innerHTML = `<div class="gtT">클릭·톡 = 그 자리로 · 초록 글자는 끌어서 옮김 · ←→ 미세 이동 · <b>Enter</b> = 📍 여기 · 찍을 때마다 저장 <i data-g="n">0개</i></div><div class="gtL"></div><div class="gtR"><button type="button" data-g="undo">↶</button><button type="button" data-g="skip">건너뛰기</button><button type="button" data-g="here">📍 여기</button></div>`;
           ["pointerdown", "pointerup"].forEach(ev => bar.addEventListener(ev, (x) => x.stopPropagation()));
           bar.querySelector("[data-g=here]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, cur = U[G_.k]; if (!cur) return; const t = Math.round((+getT() || 0) * 1000) / 1000, id = evId();
-            G_.done.set(G_.k, { t, s: cur.s, id }); G_.skip.delete(G_.k); G_.last.push(G_.k); save({ id, type: "mark", ...keyOf(cur), t, ...autoOf(cur) }); G_.k = nextK(G_.k); paintBar(); };
-          bar.querySelector("[data-g=skip]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, cur = U[G_.k]; if (!cur) return; const m = G_.done.get(G_.k); G_.done.delete(G_.k); G_.skip.add(G_.k); save({ type: "skip", ...keyOf(cur), ...(m ? { cancels: m.id } : {}) }); G_.k = nextK(G_.k); paintBar(); };
-          bar.querySelector("[data-g=undo]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt; let kk; while ((kk = G_.last.pop()) != null && !G_.done.has(kk)); if (kk == null) return; const m = G_.done.get(kk); G_.done.delete(kk); G_.k = kk; save({ type: "undo", ...keyOf(U[kk]), cancels: m.id }); paintBar(); };
+            G_.done.set(G_.k, { t, s: cur.s, id }); G_.skip.delete(G_.k); G_.last.push(G_.k); G_.touched.add(G_.k); save({ id, type: "mark", ...keyOf(cur), t, ...autoOf(cur) }); G_.k = nextK(G_.k); paintBar(); };
+          bar.querySelector("[data-g=skip]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt, cur = U[G_.k]; if (!cur) return; const m = G_.done.get(G_.k); G_.done.delete(G_.k); G_.skip.add(G_.k); G_.touched.add(G_.k); save({ type: "skip", ...keyOf(cur), ...(m ? { cancels: m.id } : {}) }); G_.k = nextK(G_.k); paintBar(); };
+          bar.querySelector("[data-g=undo]").onclick = (x) => { x.stopPropagation(); const G_ = st.lyrGt; let kk; while ((kk = G_.last.pop()) != null && !G_.done.has(kk)); if (kk == null) return; const m = G_.done.get(kk); G_.done.delete(kk); G_.k = kk; G_.touched.add(kk); save({ type: "undo", ...keyOf(U[kk]), cancels: m.id }); paintBar(); };
           wrap.querySelector(".tfCvBox").appendChild(bar); paintBar(); }; } }
     // (12/11 사용자 '마우스로 위치 클릭하면 바로 이동') 정답 찍기 중 마우스: 클릭 = 기준선을 그 자리로(멈춘 채) · 끌기 = 화면 밀기
     { let md = null; const pxs_ = () => { const m = st.map; return m ? Math.max(1, m.w - m.L) / Math.max(0.1, m.W8) : 0; };
-      wrap.addEventListener("pointerdown", (e) => { if (!st.lyrGt || e.target !== cvEl || e.pointerType !== "mouse" || e.button !== 0) return; e.stopPropagation(); e.preventDefault();
+      wrap.addEventListener("pointerdown", (e) => { if (!st.lyrGt || e.target !== cvEl) return; if (md && e.pointerId !== md.id) { if (md.mk != null) { const c_ = st.lyrGt.done.get(md.mk); if (c_) c_.t = md.mt; } md = null; return; }   /* (코덱스 [58] P1) 터치도 같은 손짓(클릭=이동·끌기=밀기·표시 끌기) · 두 번째 손가락 = 취소 */
+        if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return; e.stopPropagation(); e.preventDefault();
         md = { id: e.pointerId, x: e.clientX, t: +getT() || 0, moved: false }; try { cvEl.setPointerCapture(e.pointerId); } catch {}
-        const m_ = st.map, r_ = cvEl.getBoundingClientRect(), x_ = e.clientX - r_.left; if (m_) { let best = null, bd = 8; for (const [kk, mk] of st.lyrGt.done) { const X = m_.L + (mk.t - m_.t0) / m_.W8 * (m_.w - m_.L), d_ = Math.abs(X - x_); if (d_ < bd) { bd = d_; best = kk; } }
+        const m_ = st.map, r_ = cvEl.getBoundingClientRect(), x_ = e.clientX - r_.left, y_ = e.clientY - r_.top, gr_ = e.pointerType === "mouse" ? 8 : 16; if (m_) { let best = null, bd = gr_; for (const [kk, mk] of st.lyrGt.done) { if (mk.gy != null && y_ > mk.gy + 26) continue; const X = m_.L + (mk.t - m_.t0) / m_.W8 * (m_.w - m_.L), d_ = Math.abs(X - x_); if (d_ < bd) { bd = d_; best = kk; } }   /* (코덱스 [58] P2) 표시 글자 높이(위쪽)에서만 잡음 · 아래 빈 곳은 화면 밀기 */
           if (best != null) { md.mk = best; md.mt = st.lyrGt.done.get(best).t; } } }, true);   // 찍은 표시(초록 세로선) 8px 안 = 그 표시 끌기
       wrap.addEventListener("pointermove", (e) => { if (!md || e.pointerId !== md.id) return; e.stopPropagation(); const dx = e.clientX - md.x; if (!md.moved && Math.abs(dx) < 4) return; md.moved = true; const p_ = pxs_(); if (!p_) return;
         if (md.mk != null) { const cur_ = st.lyrGt && st.lyrGt.done.get(md.mk); if (cur_) cur_.t = Math.round(Math.max(0, md.mt + dx / p_) * 1000) / 1000; return; }
@@ -2205,7 +2206,7 @@
         if (d.mk != null) { const cur_ = st.lyrGt && st.lyrGt.done.get(d.mk); if (d.moved && cur_ && st.gtMove) st.gtMove(d.mk, cur_.t, d.mt); else if (!d.moved) { try { seek(d.mt, true); } catch {} } return; }   // 표시만 클릭 = 기준선을 그 표시로
         if (d.moved) return;
         const r = cvEl.getBoundingClientRect(), tt = timeAt(st, e.clientX - r.left); if (tt != null) { try { if (o.paused && !o.paused() && o.play) o.play(); } catch {} try { seek(Math.max(0, Math.min(endT(), tt)), true); } catch {} } }, true);
-      wrap.addEventListener("pointercancel", (e) => { if (md && e.pointerId === md.id) md = null; }, true); }
+      wrap.addEventListener("pointercancel", (e) => { if (md && e.pointerId === md.id) { if (md.mk != null) { const c_ = st.lyrGt && st.lyrGt.done.get(md.mk); if (c_) c_.t = md.mt; } md = null; } }, true); }
     { const kb = wrap.querySelector(".tfKey"), kn = cv && cv.key && cv.key.name ? String(cv.key.name).replace(/\s+/g, "") : "";
       if (kb && kn) { kb.hidden = false; kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
     skipB.addEventListener("pointerdown", (e) => e.stopPropagation());
