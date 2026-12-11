@@ -5,7 +5,7 @@ assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·�
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0, sy\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  const sylBd = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
+  + grab(/  function songEnd\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  const sylBd = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
 const [sylTimes, charBounds, charProg] = new Function("tgCol", src + "return [sylTimes, charBounds, charProg];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
@@ -151,3 +151,8 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let k = 0; k < 6; k++) for (let t = 1.9 + k * 0.5; t < 2.2 + k * 0.5; t += 0.02) P.push([+t.toFixed(2), 6500, 6500]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 5, [[0, "가"], [1.9, "나"], [2.4, "다"]]]] } }, S = sylTimes(c);
   assert.ok(!S.find(x => x.s === "나").ns && !S.find(x => x.s === "다").ns, "짧은 음 이어지는 곳은 노래"); }
+// (노트북 [49] 보강안) 노래 끝 = 안정 정음이 있는 마지막 조각 끝 · 그 0.3초 뒤 조각(정음 붙은 말소리 포함) 위엔 글자 없음 · 끝 낱말도 노래 끝까지만
+{ const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let t = 1.9; t < 2.2; t += 0.02) P.push([+t.toFixed(2), 5000, 5000]); for (let t = 2.4; t < 3.2; t += 0.02) P.push([+t.toFixed(2), 5600 + (t * 300) % 200, null]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1.5, [[0, "가나"]]], [5, 6, [[5, "라"]]]] } }, na = sylTimes(c).find(x => x.s === "나");
+  assert.ok(na.e < 1.9, "끝 낱말은 노래 끝 뒤 말소리로 안 늘어남 " + na.e);
+  const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3.3, [[0, "가나"], [2.4, "다"]]]] } }, S = sylTimes(c2); assert.ok(S.find(x => x.s === "다").ns, "노래 끝 뒤 말소리 글자 숨김"); }

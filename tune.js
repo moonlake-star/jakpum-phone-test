@@ -20,10 +20,23 @@
   //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
   // (12/11 사용자 '가끔 가사가 좀 앞서 붙음') 줄 마지막 낱말은 줄 끝(마지막 낱말 + 최대 1.6초)까지만 보던 탓에 길게 끄는 끝 낱말 글자가 앞에 몰렸음
   //  → 마지막 낱말은 그 뒤로 소리가 이어지는 동안(0.35초 넘게 끊기기 전까지 · 다음 줄 시작 앞까지 · 8초 안) 늘려 봄(줄이지는 않음) · 아래 가사창과 블록 위 글자가 같이 씀
+  // (12/11 노트북 [49] 실측 · 사용자 '노래 끝난 뒤 말소리에 가사') 노래 끝 E = 안정 정음(같은 목표 음 ±50센트 0.4초 이상)이 있는 마지막 소리 조각의 끝 — E+0.3초 뒤 조각은 말소리(글자 안 놓음·끝 낱말 안 늘림)
+  function songEnd(cv) {
+    if (cv._sE !== undefined) return cv._sE; const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); let E = null;
+    if (kt && P.length) { let f0 = -1, last = -1e9, stab = false, rs = null, rt = null;
+      const close = (i1) => { if (stab && f0 >= 0) E = +P[i1][0]; };
+      let prevI = -1; for (let i = 0; i < P.length; i++) { const p = P[i]; if (p[1] == null) continue; const tt = +p[0];
+        if (tt - last > 0.06 + 1e-6) { if (prevI >= 0) close(prevI); f0 = i; stab = false; rs = null; rt = null; }
+        const tg = p[kt]; if (tg == null) { rs = null; rt = null; } else if (rt == null || Math.abs(+tg - rt) > 50) { rs = tt; rt = +tg; } else if (tt - rs >= 0.4 - 1e-6) stab = true;
+        last = tt; prevI = i; }
+      if (prevI >= 0) close(prevI);
+      if (E != null) { let n = 0; for (const p of P) if (+p[0] > E + 0.3 && p[kt] != null) n++; if (n / (+cv.fps || 50) >= 0.8) E = null; } }   // 뒤에 정음(노래로 본 곳)이 0.8초 넘게 남으면 곡 중간에서 잘린 클립 — 노래 끝으로 안 봄
+    cv._sE = E; return E;
+  }
   function wordLen(cv, LN, j, ln, ws, k, a, nx) {
     const b0 = Math.min(nx, ln[1] + 0.3); let b = b0;
     if (k === ws.length - 1) { let ns_ = Infinity; for (const l of (cv.lyr && cv.lyr.lines) || []) if (Array.isArray(l) && +l[0] > +ln[0] + 1e-6 && +l[0] < ns_) ns_ = +l[0];   // (12/11 코덱스 [27] P2) 화면에서 뺀 줄도 경계로는 씀(말소리까지 늘지 않게)
-      const cap = Math.min(a + 8, ns_ - 0.05), capN = ns_ - 0.05 <= a + 8;
+      const sE_ = songEnd(cv), cap = Math.min(a + 8, ns_ - 0.05, sE_ != null && a < sE_ ? sE_ + 0.04 : Infinity), capN = ns_ - 0.05 <= a + 8;   // 노래 끝 뒤로는 안 늘림
       if (cap > b0) { const key = a + "|" + cap, C = cv._lyE || (cv._lyE = new Map()); let e = C.get(key);
         if (e == null) { const P = Array.isArray(cv.pts) ? cv.pts : []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
           // (12/11 코덱스 [26] 실측) 끝 낱말 안 쉼은 0.8초까지 건너 이어 봄(한 번만) — 단 건너간 소리가 다음 줄 시작까지 이어지면(다음 줄 첫 소리를 먹는 레가토) 쉼 앞에서 끊음
@@ -102,10 +115,7 @@
     // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
     { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv);
-      // (12/11 사용자 '노래 끝난 뒤 말소리에 가사 — 몇 번을 얘기해야') 곡 끝 판정: 마지막 0.6초 넘는 노래 덩어리 뒤에 짧은(0.45초 미만) 조각만 1초 미만 남으면 그 조각들은 말소리 → 그 뒤 글자는 블록 위에 안 그림
-      let sEnd_ = null; if (kt) { const R = []; let a0 = null, a1 = null; for (const p of P) { if (p[kt] == null) continue; const tt = +p[0]; if (a0 == null || tt - a1 > 0.12) { if (a0 != null) R.push([a0, a1]); a0 = tt; } a1 = tt; } if (a0 != null) R.push([a0, a1]);
-        let k = R.length - 1; while (k >= 0 && R[k][1] - R[k][0] < 0.6) k--; if (k >= 0 && k < R.length - 1) { const tail = R.slice(k + 1); let sum = 0; for (const r of tail) sum += r[1] - r[0];
-          if (tail.every(r => r[1] - r[0] < 0.45) && sum < 1.0 && tail[0][0] - R[k][1] > 0.3) sEnd_ = R[k][1] + 0.2; } }
+      const sE0_ = songEnd(cv), sEnd_ = sE0_ != null ? sE0_ + 0.3 : null;   // 노래 끝 0.3초 뒤부터는 말소리
       for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
         { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; } if (sEnd_ != null && x.t >= sEnd_) x.ns = true;   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
         if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.35); let tg = null;
@@ -655,7 +665,7 @@
   function lyrOnsets(cv) {
     // (12/11 코덱스 [22] P2) 글자 시각 = 실제로 부른 대로: 선생님이 고친 정음(cv._orig에 원래 값)이 아니라 원래 정음으로 셈 → 보정해도 가사 시각은 그대로(캐시도 안전)
     const P = Array.isArray(cv.pts) ? cv.pts : []; const nk_ = P.length + "|" + (P.length ? +P[0][0] + "|" + +P[P.length - 1][0] : ""); if (cv._lyOn && cv._lyOnN === nk_) return cv._lyOn;
-    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyX = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = nk_;
+    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyX = null; cv._lyE = null; cv._sE = undefined; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = nk_;
     for (let i = 0; i < P.length; i++) { const p = P[i], tt = +p[0]; if (!isFinite(tt)) continue; const v_ = ti >= 0 ? (i in O ? O[i] : p[ti]) : null, tg = v_ != null ? +v_ : null;
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
