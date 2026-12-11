@@ -128,3 +128,10 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 2.2; t < 5; t += 0.02) P.push([+t.toFixed(2), 5200, null]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가나"]]], [5.5, 7, [[5.5, "다"]]]] } }, S = sylTimes(c), na = S.find(x => x.s === "나");
   assert.ok(na.t < 2 && na.e <= 2.1, "말소리로 안 늘어남 " + na.t + " " + na.e); }
+// (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음이 없으면 ns(블록 위에 안 그림)
+{ const P = []; for (let t = 0; t < 2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 3; t < 5; t += 0.02) P.push([+t.toFixed(2), 5200, null]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 2, [[0, "가"]]], [3, 5, [[3, "나다"]]]] } }, S = sylTimes(c);
+  assert.ok(!S.find(x => x.s === "가").ns, "노래 글자는 그림"); }
+{ const P = []; for (let t = 0; t < 2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 3; t < 5; t += 0.02) P.push([+t.toFixed(2), 5200, null]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 5, [[0, "가"], [3, "나"]]]] } }, S = sylTimes(c);
+  const na = S.find(x => x.s === "나"); assert.ok(na && na.ns, "말소리 위 글자는 안 그림 " + JSON.stringify(na)); }

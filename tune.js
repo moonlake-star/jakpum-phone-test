@@ -101,6 +101,7 @@
     // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
     { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
+        { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; }   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
         if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.25); let tg = null;
         for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60) { x.v = +P[i][0]; break; } } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
@@ -852,7 +853,7 @@
           for (let u = vAt(xa); u < vis.length; u++) { const p = vis[u]; if (xs(p[0]) > xb) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
         const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
         for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k]; if (sy.e < tL) continue;
-          const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40;   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */ if (x0_ > w + 20) break;
+          if (sy.ns) continue; const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40;   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */ if (x0_ > w + 20) break;
           let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
           g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width, near = Math.abs(xs(sy.t + 0.5) - x0_);
           const topAt = (xa) => { const v_ = topIn(xa - 4, xa + tw + 4); return v_ < 1e8 ? v_ : topIn(xa - near, xa + tw + near); };
