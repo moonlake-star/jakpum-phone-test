@@ -129,7 +129,7 @@ assert.strictEqual(P.fallPoints(40, 1, 5, "hit"), 40, "아깝다는 보너스 �
 // 반음 조각 표시(사용자 '39센트 체감 어렵다 → 1/Y반음')
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(10), "약 1/10반음"); assert.strictEqual(P.semi(-25), "약 1/4반음");
 assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음"); assert.strictEqual(P.semi(90), "약 1반음");
-assert.ok(!/data-q="flock"/.test(src) && /class="plWave" data-q="fctr">⚡ 음파공격/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(음파공격) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
+assert.ok(!/data-q="flock"/.test(src) && /class="plWave" data-q="fctr">⚡ 음파공격/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(음파공격) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
 // 반격으로 상대 밀쳐내기(12/12 사용자): 정확할수록 많이 밀림 → 떨어지는 시간이 길어짐
 assert.strictEqual(P.fallPush(0), 0.4); assert.strictEqual(P.fallPush(P.FALL_COUNTER), 0.1); assert.strictEqual(P.fallPush(P.FALL_COUNTER + 1), 0, "반격 범위 밖이면 안 밀림");
 assert.ok(P.fallPush(3) > P.fallPush(10), "정확할수록 더 밀림");
@@ -141,6 +141,7 @@ assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\)/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src) && /src\.onended/.test(src) && /fallBolt\(area, el, lvl\); fallFx\(/.test(src), "예약 정리 · 진동 우선순위 · 오디오 정리 · 번개와 점수 효과 동시(코덱스)");
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
 assert.ok(/F\.hp = Math\.max\(0, F\.hp - 1\)/.test(src) && /const fallBossEnd = /.test(src) && /fallFront\(\)/.test(src) && /F\.launched < W\.cums\.length/.test(src), "보스: 체력·처치/도망·땅에 가까운 공부터 공격·공이 남으면 물결 계속");
+assert.ok(/const fallRetry = /.test(src) && /if \(tok === F\.tok && box\.isConnected\) fallBossEnd/.test(src) && /F\.waves\[F\.w - 1\]/.test(src) && /function sfxCut\(\)/.test(src) && /b\.y = b\.top \+ dy \+ 28/.test(src), "놓친 잔챙이 한 번 더 · 옛 판 보스 콜백 막기 · 물결 사이 다시 듣기 · 효과음 끊기 · 공 위치 공유(코덱스)");
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall2"/.test(src), "종목 카드·한 번 더·기록");
 assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");
 assert.ok(/const fallReplay = /.test(src) && /playSeq\(W\.cums\.map/.test(src) && !/data-q="fnext"/.test(src) && /FALL_GAP/.test(src) && /data-q="fctr"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "멈춤 없이 다음 공 · 공격 단추 · 다시 듣기(보스 = 음 간격 차례로) · 뒤로 가기에도 소리 끔");
