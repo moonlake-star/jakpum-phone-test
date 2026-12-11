@@ -101,8 +101,13 @@
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
     // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
-    { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
-        { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; }   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
+    { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv);
+      // (12/11 사용자 '노래 끝난 뒤 말소리에 가사 — 몇 번을 얘기해야') 곡 끝 판정: 마지막 0.6초 넘는 노래 덩어리 뒤에 짧은(0.45초 미만) 조각만 1초 미만 남으면 그 조각들은 말소리 → 그 뒤 글자는 블록 위에 안 그림
+      let sEnd_ = null; if (kt) { const R = []; let a0 = null, a1 = null; for (const p of P) { if (p[kt] == null) continue; const tt = +p[0]; if (a0 == null || tt - a1 > 0.12) { if (a0 != null) R.push([a0, a1]); a0 = tt; } a1 = tt; } if (a0 != null) R.push([a0, a1]);
+        let k = R.length - 1; while (k >= 0 && R[k][1] - R[k][0] < 0.6) k--; if (k >= 0 && k < R.length - 1) { const tail = R.slice(k + 1); let sum = 0; for (const r of tail) sum += r[1] - r[0];
+          if (tail.every(r => r[1] - r[0] < 0.45) && sum < 1.0 && tail[0][0] - R[k][1] > 0.3) sEnd_ = R[k][1] + 0.2; } }
+      for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
+        { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; } if (sEnd_ != null && x.t >= sEnd_) x.ns = true;   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
         if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.35); let tg = null;
         const pt_ = P[lo - 1][kt] != null ? +P[lo - 1][kt] : null; { for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][kt] != null && (pt_ == null || Math.abs(+P[i][kt] - pt_) >= 50)) { tg = +P[i][kt]; break; } }   /* 글자 시작이 앞 음 끝(슬로프 직전)에 걸려도 새 음을 찾음 */
         for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60 && P[i + 1] && P[i + 1][1] != null && Math.abs(+P[i + 1][1] - tg) <= 60) { x.v = +P[i][0]; break; }   /* (12/11 코덱스 [46] P2) 한 점 스침 말고 두 점 연속으로 닿은 곳 · (12/11 사용자 '슬로프 내려가기 직전 가사는 대부분 내려간 뒤가 맞음') 미끄러짐 끝(새 음 도착)에 그림 */ } } }
