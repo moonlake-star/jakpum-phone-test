@@ -80,3 +80,8 @@ console.log("lyr-note OK");
   const v = []; for (let i = 0; i < 160; i++) { const t = i / 50; v.push(t < 1 ? 60 : t < 1.2 ? 14 : t < 1.4 ? 6 : t < 3 ? 60 : 0); }
   const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[0, 3, [[0, "가"], [1.2, "나다"], [2.2, "라"]]]] } };
   const x = sylTimes(c).find(q => q.s === "나"); assert.ok(Math.abs(x.t - 1.4) < 0.03, "꼬리 뒤 골짜기 다음 소리로 " + x.t); }
+// (12/11 사용자 '가끔 가사 생략 · 0.07초 왼쪽') 1초 이른 줄 첫 낱말도 소리로 옮김 · 블록 위 글자 자리(v) = 글자 안 첫 목소리 점
+{ const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 3; t < 4; t += 0.02) P.push([+t.toFixed(2), 6210, 6200]); for (let t = 4; t < 5; t += 0.02) P.push([+t.toFixed(2), 6410, 6400]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가"]]], [2, 5, [[2, "나다"], [4.5, "라"]]]] } }, S = sylTimes(c);
+  const na = S.find(x => x.s === "나"); assert.ok(na.t > 2.9 && na.t < 3.01, "1초 이른 낱말도 소리 시작으로 " + na.t);
+  const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[2.9, 5, [[2.9, "나"]]]] } }; const x = sylTimes(c2)[0]; assert.ok(Math.abs(x.t - 2.9) < 1e-6 && Math.abs(x.v - 3) < 1e-6, "글자 자리는 목소리 점 " + x.t + " " + x.v); }

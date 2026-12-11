@@ -60,7 +60,7 @@
     if (P.length) for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws) continue;
       const nw = ws.map(w => +w[0]); let ch = false;
       for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02); if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) continue; while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
-        const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 0.6)) continue; const hs = heard(a, t1); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
+        const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 2)) continue;   /* (12/11 사용자 '가끔 가사를 생략') 0.6초보다 멀리 이른 낱말도(다음 낱말 앞까지만) — 이른 첫 글자가 소리 없는 곳에 놓여 안 그려지던 것 */ const hs = heard(a, t1); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
       if (!ch) continue;
       const end = isFinite(+l[1]) ? +l[1] : Infinity; for (let k = ws.length - 1; k >= 0; k--) { const lim = (k + 1 < ws.length ? nw[k + 1] : end) - 0.08; if (nw[k] > lim) nw[k] = Math.max(+ws[k][0], lim); }   // 순서 지킴(못 옮기면 덜 옮김)
       L[j] = [nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : [nw[k], w[1]]), ...l.slice(3)]; }
@@ -73,6 +73,9 @@
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
+    // (12/11 사용자 '전체적으로 0.07초쯤 왼쪽에 붙음') 블록 위 글자 자리(v) = 그 글자 구간 안 첫 목소리 점(0.35초 안) — 자음·숨 자리 대신 음정선이 시작하는 곳 · 아래 가사창 차오름(t)은 그대로
+    { const P = Array.isArray(cv.pts) ? cv.pts : []; for (const x of S) { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; } x.v = x.t;
+        const lim = Math.min(x.e, x.t + 0.35); for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][1] != null || P[i][2] != null) { x.v = +P[i][0]; break; } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100) * 7 + Math.round(+l[1] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
@@ -810,7 +813,7 @@
           for (let u = vAt(xa); u < vis.length; u++) { const p = vis[u]; if (xs(p[0]) > xb) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
         const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
         for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k]; if (sy.e < tL) continue;
-          const x0_ = xs(sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].t) : w + 40; if (x0_ > w + 20) break;
+          const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40; if (x0_ > w + 20) break;
           let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
           g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width, near = Math.abs(xs(sy.t + 0.5) - x0_);
           const topAt = (xa) => { const v_ = topIn(xa - 4, xa + tw + 4); return v_ < 1e8 ? v_ : topIn(xa - near, xa + tw + near); };
