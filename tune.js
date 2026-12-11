@@ -566,15 +566,22 @@
   let LT = false; const TC = (d, l) => (LT ? l : d);
   // (12/10 사용자 '올라오는 애니·그래프가 왼쪽으로 가는 게 버벅여(프레임이 적은 듯)') 폰 브라우저의 재생 시각은 띄엄띄엄(수십~백 ms마다) 바뀜 →
   //   그림용 시각만 화면 프레임마다 이어 그림(마지막 값 + 흐른 시간 × 재생 속도 추정) · 뒤로 살짝 가는 건 붙잡고 · 0.4초 넘게 어긋나면(이동·멈춤) 바로 맞춤
+  const o_teacher = (st) => !!(st && st.teacher);
+  // (12/11 사용자 '재생 화면 스크롤 버벅임 — 제안대로') 예전: 새 재생 시각이 올 때마다 그 값으로 다시 맞추고, 앞서 있으면 따라올 때까지 멈춤 → '멈췄다 가기'
+  //   지금: 그림 시각은 흐른 시간 × 재생 속도로 늘 일정하게 앞으로 · 실제 재생 시각(마지막 값 + 그 뒤 흐른 시간)과의 차이는 속도를 0.5~1.5배 사이로만 바꿔 조금씩 따라잡음(뒤로 가거나 멈추지 않음)
+  //   재생 속도는 1초 넘는 간격으로만 다시 잼(들쑥날쑥한 값에 흔들리지 않게) · 0.4초 넘게 어긋나면(이동·멈춤·끊김) 바로 맞춤
   function mkSmooth(paused) {
-    let r = null, at = 0, out = 0, rate = 1, pr = null, pat = 0;
+    let out = null, last = 0, rRaw = null, rAt = 0, aRaw = null, aAt = 0, rate = 1;
     return (raw) => { const now = performance.now();
       if (!isFinite(raw)) return raw;
-      if (paused() || r == null || Math.abs(raw - out) > 0.4) { r = raw; at = now; out = raw; pr = null; return raw; }
-      if (raw !== r) { if (pr != null && now - pat > 30) { const e = (raw - pr) / ((now - pat) / 1000); if (e > 0.2 && e < 2.5) rate += (e - rate) * 0.3; } pr = raw; pat = now; r = raw; at = now; }
-      let p_ = r + Math.min(0.35, (now - at) / 1000 * rate);
-      if (p_ < out && out - p_ < 0.06) p_ = out;   // 뒤로 살짝 = 그대로(떨림 없게)
-      out = p_; return out; };
+      if (paused() || out == null) { out = raw; last = now; rRaw = aRaw = raw; rAt = aAt = now; return raw; }
+      if (raw !== rRaw) { rRaw = raw; rAt = now;
+        if (now - aAt > 1000) { const e = (raw - aRaw) / ((now - aAt) / 1000); if (e > 0.2 && e < 2.5) rate += (e - rate) * 0.5; aRaw = raw; aAt = now; } }
+      const est = rRaw + Math.min(0.35, (now - rAt) / 1000) * rate, dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+      const base = out + dt * rate, err = est - base;
+      if (Math.abs(err) > 0.4) { out = est; aRaw = rRaw; aAt = rAt; return out; }
+      const lim = dt * rate * 0.5; out = base + Math.max(-lim, Math.min(lim, err * Math.min(1, dt * 4)));
+      return out; };
   }
   // (12/10) 가사 글자 차오름: 낱말 [a, b] 안의 음 시작(소리 끊긴 뒤 다시 남 · 정음이 반음 이상 바뀜)을 글자 경계로 — 음마다 한 글자씩이라 '미리 갔다 멈춤' 없음
   function lyrOnsets(cv) {
@@ -651,16 +658,18 @@
       const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
     // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
     //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
-    if (full && st && !((st.yz || 1) > 1) && HP > 200) {
-      const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp;
+    // (12/11 사용자 '피드백이 켜 있을 땐 그래프 스크롤이 미리 좀 내려와 있게') 피드백을 켜 두면(번호가 있으면) 상자가 아직 안 떠도 상자 하나 높이만큼 위를 늘 비워 둠 · 확대 중에도(화면을 그만큼 위로 밀어 음정선이 상자 아래로)
+    if (full && st && HP > 200) {
+      const zm = (st.yz || 1) > 1; if (!zm) { const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp; }
       const ns = !st.notesHidden && (popM || st.advNotes) && typeof st.notes === "function" ? (st.notes() || []) : [];
-      const pinK = st.popPin && st.popPin.k, nS = Math.min(2, ns.filter(n => popWin(n, t, POP_LEAD_FS) || popWin(n, t + 1.2, POP_LEAD_FS)).length) + (pinK ? 1 : 0), shown = st._popEdge ? Object.keys(st._popEdge).length : 0, soon = nS > 0;   // (12/11 코덱스 P2) 번호 눌러 고정한 말풍선도 · 곧 들어올 둘째 상자 높이(약 90)도 미리
-      const RES = soon ? (st._popTop != null && st.map ? st._popTop - st.map.T : 0) + Math.max(0, Math.min(2, nS) - shown) * 96 + 10 : 0;
+      const pinK = st.popPin && st.popPin.k, on = ns.length > 0, nS = Math.max(on ? 1 : 0, Math.min(2, ns.filter(n => popWin(n, t, POP_LEAD_FS) || popWin(n, t + 1.2, POP_LEAD_FS)).length + (pinK ? 1 : 0))), shown = st._popEdge ? Object.keys(st._popEdge).length : 0;   // (12/11 코덱스 P2) 번호 눌러 고정한 말풍선도 · 곧 들어올 둘째 상자 높이도 미리
+      const RES = nS > 0 ? (st._popTop != null && st.map ? st._popTop - st.map.T : 0) + Math.max(0, Math.min(2, nS) - shown) * (popM && o_teacher(st) ? 118 : 96) + 10 : 0;
       let add = 0;
       if (RES > 0) { let mx = -1e9; const a_ = t - W8 * HEAD, b_ = t + W8 * (1 - HEAD);
         for (const p of cv.pts || []) { if (p[0] < a_) continue; if (p[0] > b_) break; for (let j = 1; j < p.length; j++) { const v = p[j]; if (typeof v === "number" && isFinite(v) && v > mx) mx = v; } }
-        const f = (HP - 6 - RES) / (HP - 12); if (mx > -1e9 && f > 0.3) add = Math.max(0, lo + (mx - lo) / f - hi); }
-      st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add; hi += st.resS; } else if (st) st.resS = null;   // (12/11 코덱스 P2) 확대 중엔 여유를 비워 둠(오므릴 때 옛 여유가 잠깐 돌아오지 않게)
+        const f = (HP - 6 - RES) / (HP - 12); if (mx > -1e9 && f > 0.3) add = zm ? Math.max(0, (mx - lo) - (hi - lo) * f) : Math.max(0, lo + (mx - lo) / f - hi); }
+      st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add;
+      if (zm) { lo += st.resS; hi += st.resS; } else hi += st.resS; }   // 확대 중 = 배율 그대로 화면만 위로 밂 · 기본 = 위쪽을 넓힘
     // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
     const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
     // (12/11 사용자 '이 버튼들 중첩되지 않게 배치') 아래에서부터 차례로: 가사 상자 → '방금 고친 곳 듣기'(가사 상자 바로 위) → ◀앞 음·지금 음 → ✂ · 5초 안내
