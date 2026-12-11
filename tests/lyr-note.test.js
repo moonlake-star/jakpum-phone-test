@@ -5,7 +5,7 @@ assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·�
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/);
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
 const [sylTimes, charBounds, charProg] = new Function("tgCol", src + "return [sylTimes, charBounds, charProg];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
@@ -103,3 +103,9 @@ console.log("lyr-note OK");
   const Q = [[0.12, 8020, null]]; for (let t = 0.4; t < 2; t += 0.02) Q.push([+t.toFixed(2), 6000, 6000]);
   const d = { pts: Q, target: true, levels: [], lyr: { lines: [[0.12, 2, [[0.12, "속"], [1.5, "라"]]]] } };
   assert.ok(sylTimes(d).find(x => x.s === "속").t > 0.3, "외딴 잡음 점은 건넘"); }
+// (12/11 사용자 '블록 가사 위치') 끄는 끝 낱말에 음 시작(꾸밈·비브라토)이 글자보다 많으면 보컬 크기가 꺼지는 곳(자음)을 글자 경계로
+{ const seg = [[10, 10.3, 57], [10.3, 11.5, 59], [11.5, 11.6, 60], [11.6, 12.0, 59], [12.0, 12.3, 57], [12.3, 12.5, 55], [12.5, 15, 57]];
+  const P = []; for (const [u, v, m] of seg) for (let t = u; t < v - 1e-9; t += 0.02) P.push([+t.toFixed(2), m * 100 + 10, m * 100]);
+  const v = []; for (let i = 0; i < 800; i++) { const t = i / 50; v.push(t < 10 || t >= 15 ? 0 : Math.abs(t - 12.0) < 0.05 ? 10 : 70); }
+  const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[10, 11, [[10, "가나다"]]], [17, 18, [[17, "라"]]]] } };
+  const S = sylTimes(c).slice(0, 3).map(x => +x.t.toFixed(2)); assert.deepStrictEqual([S[0], S[2]], [10, 12], "마지막 글자 = 꺼지는 곳 " + S); assert.ok(S[1] > 10 && S[1] < 12, "둘째 글자는 그 앞 " + S); }
