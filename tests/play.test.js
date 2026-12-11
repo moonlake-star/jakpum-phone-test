@@ -110,6 +110,17 @@ assert.strictEqual(P.LEVELS.length, 8, "8단계");
 for (let seed = 1; seed < 100; seed++) { const q = P.droneQ(P.rng(seed), seed % 12); assert.ok([0, 1, 2].includes(q.ans) && q.cents === (q.ans - 1) * q.d && P.DRONE_D.includes(q.d)); }
 for (let seed = 1; seed < 100; seed++) { const q = P.slideQ(P.rng(seed)); assert.ok(Math.abs(q.off) >= 40 && Math.abs(q.off) <= 90, "슬라이더 시작은 40~90센트 어긋남"); }
 assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(50)[0], "🎵");
+// ④ 떨어지는 음 받기(12/12): 8개, 뒤로 갈수록 시간이 짧고 더 어긋남, 정답 자리는 늘 슬라이더 안
+for (let seed = 1; seed < 200; seed++) { const qs = P.fallQs(P.rng(seed)); assert.strictEqual(qs.length, P.FALL_N);
+  assert.ok(qs[0].sec === 7 && qs[qs.length - 1].sec === 4 && qs.every((q, i) => !i || q.sec <= qs[i - 1].sec), "떨어지는 시간 7→4초");
+  for (const q of qs) assert.ok(Math.abs(q.off) >= 60 && Math.abs(q.off) <= 250 && Math.abs(q.off) < P.FALL_MAX && q.base >= 50 && q.base <= 59, "정답 자리가 슬라이더 범위 안"); }
+assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
+assert.strictEqual(P.fallPoints(5, 1, 1), 120, "완벽 + 바로 받음 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(5, 0, 3), 110, "3연속 +10");
+assert.strictEqual(P.fallPoints(40, 1, 5), 40, "아깝다는 보너스 없음"); assert.strictEqual(P.fallPoints(99, 1, 0), 0);
+assert.strictEqual(P.fallGrade(800)[0], "👑"); assert.strictEqual(P.fallGrade(0)[0], "🎵");
+assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall"/.test(src), "종목 카드·한 번 더·기록");
+assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");
+assert.ok(/F\.done \? F\.i - 1 : F\.i/.test(src) && /data-q="fnext"|dataset\.q = "fnext"/.test(src) && /function rmSheet\(\) \{ holdStop\(\)/.test(src), "판정 뒤 다시 듣기 = 방금 음 · 다음 단추 · 뒤로 가기에도 소리 끔");
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
