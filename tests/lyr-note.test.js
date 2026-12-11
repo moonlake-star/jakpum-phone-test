@@ -92,3 +92,7 @@ console.log("lyr-note OK");
   const na = S.find(x => x.s === "나"); assert.ok(na.t > 29.0 && na.t < 29.15, "앞 줄 꼬리 건너 노래 시작으로 " + na.t);
   const c2 = { pts: P.map(p => p[0] >= 27.24 && p[0] < 27.4 ? [p[0], p[1], 5000] : p), target: true, levels: [], lyr: c.lyr.lines && { lines: JSON.parse(JSON.stringify(c.lyr.lines)) } };
   assert.ok(Math.abs(sylTimes(c2).find(x => x.s === "나").t - 27.32) < 1e-6, "그 소리에 정음이 있으면(노래) 그대로"); }
+// (12/11 [33] 실측) 정음 근처 높이로 바로 이어지는 시작음(스쿱)은 꼬리가 아님 → 그대로
+{ const P = []; for (let t = 5; t < 6; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 8.92; t < 9.02; t += 0.02) P.push([+t.toFixed(2), 5550, null]); for (let t = 9.1; t < 10; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[5, 6, [[5, "가"]]], [8.92, 10, [[8.92, "이다"], [9.8, "라"]]]] } };
+  assert.ok(Math.abs(sylTimes(c).find(x => x.s === "이").t - 8.92) < 1e-6, "스쿱 시작음은 그대로"); }
