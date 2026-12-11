@@ -591,6 +591,8 @@
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
   }
   function draw(el, cv, t, lv, st) {
+    // (12/11 사용자 '노래 시작 1초 전으로 누르면 블롭·그래프·가사가 오른쪽에서 스크롤해 도착한 것처럼 짧은 애니') 0.42초 동안 1.2초 앞 시각에서 미끄러져 옴(시간 글자는 실제 시각 그대로)
+    if (st && st.slide) { const k_ = (performance.now() - st.slide.at) / 420; if (k_ >= 1 || st.dragging) st.slide = null; else t = Math.max(0, t - 1.2 * Math.pow(1 - k_, 3)); }
     LT = !!(st && st.light);
     if (!el || !el.getContext || !cv) return;
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
@@ -1188,7 +1190,7 @@
       const d = drag; drag = null; clearTimeout(d.lp); st.hold = null; if (d.long) return;
       if (d.moved) { const t = preview; preview = null; if (t != null) seek(t, ctl); return; }
       if (canEdit) { const r = el.getBoundingClientRect(), hn = d.h0 || hitNote(st, e.clientX - r.left, e.clientY - r.top); if (hn) { if (ctl && !o.paused()) o.play(); if (hn.del) { o.onDelNote && o.onDelNote(hn.n); } else { lastView = view; o.onNote(hn.n); } return; } }
-      if (st.gapNext != null && o.paused && o.paused()) { seek(Math.max(0, st.gapNext - 1), true); return; }   // 전주에서 멈춰 있을 때 톡 = 노래 시작 1초 전으로
+      if (st.gapNext != null && o.paused && o.paused()) { st.slide = { at: performance.now() }; seek(Math.max(0, st.gapNext - 1), true); return; }   // 전주에서 멈춰 있을 때 톡 = 노래 시작 1초 전으로
       if (ctl) { const was = o.paused(); o.play(); showMid(was ? "play" : "pause"); return; }   // 톡 = 재생·멈춤
       const r = el.getBoundingClientRect(), x = e.clientX - r.left;
       if (x > 30) seek(Math.max(0, d.t - WIN * HEAD + (x - 30) / span() * WIN));   // 조작 정보가 없으면 예전처럼 그 자리부터
@@ -1985,7 +1987,7 @@
     { const kb = wrap.querySelector(".tfKey"), kn = cv && cv.key && cv.key.name ? String(cv.key.name).replace(/\s+/g, "") : "";
       if (kb && kn) { kb.hidden = false; kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
     skipB.addEventListener("pointerdown", (e) => e.stopPropagation());
-    skipB.onclick = () => { if (st.gapNext != null) { st.panAt = 0; try { seek(Math.max(0, st.gapNext - 1), typeof o.paused === "function" ? o.paused() : true); } catch {} } };
+    skipB.onclick = () => { if (st.gapNext != null) { st.panAt = 0; st.slide = { at: performance.now() }; try { seek(Math.max(0, st.gapNext - 1), typeof o.paused === "function" ? o.paused() : true); } catch {} } };
     const isPaused = () => (typeof o.paused === "function" ? o.paused() : true); st.isPaused = isPaused; const smT = mkSmooth(isPaused); st.onAddRange = typeof o.onAdd === "function" ? (a, b) => o.onAdd(a, b) : null; st.buMode = typeof o.onTime === "function" && typeof o.onFix === "function";   // (11/06 22:54) 기본 모드도 음표 손잡이·잡고 끌기·꾹 미세(고급과 같은 손짓)
     // 가운데 표시: 멈추면 ❚❚가 살짝 튀어나와 머묾, 재생하면 ▶가 잠깐 떴다가 사라짐(10/30 14:27 사용자)
     const showMid = (kind) => { mid.textContent = kind === "pause" ? (stu ? "▶" : "❚❚") : kind === "back" ? "⏪" + DT_JUMP : kind === "fwd" ? DT_JUMP + "⏩" : "▶"; mid.className = "tfMid " + (kind === "pause" ? "stay" : "flash"); void mid.offsetWidth; mid.classList.add("go"); st._midAt = performance.now(); };
