@@ -2189,7 +2189,7 @@
     const editGo = typeof o.onFix !== "function" && typeof o.onEdit === "function" ? () => { const t = +getT() || 0; close(); try { o.onEdit(t); } catch (e) { console.warn("편집", e); } } : null;
     if (editGo) {   // (11/05 00:14 사용자 '고급 버튼이 어디 있냐') 고치기 기능이 없는 전체화면(레슨 '오늘의 베스트')에서 → 음표 고치기 화면으로
       const xb = wrap.querySelector(".tfTop .tfX:not(.tfXp)") || wrap.querySelector(".tfTop .tfX"), b = document.createElement("button");
-      b.type = "button"; b.className = "tfAdvG tfEditB"; b.textContent = "✏️ 음표 고치기"; b.addEventListener("pointerdown", (e) => e.stopPropagation()); b.onclick = editGo;
+      b.type = "button"; b.className = "tfAdvG tfEditB"; b.textContent = "✏️ 보컬 그래프"; b.addEventListener("pointerdown", (e) => e.stopPropagation()); b.onclick = editGo;
       if (xb && xb.parentNode) xb.parentNode.insertBefore(b, xb); }
     if (hist) {   // ↶ ↷ (톡 = 한 단계, 길게 = 작업 기록 창)
       const xb = wrap.querySelector(".tfTop .tfX:not(.tfXp)") || wrap.querySelector(".tfTop .tfX"), ur = document.createElement("span"); ur.className = "tfUR"; ur.setAttribute("role", "group"); ur.setAttribute("aria-label", "되돌리기·다시하기");

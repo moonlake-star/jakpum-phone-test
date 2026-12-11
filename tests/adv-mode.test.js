@@ -32,7 +32,7 @@ console.log("adv-mode ok", md.toFixed(4));
   require("assert").ok(tj.includes('setMd(bu ? "p" : tMode ? "t" : "p")') && !tj.includes('st.advOn = true; st.fixMode = "a"'), "고급 켜도 기본 탭부터"); }
 // (11/05 00:14) 오늘의 베스트 전체화면 → ✏️ 음표 고치기(메이크업 화면 전체화면으로)
 { const fs_ = require("fs"), tj = fs_.readFileSync(__dirname + "/../tune.js", "utf8"), th = fs_.readFileSync(__dirname + "/../teacher/index.html", "utf8"), A = require("assert");
-  A.ok(tj.includes("el._openFull = () =>") && tj.includes('"✏️ 음표 고치기"') && tj.includes('typeof o.onFix !== "function" && typeof o.onEdit === "function"'));
+  A.ok(tj.includes("el._openFull = () =>") && tj.includes('"✏️ 보컬 그래프"') && tj.includes('typeof o.onFix !== "function" && typeof o.onEdit === "function"'));
   A.ok(th.includes("onEdit: (t) => { try { player.pause(); } catch {} editFromBest(job, t); }") && th.includes("async function editFromBest(job, t)")); }
 
 /* (11/05 사용자) 곡 전체: 기준음 A4 줄 삭제 · 가까운 음/느린 흐름/목소리 결 설명 한 줄씩 */
