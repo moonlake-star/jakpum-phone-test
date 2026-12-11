@@ -185,7 +185,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=96162db037"></script>
+<script src="../tune.js?v=dcb4decf75"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 <script src="../play.js?v=8e1dde7449"></script>
 <script src="../growth-badges.js?v=7dfb57a054"></script>
@@ -788,7 +788,7 @@ function mkBoxHtml(mk, best) {
   return `<div class="mkBox" data-mkbox="${esc(mk.file_id)}">
     ${sidOk(mk.curve_id) && typeof Tune !== "undefined" ? "" : `<div class="abSw" role="group" aria-label="원음·보정본"><button type="button" data-ab="o" class="on" aria-pressed="true">원음</button><button type="button" data-ab="p" aria-pressed="false">✨ 보정본</button></div>`}
     ${sidOk(mk.curve_id) && typeof Tune !== "undefined" ? `<div class="tuneWrap mkDockWrap"><canvas class="tune sm" aria-label="음정선 — 누르면 크게 보기"></canvas><div class="abSw abIn" role="group" aria-label="원음·보정본"><button type="button" data-ab="o" class="on" aria-pressed="true">원음</button><button type="button" data-ab="p" aria-pressed="false">✨ 보정본</button></div><span class="tuneDim" aria-hidden="true"></span><span class="tuneHint" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1307" stroke-width="2.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>전체화면으로 크게 보기</span></div>${Tune.legend(true)}` : ""}
-    <div class="tnote">✨ 보정본은 자동으로 음정을 맞춘 예시라 정확하지 않을 수 있어요. 정식 음원은 전문 엔지니어가 한 음 한 음 더 정밀하게 다듬어요 · 내가 실제로 부른 소리는 ‘원음’이에요</div>
+    <div class="tnote">✨ 보정본은 자동으로 음정을 맞춘 예시라 정확하지 않을 수 있어요. 정식 음원은 전문 PD가 한 음씩 더 정밀하게 다듬어요 · 내가 실제로 부른 소리는 ‘원음’이에요</div>
     <div class="mkCtl${sidOk(mk.curve_id) && typeof Tune !== "undefined" ? " hidden" : ""}"><button type="button" class="rp" data-mkp aria-label="듣기">▶</button><input type="range" min="0" max="1000" value="0" data-mks aria-label="재생 위치"><span class="tm2" data-mkt></span></div>
     <audio class="hidden" data-mka="p" preload="none"></audio><audio class="hidden" data-mka="o" preload="none"></audio></div>`;
 }
@@ -847,7 +847,7 @@ function albumHtml(ls) {
     <div id="albList"></div>
     <div class="dock hidden" id="albDock"><div class="muted" id="albNow"></div>
       <canvas class="tune hidden" id="albTune" aria-label="음정선"></canvas><div id="albLeg"></div>
-      <div class="tnote hidden" id="albNote">✨ 보정본은 자동으로 음정을 맞춘 예시라 정확하지 않을 수 있어요. 정식 음원은 전문 엔지니어가 한 음 한 음 더 정밀하게 다듬어요 · 내가 실제로 부른 소리는 ‘원음’이에요</div>
+      <div class="tnote hidden" id="albNote">✨ 보정본은 자동으로 음정을 맞춘 예시라 정확하지 않을 수 있어요. 정식 음원은 전문 PD가 한 음씩 더 정밀하게 다듬어요 · 내가 실제로 부른 소리는 ‘원음’이에요</div>
       <input type="range" min="0" max="1000" value="0" id="albSeek" aria-label="재생 위치" style="width:100%">
       <div class="ctl"><button type="button" class="rp" id="albPrev" aria-label="이전 곡">⏮</button><button type="button" class="rp" id="albPP" aria-label="재생" style="width:56px">▶</button><button type="button" class="rp" id="albNext" aria-label="다음 곡">⏭</button></div></div>
     <button type="button" class="full" id="albGo" style="margin-top:8px">▶ 처음부터 이어 듣기</button>
