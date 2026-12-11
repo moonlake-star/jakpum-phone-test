@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=eaf511f5ec"></script>
+<script src="../tune.js?v=2d1cb4f658"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -10357,16 +10357,21 @@ async function tnLoad(job) {
 const LYR_MAN = "가사글자시각.json", LYR_BAK = "pitch_curve.lyr_bak.json";
 let lyrSaveQ = Promise.resolve();
 function lyrSave(job, curveF, u) {
+  // (코덱스 [51] P1) ① 손 값 파일을 먼저(읽기 실패면 덮지 않고 멈춤) ② 음정선은 최신 파일을 다시 읽어 '고친 낱말 하나만' 합침(서버·다른 탭이 바꾼 다른 가사를 지우지 않음)
   const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !u?.lines || !u.rec) return; const fs = (job.files ||= []), by = (n) => fs.find(x => x.name === n);
-    const doc = await readJSON(curveF.id); if (!doc || typeof doc !== "object" || !Array.isArray(doc.pts)) throw new Error("음정선 형식");
-    if (!by(LYR_BAK) && doc.lyr) { const id = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id, name: LYR_BAK }); }
-    doc.lyr = { ...(doc.lyr || {}), lines: u.lines, manual_at: new Date().toISOString() }; await writeJSON(folder, "pitch_curve.json", doc, curveF.id);
-    const mf = by(LYR_MAN); let m = null; if (mf) { try { m = await readJSON(mf.id); } catch {} } if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; if (!Array.isArray(m.words)) m.words = []; if (!Array.isArray(m.log)) m.log = [];
-    const r = u.rec, ln = u.lines[r.li], wq = ln && Array.isArray(ln[2]) ? ln[2][r.wi] : null;
-    m.words = m.words.filter(x => !(x.li === r.li && x.wi === r.wi && x.w === r.w)); if (wq && wq[3] === "m") m.words.push({ li: r.li, wi: r.wi, w: r.w, a: wq[0], c: wq[2], at: r.at });
+    const r = u.rec, ln = u.lines[r.li], wq = ln && Array.isArray(ln[2]) ? ln[2][r.wi] : null; if (!wq || String(wq[1]) !== r.w) throw new Error("낱말을 못 찾음");
+    const mf = by(LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; if (!Array.isArray(m.words)) m.words = []; if (!Array.isArray(m.log)) m.log = [];
+    const ow = m.words.find(x => x.li === r.li && x.wi === r.wi && x.w === r.w); m.words = m.words.filter(x => x !== ow);
+    if (wq[3] === "m") m.words.push({ li: r.li, wi: r.wi, w: r.w, a: wq[0], c: wq[2], a0: ow?.a0 ?? r.a0, pw: r.pw, nw: r.nw, at: r.at });
     m.log.push({ li: r.li, wi: r.wi, ci: r.ci, old: r.old, t: r.t, at: r.at, ...(r.undo ? { undo: true } : {}) }); if (m.log.length > 2000) m.log = m.log.slice(-2000);
     if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
-    const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN }); };
+    const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN });
+    const doc = await readJSON(curveF.id); if (!doc || typeof doc !== "object" || !Array.isArray(doc.pts)) throw new Error("음정선 형식");
+    const L = doc.lyr && Array.isArray(doc.lyr.lines) ? doc.lyr.lines : null, dl = L && L[r.li], dq = dl && Array.isArray(dl[2]) ? dl[2][r.wi] : null;
+    if (!dq || String(dq[1]) !== r.w) throw new Error("그 사이 가사가 새로 만들어졌어요 · 화면을 다시 열어 주세요");
+    if (!by(LYR_BAK)) { const bid = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id: bid, name: LYR_BAK }); }
+    dl[2][r.wi] = JSON.parse(JSON.stringify(wq)); if (r.wi === 0) dl[0] = ln[0]; doc.lyr.manual_at = new Date().toISOString();
+    await writeJSON(folder, "pitch_curve.json", doc, curveF.id); };
   lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.rec.undo ? "글자 자리를 되돌렸어요" : "글자 자리를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("글자 자리 저장 실패: " + errMsg(e)));
   return lyrSaveQ;
 }

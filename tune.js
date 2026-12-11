@@ -2120,7 +2120,7 @@
         lb.onclick = (e) => { e.stopPropagation(); st.lyrEd = st.lyrEd ? null : {}; paintL(); };
         let ld = null; const pxs = () => { const m = st.map; return m ? Math.max(1, m.w - m.L) / Math.max(0.1, m.W8) : 0; };
         const hitL = (x, y) => (Array.isArray(st._lyrBx) ? st._lyrBx : []).find(q => q[4] && x >= q[0] - 10 && x <= q[1] + 10 && y >= q[2] - q[3] - 12 && y <= q[2] + 12);
-        wrap.addEventListener("pointerdown", (e) => { if (!st.lyrEd || e.target !== cvEl || ld) return; const r = cvEl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = hitL(x, y); if (!h) return;
+        wrap.addEventListener("pointerdown", (e) => { if (ld && e.pointerId !== ld.id) { if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; return; }   /* (코덱스 [51] P1) 두 번째 손가락 = 확대 → 글자 옮기기 취소(저장 안 함) */ if (!st.lyrEd || e.target !== cvEl || ld) return; const r = cvEl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = hitL(x, y); if (!h) return;
           e.stopPropagation(); e.preventDefault(); const sy = h[4], S = sylTimes(cv) || [], k = S.indexOf(sy), last = sy.wd.it[sy.wd.it.length - 1] === sy;
           let hi = k + 1 < S.length ? S[k + 1].t - 0.04 : 1e9; if (last) hi = Math.min(hi, sy.wd.bd[sy.wd.n] - 0.04);
           ld = { id: e.pointerId, x0: x, t0: sy.v != null ? sy.v : sy.t, q: sy.wd.q, ci: sy.ci, lo: k > 0 ? S[k - 1].t + 0.04 : 0, hi, moved: false, tn: null, before: null, s: sy.s };
@@ -2130,7 +2130,7 @@
           const rs = lyrMove(cv, ld.q, ld.ci, tn); if (rs) { if (!ld.before) ld.before = rs.before; ld.tn = tn; ld.rs = rs; } }, true);
         const lup = (e) => { if (!ld || e.pointerId !== ld.id) return; e.stopPropagation(); const d = ld; ld = null;
           if (!d.moved) { try { seek(Math.max(0, d.t0 - 0.8), false); } catch {} return; }
-          if (!d.rs) return; const rec = { li: d.rs.li, wi: d.rs.wi, w: d.rs.w, ci: d.ci, old: Math.round(d.t0 * 100) / 100, t: d.rs.c[d.ci], c: d.rs.c, at: new Date().toISOString() };
+          if (!d.rs) return; const ws_ = (cv.lyr.lines[d.rs.li] || [])[2] || [], rec = { li: d.rs.li, wi: d.rs.wi, w: d.rs.w, ci: d.ci, old: Math.round(d.t0 * 100) / 100, t: d.rs.c[d.ci], c: d.rs.c, a0: +d.before.q[0], pw: ws_[d.rs.wi - 1] ? String(ws_[d.rs.wi - 1][1]) : null, nw: ws_[d.rs.wi + 1] ? String(ws_[d.rs.wi + 1][1]) : null, at: new Date().toISOString() };   /* (코덱스 [51] P1) 다시 만든 가사에서 같은 낱말을 하나로 찾도록 편집 전 시작·앞뒤 낱말 */
           Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec })).catch(() => {});
           undo(`‘${d.s}’ 시작을 ${rec.old.toFixed(2)} → ${rec.t.toFixed(2)}초로 옮겼어요`, () => { lyrRestore(cv, d.q, d.before); Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec: { ...rec, undo: true } })).catch(() => {}); }); };
         wrap.addEventListener("pointerup", lup, true); wrap.addEventListener("pointercancel", (e) => { if (ld && e.pointerId === ld.id) { e.stopPropagation(); if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; } }, true); } }
