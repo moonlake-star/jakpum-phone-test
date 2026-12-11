@@ -11,7 +11,7 @@ assert.ok(!gs.includes("engineBox(st)") && !gs.includes('data-g="midi"') && !gs.
 assert.ok(T.includes("if (st.onAdv && TA && TA.globalSheet) { TA.globalSheet(wrap.querySelector(\".tfBox\") || wrap, st, cv, songSecs); return; }") && T.includes('if (typeof st.songMenu === "function") st.songMenu();') && T.includes('if (wrap.querySelector(".tfTop .advGlB")) mb.style.display = "none";'), "한 창");
 assert.ok(!T.includes("<summary>보정 엔진 · A/B 비교") && !T.includes("T.engineBox(st)") && !A.includes('data-fv="3"') && !A.includes('data-g="vib"') && !A.includes('data-g="guide"'), "없앤 것");
 assert.ok(H.includes('phoneMix: () => $("mkPhoneMix")?.click()') && H.includes("doneState: () => ({ dirty:"), "앱이 곡 메뉴에 mp3·최신 여부를 넘김");
-assert.ok(T.includes('data-mraw disabled') && T.includes('data-mr disabled>↺ 자동</button>') && !T.includes(">↺ 원본</button>"), "구간 창: 🎤 원음 · ↺ 자동(음표 창과 같은 이름)");
+assert.ok(T.includes('data-mraw disabled') && T.includes('data-mr disabled>↺ 되돌리기</button>') && !T.includes(">↺ 원본</button>"), "구간 창: 🎤 원음 · ↺ 자동(음표 창과 같은 이름)");
 // 구간 원음 동작: 막대마다 off 고침 · 다시 누르면 지움
 { const a = T.indexOf("  function barsIn("), b = T.indexOf("  function multiSheet(");
   assert.ok(a > 0 && b > a); }
