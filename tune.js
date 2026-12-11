@@ -18,16 +18,30 @@
   // (12/11 사용자 시안 A) 가사 낱말 → 블록(정음 덩어리)마다 글자 — 곡 전체 블록으로 한 번 계산해 둠(화면에 보이는 부분만으로 세면 글자가 밀림)
   function sylMap(cv, kt) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length || !Array.isArray(cv.pts)) return null;
-    if (ly._syl && ly._syl.kt === kt && ly._syl.n === cv.pts.length) return ly._syl.R;
+    const P = cv.pts, fx = cv._fixes || []; let sg = 0; for (let i = 0; i < P.length; i += 4) { const v = P[i] && P[i][kt]; if (v != null) sg = (sg * 31 + Math.round(v) + i) % 1e9; }
+    const key = kt + "|" + P.length + "|" + sg + "|" + fx.map(x => x.t0 + "-" + x.t1).join(",") + "|" + ly.lines.length;   // (12/11 코덱스 P2) 목표음·나눈 구간·가사가 바뀌면 다시 계산
+    if (ly._syl && ly._syl.key === key) return ly._syl.R;
     const W_ = []; for (const l of ly.lines) if (Array.isArray(l) && Array.isArray(l[2])) for (const w_ of l[2]) if (Array.isArray(w_) && isFinite(+w_[0]) && w_[1] != null) W_.push([+w_[0], String(w_[1]).trim()]);
     W_.sort((a, b) => a[0] - b[0]);
-    const A_ = []; let cur = null;
-    for (const p of cv.pts) { if (!p || p[kt] == null) { cur = null; continue; } if (cur && cur.c === p[kt] && p[0] - cur.t1 < BAR_GAP) { cur.t1 = p[0]; continue; } cur = { t0: p[0], t1: p[0], c: p[kt], syl: "" }; A_.push(cur); }
-    const R = A_.filter(r => r.t1 - r.t0 >= 0.07);
+    // (12/11 코덱스 P1) 화면이 막대를 만드는 규칙과 똑같이: 같은 정음·0.5초 안 틈·나눈 구간 경계에서 끊음 · 끝 +0.04초 · 고친 구간은 그 구간 길이 · 0.07초 미만은 막대 아님
+    const fxOf = (tt) => fx.findIndex(x => tt >= x.t0 - 1e-6 && tt < x.t1 - 1e-6), A_ = []; let cur = null;
+    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[i + 1]; if (!p || p[kt] == null) { cur = null; continue; }
+      const cont = q && q[kt] === p[kt] && q[0] - p[0] < BAR_GAP && fxOf(q[0]) === fxOf(p[0]);
+      if (!cur) { cur = { t0: p[0], t1: p[0], c: p[kt], syl: "" }; A_.push(cur); }
+      cur.t1 = cont ? q[0] : p[0] + 0.04;
+      if (!cont) { const fi = fxOf(cur.t0); if (fi >= 0) { cur.t0 = fx[fi].t0; cur.t1 = fx[fi].t1; cur.fx = true; } cur = null; } }
+    const R = A_.filter(r => r.fx || r.t1 - r.t0 >= 0.07);
     W_.forEach(([wt, tx], i) => { const nt = i + 1 < W_.length ? W_[i + 1][0] : wt + 4, bs = R.filter(r => r.t0 >= wt - 0.08 && r.t0 < nt - 0.08), sy = [...tx.replace(/\s+/g, "")];
       bs.forEach((r, k) => { r.syl = k < bs.length - 1 ? (sy[k] || "") : sy.slice(k).join(""); }); });
-    ly._syl = { kt, n: cv.pts.length, R }; return R;
-  }   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
+    ly._syl = { key, R }; return R;
+  }
+  // 화면 막대 → 곡 전체 막대(같은 정음 · 가장 많이 겹치는 것) — 시작 시각으로 이분 탐색(매 프레임 처음부터 훑지 않게)
+  function sylOf(R, r) {
+    let lo = 0, hi = R.length; while (lo < hi) { const m = (lo + hi) >> 1; if (R[m].t1 <= r.t0) lo = m + 1; else hi = m; }
+    let best = null, bo = 0; for (let i = Math.max(0, lo - 2); i < R.length && R[i].t0 < r.t1 + 0.05; i++) { const a = R[i]; if (a.c !== r.c) continue; const ov = Math.min(a.t1, r.t1) - Math.max(a.t0, r.t0); if (ov > bo) { bo = ov; best = a; } }
+    return best ? best.syl : "";
+  }
+  // ↑ BAR_GAP 설명:   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
   const HANDLE_R = 15;
   const LONG_MS = 500, FINE = 0.25;   // (11/12 17:55 사용자) 길이 손잡이·빈 곳 여러 음 고르기 꾹 = 둘 다 0.5초(0.6 → 0.5)   // (11/06 16:36 사용자) 꾹 0.6초가 지나면 켜지고 진동   // (11/06 16:13 사용자) 꾹 누르는 시간 · 미세 조절은 손가락 움직임의 1/4만큼
@@ -701,7 +715,8 @@
       const tiny = new Set();
       // (12/11 사용자 시안 A) 수강생·공유 화면: 블록 위 음 이름 대신 가사 글자 — 낱말 시간 안에 시작하는 블록에 글자를 차례로(남는 글자는 마지막 블록에 · 끌어 부른 블록은 비움)
       const SY_ = full && st && st.lyrNote && !st.lyrOff ? sylMap(cv, kt) : null;
-      if (SY_) for (const r of runs) { const m_ = SY_.find(a => Math.abs(a.t0 - r.t0) < 0.06 && a.c === r.c); r.syl = m_ ? m_.syl : ""; }
+      if (SY_) for (const r of runs) r.syl = sylOf(SY_, r);
+      let sylR = -1e9;   // 앞 글자 오른쪽 끝(겹치면 줄이거나 건너뜀)
       for (const r of runs) {
         if (!r.fx && r.t1 - r.t0 < 0.07) { r.seg.forEach(([p]) => tiny.add(p)); continue; }   // (11/25) 서버가 짧게 짚은 음(0.07초~)도 정음으로 줌 → 0.1초 미만이라고 회색에 합치지 않음
         // (11/09 01:21 사용자 A안) 음별 볼륨이 보이게: 키운 음 = 막대 두껍게 · 줄인 음 = 얇게 · 끈 음 = 흐리게+빗금 (꼬리표는 아래에서)
@@ -721,7 +736,7 @@
           const cc_ = srcCol(cv, r.seg[N >> 1][0][0]); g.fillStyle = solidOf(cc_); if (r.gd === "m") g.globalAlpha = 0.28;
           g.beginPath(); g.moveTo(top[0][0], top[0][1]); for (const q of top) g.lineTo(q[0], q[1]); for (let q = bot.length - 1; q >= 0; q--) g.lineTo(bot[q][0], bot[q][1]); g.closePath(); g.fill();
           g.strokeStyle = edgeOf(cc_); g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;   // (시안 B) 불투명한 색 + 밝은 테두리
-          if (SY_) { if (r.syl) { const xs_ = Math.max(L + 2, r.x0) + 2, ys_ = r.y - Math.max(rh * 0.95, 9) + 6; g.font = "bold 22px " + (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif"; g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(r.syl, xs_, ys_); g.fillStyle = TC("#fff", "#1f2530"); g.fillText(r.syl, xs_, ys_); g.textAlign = "center"; } } else if (full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = TC("rgba(240,255,245,.92)", "#1f3a2b"); g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
+          if (SY_) { if (r.syl) { const xs_ = Math.max(L + 2, r.x0, sylR + 3) + 2, ys_ = r.y - Math.max(rh * 0.95, 9) + 6, ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", room = Math.max(r.x1 - xs_ + 26, 0); let fz = 22; g.font = "bold 22px " + ff_; const tw = g.measureText(r.syl).width; if (tw > room) fz = Math.floor(22 * room / tw); if (fz >= 13) { g.font = "bold " + fz + "px " + ff_; sylR = xs_ + g.measureText(r.syl).width; g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(r.syl, xs_, ys_); g.fillStyle = TC("#fff", "#1f2530"); g.fillText(r.syl, xs_, ys_); g.textAlign = "center"; } } }   /* (12/11 코덱스 P2) 좁은 블록은 글자를 줄이고(13px 미만이면 생략) · 앞 글자와 안 겹치게 */ else if (full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = TC("rgba(240,255,245,.92)", "#1f3a2b"); g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
         else for (const [p, x0, x1] of r.seg) { g.fillStyle = solidOf(srcCol(cv, p[0])); const mv = mvOf(p); if (mv) g.globalAlpha = 0.22; if (r.gd === "m") g.globalAlpha = 0.28; g.fillRect(x0, y(p[kt]) - rh / 2, Math.max(1, x1 - x0 + 0.5), rh); g.globalAlpha = 1; }
         if (r.gd === "m") { g.save(); g.beginPath(); g.rect(r.x0, r.y - bh / 2, Math.max(2, r.x1 - r.x0), bh); g.clip(); g.strokeStyle = "rgba(220,224,232,.55)"; g.lineWidth = 1.5; for (let X = r.x0 - bh; X < r.x1 + bh; X += 6) { g.beginPath(); g.moveTo(X, r.y + bh / 2); g.lineTo(X + bh, r.y - bh / 2); g.stroke(); } g.restore(); }   // 옮기는 중인 음은 원래 자리를 흐리게
         delete r.seg; bars.push(r); }
@@ -1896,7 +1911,7 @@
     wrap.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { wrap.style.transition = "opacity .18s ease"; wrap.style.opacity = "1"; }, 120)));   // (11/07 09:31 사용자 영상) 처음 0.2초 그래프·버튼이 자리 잡으며 움찔하던 걸 안 보이게: 자리 잡은 뒤 나타남
     wrap.addEventListener("dblclick", (e) => e.preventDefault());   // (11/03 10:50 아이패드) 버튼을 연타해도 화면이 확대되지 않게(확대는 두 손가락으로만)
     const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); if (stu) { st.gridBg = true; st.dblHint = !o.noDbl; } /* (12/11 사용자 '수강생 페이지에도 가로세로 배경 그대로') 건반 줄무늬·마디 세로줄 */ wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
-    st.lyrNote = stu;   // (12/11 사용자 시안 A) 수강생·공유 화면만 블록 위에 가사 글자(선생님 보정 화면은 음 이름 그대로)
+    st.lyrNote = stu && !o.teacher;   // (12/11 사용자 시안 A) 수강생·공유 화면만 블록 위에 가사 글자(선생님 보정·읽기 화면은 음 이름 그대로 — 코덱스 P2)
     const rot = false;   // (10/30 17:51 사용자) 가로도 남김 — 세로로 들면 세로, 폰을 돌리면 가로
     const layout = () => { const W = G.innerWidth, H = G.innerHeight, port = H > W;
       box.style.width = W + "px"; box.style.height = H + "px"; box.style.transform = "translate(-50%,-50%)";
