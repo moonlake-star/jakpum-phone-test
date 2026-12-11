@@ -123,13 +123,16 @@ assert.strictEqual(P.fallPoints(40, 1, 5, "hit"), 40, "아깝다는 보너스 �
 // 반음 조각 표시(사용자 '39센트 체감 어렵다 → 1/Y반음')
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(10), "약 1/10반음"); assert.strictEqual(P.semi(-25), "약 1/4반음");
 assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음"); assert.strictEqual(P.semi(90), "약 1반음");
-assert.ok(!/data-q="flock"/.test(src) && /data-q="fctr">⚔ 받아치기/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(받아치기) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
+assert.ok(!/data-q="flock"/.test(src) && /class="plWave" data-q="fctr">⚡ 음파공격/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(음파공격) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
 // 반격으로 상대 밀쳐내기(12/12 사용자): 정확할수록 많이 밀림 → 떨어지는 시간이 길어짐
 assert.strictEqual(P.fallPush(0), 0.4); assert.strictEqual(P.fallPush(P.FALL_COUNTER), 0.1); assert.strictEqual(P.fallPush(P.FALL_COUNTER + 1), 0, "반격 범위 밖이면 안 밀림");
 assert.ok(P.fallPush(3) > P.fallPush(10), "정확할수록 더 밀림");
 assert.strictEqual(P.fallSec(5, 0), 5); assert.strictEqual(P.fallSec(5, 1), 9); assert.strictEqual(P.fallSec(5, 0.5), 7); assert.strictEqual(P.fallSec(5, 3), 9, "거리는 최대 1");
 assert.ok(/F\.left = Math\.max\(0, 1 - t \/ q\.sec\)/.test(src) && /const moved = F\.dist > d0/.test(src), "시간 보너스는 원래 낙하 시간 기준 · 실제로 밀렸을 때만 안내(코덱스)");
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:120px/.test(src), "전체화면: 늦게 진입해도 닫았으면 해제 · 기기 뒤로 가기 상태 맞춤 · 작은 화면에서 단추가 안 밀림(코덱스)");
+assert.ok(/fallBolt\(area, el, lvl\)/.test(src) && /function zap\(lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src) && /class="ghost plRe" data-q="fref"/.test(src), "음파공격 번개·지지직 소리 · 막대 칸마다 진동 · 다시 듣기 따로");
+assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src), "몬스터가 쏠 때: 소리 두 번에 맞춰 음표 지글지글·진동 두 번");
+assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; fallClr\(\)/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src) && /ns\.onended/.test(src) && /fallBolt\(area, el, lvl\); fx\(\)/.test(src), "예약 정리 · 진동 우선순위 · 오디오 정리 · 번개와 점수 효과 동시(코덱스)");
 assert.strictEqual(P.fallGrade(800)[0], "👑"); assert.strictEqual(P.fallGrade(0)[0], "🎵");
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall"/.test(src), "종목 카드·한 번 더·기록");
 assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");
