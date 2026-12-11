@@ -143,3 +143,11 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 1; t += 0.02) P.push([+t.toFixed(2), 5900, 5900]); for (let t = 1; t < 1.16; t += 0.02) P.push([+t.toFixed(2), 5850, null]); for (let t = 1.16; t < 2.2; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]); for (let t = 2.4; t < 3.5; t += 0.02) P.push([+t.toFixed(2), 5000, null]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 0.8, [[0, "가나"]]], [4, 5, [[4, "다"]]]] } }, S = sylTimes(c), na = S.find(x => x.s === "나");
   assert.ok(na.e > 2.1 && na.e < 2.3, "빈 칸 건너 긴 음까지 " + na.e); }
+// (12/11 사용자 '노래 끝난 뒤 말소리에 가사 — 정음이 붙은 말소리') 마지막 긴 음 뒤 짧은 정음 조각들 위 글자는 안 그림
+{ const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let t = 2.0; t < 2.3; t += 0.02) P.push([+t.toFixed(2), 5000, 5000]); for (let t = 2.8; t < 3.1; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3.2, [[0, "가나"], [2.0, "다"], [2.8, "라"]]]] } }, S = sylTimes(c);
+  assert.ok(!S.find(x => x.s === "가").ns && S.find(x => x.s === "다").ns && S.find(x => x.s === "라").ns, "곡 끝 말소리 글자 숨김 " + JSON.stringify(S.map(x => [x.s, x.ns]))); }
+// 곡 중간에 짧은 음이 이어지면(합 1초 이상) 곡 끝으로 안 봄
+{ const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let k = 0; k < 6; k++) for (let t = 1.9 + k * 0.5; t < 2.2 + k * 0.5; t += 0.02) P.push([+t.toFixed(2), 6500, 6500]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 5, [[0, "가"], [1.9, "나"], [2.4, "다"]]]] } }, S = sylTimes(c);
+  assert.ok(!S.find(x => x.s === "나").ns && !S.find(x => x.s === "다").ns, "짧은 음 이어지는 곳은 노래"); }
