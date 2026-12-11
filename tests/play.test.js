@@ -115,20 +115,21 @@ for (let seed = 1; seed < 200; seed++) { const qs = P.fallQs(P.rng(seed)); asser
   assert.ok(qs[0].sec === 7 && qs[qs.length - 1].sec === 4 && qs.every((q, i) => !i || q.sec <= qs[i - 1].sec), "떨어지는 시간 7→4초");
   for (const q of qs) assert.ok(Math.abs(q.off) >= 60 && Math.abs(q.off) <= 250 && Math.abs(q.off) < P.FALL_MAX && q.base >= 50 && q.base <= 59, "정답 자리가 슬라이더 범위 안"); }
 assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
-assert.strictEqual(P.fallPoints(5, 1, 1, "lock"), 120, "완벽 + 바로 받음 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(5, 0, 3, "lock"), 110, "3연속 +10");
+assert.strictEqual(P.fallPoints(20, 1, 1, "hit"), 90, "좋아요 + 바로 받아침 = 시간 보너스 20"); assert.strictEqual(P.fallPoints(20, 0, 3, "hit"), 80, "3연속 +10");
 assert.strictEqual(P.fallPoints(5, 1, 1, "land"), 100, "땅에 닿아 자동 판정이면 시간 보너스 없음");
-assert.strictEqual(P.fallPoints(P.FALL_COUNTER, 1, 1, "counter"), 70 + 20 + P.FALL_COUNTER_BONUS, "반격 성공(범위 안) = 추가 점수");
-assert.strictEqual(P.fallPoints(20, 1, 1, "counter"), 70, "반격 실패 = 추가 점수·시간 보너스 없음");
-assert.strictEqual(P.fallPoints(40, 1, 5, "lock"), 40, "아깝다는 보너스 없음"); assert.strictEqual(P.fallPoints(99, 1, 0, "counter"), 0);
+assert.strictEqual(P.fallPoints(P.FALL_COUNTER, 1, 1, "hit"), 70 + 20 + P.FALL_COUNTER_BONUS, "받아치기 단추로 범위 안 = 저절로 반격 성공 추가 점수"); assert.strictEqual(P.fallPoints(5, 1, 1, "hit"), 170);
+assert.strictEqual(P.fallPoints(5, 1, 1, "land"), 100, "땅에 닿으면 반격 아님");
+assert.strictEqual(P.fallPoints(40, 1, 5, "hit"), 40, "아깝다는 보너스 없음"); assert.strictEqual(P.fallPoints(99, 1, 0, "hit"), 0);
 // 반음 조각 표시(사용자 '39센트 체감 어렵다 → 1/Y반음')
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(10), "약 1/10반음"); assert.strictEqual(P.semi(-25), "약 1/4반음");
 assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음"); assert.strictEqual(P.semi(90), "약 1반음");
-assert.ok(/cFail \? "반격 실패" : k === "perfect"/.test(src) && /tg\.style\.display = "block"/.test(src), "반격 실패는 큰 글씨로 실패 표시 · 🎯 실제로 보임(코덱스)");
+assert.ok(!/data-q="flock"/.test(src) && /data-q="fctr">⚔ 받아치기/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); fsExit\(\)/.test(src) && /tg\.style\.display = "block"/.test(src), "단추 하나(받아치기) · 전체화면 켜고 닫으면 끔 · 🎯 실제로 보임");
 // 반격으로 상대 밀쳐내기(12/12 사용자): 정확할수록 많이 밀림 → 떨어지는 시간이 길어짐
 assert.strictEqual(P.fallPush(0), 0.4); assert.strictEqual(P.fallPush(P.FALL_COUNTER), 0.1); assert.strictEqual(P.fallPush(P.FALL_COUNTER + 1), 0, "반격 범위 밖이면 안 밀림");
 assert.ok(P.fallPush(3) > P.fallPush(10), "정확할수록 더 밀림");
 assert.strictEqual(P.fallSec(5, 0), 5); assert.strictEqual(P.fallSec(5, 1), 9); assert.strictEqual(P.fallSec(5, 0.5), 7); assert.strictEqual(P.fallSec(5, 3), 9, "거리는 최대 1");
 assert.ok(/F\.left = Math\.max\(0, 1 - t \/ q\.sec\)/.test(src) && /const moved = F\.dist > d0/.test(src), "시간 보너스는 원래 낙하 시간 기준 · 실제로 밀렸을 때만 안내(코덱스)");
+assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:120px/.test(src), "전체화면: 늦게 진입해도 닫았으면 해제 · 기기 뒤로 가기 상태 맞춤 · 작은 화면에서 단추가 안 밀림(코덱스)");
 assert.strictEqual(P.fallGrade(800)[0], "👑"); assert.strictEqual(P.fallGrade(0)[0], "🎵");
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall"/.test(src), "종목 카드·한 번 더·기록");
 assert.ok(/a === "close"\) \{ fallStop\(\)/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src), "닫기·종목으로 가면 낙하·소리 멈춤");

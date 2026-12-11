@@ -143,12 +143,13 @@
     return qs;
   }
   function fallJudge(err) { return err <= 10 ? ["perfect", "👑 완벽", 100] : err <= 25 ? ["great", "🎯 좋아요", 70] : err <= 50 ? ["good", "🙂 아깝다", 40] : ["miss", "💧 놓쳤어요", 0]; }
-  // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50 · 실패하면 연속이 끊기고 시간 보너스 없음
+  // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50
+  // (12/12 사용자 '받기/반격 두 개 버튼을 둘 필요가 없지 않나?') 버튼은 '⚔ 받아치기' 하나 — 눌렀을 때 15센트 안이면 저절로 반격 성공(벌점 없음)
   const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50;
-  function fallPoints(err, left, combo, kind) {   // kind: "lock" 받기 · "counter" 반격 · "land" 땅에 닿음(자동)
-    const pts = fallJudge(err)[2], cOk = kind === "counter" && err <= FALL_COUNTER, cFail = kind === "counter" && !cOk;
+  function fallPoints(err, left, combo, kind) {   // kind: "hit" 받아치기 단추 · "land" 땅에 닿음(자동 — 반격·시간 보너스 없음)
+    const pts = fallJudge(err)[2], cOk = kind !== "land" && err <= FALL_COUNTER;
     if (pts < 70) return pts;
-    return pts + (kind === "land" || cFail ? 0 : Math.round(20 * Math.max(0, Math.min(1, left || 0)))) + (combo >= 3 ? 10 : 0) + (cOk ? FALL_COUNTER_BONUS : 0);
+    return pts + (kind === "land" ? 0 : Math.round(20 * Math.max(0, Math.min(1, left || 0)))) + (combo >= 3 ? 10 : 0) + (cOk ? FALL_COUNTER_BONUS : 0);
   }
   // (12/12 사용자 '반격으로 맞추면 정확도만큼 공을 쏘는 상대를 밀쳐내고, 그러면 공이 떨어지는 시간이 더 걸리게')
   //  밀림 = 정확할수록 큼(15센트 딱 경계 0.1 ~ 0센트 0.4) · 거리 0~1 · 떨어지는 시간 ×(1 + 0.8×거리) · 반격 성공이 아니면 상대가 0.1만큼 다시 다가옴
@@ -290,7 +291,9 @@
 .plFloat.pts{top:62%;font-size:1.7rem;color:#7dffb0}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
 @keyframes plUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
-.plFBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}.plFBtns button{min-height:52px;font-size:1.05rem}.plFBtns .plCtr{background:linear-gradient(135deg,#ff4fd8,#7a3cff);color:#fff}
+#plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+#plSheet.plFull{overflow-y:auto}#plSheet.plFull>*{flex:none}#plSheet.plFull .plFall{flex:1 1 auto;height:auto;min-height:120px}#plSheet .plX{position:absolute;right:10px;top:calc(6px + env(safe-area-inset-top));width:44px;min-height:40px;padding:0;margin:0;font-size:1.1rem}
+.plFBtns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:6px}.plFBtns button{min-height:60px;font-size:1.2rem}.plFBtns .plCtr{background:linear-gradient(135deg,#ff4fd8,#7a3cff);color:#fff}
 @media (prefers-reduced-motion:reduce){.plRing,.plFloat,.plFlash,.plShake,.plNote{animation:none!important}}
 @media (prefers-reduced-motion:reduce){.plBurst{display:none}.plMedal,.plStars span,#plSheet .plAns button.pop{animation:none;transform:none}}`;
   function css() { const d = G.document; if (!d || d.getElementById("playCss")) return; const s = d.createElement("style"); s.id = "playCss"; s.textContent = CSS; d.head.appendChild(s); }
@@ -340,7 +343,13 @@
 
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
-  function rmSheet() { holdStop(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
+  // (12/12 사용자 '위아래가 너무 타이트하니 전체화면을 쓰고') 떨어지는 음 받기는 브라우저 주소창·아래 막대까지 가리는 전체화면(안 되는 폰은 창만 화면 가득)
+  //  (12/12 코덱스) 진입이 끝나기 전에 닫아도 성공 직후 해제(fsWant) · 갤럭시 뒤로 가기로 브라우저가 먼저 풀면 fullscreenchange로 상태만 맞춤(판은 창 가득으로 계속)
+  let fsMine = false, fsWant = false;
+  function fsEnter() { fsWant = true; try { const d = G.document, de = d && d.documentElement; if (de && de.requestFullscreen && !d.fullscreenElement) de.requestFullscreen({ navigationUI: "hide" }).then(() => { fsMine = true; if (!fsWant) fsExit(); }, () => {}); } catch (e) {} }
+  function fsExit() { fsWant = false; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
+  try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) fsMine = false; }); } catch (e) {}
+  function rmSheet() { holdStop(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
@@ -354,6 +363,7 @@
     const modeCard = (k, ic, t, d) => `<button type="button" class="ghost full" data-q="mode-${k}" style="text-align:left"><b>${ic} ${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}</small></button>`;
     const hist = (key) => { const h = st()[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
     const paint = () => {
+      box.classList.toggle("plFull", M.mode === "fall");
       if (!M.mode) {
         const au = hist("earAuto"), sl = hist("earSlide"), dr = hist("earDrone"), fa = hist("earFall");
         box.innerHTML = `<h3>👂 귀로 푸는 퀴즈</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
@@ -475,14 +485,14 @@
     };
     const paintFall = () => {   // 판 그리기(한 판에 한 번)
       holdStop(); F.tok++;
-      box.innerHTML = `<h3>🌠 떨어지는 음 받기 <span class="muted plHud" style="font-size:.9rem"></span></h3>
+      box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🌠 떨어지는 음 받기 <span class="muted plHud" style="font-size:.9rem"></span></h3>
         <div class="plFall"><div class="plFlash"></div><div class="plFoe" aria-hidden="true">👾</div><div class="plDist"></div><div class="plNote" data-q="fref" role="button" aria-label="떨어지는 음 다시 듣기">🎵</div>
           <div class="plGround"></div><div class="plTime"></div></div>
-        <div class="muted" style="font-size:.9rem">구슬이 파란 선에 닿기 전에 막대로 같은 높이를 · 자신 있으면 <b>⚔ 반격</b>(${semi(FALL_COUNTER)} 안이면 +${FALL_COUNTER_BONUS}, 👾를 밀쳐내 다음 공이 천천히)</div>
+        <div class="muted" style="font-size:.9rem">구슬이 파란 선에 닿기 전에 막대로 같은 높이를 찾아 <b>⚔ 받아치기</b> · ${semi(FALL_COUNTER)} 안이면 반격 성공(+${FALL_COUNTER_BONUS}, 👾가 밀려나 다음 공이 천천히)</div>
         <div style="position:relative"><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:10px 0 2px">
           <div class="plTgt" aria-hidden="true">🎯</div></div>
         <div class="muted" style="display:flex;justify-content:space-between"><span>⬇ 낮게</span><span>⬆ 높게</span></div>
-        <div class="plFBtns"><button type="button" class="ghost" data-q="fref">🔊 다시</button><button type="button" data-q="flock">✓ 받기</button><button type="button" class="plCtr" data-q="fctr">⚔ 반격</button></div>
+        <div class="plFBtns"><button type="button" class="ghost" data-q="fref">🔊 다시</button><button type="button" class="plCtr" data-q="fctr">⚔ 받아치기</button></div>
         <div class="plFb" aria-live="polite"></div>`;
       const sl = box.querySelector("#plFallS"), m = () => { const q = F.qs[F.i]; return q.base + (q.off + F.v) / 100; };
       sl.addEventListener("pointerdown", () => { if (!F.done) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; if (F.done) return; if (held) holdSet(m()); else holdStart(m()); });
@@ -493,10 +503,10 @@
       const tok = ++F.tok, q = F.qs[F.i]; F.v = 0; F.done = false; F.left = 1; fallHud();
       const sl = box.querySelector("#plFallS"), el = box.querySelector(".plNote"), bar = box.querySelector(".plTime"), area = box.querySelector(".plFall"), tg = box.querySelector(".plTgt");
       if (!sl || !el) return;
-      sl.value = "0"; sl.disabled = false; box.querySelectorAll("[data-q=flock],[data-q=fctr]").forEach((x) => { x.disabled = false; });
+      sl.value = "0"; sl.disabled = false; box.querySelectorAll("[data-q=fctr]").forEach((x) => { x.disabled = false; });
       if (tg) tg.style.display = "none"; el.className = "plNote"; el.textContent = "🎵"; el.style.transform = "translateY(0)";
       playPair(q.base, q.base, 0.7, 0.2);
-      const travel = Math.max(60, (area.clientHeight || 220) - 22 - 56 - 44);   // 구슬은 상대(👾) 아래에서 출발
+      const travel = () => Math.max(60, (area.clientHeight || 220) - 22 - 56 - 44);   // 구슬은 상대(👾) 아래에서 출발 · 전체화면이 켜지며 판 높이가 바뀌어도 매 장면 다시 잼
       const sec = fallSec(q.sec, F.dist); fallFoe();
       const raf = G.requestAnimationFrame ? (f) => G.requestAnimationFrame(f) : (f) => setTimeout(() => f(Date.now()), 16);
       let t = 0, last = null;   // 한 장면에 0.25초 넘게 못 그리면(앱을 내렸다 올림 등) 그만큼 멈춘 셈으로 — 돌아와서 이미 떨어져 있지 않게
@@ -505,7 +515,7 @@
         if (F.done) return;
         if (last != null) t += Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
         const p = Math.min(1, t / sec); F.left = Math.max(0, 1 - t / q.sec);   // (12/12 코덱스) 시간 보너스는 원래 낙하 시간 기준 — 밀쳐내 늘어난 시간은 맞힐 기회로만
-        el.style.transform = `translateY(${p * travel}px)`; if (bar) bar.style.transform = `scaleX(${1 - p})`;
+        el.style.transform = `translateY(${p * travel()}px)`; if (bar) bar.style.transform = `scaleX(${1 - p})`;
         if (p >= 1) return fallHit("land");
         raf(step);
       };
@@ -534,8 +544,8 @@
     const fallHit = (kind) => {
       if (F.done) return; F.done = true; holdStop();
       const q = F.qs[F.i], diff = q.off + F.v, err = Math.round(Math.abs(diff)), [k, label] = fallJudge(err), good = k === "perfect" || k === "great";
-      const cOk = kind === "counter" && err <= FALL_COUNTER, cFail = kind === "counter" && !cOk;
-      F.combo = good && !cFail ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
+      const cOk = kind !== "land" && err <= FALL_COUNTER;
+      F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
       const add = fallPoints(err, F.left, F.combo, kind); F.total += add; F.res.push({ err, k, c: cOk }); F.i++;
       const d0 = F.dist, push = cOk ? fallPush(err) : 0; F.dist = cOk ? Math.min(1, F.dist + push) : Math.max(0, F.dist - FALL_COMEBACK);
       const moved = F.dist > d0, nq = F.qs[F.i];   // (12/12 코덱스) 실제로 밀렸고 다음 공이 있을 때만 안내 · 늘어난 시간 = 반격 전후 차이
@@ -544,12 +554,12 @@
       setTimeout(() => fallFoe(), moved ? 380 : 0);
       const area = box.querySelector(".plFall"), el = box.querySelector(".plNote"), tg = box.querySelector(".plTgt"), sl = box.querySelector("#plFallS");
       if (tg) { const pc = (-q.off + FALL_MAX) / (2 * FALL_MAX); tg.style.left = `calc(14px + (100% - 28px) * ${pc})`; tg.style.display = "block"; }   // 정답 자리 잠깐 보여 주기(CSS 기본은 숨김)
-      if (sl) sl.disabled = true; box.querySelectorAll("[data-q=flock],[data-q=fctr]").forEach((x) => { x.disabled = true; });
+      if (sl) sl.disabled = true; box.querySelectorAll("[data-q=fctr]").forEach((x) => { x.disabled = true; });
       if (el) { el.className = "plNote " + (cOk ? "hitC" : k === "perfect" ? "hitP" : good ? "hitG" : k === "good" ? "hitO" : "hitM"); el.textContent = cOk ? "⚔" : good ? "✨" : k === "good" ? "🙂" : "💧"; }
-      const lvl = cOk ? 4 : cFail ? (good ? 1 : 0) : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;   // (12/12 코덱스) 반격 실패는 성공 효과 없이
-      fallFx(lvl, area, el, add, cOk ? "⚔ 반격 성공!" : cFail ? "반격 실패" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
+      const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
+      fallFx(lvl, area, el, add, cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
-      fb.textContent = `${cOk ? "⚔ 반격 성공 " : cFail ? "반격 실패 · " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${add ? ` · +${add}점` : ""}`;
+      fb.textContent = `${cOk ? "⚔ 반격 성공 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${add ? ` · +${add}점` : ""}`;
       fallHud();
       const tok = F.tok; setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; if (F.i >= F.qs.length) fallEnd(); else fallSpawn(); }, F.i >= F.qs.length ? 1300 : FALL_GAP);
     };
@@ -557,12 +567,13 @@
       if (k === "auto") Object.assign(A, { sv: stairNew(200), r });
       if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
       if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
+      if (k === "fall") fsEnter();
       if (k === "fall") Object.assign(F, { i: 0, qs: fallQs(r), res: [], total: 0, combo: 0, best: 0, dist: 0 });
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
       if (a === "close") { fallStop(); return quizClose(); }
-      if (a === "home") { fallStop(); M.mode = null; S.lv = null; return paint(); }
+      if (a === "home") { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
@@ -577,8 +588,7 @@
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
       if (a === "dnext") return paint();
       if (a === "fref") { const q = F.qs && F.qs[F.done ? F.i - 1 : F.i]; if (q) playPair(q.base, q.base, 0.7, 0.2); return; }   // 판정 뒤엔 방금 음(F.i는 이미 다음)
-      if (a === "flock") return fallHit("lock");
-      if (a === "fctr") return fallHit("counter");
+      if (a === "fctr") return fallHit("hit");
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
