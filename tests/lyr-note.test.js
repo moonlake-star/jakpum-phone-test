@@ -109,3 +109,9 @@ console.log("lyr-note OK");
   const v = []; for (let i = 0; i < 800; i++) { const t = i / 50; v.push(t < 10 || t >= 15 ? 0 : Math.abs(t - 12.0) < 0.05 ? 10 : 70); }
   const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[10, 11, [[10, "가나다"]]], [17, 18, [[17, "라"]]]] } };
   const S = sylTimes(c).slice(0, 3).map(x => +x.t.toFixed(2)); assert.deepStrictEqual([S[0], S[2]], [10, 12], "마지막 글자 = 꺼지는 곳 " + S); assert.ok(S[1] > 10 && S[1] < 12, "둘째 글자는 그 앞 " + S); }
+// (12/11 [36]) 끄는 끝 낱말 꾸밈: 깊은 골짜기보다 시간 순 자음 자리 · 음 시작 바로 앞 보컬 크기 골짜기면 경계를 자음 쪽으로 조금 앞당김
+{ const seg = [[26.68, 27.1, 56], [27.12, 28.0, 59], [28.0, 28.2, 57], [28.2, 28.44, 55], [28.48, 30, 57]];
+  const P = []; for (const [u, v, m] of seg) for (let t = u; t < v - 1e-9; t += 0.02) P.push([+t.toFixed(2), m * 100 + 10, m * 100]);
+  const v = []; for (let i = 0; i < 1600; i++) { const t = i / 50; v.push(t < 26.66 || t >= 30 ? 0 : Math.abs(t - 27.06) < 0.03 ? 18 : Math.abs(t - 27.98) < 0.03 ? 25 : Math.abs(t - 28.46) < 0.03 ? 8 : 60); }
+  const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[26.68, 27.3, [[26.68, "가나다"]]], [33, 34, [[33, "라"]]]] } };
+  const S = sylTimes(c).slice(0, 3).map(x => +x.t.toFixed(2)); assert.ok(S[2] > 27.85 && S[2] < 28.05, "마지막 글자 = 28.00 근처(끝음 꾸밈 28.48 아님) " + S); }

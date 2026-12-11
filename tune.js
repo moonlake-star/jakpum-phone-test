@@ -35,14 +35,25 @@
   }
   // (12/11 코덱스 [25] P1) 늘린 끝 낱말: 음 시작이 글자 수 − 1과 딱 맞으면 음마다 한 글자, 아니면 앞 글자들은 원래 길이 안에서 나누고 마지막 글자만 끄는 소리 끝까지(늘린 길이를 고르게 나눠 앞 글자까지 늦어지지 않게)
   function charBoundsX(cv, a, b0, b, n) {
+    // (12/11 [36] 사용자 '없·다·는 0.05~0.1초 앞으로') 음 시작(목소리·음 바뀜)은 모음 쪽이라 자음보다 늦음 → 바로 앞 0.2초 안에 보컬 크기 골짜기가 있으면 골짜기에서 다시 커지는 곳 0.03초 앞으로(앞 경계 + 0.08초 뒤까지만 · 0.15초 안)
+    //  아래 가사창과 블록 위 글자가 같이 씀 · 한 번 계산해 둠
+    const key = a + "|" + b0 + "|" + b + "|" + n, C = cv._lyX || (cv._lyX = new Map()); let r = C.get(key); if (r) return r;
+    r = bx0(); const EV = n > 1 ? envCv(cv) : null;
+    if (EV) { const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))); r = r.slice();
+      for (let i = 1; i < n; i++) { const o = r[i]; let q = f(o - 0.2); for (let u = f(o - 0.2); u <= f(o); u++) if (E[u] < E[q]) q = u; let ref = 0; for (let u = f(o); u <= f(o + 0.2); u++) ref = Math.max(ref, E[u]);
+        if (!(ref > 0.05 && E[q] < 0.6 * ref)) continue; const th = E[q] + 0.25 * (ref - E[q]); let x = null; for (let u = q; u <= f(o); u++) if (E[u] >= th) { x = u * EV.hop; break; } if (x == null) continue;
+        const nb = Math.max(r[i - 1] + 0.08, Math.min(o, x - 0.03), o - 0.15); if (nb < o) r[i] = nb; } }
+    C.set(key, r); return r;
+    function bx0() {
     if (!(b > b0 + 1e-6) || n <= 1) return charBounds(cv, a, b, n);
     const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04);
     if (on.length === n - 1) return charBounds(cv, a, b, n);
-    if (on.length > n - 1) { const dp = dipPick(cv, on, n, true); if (dp && dp.length === n - 1) return [a, ...dp, b];
+    if (on.length > n - 1) { on.a = a; on.b = b; const dp = dipPick(cv, on, n, true); if (dp && dp.length === n - 1) return [a, ...dp, b];
       if (dp && dp.length && dp[0] > b0 - 0.3) { const k = dp.length, h = charBounds(cv, a, dp[0], n - k); return [...h.slice(0, n - k), ...dp, b]; } }   // 자음 자리가 일부만 뚜렷하면 뒤 글자들을 거기에(원래 길이 끝 근처 뒤부터) · 앞 글자들은 그 앞에서 나눔   // (12/11 사용자) 끄는 끝 낱말에 꾸밈음이 많아도 자음 자리로(마지막 글자가 앞 음에 붙지 않게)
     if (on.length >= 1 && on.length < n - 1) {   // (12/11 코덱스 [26]) 음 시작이 모자라면 둘째 글자부터 차례로 음 시작에 · 남은 글자는 마지막 음 안에서 고르게(추정)
       const bd = [a, ...on], r = n - 1 - on.length, lo = on[on.length - 1]; for (let i = 1; i <= r; i++) bd.push(lo + (b - lo) * i / (r + 1)); bd.push(b); return bd; }
     const bd = charBounds(cv, a, b0, n).slice(); bd[n] = b; return bd;
+    }
   }
   // (12/11 사용자 '노래 끝난 뒤 얘기하는 부분에 가사가 들러붙음') 줄 시각 안(앞뒤 0.3초)에 정음(노래로 본 음)이 하나도 없는 줄 = 말소리·잡음에 붙은 것 → 아래 가사창·블록 위 글자 모두에서 뺌
   //  정음 열이 없는 옛 자료는 그대로 · 가사·점 수가 바뀌면 다시 계산
@@ -628,7 +639,7 @@
   function lyrOnsets(cv) {
     // (12/11 코덱스 [22] P2) 글자 시각 = 실제로 부른 대로: 선생님이 고친 정음(cv._orig에 원래 값)이 아니라 원래 정음으로 셈 → 보정해도 가사 시각은 그대로(캐시도 안전)
     const P = Array.isArray(cv.pts) ? cv.pts : []; const nk_ = P.length + "|" + (P.length ? +P[0][0] + "|" + +P[P.length - 1][0] : ""); if (cv._lyOn && cv._lyOnN === nk_) return cv._lyOn;
-    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = nk_;
+    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyX = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = nk_;
     for (let i = 0; i < P.length; i++) { const p = P[i], tt = +p[0]; if (!isFinite(tt)) continue; const v_ = ti >= 0 ? (i in O ? O[i] : p[ti]) : null, tg = v_ != null ? +v_ : null;
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
@@ -637,15 +648,14 @@
   function dipPick(cv, on, n, part) {   // part = 모자라도 찾은 움푹 자리를 돌려줌(늘린 끝 낱말 전용)
     const EV = envCv(cv); if (!EV) return null; const E = EV.e, f = (x) => Math.max(0, Math.min(E.length - 1, Math.round(x / EV.hop))), mx = (u, v) => { let m = 0; for (let q = f(u); q <= f(v); q++) m = Math.max(m, E[q]); return m; };
     const sc = on.map(o => { let mn = 1; for (let q = f(o - 0.08); q <= f(o + 0.04); q++) mn = Math.min(mn, E[q]); const ref = Math.min(mx(o - 0.3, o - 0.08), mx(o + 0.04, o + 0.3)); return { o, d: ref > 0.05 ? 1 - mn / ref : 0 }; });
-    const ok = sc.filter(x => x.d >= 0.35).sort((x, y_) => y_.d - x.d); if (ok.length < n - 1) return part ? ok.map(x => x.o).sort((x, y_) => x - y_) : null;
-    if (ok.length > n - 1 && ok[n - 1].d > ok[n - 2].d - 0.1) return null;   // n−1번째와 n번째 깊이가 비슷하면(뚜렷하지 않음) 쓰지 않음
-    return ok.slice(0, n - 1).map(x => x.o).sort((x, y_) => x - y_);
+    // (12/11 [36] 실측) 깊은 순으로 고르면 끝음 꾸밈의 숨 골짜기·다음 글자 바로 앞 끊김이 먼저 뽑혀 글자가 찌그러짐 → 시간 순으로 · 글자 길이 0.15초 넘게만
+    const a = on.a, b = on.b, out = []; let last = a; for (const x of sc) { if (out.length >= n - 1) break; if (x.d >= 0.35 && x.o - last >= 0.15 && b - x.o >= 0.15) { out.push(x.o); last = x.o; } }
+    return out.length === n - 1 || (part && out.length) ? out : null;
   }
   function charBounds(cv, a, b, n) {   // 글자 경계 시각 [a, …, b] (n+1개) — 아래 가사창 차오름과 블록 위 글자가 같이 씀
     if (n <= 1 || b <= a) { const bd = [a]; for (let i = 1; i < n; i++) bd.push(a + (b - a) * i / n); bd.push(b); return bd; }
     const key = a + "|" + b + "|" + n, C = cv._lyB || (cv._lyB = new Map()); let bd = C.get(key);
     if (!bd) { const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04); bd = [a]; let lo = a;
-      if (on.length > n - 1) { const dp = dipPick(cv, on, n); if (dp) { C.set(key, bd = [a, ...dp, b]); return bd; } }   // (12/11 사용자 '아래 가사창은 맞는데 블록 가사 위치가 안 맞아') 음 시작이 글자보다 많으면(꾸밈음·비브라토) 보컬 크기가 움푹 꺼지는(자음) 음 시작을 글자 경계로
       if (on.length === n - 1) { C.set(key, bd = [a, ...on, b]); return bd; }   // (12/11) 낱말 안 음 시작이 글자 수 − 1개와 딱 맞으면 음마다 한 글자(고르게 나눈 자리에 끌려 한 음을 건너뛰지 않게)
       for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n, slot = (b - a) / n; let best = null;
         for (const o of on) if (o > lo + 0.04 && Math.abs(o - u) < slot * 0.75 && (best == null || Math.abs(o - u) < Math.abs(best - u))) best = o;
