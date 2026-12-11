@@ -24,4 +24,12 @@ assert.deepStrictEqual(sylTimes({ pts, lyr: { lines: [[0, 2, "통줄 가사"]] }
 // 같은 줄의 낱말만 바뀌어도 다시 계산
 cv.lyr.lines[0][2][1][1] = "바사"; assert.deepStrictEqual(sylTimes(cv).slice(3).map(x => x.s), ["바", "사"]);
 assert.deepStrictEqual(charBounds(cv, 0, 1, 1), [0, 1]);
+// (코덱스 [22] P1) 짧은 낱말에 글자가 많아도 경계 순서가 뒤집히지 않음
+const bz = charBounds({ pts: [] }, 0, 0.08, 8); for (let i = 1; i < bz.length; i++) assert.ok(bz[i] >= bz[i - 1] - 1e-9, "경계 순서 " + bz.join(","));
+// (코덱스 [22] P2) 선생님이 정음을 고쳐도 가사 시각은 부른 대로(원래 정음 기준)
+const cvE = { pts: pts.map(q => q.slice()), target: true, levels: [], lyr: { lines: [[0, 3.5, [[0, "가나다"]]]] } }; const t1 = sylTimes(cvE).map(x => x.t);
+cvE._orig = {}; cvE.pts.forEach((q, i) => { if (q[0] >= 0.5 && q[0] < 0.9) { cvE._orig[i] = q[2]; q[2] = 6000; } }); cvE._lyOn = null;
+assert.deepStrictEqual(sylTimes(cvE).map(x => x.t), t1, "보정 뒤에도 같은 글자 시각");
+// 줄 끝만 바뀌어도 다시 계산
+const cvL = { pts, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가나"]]]] } }; const e1 = sylTimes(cvL)[1].t; cvL.lyr.lines[0][1] = 2; assert.notStrictEqual(sylTimes(cvL)[1].t, e1);
 console.log("lyr-note OK");
