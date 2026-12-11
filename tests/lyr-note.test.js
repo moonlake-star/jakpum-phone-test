@@ -96,3 +96,10 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 5; t < 6; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]); for (let t = 8.92; t < 9.02; t += 0.02) P.push([+t.toFixed(2), 5550, null]); for (let t = 9.1; t < 10; t += 0.02) P.push([+t.toFixed(2), 5700, 5700]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[5, 6, [[5, "가"]]], [8.92, 10, [[8.92, "이다"], [9.8, "라"]]]] } };
   assert.ok(Math.abs(sylTimes(c).find(x => x.s === "이").t - 8.92) < 1e-6, "스쿱 시작음은 그대로"); }
+// (12/11 [34]) 정음 근처 높이 시작음 뒤 0.2초쯤 틈이 있어도 꼬리 아님 · 외딴 잡음 점 1개는 꼬리
+{ const P = []; for (let t = 1.24; t < 1.38; t += 0.02) P.push([+t.toFixed(2), 5808, null]); for (let t = 1.6; t < 3; t += 0.02) P.push([+t.toFixed(2), 6000, 6000]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[1.26, 3, [[1.26, "그대"], [2.5, "라"]]]] } };
+  assert.ok(Math.abs(sylTimes(c).find(x => x.s === "그").t - 1.26) < 1e-6, "틈만 있고 높이가 가까우면 그대로");
+  const Q = [[0.12, 8020, null]]; for (let t = 0.4; t < 2; t += 0.02) Q.push([+t.toFixed(2), 6000, 6000]);
+  const d = { pts: Q, target: true, levels: [], lyr: { lines: [[0.12, 2, [[0.12, "속"], [1.5, "라"]]]] } };
+  assert.ok(sylTimes(d).find(x => x.s === "속").t > 0.3, "외딴 잡음 점은 건넘"); }

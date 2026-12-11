@@ -62,10 +62,11 @@
       for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02), from = a; if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) {
           // (12/11 [32] 실측 · 코덱스 P1) 줄 첫 낱말이 앞 줄의 짧은 꼬리 소리(정음 없음 · 0.5초 안에 끝남) 위에 놓였으면 그 꼬리를 건너 정음 있는 노래 시작을 찾음
           if (k || !kt) continue; let r = i, tail = true; while (r < P.length && vo(P[r]) && (r === i || +P[r][0] - +P[r - 1][0] <= 0.1)) { if (P[r][kt] != null || +P[r][0] - a > 0.5) { tail = false; break; } r++; } if (!tail) continue;
-          const te = +P[r - 1][0], tp = +P[r - 1][1]; let nv = r; while (nv < P.length && !vo(P[nv])) nv++;
+          const te = +P[r - 1][0], tp = +P[r - 1][1], r0e = r; let nv = r; while (nv < P.length && !vo(P[nv])) nv++;
           while (r < P.length && P[r][kt] == null) r++; if (r >= P.length) continue;
-          // (12/11 [33] 실측) 꼬리 = 다음 소리와 0.2초 넘게 떨어졌거나 첫 정음과 3반음 넘게 다른 높이(앞 줄 꼬리·잡음)일 때만 — 정음 근처에서 바로 이어지는 시작음(스쿱·자기 첫소리)은 그대로
-          if (!(nv >= P.length || +P[nv][0] - te > 0.2 || !(isFinite(tp) && Math.abs(tp - +P[r][kt]) <= 300))) continue; i = r; from = +P[r - 1][0]; }
+          // (12/11 [33]·[34] 실측) 꼬리 = 외딴 점 1개(잡음)이거나, 첫 정음과 5반음 넘게 다른 높이이면서 다음 소리와 0.2초 넘게 떨어진 것(앞 줄 꼬리)만 — 정음 근처에서 바로 이어지는 시작음(스쿱·자기 첫소리)은 그대로
+          const lone = r0e - i === 1 && (i === 0 || !vo(P[i - 1]) || +P[i][0] - +P[i - 1][0] > 0.1) && (nv >= P.length || +P[nv][0] - te > 0.1);   /* (12/11 [34]) 외딴 점 1개(잡음) 또는 5반음 넘게 다른 높이 + 0.2초 넘게 빔(앞 줄 꼬리) */
+          if (!(lone || ((nv >= P.length || +P[nv][0] - te > 0.2) && !(isFinite(tp) && Math.abs(tp - +P[r][kt]) <= 500)))) continue; i = r; from = +P[r - 1][0]; }
         else while (i < P.length && !vo(P[i])) i++; if (i >= P.length) continue;
         const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 2)) continue;   /* (12/11 사용자 '가끔 가사를 생략') 0.6초보다 멀리 이른 낱말도(다음 낱말 앞까지만) — 이른 첫 글자가 소리 없는 곳에 놓여 안 그려지던 것 */ const hs = Math.max(from, heard(from, t1)); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
       if (!ch) continue;
