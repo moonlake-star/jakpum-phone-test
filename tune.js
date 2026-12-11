@@ -75,7 +75,7 @@
       for (let q = vq; q <= f(t1 + 0.1); q++) if (EV.e[q] >= th) return Math.min(t1, q * EV.hop); return t1 - 0.06; };   // (12/11 [31]) 크기가 목소리 첫 점 직후에야 넘으면 목소리 자리로
     if (P.length) for (let j = 0; j < L.length; j++) { const l = L[j], ws = Array.isArray(l[2]) && l[2].length ? l[2] : null; if (!ws) continue;
       const nw = ws.map(w => +w[0]); let ch = false;
-      for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a)) continue; let i = at(a - 0.02), from = a; if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) {
+      for (let k = 0; k < ws.length; k++) { const a = nw[k]; if (!isFinite(a) || Array.isArray(ws[k][2])) continue;   /* 엔진 글자 시각이 있는 낱말은 그대로 */ let i = at(a - 0.02), from = a; if (i < P.length && vo(P[i]) && +P[i][0] <= a + 0.02) {
           // (12/11 [32] 실측 · 코덱스 P1) 줄 첫 낱말이 앞 줄의 짧은 꼬리 소리(정음 없음 · 0.5초 안에 끝남) 위에 놓였으면 그 꼬리를 건너 정음 있는 노래 시작을 찾음
           if (k || !kt) continue; let r = i, tail = true; while (r < P.length && vo(P[r]) && (r === i || +P[r][0] - +P[r - 1][0] <= 0.1)) { if (P[r][kt] != null || +P[r][0] - a > 0.5) { tail = false; break; } r++; } if (!tail) continue;
           const te = +P[r - 1][0], tp = +P[r - 1][1], r0e = r; let nv = r; while (nv < P.length && !vo(P[nv])) nv++;
@@ -87,7 +87,7 @@
         const t1 = +P[i][0]; if (!(t1 - a > 0.105 && t1 - a <= 2)) continue;   /* (12/11 사용자 '가끔 가사를 생략') 0.6초보다 멀리 이른 낱말도(다음 낱말 앞까지만) — 이른 첫 글자가 소리 없는 곳에 놓여 안 그려지던 것 */ const hs = Math.max(from, heard(from, t1)); if (hs - a > 0.06) { nw[k] = hs; ch = true; } }
       if (!ch) continue;
       const end = isFinite(+l[1]) ? +l[1] : Infinity; for (let k = ws.length - 1; k >= 0; k--) { const lim = (k + 1 < ws.length ? nw[k + 1] : end) - 0.08; if (nw[k] > lim) nw[k] = Math.max(+ws[k][0], lim); }   // 순서 지킴(못 옮기면 덜 옮김)
-      L[j] = [nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : [nw[k], w[1]]), ...l.slice(3)]; }
+      L[j] = [nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : [nw[k], w[1], ...w.slice(2)]), ...l.slice(3)]; }
     ly._ll = { key, L }; return L;
   }
   function sylTimes(cv) {
@@ -95,14 +95,16 @@
     lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = lyrLines(cv), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
-      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
+      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
     // (12/11 사용자 '전체적으로 0.07초쯤 왼쪽에 붙음') 블록 위 글자 자리(v) = 그 글자 구간 안 첫 목소리 점(0.35초 안) — 자음·숨 자리 대신 음정선이 시작하는 곳 · 아래 가사창 차오름(t)은 그대로
     { const P = Array.isArray(cv.pts) ? cv.pts : []; for (const x of S) { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; } x.v = x.t;
         const lim = Math.min(x.e, x.t + 0.35); for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][1] != null || P[i][2] != null) { x.v = +P[i][0]; break; } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
-  const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100) * 7 + Math.round(+l[1] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
+  // (12/11 사용자 '엔진이 직접 맞추면') 서버가 낱말에 글자(음절)별 시작 시각을 붙여 주면([시작, 낱말, [글자1, 글자2, …]]) 그 시각을 그대로 글자 경계로 — 아래 가사창·블록 위 글자 같이 씀 · 수·순서가 안 맞으면 앱 추정
+  const sylBd = (q, n, b) => { const c = Array.isArray(q) ? q[2] : null; if (!Array.isArray(c) || c.length !== n) return null; const r = c.map(Number); for (let i = 0; i < n; i++) if (!isFinite(r[i]) || (i && r[i] < r[i - 1])) return null; return b > r[n - 1] ? [...r, b] : null; };
+  const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100) * 7 + Math.round(+l[1] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; if (Array.isArray(w[2])) for (const x of w[2]) h = (h * 31 + Math.round(+x * 100)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
 
   // ↑ BAR_GAP 설명:   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
@@ -668,9 +670,9 @@
       bd.push(b); C.set(key, bd); }
     return bd;
   }
-  function charProg(cv, a, b, n, t, b0) {   // 0 … n (몇 글자째까지 찼나) · b0 = 끝 낱말을 늘리기 전 끝(있으면)
+  function charProg(cv, a, b, n, t, b0, sy) {   // sy = 엔진이 준 글자 시각 경계(있으면 그대로)   // 0 … n (몇 글자째까지 찼나) · b0 = 끝 낱말을 늘리기 전 끝(있으면)
     if (n <= 1 || b <= a) return Math.max(0, Math.min(n, (t - a) / Math.max(0.08, b - a) * n));
-    const bd = b0 != null ? charBoundsX(cv, a, b0, b, n) : charBounds(cv, a, b, n);
+    const bd = sy || (b0 != null ? charBoundsX(cv, a, b0, b, n) : charBounds(cv, a, b, n));
     if (t <= a) return 0; if (t >= b) return n;
     let i = 0; while (i < n - 1 && t >= bd[i + 1]) i++;
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
@@ -1140,7 +1142,7 @@
             const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
             if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), [d, d0] = wordLen(cv, LN, LN.indexOf(ln), ln, ws, k, +q[0], nx);
-              const ch = charProg(cv, q[0], q[0] + d, n, t, q[0] + d0);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
+              const ch = charProg(cv, q[0], q[0] + d, n, t, q[0] + d0, sylBd(q, n, q[0] + d));   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
               g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
             if (an) yy = yy0; x += ww + sp; });

@@ -4,8 +4,8 @@ const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·강사/원장)에서 블록 위 가사 글자");
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
-const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
+const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0, sy\) \{[\s\S]*?\n  \}\n/)
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  const sylBd = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
 const [sylTimes, charBounds, charProg] = new Function("tgCol", src + "return [sylTimes, charBounds, charProg];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
@@ -115,3 +115,8 @@ console.log("lyr-note OK");
   const v = []; for (let i = 0; i < 1600; i++) { const t = i / 50; v.push(t < 26.66 || t >= 30 ? 0 : Math.abs(t - 27.06) < 0.03 ? 18 : Math.abs(t - 27.98) < 0.03 ? 25 : Math.abs(t - 28.46) < 0.03 ? 8 : 60); }
   const c = { pts: P, target: true, levels: [], env: { fps: 50, v }, lyr: { lines: [[26.68, 27.3, [[26.68, "가나다"]]], [33, 34, [[33, "라"]]]] } };
   const S = sylTimes(c).slice(0, 3).map(x => +x.t.toFixed(2)); assert.ok(S[2] > 27.85 && S[2] < 28.05, "마지막 글자 = 28.00 근처(끝음 꾸밈 28.48 아님) " + S); }
+// (12/11) 엔진이 글자 시각을 주면 그대로(앱 추정·낱말 옮김 안 함) · 수가 안 맞으면 앱 추정
+{ const P = []; for (let t = 0; t < 4; t += 0.02) P.push([+t.toFixed(2), 6010, 6000]);
+  const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3, [[0.5, "가나다", [0.5, 1.7, 2.3]]]], [6, 7, [[6, "라"]]]] } };
+  assert.deepStrictEqual(sylTimes(c).slice(0, 3).map(x => x.t), [0.5, 1.7, 2.3], "엔진 글자 시각 그대로");
+  const c2 = { pts: P, target: true, levels: [], lyr: { lines: [[0, 3, [[0.5, "가나다", [0.5, 1.7]]]]] } }; assert.ok(sylTimes(c2).length === 3, "수가 안 맞으면 앱 추정"); }
