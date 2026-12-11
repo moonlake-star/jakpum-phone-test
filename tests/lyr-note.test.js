@@ -1,7 +1,7 @@
 // (12/11 사용자 시안 A → '아래 가사창처럼 정밀하게') 수강생·공유 화면: 블록 위 음 이름 대신 가사 글자 — 아래 가사창이 그 글자를 채우는 시각에 놓음
 const fs = require("fs"), assert = require("assert"), path = require("path");
 const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
-assert.ok(T.includes("st.lyrNote = stu && !o.teacher;"), "수강생·공유 화면만 켬(선생님 보정 화면은 음 이름)");
+assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·강사/원장)에서 블록 위 가사 글자");
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t\) \{[\s\S]*?\n  \}\n/)
