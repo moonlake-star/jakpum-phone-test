@@ -5,7 +5,7 @@ assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·�
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
 const [sylTimes, charBounds, charProg] = new Function(src + "return [sylTimes, charBounds, charProg];")();
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
@@ -32,4 +32,11 @@ cvE._orig = {}; cvE.pts.forEach((q, i) => { if (q[0] >= 0.5 && q[0] < 0.9) { cvE
 assert.deepStrictEqual(sylTimes(cvE).map(x => x.t), t1, "보정 뒤에도 같은 글자 시각");
 // 줄 끝만 바뀌어도 다시 계산
 const cvL = { pts, target: true, levels: [], lyr: { lines: [[0, 1, [[0, "가나"]]]] } }; const e1 = sylTimes(cvL)[1].t; cvL.lyr.lines[0][1] = 2; assert.notStrictEqual(sylTimes(cvL)[1].t, e1);
+// (12/11 사용자 '가끔 가사가 앞서 붙음') 줄 마지막 낱말을 길게 끌면(줄 끝 = 낱말 + 1.6초보다 길게) 글자가 끄는 소리 끝까지 퍼짐
+const nh = [[0, 0.9, 72], [1, 1.9, 69], [2, 2.9, 71], [3, 3.9, 69], [4, 7.9, 67]];   // 다섯 글자 · 마지막 글자는 4초 끎
+const ph = []; for (let i = 0; i < 500; i++) { const t = +(i * 0.02).toFixed(2), n = nh.find(q => t >= q[0] && t < q[1]); if (n) ph.push([t, n[2] * 100 + 10, n[2] * 100]); }
+const cvH = { pts: ph, target: true, levels: [], lyr: { lines: [[0, 1.6, [[0, "가나다라마"]]], [9, 10, [[9, "바"]]]] } };
+assert.deepStrictEqual(sylTimes(cvH).slice(0, 5).map(x => +x.t.toFixed(2)), [0, 1, 2, 3, 4], "끄는 마지막 낱말도 음마다 한 글자");
+assert.ok(sylTimes(cvH)[4].e > 7.5 && sylTimes(cvH)[4].e < 8.95, "다음 줄 앞까지만");
+assert.ok(Math.abs(charProg(cvH, 0, 7.94, 5, 3.5) - 3.5) < 0.01, "아래 가사창도 같은 경계");
 console.log("lyr-note OK");

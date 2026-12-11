@@ -18,13 +18,25 @@
   // (12/11 사용자 '아래 가사창은 타이밍이 맞는데 블롭에 나눠 붙이면 안 맞음') 글자를 블록(같은 음 덩어리)에 나눠 붙이지 않고
   //  아래 가사창이 글자를 채우는 바로 그 시각(charBounds — 낱말 안 실제 음 시작)에 놓음 → 두 곳이 늘 같은 순간을 가리킴
   //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
+  // (12/11 사용자 '가끔 가사가 좀 앞서 붙음') 줄 마지막 낱말은 줄 끝(마지막 낱말 + 최대 1.6초)까지만 보던 탓에 길게 끄는 끝 낱말 글자가 앞에 몰렸음
+  //  → 마지막 낱말은 그 뒤로 소리가 이어지는 동안(0.35초 넘게 끊기기 전까지 · 다음 줄 시작 앞까지 · 8초 안) 늘려 봄(줄이지는 않음) · 아래 가사창과 블록 위 글자가 같이 씀
+  function wordLen(cv, LN, j, ln, ws, k, a, nx) {
+    const b0 = Math.min(nx, ln[1] + 0.3); let b = b0;
+    if (k === ws.length - 1) { const cap = Math.min(a + 8, j >= 0 && LN[j + 1] ? +LN[j + 1][0] - 0.05 : Infinity);
+      if (cap > b0) { const key = a + "|" + cap, C = cv._lyE || (cv._lyE = new Map()); let e = C.get(key);
+        if (e == null) { const P = Array.isArray(cv.pts) ? cv.pts : []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
+          let last = null; for (let i = lo; i < P.length; i++) { const p = P[i], tt = +p[0]; if (tt >= cap) break; if (p[1] == null && p[2] == null) continue; if (last != null && tt - last > 0.35) break; last = tt; }
+          e = last == null ? b0 : Math.min(cap, last + 0.04); C.set(key, e); }
+        b = Math.max(b0, e); } }
+    return Math.max(0.08, b - a);
+  }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
     lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]), S = [];
-    for (const ln of LN) { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) continue;
-      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - a), cs = [...String(q[1])], bd = charBounds(cv, a, a + d, Math.max(1, cs.length));
-        let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); }
+    LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
+      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], d = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBounds(cv, a, a + d, Math.max(1, cs.length));
+        let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100) * 7 + Math.round(+l[1] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
@@ -555,7 +567,7 @@
   function lyrOnsets(cv) {
     // (12/11 코덱스 [22] P2) 글자 시각 = 실제로 부른 대로: 선생님이 고친 정음(cv._orig에 원래 값)이 아니라 원래 정음으로 셈 → 보정해도 가사 시각은 그대로(캐시도 안전)
     const P = Array.isArray(cv.pts) ? cv.pts : []; if (cv._lyOn && cv._lyOnN === P.length) return cv._lyOn;
-    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = P.length;
+    const ti = cv.target ? 2 + (cv.levels || []).length : -1, O = cv._orig || {}, out = []; let pt = -1, pg = null; cv._lyB = null; cv._lyE = null; cv._lyRev = (cv._lyRev || 0) + 1; cv._lyOnN = P.length;
     for (let i = 0; i < P.length; i++) { const p = P[i], tt = +p[0]; if (!isFinite(tt)) continue; const v_ = ti >= 0 ? (i in O ? O[i] : p[ti]) : null, tg = v_ != null ? +v_ : null;
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
@@ -564,6 +576,7 @@
     if (n <= 1 || b <= a) { const bd = [a]; for (let i = 1; i < n; i++) bd.push(a + (b - a) * i / n); bd.push(b); return bd; }
     const key = a + "|" + b + "|" + n, C = cv._lyB || (cv._lyB = new Map()); let bd = C.get(key);
     if (!bd) { const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04); bd = [a]; let lo = a;
+      if (on.length === n - 1) { C.set(key, bd = [a, ...on, b]); return bd; }   // (12/11) 낱말 안 음 시작이 글자 수 − 1개와 딱 맞으면 음마다 한 글자(고르게 나눈 자리에 끌려 한 음을 건너뛰지 않게)
       for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n, slot = (b - a) / n; let best = null;
         for (const o of on) if (o > lo + 0.04 && Math.abs(o - u) < slot * 0.75 && (best == null || Math.abs(o - u) < Math.abs(best - u))) best = o;
         const mg = Math.min(0.02, (b - a) / n); lo = Math.min(best != null ? best : Math.max(lo + mg, u), b - (n - i) * mg); bd.push(lo); }   // (12/11 코덱스 [22] P1) 남은 글자가 낱말 끝 안에 들어가게(경계 순서 역전 없음)
@@ -1035,7 +1048,7 @@
           ws.forEach((q, k) => { const s_ = parts[k], ww = g.measureText(s_).width, nx = ws[k + 1] ? ws[k + 1][0] : ln[1];
             const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
-            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - q[0]);
+            if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), d = wordLen(cv, LN, LN.indexOf(ln), ln, ws, k, +q[0], nx);
               const ch = charProg(cv, q[0], q[0] + d, n, t);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
               g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
