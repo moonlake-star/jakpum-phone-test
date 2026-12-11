@@ -133,6 +133,18 @@
   // ③ 슬라이더 음 맞추기: 시작 위치를 ±40~90센트 어긋나게, 손으로 맞춘 오차(센트)
   function slideQ(rnd) { const sign = rnd() < 0.5 ? -1 : 1; return { base: 50 + Math.floor(rnd() * 10), off: sign * (40 + Math.round(rnd() * 50)) }; }
   function slideGrade(avg) { return avg <= 5 ? ["👑", "전문가 귀"] : avg <= 10 ? ["🥇", "아주 정확해요"] : avg <= 20 ? ["🥈", "좋아요"] : avg <= 35 ? ["🥉", "조금만 더"] : ["🎵", "연습하면 금방 줄어요"]; }
+  // ④ 떨어지는 음 받기(12/12 사용자 '음 맞추기 슬라이더를 응용해 위에서 샘플 음이 떨어지고 시간 안에 맞추기')
+  //  8개 · 뒤로 갈수록 떨어지는 시간이 짧아지고(7→4초) 시작 위치가 더 많이 어긋남(60~250센트) · 슬라이더 ±300센트
+  const FALL_N = 8, FALL_MAX = 300;
+  function fallQs(rnd) {
+    const qs = [];
+    for (let i = 0; i < FALL_N; i++) { const t = i / (FALL_N - 1), sign = rnd() < 0.5 ? -1 : 1, mag = Math.min(250, Math.round(60 + t * 120 + rnd() * 70));
+      qs.push({ base: 50 + Math.floor(rnd() * 10), off: sign * mag, sec: Math.round((7 - 3 * t) * 10) / 10 }); }
+    return qs;
+  }
+  function fallJudge(err) { return err <= 10 ? ["perfect", "👑 완벽", 100] : err <= 25 ? ["great", "🎯 좋아요", 70] : err <= 50 ? ["good", "🙂 아깝다", 40] : ["miss", "💧 놓쳤어요", 0]; }
+  function fallPoints(err, left, combo) { const pts = fallJudge(err)[2]; return pts >= 70 ? pts + Math.round(20 * Math.max(0, Math.min(1, left || 0))) + (combo >= 3 ? 10 : 0) : pts; }   // 일찍 받으면 시간 보너스(최대 20) · 3연속부터 +10
+  function fallGrade(total) { return total >= 800 ? ["👑", "전문가 귀"] : total >= 600 ? ["🥇", "아주 정확해요"] : total >= 400 ? ["🥈", "좋아요"] : total >= 200 ? ["🥉", "조금만 더"] : ["🎵", "하다 보면 금방 늘어요"]; }
   function keepHist(key, v, day) { const s = st(), h = Array.isArray(s[key]) ? s[key] : []; h.push({ day, v }); s[key] = h.slice(-60); save(s); markDay(day); return h; }
   function lastOther(h) { return h.length >= 2 ? h[h.length - 2].v : null; }
   // 소리: 한 음 또는 두 음 겹치기(드론), 계속 울리는 음(슬라이더)
@@ -294,7 +306,7 @@
 
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
-  function rmSheet() { const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
+  function rmSheet() { holdStop(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
@@ -309,15 +321,17 @@
     const hist = (key) => { const h = st()[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
     const paint = () => {
       if (!M.mode) {
-        const au = hist("earAuto"), sl = hist("earSlide"), dr = hist("earDrone");
+        const au = hist("earAuto"), sl = hist("earSlide"), dr = hist("earDrone"), fa = hist("earFall");
         box.innerHTML = `<h3>👂 귀로 푸는 퀴즈</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
           ${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전")}
           ${modeCard("auto", "📉", "자동 난이도 — 내 귀 측정", "맞히면 차이가 점점 작아져요 · 끝나면 '내 귀 ○○센트'" + (au != null ? ` · 지난번 ${au}센트` : ""))}
           ${modeCard("drone", "🎼", "샵·플랫 판별", "기준음 위에 얹힌 음이 맞나·높나·낮나 (노래할 때 감각)" + (dr != null ? ` · 지난번 ${dr}/10` : ""))}
           ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${sl}센트` : ""))}
+          ${modeCard("fall", "🌠", "떨어지는 음 받기 (게임)", "떨어지는 음을 듣고 땅에 닿기 전에 슬라이더로 같은 높이를" + (fa != null ? ` · 지난번 ${fa}점` : ""))}
           <button type="button" class="ghost full" data-q="close">닫기</button>`;
         return;
       }
+      if (M.mode === "fall") return paintFall();
       if (M.mode === "auto") return paintAuto();
       if (M.mode === "drone") return paintDrone();
       if (M.mode === "slide") return paintSlide();
@@ -412,15 +426,73 @@
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       playPair(L.q.base, L.q.base, 0.9, 0.25);
     };
+    // ④ 떨어지는 음 받기 — 화면을 닫거나 종목으로 돌아가면 F.tok가 바뀌어 낙하·다음 음이 멈춤
+    const F = { tok: 0 };
+    const fallStop = () => { F.tok++; holdStop(); };
+    const paintFall = () => {
+      holdStop(); const tok = ++F.tok;
+      if (F.i >= F.qs.length) {
+        const errs = F.res.map((r) => r.err), avg = Math.round(errs.reduce((a, b) => a + b, 0) / errs.length * 10) / 10, perf = F.res.filter((r) => r.k === "perfect").length, hits = F.res.filter((r) => r.k === "perfect" || r.k === "great").length;
+        const h = keepHist("earFall", F.total, dk()), was = lastOther(h), g = fallGrade(F.total); if (fromMission) setMissionDone(dk());
+        box.innerHTML = endHtml(g[0], F.total, " 점", `${g[1]} · 평균 오차 <b>${avg}센트</b>`, (was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 최고 연속 ${F.best}`, "again-fall");
+        fxEnd(box.querySelector(".plMedal"), hits, F.qs.length); return;
+      }
+      const q = F.qs[F.i]; F.v = 0; F.done = false; F.left = 1;
+      box.innerHTML = `<h3>🌠 떨어지는 음 받기 <span class="muted" style="font-size:.9rem">${F.i + 1}/${F.qs.length} · ${F.total}점${F.combo >= 2 ? ` · 🔥${F.combo}연속` : ""}</span></h3>
+        <div class="plFall" style="position:relative;height:180px;border-radius:12px;background:linear-gradient(#1b2340,#2a1f3d);overflow:hidden;margin:6px 0 4px">
+          <div class="plNote" data-q="fref" role="button" aria-label="떨어지는 음 다시 듣기" style="position:absolute;left:50%;top:0;width:52px;height:52px;margin-left:-26px;border-radius:50%;background:radial-gradient(#ffe27a,#ff9f1c);font-size:26px;line-height:52px;text-align:center;box-shadow:0 0 18px #ffcf4d;cursor:pointer;will-change:transform">🎵</div>
+          <div style="position:absolute;left:0;right:0;bottom:22px;border-top:3px dashed #7fd1ff;opacity:.85"></div>
+          <div class="plTime" style="position:absolute;left:0;bottom:0;height:6px;width:100%;background:#7fd1ff;transform-origin:left"></div>
+        </div>
+        <div class="muted">음이 땅(파란 선)에 닿기 전에 막대를 밀어 같은 높이를 찾아요 · 음을 톡 치면 다시 들려요</div>
+        <div style="position:relative"><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:12px 0 4px">
+          <div class="plTgt" aria-hidden="true" style="display:none;position:absolute;top:-6px;font-size:20px;transform:translateX(-50%);pointer-events:none">🎯</div></div>
+        <div class="muted" style="display:flex;justify-content:space-between"><span>⬇ 낮게</span><span>⬆ 높게</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="ghost" data-q="fref">🔊 다시 듣기</button><button type="button" data-q="flock">✓ 받기</button></div>
+        <div class="plFb" aria-live="polite"></div>`;
+      const sl = box.querySelector("#plFallS"), m = () => q.base + (q.off + F.v) / 100;
+      sl.addEventListener("pointerdown", () => { if (!F.done) holdStart(m()); }); sl.addEventListener("input", () => { if (F.done) return; F.v = +sl.value; if (held) holdSet(m()); else holdStart(m()); });
+      ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
+      playPair(q.base, q.base, 0.7, 0.2);
+      const el = box.querySelector(".plNote"), bar = box.querySelector(".plTime"), area = box.querySelector(".plFall"), travel = Math.max(60, (area.clientHeight || 180) - 22 - 52);
+      const raf = G.requestAnimationFrame ? (f) => G.requestAnimationFrame(f) : (f) => setTimeout(() => f(Date.now()), 16);
+      let t = 0, last = null;   // 한 장면에 0.25초 넘게 못 그리면(앱을 내렸다 올림 등) 그만큼 멈춘 셈으로 — 돌아와서 이미 떨어져 있지 않게
+      const step = (now) => {
+        if (tok !== F.tok || !box.isConnected) { if (tok === F.tok) holdStop(); return; }
+        if (F.done) return;
+        if (last != null) t += Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
+        const p = Math.min(1, t / q.sec); F.left = 1 - p;
+        el.style.transform = `translateY(${p * travel}px)`; bar.style.transform = `scaleX(${1 - p})`;
+        if (p >= 1) return fallHit(el);
+        raf(step);
+      };
+      raf(step);
+    };
+    const fallHit = (host) => {
+      if (F.done) return; F.done = true; holdStop();
+      const q = F.qs[F.i], diff = q.off + F.v, err = Math.round(Math.abs(diff)), [k, label] = fallJudge(err), good = k === "perfect" || k === "great";
+      F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
+      const add = fallPoints(err, F.left, F.combo); F.total += add; F.res.push({ err, k }); F.i++;
+      const tg = box.querySelector(".plTgt"), sl = box.querySelector("#plFallS"), lk = box.querySelector("[data-q=flock]"), el = box.querySelector(".plNote");
+      if (tg) { const pc = (-q.off + FALL_MAX) / (2 * FALL_MAX); tg.style.left = `calc(14px + (100% - 28px) * ${pc})`; tg.style.display = ""; }   // 정답 자리 보여 주기
+      if (sl) sl.disabled = true; if (lk) lk.disabled = true;
+      if (el) { el.style.background = good ? "radial-gradient(#b8ffcf,#2ecc71)" : k === "good" ? "radial-gradient(#fff3b0,#f1c40f)" : "radial-gradient(#d6d6d6,#7f8c8d)"; el.textContent = good ? "✨" : k === "good" ? "🙂" : "💧"; }
+      const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
+      fb.textContent = `${label} · ${err}센트${err > 10 ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${add ? ` · +${add}점` : ""}${F.combo >= 3 ? ` 🔥${F.combo}연속` : ""}`;
+      if (good) fxOk(host || el, F.combo); else buzz(60);
+      // (12/12 코덱스) 1.6초 자동 넘김은 오차·🎯를 보기에 빠듯 → '다음 음' 단추로 넘김
+      const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "fnext"; nx.textContent = F.i < F.qs.length ? "다음 음 ▶" : "결과 보기 ▶"; box.appendChild(nx);
+    };
     const startMode = (k) => { M.mode = k; const r = rng(Date.now());
       if (k === "auto") Object.assign(A, { sv: stairNew(200), r });
       if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
       if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
+      if (k === "fall") Object.assign(F, { i: 0, qs: fallQs(r), res: [], total: 0, combo: 0, best: 0 });
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close") { holdStop(); return quizClose(); }
-      if (a === "home") { holdStop(); M.mode = null; S.lv = null; return paint(); }
+      if (a === "close") { fallStop(); return quizClose(); }
+      if (a === "home") { fallStop(); M.mode = null; S.lv = null; return paint(); }
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
@@ -434,6 +506,9 @@
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
       if (a === "dnext") return paint();
+      if (a === "fref") { const q = F.qs && F.qs[F.done ? F.i - 1 : F.i]; if (q) playPair(q.base, q.base, 0.7, 0.2); return; }   // 판정 뒤엔 방금 음(F.i는 이미 다음)
+      if (a === "fnext") return paintFall();   // 내 음(누르는 중)과 겹쳐 들으며 비교 가능
+      if (a === "flock") return fallHit(b);
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${err}센트 차이 👑` : `${err}센트 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
@@ -465,5 +540,5 @@
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
-  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallQs, fallJudge, fallPoints, fallGrade, FALL_N, FALL_MAX, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
