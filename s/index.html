@@ -37,10 +37,11 @@
   /* (12/11 사용자 '불러오는 중에 이 화면 · 눈으로듣는보컬 블롭이 다 보이게') 가사 글자가 올라간 블록 7개 — 가운데 위쪽(안내 말풍선과 안 겹치게) */
   @font-face { font-family:JkLyr; src:url(../fonts/lyrics-dasi-sijaghae.woff2) format("woff2"); font-display:swap; }
   /* (12/11 사용자 '재생 버튼 빼고 그 자리에 잘 보이는 상자로 불러오는 중') */
-  .tut .tLoad { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; display:flex; align-items:center; gap:10px; padding:12px 22px; border-radius:16px; background:rgba(255,255,255,.94); color:#1f2530; font-size:17px; font-weight:800; max-width:80%; text-align:center; line-height:1.3; box-shadow:0 6px 22px rgba(20,30,50,.22); }
-  .tut .tSpin { width:18px; height:18px; border-radius:50%; border:3px solid #c9d2e0; border-top-color:#2f6fe0; animation:tSpin .8s linear infinite; }
+  .tut .tLoad { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; display:flex; align-items:center; gap:12px; padding:15px 28px; border-radius:18px; background:#2f6fe0; color:#fff; font-size:20px; font-weight:900; border:3px solid #fff; animation:tLdP 1.4s ease-in-out infinite; white-space:nowrap; max-width:none; text-align:center; line-height:1.3; box-shadow:0 6px 22px rgba(20,30,50,.22); }
+  .tut .tSpin { width:20px; height:20px; border-radius:50%; border:3px solid rgba(255,255,255,.35); border-top-color:#fff; animation:tSpin .8s linear infinite; }
   @keyframes tSpin { to { transform:rotate(360deg); } }
-  @media (prefers-reduced-motion:reduce) { .tut .tSpin { animation:none; } }
+  @keyframes tLdP { 50% { box-shadow:0 0 0 8px rgba(47,111,224,.25), 0 8px 26px rgba(20,30,50,.35); } 0%,100% { box-shadow:0 0 0 0 rgba(47,111,224,0), 0 8px 26px rgba(20,30,50,.3); } }   /* (12/11 사용자 '불러오는 중은 튀게') */
+  @media (prefers-reduced-motion:reduce) { .tut .tSpin, .tut .tLoad { animation:none; } }
   .tut .tB { position:absolute; display:flex; align-items:center; gap:8px; padding:5px 14px; border-radius:17px; justify-content:center; background:rgba(255,255,255,.72); color:#2a3140; font-size:20px; white-space:nowrap; transform:translateY(-50%); animation:tutIn .5s ease both; }
   .tut .tB.tC { transform:translate(-50%,-50%); }
   .tut .tB b { display:flex; flex-direction:column; align-items:center; text-align:center; font-size:14px; line-height:1.25; }
@@ -111,7 +112,7 @@
     </div></div></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
-<script src="../tune.js?v=3e53d2b511"></script>
+<script src="../tune.js?v=26160144c0"></script>
 <script>
 {
 const PORTAL_URL = "https://script.google.com/macros/s/AKfycbyxHvxn4VkX83JrcGK1bQqJivhUPktWNyJn_HRpSyIyQ-lVoXh0MNaps2PUmY_obwJTBQ/exec";
@@ -129,7 +130,7 @@ const show = (id) => { for (const k of ["ok", "wait", "gone"]) $(k).hidden = k !
     const st_ = N.map(q => q[1]), cv = { fps: 50, target: true, levels: [3], scale: [0, 2, 4, 6, 7, 9, 11], key: { tonic: 7, mode: "major" }, pts: P,
       lyr: { lines: [[0.4, 6.5, [[0.4, "눈으로", st_.slice(0, 3)], [2.4, "듣는", st_.slice(3, 5)], [3.4, "보컬", st_.slice(5, 7)], [5.0, "레슨", st_.slice(7, 9)]]], [6.8, 9, [[6.8, "시작해요"]]]] } };
     tut.classList.add("hasCv");
-    const paint = () => { if (tut.closest("[hidden]")) return; Tune.draw(cvE, cv, 2.6, 3, { full: true, light: true, lyrNote: true, win: 6, noLane: true, noRaw: true }); };
+    const paint = () => { if (tut.closest("[hidden]")) return; Tune.draw(cvE, cv, 2.6, 3, { full: true, light: true, lyrNote: true, win: 6, noLane: true, noRaw: true, noHead: true }); };
     paint(); setTimeout(paint, 400); addEventListener("resize", paint);
     const ob = tut.querySelector(".tOv canvas"); if (ob) { const r = ob.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = Math.max(10, Math.round(r.width)), H = 26; ob.width = W * d; ob.height = H * d; const g = ob.getContext("2d"); g.scale(d, d); const n = Math.floor(W / 3);
       for (let c = 0; c < n; c++) { const v = 0.25 + 0.6 * Math.abs(Math.sin(c * 0.37) * Math.cos(c * 0.11)), h = Math.max(2, v * (H - 4)); g.fillStyle = "rgba(255,255,255,.26)"; g.fillRect(c * 3 + 0.5, (H - h) / 2, 2, h); } }
