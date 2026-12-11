@@ -41,10 +41,20 @@
       const bd = [a, ...on], r = n - 1 - on.length, lo = on[on.length - 1]; for (let i = 1; i <= r; i++) bd.push(lo + (b - lo) * i / (r + 1)); bd.push(b); return bd; }
     const bd = charBounds(cv, a, b0, n).slice(); bd[n] = b; return bd;
   }
+  // (12/11 사용자 '노래 끝난 뒤 얘기하는 부분에 가사가 들러붙음') 줄 시각 안(앞뒤 0.3초)에 정음(노래로 본 음)이 하나도 없는 줄 = 말소리·잡음에 붙은 것 → 아래 가사창·블록 위 글자 모두에서 뺌
+  //  정음 열이 없는 옛 자료는 그대로 · 가사·점 수가 바뀌면 다시 계산
+  function lyrLines(cv) {
+    const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines)) return [];
+    const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv), key = lySig(ly) + "|" + P.length + "|" + kt; if (ly._ll && ly._ll.key === key) return ly._ll.L;
+    const at = (x) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x) lo = m + 1; else hi = m; } return lo; };
+    const sung = (a, b) => { for (let i = at(a); i < P.length && +P[i][0] <= b; i++) if (P[i][kt] != null) return true; return false; };
+    const L = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]).filter(l => !kt || !P.length || sung(+l[0] - 0.3, (isFinite(+l[1]) ? +l[1] : +l[0] + 2) + 0.3));
+    ly._ll = { key, L }; return L;
+  }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
     lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
-    const LN = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]), S = [];
+    const LN = lyrLines(cv), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); });
@@ -1039,13 +1049,13 @@
         g.fillStyle = "rgba(17,20,26,.88)"; g.fillRect(mx - tw / 2 - 10, my - 15, tw + 20, 30); g.fillStyle = "#ffe066"; g.fillText(msg, mx, my); g.restore(); }
     }
     // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (노트북이 보컬에 맞춘 낱말 시각)
-    if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff)) {
+    if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && lyrLines(cv).length) {
       // (12/10 사용자 '다음 줄이 미리 올라와 대기 · 윗줄은 끝나자마자 사라지지 않게 · 위아래 빈 텀 없이 · 흰 상자는 깜빡이지 않게')
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
       //  첫 줄 전·긴 간주(윗줄 끝난 지 3초↑, 다음 줄까지 5초↑)는 다음 줄을 미리 윗줄 자리에(아직 안 부름 = 흰 글씨) · 상자는 가사가 있는 동안 늘 그대로
       // (12/10 사용자 '아래줄이 올라오는 타이밍을 0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 시작 0.75초 앞 · 아랫줄이 0.28초 동안 윗자리로 미끄러져 커지고 옛 윗줄은 위로 흐려짐
       const LEAD = 1.3, TR = 0.6;   // (12/10 사용자 '좀 더 감성적인 애니') 0.6초 동안 낱말이 하나씩 부드럽게 떠오름(흐림→또렷)
-      const LN = cv.lyr._s || (cv.lyr._s = cv.lyr.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0])); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ 
+      const LN = lyrLines(cv); let ci = -1;   /* (12/10 코덱스) 줄 시각이 뒤섞여 와도 시작 순서대로 */ 
       // (12/10 사용자 '타이밍이 제각각 — 어떤 데는 맞고 어떤 데는 너무 급하게') 줄 끝 시각(정렬이 들쭉날쭉)은 안 쓰고 늘 같은 규칙:
       //   다음 줄 첫 낱말 1.3초 앞 · 단 윗줄 마지막 낱말이 시작한 지 0.8초는 지나서 · 그래도 다음 줄 0.3초 앞보다 늦지 않게
       const LW = (l) => { const ws = Array.isArray(l[2]) && l[2].length ? l[2] : null, v = ws ? +ws[ws.length - 1][0] : +l[0]; return isFinite(v) ? v : +l[0]; };

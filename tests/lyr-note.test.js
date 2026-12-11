@@ -5,8 +5,8 @@ assert.ok(T.includes("st.lyrNote = true;"), "모든 화면(수강생·공유·�
 assert.ok(!/sylMap|sylOf/.test(T), "블록에 글자를 나눠 붙이던 옛 방식은 없앰");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charProg\(cv, a, b, n, t, b0\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
-const [sylTimes, charBounds, charProg] = new Function(src + "return [sylTimes, charBounds, charProg];")();
+  + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  const lySig = [^\n]*\n/);
+const [sylTimes, charBounds, charProg] = new Function("tgCol", src + "return [sylTimes, charBounds, charProg];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 0~0.4 도 · 0.5~0.9 레 · 1.0~1.4 미 (음마다 끊김) · 2.0~3.4 파를 이어서 길게(같은 음에 두 글자 — 블록 하나에 글자가 몰리던 곳)
 const notes = [[0, 0.4, 60], [0.5, 0.9, 62], [1, 1.4, 64], [2, 3.4, 65]];
 const pts = []; for (let i = 0; i < 200; i++) { const t = +(i * 0.02).toFixed(2), n = notes.find(q => t >= q[0] && t < q[1]); if (n) pts.push([t, n[2] * 100 + 10, n[2] * 100]); }
@@ -57,4 +57,8 @@ assert.deepStrictEqual(SR.slice(0, 3), [38.73, 39.2, 40.72], "B3·A3·G3 " + SR)
 const segL = [[10, 11, 60], [11.6, 14, 62]]; const pq = []; for (const [u, v, m] of segL) for (let t = u; t < v; t += 0.02) pq.push([+t.toFixed(2), m * 100 + 10, m * 100]);
 const cvL2 = { pts: pq, target: true, levels: [], lyr: { lines: [[10, 10.5, [[10, "가나"]]], [12.5, 14, [[12.5, "다"]]]] } };
 assert.ok(sylTimes(cvL2)[1].e < 11.2, "다음 줄로 이어 부른 소리는 안 먹음");
+// 노래 끝난 뒤 말소리(정음 없음)에 붙은 줄은 뺌
+const pz = []; for (let t = 0; t < 3; t += 0.02) pz.push([+t.toFixed(2), 6010, 6000]); for (let t = 5; t < 8; t += 0.02) pz.push([+t.toFixed(2), 5800, null]);
+const cvZ = { pts: pz, target: true, levels: [], lyr: { lines: [[0, 2.5, [[0, "가나"]]], [5.5, 7.5, [[5.5, "다라"]]]] } };
+assert.deepStrictEqual(sylTimes(cvZ).map(x => x.s), ["가", "나"], "말소리 줄 뺌");
 console.log("lyr-note OK");
