@@ -15,32 +15,17 @@
     return _lyrF === 2;
   }
   const BAR_GAP = 0.5;
-  // (12/11 사용자 시안 A) 가사 낱말 → 블록(정음 덩어리)마다 글자 — 곡 전체 블록으로 한 번 계산해 둠(화면에 보이는 부분만으로 세면 글자가 밀림)
-  function sylMap(cv, kt) {
-    const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length || !Array.isArray(cv.pts)) return null;
-    const P = cv.pts, fx = cv._fixes || []; let sg = 0; for (let i = 0; i < P.length; i++) { const v = P[i] && P[i][kt]; sg = (sg * 31 + (v == null ? 7 : Math.round(v)) + i) % 1000000007; }   // (12/11 코덱스 [20] P2) 모든 점
-    const key = kt + "|" + P.length + "|" + sg + "|" + fx.map(x => x.t0 + "-" + x.t1).join(",") + "|" + lySig(ly);   // (12/11 코덱스 P2) 목표음·나눈 구간·가사가 바뀌면 다시 계산
-    if (ly._syl && ly._syl.key === key) return ly._syl.R;
-    const W_ = []; for (const l of ly.lines) if (Array.isArray(l) && Array.isArray(l[2])) for (const w_ of l[2]) if (Array.isArray(w_) && isFinite(+w_[0]) && w_[1] != null) W_.push([+w_[0], String(w_[1]).trim()]);
-    W_.sort((a, b) => a[0] - b[0]);
-    // (12/11 코덱스 P1) 화면이 막대를 만드는 규칙과 똑같이: 같은 정음·0.5초 안 틈·나눈 구간 경계에서 끊음 · 끝 +0.04초 · 고친 구간은 그 구간 길이 · 0.07초 미만은 막대 아님
-    const fxOf = (tt) => fx.findIndex(x => tt >= x.t0 - 1e-6 && tt < x.t1 - 1e-6), A_ = []; let cur = null;
-    for (let i = 0; i < P.length; i++) { const p = P[i], q = P[i + 1]; if (!p || p[kt] == null) { cur = null; continue; }
-      const cont = q && q[kt] === p[kt] && q[0] - p[0] < BAR_GAP && fxOf(q[0]) === fxOf(p[0]);
-      if (!cur) { cur = { t0: p[0], t1: p[0], r0: p[0], c: p[kt], syl: "" }; A_.push(cur); }
-      cur.t1 = cur.r1 = cont ? q[0] : p[0] + 0.04;
-      if (!cont) { const fi = fxOf(cur.t0); if (fi >= 0) { cur.t0 = fx[fi].t0; cur.t1 = fx[fi].t1; cur.fx = true; } cur = null; } }
-    const R = A_.filter(r => r.fx || r.t1 - r.t0 >= 0.07);
-    W_.forEach(([wt, tx], i) => { const nt = i + 1 < W_.length ? W_[i + 1][0] : wt + 4, bs = R.filter(r => r.t0 >= wt - 0.08 && r.t0 < nt - 0.08), sy = [...tx.replace(/\s+/g, "")];
-      bs.forEach((r, k) => { r.syl = k < bs.length - 1 ? (sy[k] || "") : sy.slice(k).join(""); }); });
-    ly._syl = { key, R }; return R;
-  }
-  // 화면 막대 → 곡 전체 막대(같은 정음 · 가장 많이 겹치는 것) — 시작 시각으로 이분 탐색(매 프레임 처음부터 훑지 않게)
-  function sylOf(R, r) {   // (12/11 코덱스 [20] P1) 고친 구간 경계가 같아도 원래 소리 구간(r0~r1)으로 짝지음
-    const a0 = r.r0 != null ? r.r0 : r.t0, a1 = r.r1 != null ? r.r1 : r.t1;
-    let lo = 0, hi = R.length; while (lo < hi) { const m = (lo + hi) >> 1; if (R[m].r1 <= a0) lo = m + 1; else hi = m; }
-    let best = null, bo = 0; for (let i = Math.max(0, lo - 2); i < R.length && R[i].r0 < a1 + 0.05; i++) { const x = R[i]; if (x.c !== r.c) continue; const ov = Math.min(x.r1, a1) - Math.max(x.r0, a0); if (ov > bo) { bo = ov; best = x; } }
-    return best ? best.syl : "";
+  // (12/11 사용자 '아래 가사창은 타이밍이 맞는데 블롭에 나눠 붙이면 안 맞음') 글자를 블록(같은 음 덩어리)에 나눠 붙이지 않고
+  //  아래 가사창이 글자를 채우는 바로 그 시각(charBounds — 낱말 안 실제 음 시작)에 놓음 → 두 곳이 늘 같은 순간을 가리킴
+  //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
+  function sylTimes(cv) {
+    const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
+    const key = lySig(ly) + "|" + lyrOnsets(cv).length; if (ly._st && ly._st.key === key) return ly._st.S;
+    const LN = ly.lines.filter(l => Array.isArray(l) && isFinite(+l[0])).slice().sort((a, b) => a[0] - b[0]), S = [];
+    for (const ln of LN) { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) continue;
+      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], d = Math.max(0.08, Math.min(nx, ln[1] + 0.3) - a), cs = [...String(q[1])], bd = charBounds(cv, a, a + d, Math.max(1, cs.length));
+        let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; S.push({ t: bd[i], e: bd[i + 1], s: ch }); }); }); }
+    S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   const lySig = (ly) => { let h = ly.lines.length; for (const l of ly.lines) { if (!Array.isArray(l)) continue; h = (h * 31 + Math.round(+l[0] * 100)) % 1000000007; for (const w of (Array.isArray(l[2]) ? l[2] : [])) if (Array.isArray(w)) { h = (h * 31 + Math.round(+w[0] * 100)) % 1000000007; for (const ch of String(w[1])) h = (h * 31 + ch.charCodeAt(0)) % 1000000007; } } return h; };   // 가사 낱말·시각이 바뀌면 다시 계산
 
@@ -573,14 +558,19 @@
       if (pt < 0 || tt - pt > 0.1 || (tg != null && pg != null && Math.abs(tg - pg) >= 50)) out.push(tt); pt = tt; if (tg != null) pg = tg; }
     return (cv._lyOn = out);
   }
-  function charProg(cv, a, b, n, t) {   // 0 … n (몇 글자째까지 찼나)
-    if (n <= 1 || b <= a) return Math.max(0, Math.min(n, (t - a) / Math.max(0.08, b - a) * n));
+  function charBounds(cv, a, b, n) {   // 글자 경계 시각 [a, …, b] (n+1개) — 아래 가사창 차오름과 블록 위 글자가 같이 씀
+    if (n <= 1 || b <= a) { const bd = [a]; for (let i = 1; i < n; i++) bd.push(a + (b - a) * i / n); bd.push(b); return bd; }
     const key = a + "|" + b + "|" + n, C = cv._lyB || (cv._lyB = new Map()); let bd = C.get(key);
     if (!bd) { const on = lyrOnsets(cv).filter(o => o > a + 0.06 && o < b - 0.04); bd = [a]; let lo = a;
       for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n, slot = (b - a) / n; let best = null;
         for (const o of on) if (o > lo + 0.04 && Math.abs(o - u) < slot * 0.75 && (best == null || Math.abs(o - u) < Math.abs(best - u))) best = o;
         lo = best != null ? best : Math.max(lo + 0.02, u); bd.push(lo); }
       bd.push(b); C.set(key, bd); }
+    return bd;
+  }
+  function charProg(cv, a, b, n, t) {   // 0 … n (몇 글자째까지 찼나)
+    if (n <= 1 || b <= a) return Math.max(0, Math.min(n, (t - a) / Math.max(0.08, b - a) * n));
+    const bd = charBounds(cv, a, b, n);
     if (t <= a) return 0; if (t >= b) return n;
     let i = 0; while (i < n - 1 && t >= bd[i + 1]) i++;
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
@@ -712,14 +702,12 @@
       for (let i = 0; i < vis.length; i++) { const p = vis[i], q = vis[i + 1]; if (p[kt] == null) { run = null; continue; }
         // (11/03 15:21 사용자) 한 음인데 가운데서 소리 높이를 못 잡은 짧은 틈(숨·자음·작아진 소리)에서 막대가 끊김 → 같은 정음이고 사이에 다른 점이 없으면 0.5초까지 한 막대(서버 BRIDGE_S와 같음)
         const cont = q && q[kt] === p[kt] && q[0] - p[0] < BAR_GAP && fxOf(q[0]) === fxOf(p[0]), x0 = xs(p[0]), x1 = cont ? xs(q[0]) : x0 + 2;
-        if (!run) { run = { x0, x1, t0: p[0], t1: p[0], r0: p[0], c: p[kt], y: y(p[kt]), h: bh, seg: [] }; runs.push(run); }
-        run.seg.push([p, x0, x1]); run.x1 = x1; run.t1 = run.r1 = cont ? q[0] : p[0] + 0.04;
+        if (!run) { run = { x0, x1, t0: p[0], t1: p[0], c: p[kt], y: y(p[kt]), h: bh, seg: [] }; runs.push(run); }
+        run.seg.push([p, x0, x1]); run.x1 = x1; run.t1 = cont ? q[0] : p[0] + 0.04;
         if (!cont) { const fi = fxOf(run.t0); if (fi >= 0) { run.t0 = cv._fixes[fi].t0; run.t1 = cv._fixes[fi].t1; run.fx = true; } run = null; } }
       const tiny = new Set();
       // (12/11 사용자 시안 A) 수강생·공유 화면: 블록 위 음 이름 대신 가사 글자 — 낱말 시간 안에 시작하는 블록에 글자를 차례로(남는 글자는 마지막 블록에 · 끌어 부른 블록은 비움)
-      const SY_ = full && st && st.lyrNote && !st.lyrOff ? sylMap(cv, kt) : null;
-      if (SY_) for (const r of runs) r.syl = sylOf(SY_, r);
-      let sylR = -1e9, sylY = -1e9;   // 앞 글자 오른쪽 끝·높이(위아래로도 겹칠 때만 밀거나 줄임 — 코덱스 [20] P2)
+      const SY_ = full && st && st.lyrNote && !st.lyrOff ? sylTimes(cv) : null, LYN_ = !!(SY_ && SY_.length);   // 가사 글자가 있으면 블록 위 음 이름은 안 씀(글자는 아래에서 시각대로)
       for (const r of runs) {
         if (!r.fx && r.t1 - r.t0 < 0.07) { r.seg.forEach(([p]) => tiny.add(p)); continue; }   // (11/25) 서버가 짧게 짚은 음(0.07초~)도 정음으로 줌 → 0.1초 미만이라고 회색에 합치지 않음
         // (11/09 01:21 사용자 A안) 음별 볼륨이 보이게: 키운 음 = 막대 두껍게 · 줄인 음 = 얇게 · 끈 음 = 흐리게+빗금 (꼬리표는 아래에서)
@@ -739,16 +727,28 @@
           const cc_ = srcCol(cv, r.seg[N >> 1][0][0]); g.fillStyle = solidOf(cc_); if (r.gd === "m") g.globalAlpha = 0.28;
           g.beginPath(); g.moveTo(top[0][0], top[0][1]); for (const q of top) g.lineTo(q[0], q[1]); for (let q = bot.length - 1; q >= 0; q--) g.lineTo(bot[q][0], bot[q][1]); g.closePath(); g.fill();
           g.strokeStyle = edgeOf(cc_); g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;   // (시안 B) 불투명한 색 + 밝은 테두리
-          if (SY_) { if (r.syl && r.x1 > L + 2) {   /* (12/11 사용자 '가사가 블롭·그래프와 겹치지 않게 · 왼쪽에 걸쳐 있지 말고 그대로 퇴장') 글자 = 블록과 음정선 둘 다 위 · 블록과 함께 왼쪽으로 사라짐(건반에 붙어 있지 않음) */
-            const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif"; let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(r.syl).width, room = Math.max(r.x1 - r.x0 + 24, 0); if (tw0 > room) fz = Math.floor(22 * room / tw0);
-            if (fz >= 13) { g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(r.syl).width;
-              const topAt = (xa) => { let tp = r.y - Math.max(rh * 1.1, 10) - 2; for (const p of vis) { const X = xs(p[0]); if (X < xa - 6) continue; if (X > xa + tw + 6) break; for (let c = 1; c < p.length; c++) { if (c === kt || (c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
-              let xs_ = r.x0 + 2, ys_ = topAt(xs_); if (Math.abs(ys_ - sylY) < fz + 2 && xs_ < sylR + 3) { xs_ = sylR + 3; ys_ = topAt(xs_); }
-              sylR = xs_ + tw; sylY = ys_; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip();
-              g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(r.syl, xs_, ys_); g.fillStyle = TC("#fff", "#1f2530"); g.fillText(r.syl, xs_, ys_); g.restore(); g.textAlign = "center"; } } }   /* (12/11 코덱스 P2) 좁은 블록은 글자를 줄이고(13px 미만이면 생략) · 앞 글자와 안 겹치게 */ else if (full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = TC("rgba(240,255,245,.92)", "#1f3a2b"); g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
+          if (!LYN_ && full && r.x1 - r.x0 > 34) { const nm_ = NAMES[((Math.round(r.c / 100) % 12) + 12) % 12] + (Math.floor(Math.round(r.c / 100) / 12) - 1); g.font = "bold 10px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillStyle = TC("rgba(240,255,245,.92)", "#1f3a2b"); g.fillText(nm_, Math.max(L + 2, r.x0) + 4, r.y - Math.max(rh * 0.95, 9)); } }
         else for (const [p, x0, x1] of r.seg) { g.fillStyle = solidOf(srcCol(cv, p[0])); const mv = mvOf(p); if (mv) g.globalAlpha = 0.22; if (r.gd === "m") g.globalAlpha = 0.28; g.fillRect(x0, y(p[kt]) - rh / 2, Math.max(1, x1 - x0 + 0.5), rh); g.globalAlpha = 1; }
         if (r.gd === "m") { g.save(); g.beginPath(); g.rect(r.x0, r.y - bh / 2, Math.max(2, r.x1 - r.x0), bh); g.clip(); g.strokeStyle = "rgba(220,224,232,.55)"; g.lineWidth = 1.5; for (let X = r.x0 - bh; X < r.x1 + bh; X += 6) { g.beginPath(); g.moveTo(X, r.y + bh / 2); g.lineTo(X + bh, r.y - bh / 2); g.stroke(); } g.restore(); }   // 옮기는 중인 음은 원래 자리를 흐리게
         delete r.seg; bars.push(r); }
+      // (12/11 사용자 '가사가 블롭·그래프와 겹치지 않게 · 왼쪽에 걸쳐 있지 말고 그대로 퇴장 · 아래 가사창처럼 정밀하게') 글자 = 아래 가사창이 그 글자를 채우기 시작하는 시각
+      //  그 글자 구간 안에서 처음 소리 나는 점에 붙임(소리 없는 구간 글자는 생략) · 블록과 음정선 둘 다 위 · 화면 왼쪽으로 그대로 사라짐 · 앞 글자와 위아래로도 겹칠 때만 오른쪽으로 밂
+      if (LYN_ && vis.length) {
+        const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", tL = vis[0][0] - 0.5, tR = vis[vis.length - 1][0] + 0.5;
+        let lo = 0, hi = SY_.length; while (lo < hi) { const m = (lo + hi) >> 1; if (SY_[m].e < tL) lo = m + 1; else hi = m; }
+        let vi = 0, pR = -1e9, pY = -1e9; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
+        for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k];
+          while (vi < vis.length && vis[vi][0] < sy.t - 0.02) vi++;
+          let sp = null; for (let u = vi; u < vis.length && vis[u][0] < Math.max(sy.e, sy.t + 0.06); u++) if (vis[u][1] != null || vis[u][kt] != null) { sp = vis[u]; break; }
+          if (!sp) continue;
+          const nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].t) : w + 40, x0_ = xs(sp[0]); let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
+          g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width;
+          const topAt = (xa) => { let tp = 1e9; for (const b of bars) { if (b.x1 < xa - 4 || b.x0 > xa + tw + 4) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
+            for (const p of vis) { const X = xs(p[0]); if (X < xa - 6) continue; if (X > xa + tw + 6) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
+          let xs_ = x0_ - 2, ys_ = topAt(xs_); if (Math.abs(ys_ - pY) < fz + 2 && xs_ < pR + 2) { xs_ = pR + 2; ys_ = topAt(xs_); }
+          if (ys_ > 1e8 || xs_ > w + 20) continue; pR = xs_ + tw; pY = ys_;
+          g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
+        g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
       // → 선생님 화면에서만 회색 점선 막대(부른 높이에 가까운 음)로 보여 주고, 톡 하면 다른 막대처럼 고치기 창 — 고치기 전엔 자동 보정에 아무 영향 없음
       if (st && st.ghostOn) {   // (11/18 17:25 사용자 '처음 나온 위치에 고정 · 따로 연산할 필요 없잖아') 곡 전체를 한 번 계산해 두고(고침이 바뀔 때만 다시) 화면엔 그리기만
