@@ -18,6 +18,6 @@ assert.ok(H.includes("lyrAlt: () => lyrAltLoad(job), onLyrAltApply: (d) => lyrAl
   t = mk({ cf: { pts: [[0, 1]], lyr: { lines: [[0.3, 3, [[0.3, "가나"], [1.8, "마바"]]]] } } });
   await assert.rejects(() => t.ap({ folder: { id: "F" }, files: [] }, { id: "cf" }, alt), /가사가 바뀌었/); assert.strictEqual(t.W.length, 0, "안 씀");
   // 후보 파일 불러오기
-  t = mk({ a1: alt }); assert.strictEqual((await t.ld({ files: [{ id: "a1", name: "가사자리_후보.json" }] })).method, "hybrid"); assert.strictEqual(await t.ld({ files: [] }), null);
+  t = mk({ a1: alt }); assert.strictEqual((await t.ld({ folder: { id: "F" }, files: [{ id: "a1", name: "가사자리_후보.json" }] })).method, "hybrid"); assert.strictEqual(await t.ld({ folder: { id: "F" }, files: [] }), null);
   console.log("ok lyr-alt");
 })().catch((e) => { console.error(e); process.exit(1); });
