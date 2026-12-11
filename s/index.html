@@ -53,6 +53,13 @@
   @media (max-height:600px) { .tut .tB.tF { display:none; } }   /* 짧은 화면: 가사창 자리 — '처음' 말풍선만 생략 */
   @media (max-height:520px), (max-width:330px) { .tut .tB { display:none; } }   /* (12/11 코덱스 P2) 아주 짧거나 좁은 화면은 말풍선이 겹치므로 생략(틀은 그대로) */
   @keyframes tutIn { from { opacity:0 } to { opacity:1 } }
+  /* (12/11 사용자 '불러오기에도 파형 막대(⏮·⏭) 반영 · 적당한 실제 블롭/그래프도') 로딩 화면 = 실제 그래프 그리기로 예시 노래 + 위 파형 막대 */
+  .tut .tCv { position:absolute; inset:0; width:100%; height:100%; z-index:0; display:block; }
+  .tut.hasCv { background:#c9cdd3; } .tut.hasCv .tKeys { display:none; }
+  .tut .tOv { position:absolute; left:8px; right:8px; top:6px; height:34px; z-index:3; display:flex; align-items:center; gap:6px; padding:0 6px; border-radius:9px; background:rgba(11,13,17,.82); box-sizing:border-box; }
+  .tut .tOv i { flex:none; width:30px; height:26px; border-radius:8px; border:1px solid #3a3f49; background:#151922; color:#ffb86b; font-size:12px; font-style:normal; display:grid; place-items:center; }
+  .tut .tOv b { flex:none; font-size:11px; font-weight:800; color:#ffb86b; font-variant-numeric:tabular-nums; } .tut .tOv b.e { color:#a9b1bc; }
+  .tut .tOv canvas { flex:1; min-width:0; height:26px; display:block; }
   .ttl { font-size:16px; font-weight:700; text-align:left; line-height:1.35; }
   .ttl .ttA { display:block; }   /* (12/11 사용자 '줄바꿈 수정') 학원 이름 한 줄 · 그 아래 'OOO님의 몇월 며칠 레슨 현장 클립' */
   .tag { display:inline-block; padding:4px 14px; border-radius:999px; font-weight:700; font-size:15px; background:var(--gold); color:#2a1f0a; }
@@ -96,13 +103,11 @@
   </section>
   <section id="wait"><div class="tutW"><div class="tutTop"><i class="logo" aria-hidden="true"></i><div><b>Vocal Note</b></div></div>
     <div class="tut" aria-label="사용법 미리 보기"><!-- (12/11 사용자 '로딩 때는 시안 B로') 그래프 화면과 같은 배치로 손가락 안내 -->
-      <i class="tKeys"></i><p class="tLoad" role="status" aria-live="polite"><i class="tSpin" aria-hidden="true"></i><span>불러오는 중…</span></p>
+      <canvas class="tCv" aria-hidden="true"></canvas><i class="tKeys"></i><span class="tOv" aria-hidden="true"><i>⏮</i><b>0:00</b><canvas></canvas><b class="e">-:--</b><i>⏭</i></span><p class="tLoad" role="status" aria-live="polite"><i class="tSpin" aria-hidden="true"></i><span>불러오는 중…</span></p>
       <span class="tB" style="left:52px;top:min(20%, calc(50% - 175px))">👈<b>피아노 톡<small>그 음 소리</small></b></span>
       <span class="tB tC" style="left:50%;top:calc(50% + 62px)"><b>밀어서 이동<small>두 손가락 = 확대·축소</small></b></span>
-      <span class="tB tC tF" style="left:28%;top:min(max(calc(78% - 50px), calc(50% + 112px)), calc(100% - 160px))">⏮<b>처음</b></span>
       <span class="tB tC" style="left:28%;top:min(max(78%, calc(50% + 170px)), calc(100% - 112px))"><b>⏪ 5초<small>두 번 톡</small></b></span>
       <span class="tB tC" style="left:73%;top:min(max(78%, calc(50% + 170px)), calc(100% - 112px))"><b>5초 ⏩<small>두 번 톡</small></b></span>
-      <p class="tLyr" aria-hidden="true"><b><em>눈으로 듣</em>는 보컬 레슨</b><small>시작해요</small></p>
     </div></div></section>
   <section id="gone" class="gone" hidden><p class="note">이 링크는 끝났어요.<br>기간이 지났거나 공유가 취소됐어요.</p></section>
 </main>
@@ -115,6 +120,21 @@ const $ = (id) => document.getElementById(id);
 const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 { const tl = document.querySelector(".tLoad span"); if (tl) { tl.textContent = ""; setTimeout(() => { tl.textContent = "불러오는 중…"; }, 50); } }   // (12/11 코덱스 [20] P2) 화면 읽기 프로그램이 로딩 시작을 읽도록 상태 글을 새로 넣음
 const show = (id) => { for (const k of ["ok", "wait", "gone"]) $(k).hidden = k !== id; };
+{ // (12/11 사용자 '로딩 화면에 적당한 실제 블롭/그래프') 예시 노래를 실제 그래프 그리기(Tune.draw)로 — 데이터를 받기 전에 바로 보임
+  const tut = document.querySelector(".tut"), cvE = tut && tut.querySelector(".tCv");
+  if (cvE && typeof Tune !== "undefined" && Tune.draw) try {
+    const N = [[59, 0.40, 0.45], [62, 0.85, 0.45], [64, 1.30, 1.10], [62, 2.40, 0.45], [59, 2.85, 0.45], [62, 3.40, 0.45], [67, 3.85, 1.15], [66, 5.00, 0.40], [67, 5.40, 1.10]], P = [];
+    for (let t = 0.2; t < 7; t += 0.02) { const n = N.find(q => t >= q[1] && t < q[1] + q[2]); if (!n) continue; const i = N.indexOf(n), pv = i > 0 && N[i - 1][1] + N[i - 1][2] >= n[1] - 0.06 ? N[i - 1][0] : n[0], k = Math.min(1, (t - n[1]) / 0.08);
+      const raw = (pv + (n[0] - pv) * k) * 100 + (n[2] >= 1 ? 14 * Math.sin((t - n[1]) * 2 * Math.PI * 5.2) * Math.min(1, (t - n[1]) / 0.35) : 5 * Math.sin(t * 17)) + 12, cor = n[0] * 100 + (raw - n[0] * 100) * (k < 1 ? 1 : 0.35); P.push([+t.toFixed(2), Math.round(raw), Math.round(cor), n[0] * 100]); }
+    const st_ = N.map(q => q[1]), cv = { fps: 50, target: true, levels: [3], scale: [0, 2, 4, 6, 7, 9, 11], key: { tonic: 7, mode: "major" }, pts: P,
+      lyr: { lines: [[0.4, 6.5, [[0.4, "눈으로", st_.slice(0, 3)], [2.4, "듣는", st_.slice(3, 5)], [3.4, "보컬", st_.slice(5, 7)], [5.0, "레슨", st_.slice(7, 9)]]], [6.8, 9, [[6.8, "시작해요"]]]] } };
+    tut.classList.add("hasCv");
+    const paint = () => { if (tut.closest("[hidden]")) return; Tune.draw(cvE, cv, 2.6, 3, { full: true, light: true, lyrNote: true, win: 6, noLane: true }); };
+    paint(); setTimeout(paint, 400); addEventListener("resize", paint);
+    const ob = tut.querySelector(".tOv canvas"); if (ob) { const r = ob.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), W = Math.max(10, Math.round(r.width)), H = 26; ob.width = W * d; ob.height = H * d; const g = ob.getContext("2d"); g.scale(d, d); const n = Math.floor(W / 3);
+      for (let c = 0; c < n; c++) { const v = 0.25 + 0.6 * Math.abs(Math.sin(c * 0.37) * Math.cos(c * 0.11)), h = Math.max(2, v * (H - 4)); g.fillStyle = "rgba(255,255,255,.26)"; g.fillRect(c * 3 + 0.5, (H - h) / 2, 2, h); } }
+  } catch {}
+}
 const QS = new URLSearchParams(location.search), token = QS.get("t") || "", TOKEN = /^(?:[a-f0-9]{40}|[A-Za-z0-9]{14})$/;   // 옛 40자 · (12/10 '주소 다이어트') 새 14자
 // (12/10 사용자) 제목 = '학원 이름 · OOO님의 몇월 며칠 레슨 현장 클립' — 서버가 링크와 함께 저장한 값(짧은 주소), 없으면 옛 링크의 a·d, 그것도 없으면 '수강생의'
 const mkParts = (o) => { o = o || {}; const cl = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n), a = cl(o.a, 30), nm = cl(o.n, 20), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(o.d || ""));
