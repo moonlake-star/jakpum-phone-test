@@ -150,6 +150,11 @@
     if (pts < 70) return pts;
     return pts + (kind === "land" || cFail ? 0 : Math.round(20 * Math.max(0, Math.min(1, left || 0)))) + (combo >= 3 ? 10 : 0) + (cOk ? FALL_COUNTER_BONUS : 0);
   }
+  // (12/12 사용자 '반격으로 맞추면 정확도만큼 공을 쏘는 상대를 밀쳐내고, 그러면 공이 떨어지는 시간이 더 걸리게')
+  //  밀림 = 정확할수록 큼(15센트 딱 경계 0.1 ~ 0센트 0.4) · 거리 0~1 · 떨어지는 시간 ×(1 + 0.8×거리) · 반격 성공이 아니면 상대가 0.1만큼 다시 다가옴
+  const FALL_PUSH_TIME = 0.8, FALL_COMEBACK = 0.1;
+  function fallPush(err) { err = Math.abs(+err || 0); return err <= FALL_COUNTER ? Math.round((0.1 + 0.3 * (1 - err / FALL_COUNTER)) * 100) / 100 : 0; }
+  function fallSec(sec, dist) { return Math.round(sec * (1 + FALL_PUSH_TIME * Math.max(0, Math.min(1, dist || 0))) * 10) / 10; }
   function fallGrade(total) { return total >= 800 ? ["👑", "전문가 귀"] : total >= 600 ? ["🥇", "아주 정확해요"] : total >= 400 ? ["🥈", "좋아요"] : total >= 200 ? ["🥉", "조금만 더"] : ["🎵", "하다 보면 금방 늘어요"]; }
   // (12/12 사용자 ''39센트' 체감이 어렵다 '1/Y반음'') 오차를 반음 조각으로: 39센트 → 약 1/3반음 · 100센트 이상은 '약 1.5반음'
   function semi(c) { c = Math.abs(+c || 0); if (c < 5) return "거의 딱"; if (c >= 100) return `약 ${Math.round(c / 50) / 2}반음`; const y = Math.round(100 / c); return y <= 1 ? "약 1반음" : `약 1/${y}반음`; }
@@ -266,9 +271,13 @@
 .plScore{font-size:1.1rem;margin-top:4px}.plScore b{font-size:2.6rem;color:var(--good);margin-right:4px}
 .plStars span{display:inline-block;font-size:1.7rem;color:#555;margin:0 2px;transform:scale(.6);animation:plStar .4s ease forwards}.plStars span.on{color:#ffcc33;text-shadow:0 0 10px #ffcc3388}
 @keyframes plStar{to{transform:scale(1)}}
-.plFall{position:relative;height:200px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
+.plFall{position:relative;height:220px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
 .plFall .plGround{position:absolute;left:0;right:0;bottom:22px;border-top:3px dashed #7fd1ff;opacity:.85}.plFall .plTime{position:absolute;left:0;bottom:0;height:6px;width:100%;background:linear-gradient(90deg,#7fd1ff,#c38bff);transform-origin:left}
-.plNote{position:absolute;left:50%;top:0;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb21c 60%,#ff7a00);font-size:28px;line-height:56px;text-align:center;box-shadow:0 0 22px #ffcf4d,0 0 6px #fff inset;cursor:pointer;will-change:transform;z-index:2}
+.plFoe{position:absolute;left:50%;top:2px;font-size:36px;line-height:40px;width:40px;margin-left:-20px;text-align:center;z-index:2;transform:translateY(var(--y,0)) scale(var(--s,1));transition:transform .5s cubic-bezier(.3,1.4,.5,1),opacity .5s;filter:drop-shadow(0 0 8px #b46bff)}
+.plFoe.hit{animation:plKnock .5s ease-out}@keyframes plKnock{0%{filter:drop-shadow(0 0 14px #ff3b3b) brightness(2)}30%{translate:0 -14px;rotate:-18deg}60%{rotate:12deg}100%{translate:0 0;rotate:0deg}}
+.plDist{position:absolute;left:0;top:0;height:4px;width:0;background:linear-gradient(90deg,#ff4fd8,#ffd700);transition:width .5s;z-index:2}
+.plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
+.plNote{position:absolute;left:50%;top:44px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb21c 60%,#ff7a00);font-size:28px;line-height:56px;text-align:center;box-shadow:0 0 22px #ffcf4d,0 0 6px #fff inset;cursor:pointer;will-change:transform;z-index:2}
 .plNote.hitP{background:radial-gradient(circle,#fffbe0,#ffd700);box-shadow:0 0 40px 12px #ffd700;animation:plPopN .5s ease}.plNote.hitC{background:radial-gradient(circle,#fff,#ff4fd8 55%,#7a3cff);box-shadow:0 0 50px 18px #ff4fd8;animation:plPopN .55s ease}
 .plNote.hitG{background:radial-gradient(circle,#d9ffe6,#2ecc71);box-shadow:0 0 30px 8px #2ecc71;animation:plPopN .45s ease}.plNote.hitO{background:radial-gradient(circle,#fff3b0,#f1c40f)}.plNote.hitM{background:radial-gradient(circle,#ddd,#7f8c8d);box-shadow:none;opacity:.6}
 @keyframes plPopN{0%{scale:1}40%{scale:1.6}100%{scale:1.15}}
@@ -467,9 +476,9 @@
     const paintFall = () => {   // 판 그리기(한 판에 한 번)
       holdStop(); F.tok++;
       box.innerHTML = `<h3>🌠 떨어지는 음 받기 <span class="muted plHud" style="font-size:.9rem"></span></h3>
-        <div class="plFall"><div class="plFlash"></div><div class="plNote" data-q="fref" role="button" aria-label="떨어지는 음 다시 듣기">🎵</div>
+        <div class="plFall"><div class="plFlash"></div><div class="plFoe" aria-hidden="true">👾</div><div class="plDist"></div><div class="plNote" data-q="fref" role="button" aria-label="떨어지는 음 다시 듣기">🎵</div>
           <div class="plGround"></div><div class="plTime"></div></div>
-        <div class="muted" style="font-size:.9rem">구슬이 파란 선에 닿기 전에 막대로 같은 높이를 · 자신 있으면 <b>⚔ 반격</b>(${semi(FALL_COUNTER)} 안이면 +${FALL_COUNTER_BONUS})</div>
+        <div class="muted" style="font-size:.9rem">구슬이 파란 선에 닿기 전에 막대로 같은 높이를 · 자신 있으면 <b>⚔ 반격</b>(${semi(FALL_COUNTER)} 안이면 +${FALL_COUNTER_BONUS}, 👾를 밀쳐내 다음 공이 천천히)</div>
         <div style="position:relative"><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:10px 0 2px">
           <div class="plTgt" aria-hidden="true">🎯</div></div>
         <div class="muted" style="display:flex;justify-content:space-between"><span>⬇ 낮게</span><span>⬆ 높게</span></div>
@@ -487,20 +496,25 @@
       sl.value = "0"; sl.disabled = false; box.querySelectorAll("[data-q=flock],[data-q=fctr]").forEach((x) => { x.disabled = false; });
       if (tg) tg.style.display = "none"; el.className = "plNote"; el.textContent = "🎵"; el.style.transform = "translateY(0)";
       playPair(q.base, q.base, 0.7, 0.2);
-      const travel = Math.max(60, (area.clientHeight || 200) - 22 - 56);
+      const travel = Math.max(60, (area.clientHeight || 220) - 22 - 56 - 44);   // 구슬은 상대(👾) 아래에서 출발
+      const sec = fallSec(q.sec, F.dist); fallFoe();
       const raf = G.requestAnimationFrame ? (f) => G.requestAnimationFrame(f) : (f) => setTimeout(() => f(Date.now()), 16);
       let t = 0, last = null;   // 한 장면에 0.25초 넘게 못 그리면(앱을 내렸다 올림 등) 그만큼 멈춘 셈으로 — 돌아와서 이미 떨어져 있지 않게
       const step = (now) => {
         if (tok !== F.tok || !box.isConnected) { if (tok === F.tok) holdStop(); return; }
         if (F.done) return;
         if (last != null) t += Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
-        const p = Math.min(1, t / q.sec); F.left = 1 - p;
+        const p = Math.min(1, t / sec); F.left = Math.max(0, 1 - t / q.sec);   // (12/12 코덱스) 시간 보너스는 원래 낙하 시간 기준 — 밀쳐내 늘어난 시간은 맞힐 기회로만
         el.style.transform = `translateY(${p * travel}px)`; if (bar) bar.style.transform = `scaleX(${1 - p})`;
         if (p >= 1) return fallHit("land");
         raf(step);
       };
       raf(step);
     };
+    // 상대(👾): 멀수록 작고 위로 · 거리 막대 = 지금 얼마나 밀어냈나
+    const fallFoe = () => { const fo = box.querySelector(".plFoe"), db = box.querySelector(".plDist"); const d = F.dist || 0;
+      if (fo) { fo.style.setProperty("--s", (1 - 0.5 * d).toFixed(2)); fo.style.setProperty("--y", (-10 * d) + "px"); fo.style.opacity = String(1 - 0.35 * d); }
+      if (db) db.style.width = Math.round(d * 100) + "%"; };
     const fallFloat = (area, txt, cls) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt; area.appendChild(f); setTimeout(() => f.remove(), 1200); };
     // (12/12 사용자 '맞췄을 때 효과 이펙트는 화려하게') 단계별: 번쩍임·충격파 고리·흔들림·떠오르는 점수·색종이·팡파르·진동
     const fallFx = (lvl, area, el, add, title) => {
@@ -523,6 +537,11 @@
       const cOk = kind === "counter" && err <= FALL_COUNTER, cFail = kind === "counter" && !cOk;
       F.combo = good && !cFail ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
       const add = fallPoints(err, F.left, F.combo, kind); F.total += add; F.res.push({ err, k, c: cOk }); F.i++;
+      const d0 = F.dist, push = cOk ? fallPush(err) : 0; F.dist = cOk ? Math.min(1, F.dist + push) : Math.max(0, F.dist - FALL_COMEBACK);
+      const moved = F.dist > d0, nq = F.qs[F.i];   // (12/12 코덱스) 실제로 밀렸고 다음 공이 있을 때만 안내 · 늘어난 시간 = 반격 전후 차이
+      if (moved) { const fo = box.querySelector(".plFoe"), ar = box.querySelector(".plFall"); if (fo) { fo.classList.remove("hit"); void fo.offsetWidth; fo.classList.add("hit"); }
+        if (ar && nq) { const more = Math.round((fallSec(nq.sec, F.dist) - fallSec(nq.sec, d0)) * 10) / 10; if (more > 0) setTimeout(() => fallFloat(ar, `👾 밀려남! 다음 공 +${more}초`, "push"), 260); } }
+      setTimeout(() => fallFoe(), moved ? 380 : 0);
       const area = box.querySelector(".plFall"), el = box.querySelector(".plNote"), tg = box.querySelector(".plTgt"), sl = box.querySelector("#plFallS");
       if (tg) { const pc = (-q.off + FALL_MAX) / (2 * FALL_MAX); tg.style.left = `calc(14px + (100% - 28px) * ${pc})`; tg.style.display = "block"; }   // 정답 자리 잠깐 보여 주기(CSS 기본은 숨김)
       if (sl) sl.disabled = true; box.querySelectorAll("[data-q=flock],[data-q=fctr]").forEach((x) => { x.disabled = true; });
@@ -538,7 +557,7 @@
       if (k === "auto") Object.assign(A, { sv: stairNew(200), r });
       if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
       if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
-      if (k === "fall") Object.assign(F, { i: 0, qs: fallQs(r), res: [], total: 0, combo: 0, best: 0 });
+      if (k === "fall") Object.assign(F, { i: 0, qs: fallQs(r), res: [], total: 0, combo: 0, best: 0, dist: 0 });
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
@@ -591,5 +610,5 @@
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
-  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallQs, fallJudge, fallPoints, fallGrade, FALL_N, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallQs, fallJudge, fallPoints, fallGrade, fallPush, fallSec, FALL_PUSH_TIME, FALL_COMEBACK, FALL_N, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
