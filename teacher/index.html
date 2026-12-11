@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=88b783beca"></script>
+<script src="../tune.js?v=b1a489b86a"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -9831,7 +9831,7 @@ async function openMkJob(j, backTo) {
       { title: `${j.st?.name || ""} · ${r.title || "메이크업"}`, tapFull: true, teacher: true, editLock: () => { if (!["queued", "working"].includes(r.status)) return false; toast(`고음질 완성본을 만드는 중이에요${r.progress?.pct ? " " + r.progress.pct + "%" : ""} · 다 되면 고칠 수 있어요`); return true; },   /* (12/06 사용자 '만드는 동안엔 고치면 안 되지') */ webAudio: true, latency: mkLat, lvDef: +(r.pitch_level ?? 2), play: () => $("mkPP")?.click(), paused: () => !mkPlaying, mode: () => (lvNow() > 0 ? "p" : "o"),
         setMode: (m) => document.querySelector(`#mkAb [data-ab="${m === "p" ? 1 : 0}"]`)?.click(), histKey: "mk:" + (j.reqId || j.folder.id), histEmpty: JSON.stringify({ fx: [], te: [], ne: null }), saveState: () => ({ busy: mkBusy, fail: mkFail }), saveRetry: () => mkWrite().then(() => paintFixN()), remake: () => $("mkFinal")?.click(), phoneMix: () => $("mkPhoneMix")?.click(), phoneDiff: () => (["fail", "off"].includes(window.PvPraat) ? "이 폰에선 서버와 같은 엔진을 못 불러와 소리가 조금 다를 수 있어요" : ""),   /* (12/06 사용자) 폰·서버가 부득이 다를 때만 안내 */ doneState: () => ({ dirty: (() => { try { return mkDirty(); } catch { return null; } })(), total: (r.target_fixes || []).filter(x => !x.cut).length + (r.time_edits || []).length + (r.note_edits?.notes || []).length }), onFix, onFixMany, histGet, histSet, onTime, ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange: (t0, t1) => resetSome(true, true, [t0, t1]), countRange: (a, b) => (r.target_fixes || []).concat(r.time_edits || []).filter(x => toA(x.t0) < b && toA(x.t1) > a).length, voice: voiceTone, wave: () => mkTracks.mr?.buf || mkTracks.before?.buf || null, vbuf: () => { const t_ = ["bv", "p3", "q3", "p2", "p1", "p0", "dry", "before"].map(n => mkTracks[n]).find(x => x && x.buf); if (t_) return t_.buf;   // (11/14 19:09 사용자 '다시 막대로') 재생 전엔 보컬 소리를 아직 안 받아서 덩어리 모양을 못 그렸음 → 보컬 하나를 미리 받아 둠
           const fb_ = by("before_vocal.mp3"), f_ = by("vocal_dry_p0.mp3") || by("vocal_dry.mp3");   // (11/14 20:49) 원래 부른 보컬(보정 전)을 먼저 — 셈여림이 그대로
-          if (fb_ && !mkTracks.bv) mkLoad("bv", fb_.id).catch(() => {}); else if (!fb_ && f_ && !mkTracks.p0 && !mkTracks.dry) mkLoad(by("vocal_dry_p0.mp3") ? "p0" : "dry", f_.id).catch(() => {}); return null; }, ...tnOpts, onLyrSave: (u) => lyrSave(j, curveF, u), onLyrGt: (ev) => lyrGtSave(j, ev) });
+          if (fb_ && !mkTracks.bv) mkLoad("bv", fb_.id).catch(() => {}); else if (!fb_ && f_ && !mkTracks.p0 && !mkTracks.dry) mkLoad(by("vocal_dry_p0.mp3") ? "p0" : "dry", f_.id).catch(() => {}); return null; }, ...tnOpts, onLyrSave: (u) => lyrSave(j, curveF, u), onLyrGt: (ev) => lyrGtSave(j, ev), lyrGtLoad: () => lyrGtLoad(j) });
   }).catch((e) => { tuneWired = true; console.warn("음정선", e); const c = $("mkTune"); if (c) c.replaceWith(Object.assign(document.createElement("p"), { className: "muted", textContent: "음정선을 불러오지 못했어요 (" + String(e?.message || e).slice(0, 60) + ")" })); });
   // 슬라이더가 기본값에 닿으면 짧고 약한 진동(안드로이드). 기본값: 보컬 0dB · 리버브 40% · MR 0dB · 음정 켬
   const DEF = { mkVol: 0, mkRev: REV_DEF, mkMr: 0, mkPitch: 3 };
@@ -10378,6 +10378,12 @@ function lyrSave(job, curveF, u) {
 // (12/11 코덱스 [50]·[54]) 🎯 정답 찍기 기록: 자동 자리를 가린 채 강사·사용자가 찍은 글자 시작(정렬기·앱 비교용 정답) — 같은 폴더 '가사정답.json'에 이어 붙임(지우기·건너뛰기도 기록)
 const LYR_GT = "가사정답.json"; let lyrGtQ = Promise.resolve();
 // (코덱스 [55] P1) 저장할 때마다 최신 파일을 다시 읽어 고유 번호로 합침(다른 탭 기록을 덮지 않음) · 못 보낸 기록은 폰(localStorage)에 남겨 다음 저장 때 같이 보냄
+async function lyrGtLoad(job) {   // (12/11 사용자 '도중 저장') 전에 찍은 기록(드라이브 + 아직 못 보낸 폰 기록)을 시간 순으로
+  const folder = job?.folder?.id; if (!folder) return []; const f = (job.files || []).find(x => x.name === LYR_GT); let ev = [];
+  if (f) { try { const d = await readJSON(f.id); if (Array.isArray(d?.events)) ev = d.events; } catch {} }
+  try { const q = JSON.parse(localStorage.getItem("vn_lyrgt_" + folder) || "[]"), have = new Set(ev.map(x => x && x.id)); for (const x of q) if (!have.has(x.id)) ev.push(x); } catch {}
+  return ev.slice().sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+}
 function lyrGtSave(job, ev) {
   const folder = job?.folder?.id; if (!folder || !ev) return Promise.resolve(); const PK = "vn_lyrgt_" + folder;
   try { const q = JSON.parse(localStorage.getItem(PK) || "[]"); q.push(ev); localStorage.setItem(PK, JSON.stringify(q.slice(-3000))); } catch {}
