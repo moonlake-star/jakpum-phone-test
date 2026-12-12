@@ -40,6 +40,15 @@
   main { max-width:640px; margin:0 auto; padding:16px; }
   h1 { font-size:1.35rem; margin:4px 0 12px; } h2 { font-size:1.2rem; margin:0 0 8px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin:12px 0; }
+  #snTabs { position:fixed; left:0; right:0; bottom:0; z-index:39; display:flex; max-width:760px; margin:0 auto; background:#11141a; border-top:1px solid var(--line); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  #snTabs button { flex:1; min-height:52px; margin:0; padding:4px 2px; background:none; border:0; border-radius:12px; color:var(--muted); font-size:.78rem; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:relative; }
+  #snTabs button .ic { font-size:1.25rem; line-height:1; filter:grayscale(.6); opacity:.75 }
+  #snTabs button.on { color:var(--text, #eceff3); background:rgba(255,255,255,.06) } #snTabs button.on .ic { filter:none; opacity:1 }
+  #snTabs .dot { position:absolute; top:4px; left:calc(50% + 8px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#ff5f45; color:#fff; font-style:normal; font-size:11px; line-height:18px; }
+  body.snTabsOn { padding-bottom:calc(72px + env(safe-area-inset-bottom)) !important; }
+  body.snTabsOn #brTipBar { bottom:calc(61px + env(safe-area-inset-bottom)) !important; padding-bottom:6px !important; }
+  body.snTabsOn.brTipOn { padding-bottom:calc(116px + env(safe-area-inset-bottom)) !important; }
+  html[data-theme="light"] #snTabs { background:#fff }
   .linkBtn { background:none; border:0; padding:0; color:inherit; text-decoration:underline; font:inherit; min-height:0; cursor:pointer; }   /* (12/10) 알림 끄기 */
   .muted { color:var(--muted); font-size:.9rem; }
   button { font:inherit; min-height:52px; border-radius:14px; border:0; background:var(--accent); color:var(--on-accent); font-weight:700; padding:0 18px; cursor:pointer; }
@@ -236,7 +245,7 @@ function saved() { const v = LS.get("sn_tok"); return v && exp(v) > Date.now() +
 function lgFootSet() { try { const f = document.getElementById("lgFoot"); if (f) f.style.display = idToken && data ? "" : "none"; } catch {} }
 function doLogout() {
   if (!confirm("로그아웃할까요? 다시 들어오려면 구글 로그인이 필요해요.")) return;
-  LS.set("sn_tok", null); try { portalCacheClear(); } catch {} idToken = null; data = null;
+  LS.set("sn_tok", null); try { portalCacheClear(); } catch {} idToken = null; data = null; try { document.getElementById("snTabs")?.remove(); document.body.classList.remove("snTabsOn"); SN.tab = "home"; } catch {}   // (12/12) 로그아웃하면 탭도 치움
   try { google.accounts.id.disableAutoSelect(); } catch {}
   lgFootSet(); loginView("로그아웃했어요. 다른 구글 계정으로 들어갈 수 있어요.");
 }
@@ -415,6 +424,7 @@ addEventListener("popstate", (e) => {
   if (snBackSkip) { snBackSkip = false; return; }
   const b = document.getElementById("back"); if (b && typeof b.onclick === "function") { b.onclick(); return; }
   if (typeof data === "undefined" || !data) return;   // 로그인 전 화면
+  if (typeof SN !== "undefined" && SN.tab !== "home") { snTab("home"); try { Brand.backToBase(); } catch {} return; }   // (12/12) 다른 탭에서 뒤로 = 홈 탭
   snHomeAt = Date.now(); snToast("한 번 더 뒤로 밀면 닫혀요"); try { Brand.backToBase(); } catch {}   // (11/09) 뒤로 가기 처리 중엔 새 칸을 만들지 않음
 });
 // (12/06 사용자 '성장응원 배지 최대한 많이 · 수강생 페이지에 배지 알림이 수시로') growth-badges.js — 이 앱 자료 + 이 폰 연습 기록만(서버 전송 없음)
@@ -603,6 +613,19 @@ function monthHtml(ms) {
 }
 // (11/05 사용자 승인) 🎤 발성 연습 — 같은 사이트의 발성 연습 화면(../pitch/)을 내 계정으로 엶. '기록 도전' 요약만 선생님께 전달(녹음 없음)
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/?from=student" data-pitch-open="student" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("student") : "연습 천재"}</a>`;
+// (12/12) 하단 탭: 로그인 뒤 늘 아래에 · 전체화면 음정선(위에 덮는 화면)일 땐 그 화면이 덮음 · 같은 탭 다시 누르면 맨 위로
+const SN = { tab: "home" };
+const SN_TABS = [["home", "🏠", "홈"], ["lesson", "📒", "레슨"], ["songs", "🎵", "내 노래"], ["play", "🎲", "놀이터"]];
+function snTab(k) { SN.tab = k; timeline(); window.scrollTo(0, 0); }
+function snTabsPaint(unseenN) {
+  let bar = document.getElementById("snTabs");
+  if (!bar) { bar = document.createElement("nav"); bar.id = "snTabs"; bar.setAttribute("aria-label", "화면 고르기"); document.body.appendChild(bar);
+    bar.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; const k = b.dataset.tab; if (k === SN.tab && document.getElementById("snTabMark")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; } snTab(k); }); }
+  if (unseenN != null) SN.unseen = unseenN;
+  const onList = !!document.getElementById("snTabMark");
+  bar.innerHTML = SN_TABS.map(([k, ic, t]) => `<button type="button" data-tab="${k}" class="${onList && SN.tab === k ? "on" : ""}" aria-current="${onList && SN.tab === k ? "page" : "false"}"><span class="ic">${ic}</span>${t}${k === "lesson" && SN.unseen ? `<i class="dot" aria-label="안 본 노트 ${SN.unseen}개">${SN.unseen}</i>` : ""}</button>`).join("");
+  document.body.classList.add("snTabsOn");
+}
 function timeline() {
   try { Brand.bar(); } catch {}
   history.replaceState(history.state, "", location.pathname);   // (11/09) 화면 버튼으로 돌아와도 기록 칸은 그대로(남은 칸 = 뒤로 가기 여유)
@@ -613,15 +636,18 @@ function timeline() {
   // (11/16 S2) 연습 기록이 있으면 연습 카드를 위로, 없으면 목표곡·성장 아래(기존 자리)
   const hasPractice = (() => { try { return !!(typeof PitchEmbed !== "undefined" && PitchEmbed.hasRecord && PitchEmbed.hasRecord("student")); } catch { return false; } })();
   const newBar = latestNew ? `<button class="card newBar" data-l="${esc(latestNew.id)}"><b>🆕 새 레슨 노트${unseen.length > 1 ? ` ${unseen.length}개` : ""}</b><span class="muted"> · ${md(latestNew.date)} 레슨 보기 ›</span></button>` : "";
-  $("view").innerHTML = `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${hasPractice ? pitchLinkHtml() : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${growthHtml(data.growth)}${hasPractice ? "" : pitchLinkHtml()}${badgeCardHtml()}${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
-      <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p>
-      ${bests.length > 1 && !albumTracks(ls).length ? `<button class="ghost full" id="playAll" style="margin-top:10px">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button>` : ""}</div>
-    ${albumHtml(ls)}
-    ${typeof fullSongsHtml === "function" ? fullSongsHtml(ls) : ""}
-    ${storyHtml(ls)}
-    ${ls.map(l => `<button class="lesson${latestNew && l.id === latestNew.id ? " latestNew" : ""}" data-l="${esc(l.id)}"><b>${md(l.date)} 레슨</b> ${!seen[l.id] && !l.seen_at ? `<span class="new">● 새 노트</span>` : ""}
-      <div class="muted">${esc((l.highlight || l.points?.[0] || "").slice(0, 40))}</div></button>`).join("") || `<div class="card"><p>아직 올라온 노트가 없어요.</p></div>`}
+  // (12/12 사용자 '수강생 페이지에도 하단 탭' → '탭 구현해', 코덱스 검토 반영) 홈 · 레슨 · 내 노래 · 놀이터 — 처음은 홈, 레슨 탭에 안 본 노트 수
+  const tab = SN.tab || "home", lessonsList = ls.map(l => `<button class="lesson${latestNew && l.id === latestNew.id ? " latestNew" : ""}" data-l="${esc(l.id)}"><b>${md(l.date)} 레슨</b> ${!seen[l.id] && !l.seen_at ? `<span class="new">● 새 노트</span>` : ""}
+      <div class="muted">${esc((l.highlight || l.points?.[0] || "").slice(0, 40))}</div></button>`).join("") || `<div class="card"><p>아직 올라온 노트가 없어요.</p></div>`;
+  const body = tab === "lesson" ? `${pitchLinkHtml()}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
+      <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p><button class="ghost full" id="myLes" style="margin-top:10px">${IC_CAL} 달력으로 보기</button></div>${lessonsList}`
+    : tab === "songs" ? `${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${bests.length > 1 && !albumTracks(ls).length ? `<div class="card"><button class="ghost full" id="playAll">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button></div>` : ""}${albumHtml(ls)}${typeof fullSongsHtml === "function" ? fullSongsHtml(ls) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${storyHtml(ls)}`
+    : tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}${badgeCardHtml()}`
+    : `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${growthHtml(data.growth)}<button class="card" id="goLesson" style="display:block;width:100%;text-align:left"><b>📒 최근 레슨 노트</b><span class="muted"> · ${ls[0] ? md(ls[0].date) + " 레슨" : "아직 없어요"} ›</span></button>`;
+  $("view").innerHTML = `<div id="snTabMark" hidden></div>${body || `<div class="card"><p class="muted">아직 보여 드릴 게 없어요. 레슨을 받으면 하나씩 쌓여요.</p></div>`}
     <audio id="allAu" class="hidden" controls></audio>`;
+  snTabsPaint(unseen.length);
+  if ($("goLesson")) $("goLesson").onclick = () => snTab("lesson");
   document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => openLesson(b.dataset.l));
   try { pushPaint(); } catch {}
   if ($("myLes")) $("myLes").onclick = () => myLessons();
