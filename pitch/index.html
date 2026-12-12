@@ -180,6 +180,13 @@ input,select{font:inherit;color:var(--ink)}
 #micWarn button{flex:none;height:36px;padding:0 12px;border-radius:10px;background:#e0614a;color:#1a0804;font-weight:700;font-size:13px;border:0}
 /* (11/05 사용자) 연습 화면의 메인 4개 버튼(자유·코스·비브라토·발성)을 더 눈에 띄게: 더 크고 밝은 글자·뚜렷한 테두리, 선택된 것은 금빛 테두리+빛. 아래 서브 버튼(반음 등)은 상대적으로 차분하게 */
 #segMode.seg.big{gap:8px}
+/* (12/12 사용자 '연습 천재 안에 게임 탭') 버튼 다섯 개가 폰 폭에 들어가게 · 게임 탭이면 연습 화면(막대·점수·피아노 롤·기록 도전)을 숨기고 음감 트레이닝 놀이 목록 */
+#segMode.seg.big{gap:4px}#segMode.seg.big button{font-size:14px;letter-spacing:-.8px;padding:0 1px;white-space:nowrap}
+#v-practice.gameView .hud,#v-practice.gameView #subBar,#v-practice.gameView #scHead,#v-practice.gameView #scBar,#v-practice.gameView #stage,#v-practice.gameView .dock,#v-practice.gameView #micWarn{display:none!important}
+#gameBox{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 18px}#gameBox[hidden]{display:none}#gameBox .gmHd{font-size:15px;font-weight:800;margin:2px 2px 0}#gameBox .gmHd small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+:where(#plSheet,#gameBox){--card:#22262c;--fg:#eceff3;--muted:#a9b1bc;--line:#363c45;--accent:#9cc3ff;--on-accent:#10141a;--good:#7fd99a;color:var(--fg)}
+:where(#plSheet,#gameBox) button{font:inherit;min-height:52px;border-radius:14px;border:0;background:var(--accent);color:var(--on-accent);font-weight:700;padding:0 18px;cursor:pointer}
+:where(#plSheet,#gameBox) button.ghost{background:transparent;color:var(--accent);border:2px solid var(--accent)}:where(#plSheet,#gameBox) .full{width:100%}:where(#plSheet,#gameBox) .muted{color:var(--muted);font-size:.9rem}
 #segMode.seg.big button{height:50px;font-size:18px;font-weight:800;background:#2e363e;border:1.5px solid #66737f;color:#f4f6f9;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 #segMode.seg.big button.on{background:var(--accent);border-color:#ffd27a;color:var(--accentInk);box-shadow:0 0 0 2px rgba(255,210,122,.4),0 0 14px rgba(228,141,22,.55)}
 #v-practice.vibView #segVW button,#v-practice.vibView .seg.s2 button{height:30px}
@@ -369,13 +376,14 @@ summary{cursor:pointer;color:var(--ink2)}
           <div class="vlad" id="vLad"></div>
           <div class="vgd"><button type="button" id="vgT" class="on">가이드 파형 켜짐</button><button type="button" id="vgD" aria-label="가이드 느리게">−</button><button type="button" id="vgU" aria-label="가이드 빠르게">＋</button><button type="button" id="vgB">▶ 박자</button></div></div>
       </div>
-      <div id="cbar"><div id="scHead"><b id="scTitle"></b><button class="btn sm" id="scCfg" aria-label="시작음·브릿지 설정">⚙</button></div><div id="scBar"></div><div class="seg big" id="segMode"><button data-v="free">자유</button><button data-v="course">코스</button><button data-v="vib">비브라토</button><button data-v="scale">발성</button></div><div id="subBar"><div id="stTabs" hidden></div><div class="seg" id="segVW" hidden></div><div id="vwEx" hidden></div></div></div>
+      <div id="cbar"><div id="scHead"><b id="scTitle"></b><button class="btn sm" id="scCfg" aria-label="시작음·브릿지 설정">⚙</button></div><div id="scBar"></div><div class="seg big" id="segMode"><button data-v="free">자유</button><button data-v="course">코스</button><button data-v="vib">비브라토</button><button data-v="scale">발성</button><button data-v="game">🎮 게임</button></div><div id="subBar"><div id="stTabs" hidden></div><div class="seg" id="segVW" hidden></div><div id="vwEx" hidden></div></div></div>
       <div id="stage"><canvas id="roll"></canvas>
         <div id="targetChip" class="tchip ov" hidden>목표음 <b id="targetName"></b><small>옥타브 무관</small><button id="targetClear" aria-label="목표음 해제">✕</button></div>
         <div id="cOv"></div>
         <div id="pauseOv" hidden><div class="pbox"><button class="btn pri cgo2" id="pResume">▶ 계속</button><b>일시정지</b><div id="pqk"></div><button class="btn sm" id="pStop">그만하기</button></div></div>
         <button id="pauseBtn" aria-label="일시정지" hidden>⏸</button>
         <div id="fx"></div></div>
+      <div id="gameBox" hidden></div>
       <div class="dock">
         <div class="goalbar" id="goalWrap"><i id="goalfill"></i><span id="goaltext"></span></div>
         <div class="controls">
@@ -410,9 +418,16 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
+<script src="../play.js?v=2cb508bd9b"></script>
 <script>
 (() => {
 'use strict';
+/* (12/12) 게임 탭(play.js)용 뒤로 가기 칸 — 학생 앱의 Brand.layer와 같은 규칙(맨 위 창 하나만 닫힘). brand.js 전체는 iframe 안에서 뒤로 칸을 미리 쌓아 연습 창 닫기를 방해하므로 이 부분만 */
+if (!window.Brand) (function () { const layers = []; let skip = 0;
+  function layer(fn) { const L = { id: Math.random().toString(36).slice(2), fn }; layers.push(L); try { history.pushState(Object.assign({}, history.state || {}, { brLayer: L.id }), ""); } catch (e) {}
+    return { close() { const i = layers.indexOf(L); if (i < 0) return; layers.splice(i, 1); try { L.fn(false); } catch (e) {} try { if (history.state && history.state.brLayer === L.id) { skip++; history.back(); } } catch (e) {} } }; }
+  addEventListener("popstate", () => { if (skip > 0) { skip--; return; } if (layers.length) { const L = layers.pop(); try { L.fn(true); } catch (e) {} } });
+  window.Brand = { layer }; })();
 /* ============ 수강생 앱 연결 ============
    수강생 앱(../student/)에서 '발성 연습' 버튼으로 열면(?from=student) 같은 사이트의 로그인 기록(sn_tok)으로 '내 계정' 모드가 돼요.
    - 샘플 사용자 없이 본인 한 명만, 기록은 이 폰의 별도 저장소(vn_pitch_me)에 쌓여요.
@@ -686,6 +701,7 @@ const P = { running: false, ctx: null, stream: null, an: null, buf: null, raf: 0
   vms: 0, sfs: 0, activeMs: 0, lastVoiced: -1e9, lastT: 0, startAt: 0, reminderAt: '', lastM: null, lastMT: 0, W: 0, H: 0, dpr: 1, shiftT: 0 };
 const cv = $('#roll'), g2 = cv.getContext('2d');
 P.mon = false; P.monBusy = false; P.monDenied = false; P.monOff = false;
+let GAME = false, gameMonOff = false, gameLy = null;   // (12/12) 게임 탭: 켜져 있는 동안 마이크를 쉼(P.monOff) · 나가면 원래대로
 
 function actx() { if (!P.ctx) { P.ctx = new (window.AudioContext || window.webkitAudioContext)(); loadPianoSmp(P.ctx); } if (P.ctx.state === 'suspended') P.ctx.resume(); return P.ctx; }
 /* (11/11 사용자 'B로 바꿔') 실제 피아노 녹음: 단3도마다 1개(C·D#·F#·A, 2~5옥타브 16개, 약 0.6MB)를 불러와 가까운 녹음을 살짝 높이·낮춰 써요.
@@ -1018,6 +1034,7 @@ function askVoice() {
 }
 /* (11/11 사용자) 코스·발성은(비브라토는 안 띄움) 피아노가 먼저 나오고 그동안 마이크를 쉬어서, 스피커로 들으면 음정이 잘 안 잡혀요 → 들어올 때 이어폰 권장 안내(이어폰이 감지되면 안 띄움, 앱을 열 때마다 한 번, '다시 보지 않기' 가능) */
 async function earHint() {
+  if (GAME) return;
   if (P.earphone || P.earHinted || CFG.earHintOff || (CFG.out || 'auto') !== 'auto' || C.mode !== 'course' || $('#voicePop') || $('#freePop') || $('#earPop')) return;
   P.earHinted = true; await detectEar();   // 방금 꽂은 이어폰도 확인한 뒤에 판단
   if (P.earphone || C.mode !== 'course' || $('#voicePop') || $('#freePop') || $('#earPop')) { if (!P.earphone) P.earHinted = false; return; }
@@ -1028,6 +1045,7 @@ async function earHint() {
 }
 /* (11/05 사용자) 자유 연습 처음 들어가면 한 번: 편한 음정으로 시작하라는 안내 팝업 */
 function freeHint() {
+  if (GAME) return;
   if (C.mode !== 'free' || CFG.freeHint || $('#voicePop') || $('#freePop') || P.running) return;
   CFG.freeHint = 1; saveCfg();
   const d = document.createElement('div'); d.id = 'freePop'; d.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(10,12,14,.84);display:flex;align-items:center;justify-content:center;padding:20px';
@@ -1149,9 +1167,33 @@ function pauseResume() { if (C.pqDirty) { C.pqDirty = false; setPause(false); ab
 $('#pResume').onclick = e => { e.stopPropagation(); pauseResume(); }; $('#pauseOv').onclick = () => { if (performance.now() - (P.pauseAt || 0) < 600) return; pauseResume(); };   // 탭으로 멈춘 직후 같은 터치의 click 이 곧바로 '계속'을 누르던 문제 방지
 $('#pStop').onclick = e => { e.stopPropagation(); C.pqDirty = false; setPause(false); abortCourse(); };
 function abortCourse() { setPause(false); if (voMode()) voEnd(); if (C.phase === 'count' || C.phase === 'play') { C.phase = 'idle'; C.t = -3; C.i = 0; C.act = null; renderCourseUI(); } }
+/* (12/12 사용자 '연습 천재 안에 게임이라는 탭으로 추가') 🎮 게임 탭 = 학생 앱의 음감 트레이닝 놀이(play.js) 세 종목을 여기서도 · 기록·해금·기체는 같은 폰 저장(sn_play)이라 홈 카드와 공유
+   들어오면: 기록 도전 중이면 먼저 끝내라고 안내 · 코스 반주 멈춤 · 마이크 쉼(화면을 다시 켜거나 만져도 안 켜짐) · 놀이 시간은 연습 시간에 안 들어감(소리를 안 들으니까)
+   뒤로 가기: 놀이 창 → 게임 탭 순서로 하나씩 닫힘 */
+function gameOpen() {
+  if (P.running) { toast('기록 도전 중이에요 · 먼저 기록을 끝낸 뒤 게임을 해 주세요', 3200); return; }
+  if (!window.Play || !Play.menuHtml) { toast('게임을 불러오지 못했어요 · 화면을 새로고침해 주세요', 3200); return; }
+  abortCourse(); if (P.pressed != null) releaseKey(); vibReset(); endHold(); hideMicPop(); ['#earPop', '#freePop'].forEach(q => { const e = $(q); if (e) e.remove(); });
+  GAME = true; gameMonOff = P.monOff; P.monOff = true; stopMonitor();
+  $('#v-practice').classList.add('gameView'); gamePaint(); renderCourseUI();
+  gameLy = window.Brand && Brand.layer ? Brand.layer(() => { gameLy = null; gameOff(); }) : null;
+}
+function gameOff() {   // 게임 탭 닫기(뒤로 가기) → 고르던 연습으로
+  if (!GAME) return; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true;
+  renderCourseUI(); requestAnimationFrame(resize); if (cur === 'practice' && !P.monOff) startMonitor(false); if (C.mode === 'vib') vibEnter();
+}
+function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리(마이크·화면은 부른 쪽이 맞춤)
+  if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
+  if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
+}
+function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false; b.innerHTML = '<div class="gmHd">🎵 음감 트레이닝 놀이<small>🤫 조용한 곳에서 소리를 켜고 · 귀로만 하는 놀이라 마이크는 쉬어요</small></div><div class="plEar">' + Play.menuHtml() + '</div>'; }
+document.addEventListener('play:closed', () => gamePaint());   // 놀이를 닫으면 '지난번 점수'·잠금 상태를 새로
+window.toastMsg = (t) => toast(t, 2600);
 function renderCourseUI() {
   const cm = C.mode === 'course';
-  $('#segMode').querySelectorAll('button').forEach(b => { const ak = cm && C.stage === 3 ? 'scale' : C.mode; b.classList.toggle('on', b.dataset.v === ak); if (b.dataset.v === 'vib') b.textContent = vibUnlocked() ? '비브라토' : '🔒 비브라토'; b.onclick = () => { const k = C.mode === 'course' && C.stage === 3 ? 'scale' : C.mode; if (b.dataset.v !== k) setMode(b.dataset.v); }; });
+  $('#segMode').querySelectorAll('button').forEach(b => { const ak = cm && C.stage === 3 ? 'scale' : C.mode; b.classList.toggle('on', GAME ? b.dataset.v === 'game' : b.dataset.v === ak); if (b.dataset.v === 'vib') b.textContent = vibUnlocked() ? '비브라토' : '🔒 비브라토';
+    b.onclick = () => { if (b.dataset.v === 'game') { if (!GAME) gameOpen(); return; } const was = GAME; gameLeave(); const k = C.mode === 'course' && C.stage === 3 ? 'scale' : C.mode; if (b.dataset.v !== k) setMode(b.dataset.v); else if (!was) return; else if (C.mode === 'course' && C.phase !== 'play' && C.phase !== 'count') loadStage(C.stage); else renderCourseUI();
+      if (was) { if (!P.monOff) startMonitor(false); if (C.mode === 'vib') vibEnter(); } }; });
   const tb = $('#stTabs'); tb.hidden = !cm || C.stage === 3;
   if (cm && C.stage !== 3) { tb.innerHTML = STAGES.slice(0, 3).map((s, i) => `<button data-i="${i}" class="${i === C.stage ? 'on' : ''}" aria-label="스테이지 ${i + 1} ${s[0]}">${i + 1} ${starsBest(i, CFG.diff) ? '★' + starsBest(i, CFG.diff) : '☆'}</button>`).join(''); tb.querySelectorAll('button').forEach(b => b.onclick = () => { if (C.phase === 'play' || C.phase === 'count') return; loadStage(+b.dataset.i); }); }
   const vm = C.mode === 'vib', sw = $('#segVW'); sw.hidden = !vm;
@@ -1987,7 +2029,7 @@ async function startMonitor(manual) {
   try {
     const ctx = actx();
     P.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    if (cur !== 'practice') { P.stream.getTracks().forEach(t => t.stop()); P.stream = null; return false; }   // left the tab while the prompt was open
+    if (cur !== 'practice' || GAME) { P.stream.getTracks().forEach(t => t.stop()); P.stream = null; return false; }   // left the tab while the prompt was open
     P.src = ctx.createMediaStreamSource(P.stream);
     P.an = ctx.createAnalyser(); P.an.fftSize = 2048; P.an.smoothingTimeConstant = 0; P.src.connect(P.an);
     P.buf = new Float32Array(P.an.fftSize); P.mon = true; P.monDenied = false; P.monOff = false; P.recent = []; octReset(); detectEar();
@@ -2500,7 +2542,7 @@ function userModal() {
   bd.onclick = () => { if (!armed) { armed = true; bd.textContent = '정말 지울까요? 한 번 더'; return; } clearDemo(); closeModal(); };
 }
 $('#userBtn').onclick = (SN || TM) ? () => { if (P.running) { toast('연습 중에는 나갈 수 없어요. 먼저 "기록 끝내기"를 눌러 주세요'); return; }
-  if (EMB) { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} return; } location.href = '../student/'; } : userModal;
+  if (EMB) { const send = () => { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} }; if (gameLy) { gameLeave(); setTimeout(send, 300); } else send(); return; } location.href = '../student/'; } : userModal;   // (12/12 코덱스) 게임 탭이 남긴 뒤로 칸을 먼저 정리하고 닫음
 function switchUser(id) { if (P.running) { toast('연습 중에는 전환할 수 없어요'); return; } DB.me = id; saveDB(); cache = {}; buildTabs(); go(me().role === 'student' ? 'practice' : 'roster'); checkReminder(); }
 
 /* ============ tabs / routing ============ */

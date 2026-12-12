@@ -2,7 +2,8 @@
 const fs = require("fs"), assert = require("assert");
 const src = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
 // 1) 외부로 나가는 코드 없음(스크립트·이미지·통신) — 데이터는 이 폰의 localStorage에만
-assert.ok(!/<script[^>]+src=/i.test(src), "외부 스크립트 금지");
+assert.ok(!/<script[^>]+src=(?!"\.\.\/play\.js\?v=[0-9a-f]{10}")/i.test(src) && (src.match(/<script[^>]+src=/gi) || []).length === 1, "외부 스크립트 금지(같은 사이트의 play.js — 게임 탭 — 하나만)");
+assert.ok(src.includes('<button data-v="game">🎮 게임</button>') && src.includes("function gameOpen()") && src.includes("if (cur !== 'practice' || GAME)") && src.includes("GAME = true; gameMonOff = P.monOff; P.monOff = true; stopMonitor();") && src.includes("기록 도전 중이에요 · 먼저 기록을 끝낸 뒤"), "게임 탭: 마이크 쉼·기록 도전 중엔 막음");
 assert.ok(!/XMLHttpRequest|sendBeacon|WebSocket|createMediaStreamDestination/.test(src), "다른 전송 방식 금지");
 // 녹음은 '기록 도전'만, 폰 안에만 쌓고 사용자가 고른 것만 제출(자동 전송 없음)
 assert.ok(src.includes("MediaRecorder") && src.includes("function recSubmit(") && src.includes("pitch_rec_put") && src.includes("openModal(`<h3 style=\"margin-top:0\">선생님께 녹음을 제출할까요?"), "녹음 제출은 확인 팝업 뒤에만");
