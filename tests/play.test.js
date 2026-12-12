@@ -147,7 +147,7 @@ assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없�
 assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /const MODE_IC = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 종목 아이콘 · 새 음 듣는 동안 멈춤");
 assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
 assert.ok(/wv\.addEventListener\("pointerdown"/.test(src) && /e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt \|\| 0\) < 1000/.test(src) && /const reduceFx = false;/.test(src), "막대를 잡은 채 음파공격(pointerdown) · 애니메이션 줄이기 폰에서도 번개 효과");
-assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /fallFloat\(area, "\+" \+ add, "pts", y\)/.test(src) && !/if \(title\) fallFloat/.test(src), "판정 글씨는 화면에서 빼고(읽어 주기만) 맞힐 때 점수만 튀어나옴");
+assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /fallFloat\(area, add \? "\+" \+ add : "", "pts"/.test(src) && !/if \(title\) fallFloat/.test(src), "판정 글씨는 화면에서 빼고(읽어 주기만) 맞힐 때 점수 + (12/12) 높음·낮음만 튀어나옴");
 { const S = P.SHIPS; assert.ok(S.a.need === 0 && S.b.need === 10000 && S.c.need === 25000 && S.b.cd === 2200 && S.b.mul === 1.8 && S.b.miss === 30 && S.c.heal === 25 && S.c.mul === 0.8, "기체 특성(B 느린 차지·센 한 방 · C 회복)");
   assert.deepStrictEqual([...P.shipsOpen(0)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(9999)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(10000)], ["a", "b"]); assert.deepStrictEqual([...P.shipsOpen(25000)], ["a", "b", "c"]);
   assert.strictEqual(P.shipPick({}), "a"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "b" } }), "b"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "c" } }), "a", "잠긴 기체는 못 고름"); }
@@ -172,7 +172,7 @@ assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡
 assert.ok(/a === "close" && M\.mode === "fall" && !go\) \{ fallStop\(\); fsExit\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
-assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
+assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > nw\)/.test(src));
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
 assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/modeCard\("auto"/.test(src) && !/modeCard\("drone"/.test(src) && /modeCard\("lv"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
@@ -190,3 +190,20 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8");
   require("assert").ok(/autoNext\(nx, ok\);   \/\/ \(12\/12/.test(src) && /box\.appendChild\(nx\); autoNext\(nx, ok\); return; \}/.test(src) && /if \(nx\.isConnected\) nx\.click\(\);/.test(src) && /AUTO_OK = 1000, AUTO_NO = 2000/.test(src), "답하면 저절로 다음 문제(정답 1초·오답 2초)");
   console.log("auto next ok"); }
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
+  a.ok(/function sonicUnlock\(box, was\)/.test(src) && (src.match(/sonicUnlock\(box, so0\)/g) || []).length === 2 && (src.match(/const so0 = sonicOpen\(st\(\)\)\.ok/g) || []).length === 2 && /data-q="mode-fall">🚀 바로 출격/.test(src), "스페이스소닉 해금 순간 배너·효과(높낮이·슬라이더 결과 둘 다)");
+  a.ok(/id="plSlide"[^>]*touch-action:none/.test(src), "음 맞추기 막대: 끄는 동안 화면이 안 움직여 칸마다 진동");
+  console.log("sonic unlock ok"); }
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
+  const calls = []; const vm = require("vm"), m = src.match(/const BUZZ_MIN = 20;\s*function buzz\(p\) \{[\s\S]*?catch \(e\) \{\} \}/); a.ok(m, "buzz 정의");
+  const top = { navigator: { vibrate: (q) => { calls.push(["top", q]); return true; } } }, G = { navigator: { vibrate: (q) => { calls.push(["in", q]); return false; } }, top };
+  const buzz = vm.runInNewContext(m[0] + "; buzz", { G }); buzz(6); buzz([25, 40, 5]);
+  a.deepStrictEqual(JSON.parse(JSON.stringify(calls)), [["in", 20], ["top", 20], ["in", [25, 40, 20]], ["top", [25, 40, 20]]], "최소 20ms · iframe에서 막히면 바깥 창으로");
+  a.ok(/if \(!noted\) \{ noted = true;/.test(src) && /sv\.sonicSeen = true; save\(sv\);/.test(src) && /nw - \(o\.bt \|\| 0\) < 70/.test(src) && /sfx\("heal"\); buzz\(/.test(src), "열림 배너·회복도 진동");
+  console.log("buzz ok"); }
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
+  a.ok(/const devTag = \(diff\) =>/.test(src) && /good \? "GREAT" : "", diff\);/.test(src) && /if \(add \|\| dv\) setTimeout/.test(src), "공격 점수 옆 ▲높음/▼낮음(빗나가도 표시)");
+  console.log("dev tag ok"); }
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
+  a.ok(/"again-fall", \["fall-go", `▶ \$\{D\.name\}\$\{D\.ro\} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"\]\)/.test(src) && /if \(a === "fall-go"\) \{ if \(!sonicOpen\(st\(\)\)\.ok\) return; startMode\("fall"\);/.test(src), "스페이스소닉 결과: 바로 한 번 더 · 난이도·기체 고르기(종목 고르기 대신)");
+  console.log("fall end buttons ok"); }
