@@ -82,7 +82,7 @@ assert.ok(!P.cardHtml({ lessons: [], status: null }, today).includes("선생님 
 // 연결: 수강생 첫 화면 카드 · 연습 화면이 미션 표시를 받아 그 연습으로
 const stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), pit = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
 assert.ok(/<script src="\.\.\/play\.js\?v=[\w]+"><\/script>/.test(stu) && stu.includes('Play.cardHtml({ lessons: ls, status: data.status })'), "수강생 첫 화면");
-assert.ok(stu.indexOf("Play.cardHtml(") < stu.indexOf("님의 레슨 노트</h2>"), "레슨 노트 목록 위");
+assert.ok(stu.includes(': tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml('), "놀이터 탭 맨 위(12/12 하단 탭)");
 assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("if (GO && cur === 'practice') setMode(GO);"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
 assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.includes("G.Brand.layer("), "미션 → 연습 연결 · 퀴즈 창은 뒤로 가기 규칙");
 console.log("play ok");
