@@ -430,7 +430,7 @@
 .plFall.plDark::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;animation:plDk 2.6s ease-in-out both}@keyframes plDk{0%{background:#0000}15%{background:#000c}55%{background:radial-gradient(#0000 30%,#a0000088)}70%{background:radial-gradient(#ff000055,#000a)}100%{background:#0000}}
 .plFlash.hurt{background:radial-gradient(transparent 35%,#ff2020dd);animation:plFl .7s ease-out}
 .plFloat.dmg{top:12%;font-size:1.5rem;color:#ff9d5c}.plFloat.hurt{top:70%;font-size:1.6rem;color:#ff5d5d}.plFloat.heal{top:55%;font-size:1.5rem;color:#7dffb0}.plFloat.stage{top:30%;font-size:2.2rem;color:#9ec1ff;letter-spacing:4px}
-.plWave.cd{filter:brightness(.7) saturate(.6)}
+.plWave.cd{filter:brightness(.7) saturate(.6)}#plSheet .plWave.need{filter:grayscale(.75) brightness(.75);animation:none}
 .plShip span svg{display:block;width:56px;height:56px}.plShip:has(svg) span{transform:none}.plShip.s-a{filter:drop-shadow(0 0 10px #4fe3ff)}.plShip.s-b{filter:drop-shadow(0 0 10px #b46bff)}.plShip.s-c{filter:drop-shadow(0 0 10px #5fe08a)}
 .plShip .shC{animation:plCore 1.2s ease-in-out infinite}@keyframes plCore{0%,100%{opacity:.6}50%{opacity:1}}.plShip .shF{transform-box:fill-box;transform-origin:50% 0;animation:plFlame .18s ease-in-out infinite}@keyframes plFlame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.3)}}
 #plSheet .plWave.chg{filter:none;background:linear-gradient(90deg,#ffd700 0 50%,#3a2a5e 50% 100%);background-size:200% 100%;background-position:100% 0;animation:plChg var(--chg,2.2s) linear forwards;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000}@keyframes plChg{to{background-position:0 0}}
@@ -766,7 +766,7 @@
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
       // (12/12 사용자 '슬라이더를 누르고 있는 중에도 음파공격') 두 손가락: 공격은 손가락이 닿는 순간(pointerdown) 바로 — 다른 손가락이 막대를 잡고 있으면 click이 안 오는 폰이 있음
       const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled || e.button > 0) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
-      sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
+      sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; if (!F.pick) { F.pick = true; pickSync(); } tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud(); difSync();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
       [...box.children].forEach((c) => { if (!c.classList.contains("plIntro")) c.inert = true; });   // (12/12 코덱스) 안내 중엔 뒤 화면을 못 누름
@@ -802,7 +802,7 @@
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
       const W = F.W = fallVolley(F.rnd, o, Math.min(1, F.fi / Math.max(1, F.foes.length - 1)));
-      Object.assign(F, { v: 0, tv: 0, balls: [], launched: 0, windJ: 0, live: true, cdTill: 0 });
+      Object.assign(F, { v: 0, tv: 0, balls: [], launched: 0, windJ: 0, live: true, cdTill: 0, pick: false }); pickSync();
       const sl = box.querySelector("#plFallS"), area = box.querySelector(".plFall"), tg = box.querySelector(".plTgt"); if (!sl || !area) return;
       sl.min = String(-W.range); sl.max = String(W.range); sl.value = "0"; setCtl(true); vsSync(); if (tg) tg.style.display = "none";
       fallHud(); fxStart();
@@ -938,8 +938,12 @@
       buzz([[60], [25], [25, 40, 25], [30, 40, 30, 40, 60], [30, 40, 30, 40, 120]][lvl]);
     };
     const showTgt = (W, j) => { const tg = box.querySelector(".plTgt"); if (!tg || !W || !difD().tgt) return; const pc = (W.cums[j] * 100 - W.off + W.range) / (2 * W.range); tg.style.top = `calc(14px + (100% - 28px) * ${1 - pc})`; tg.style.display = "block"; };   // 정답 자리 잠깐(세로 막대 옆)
+    // (12/12 사용자 '슬라이더 안 움직이고 그냥 쏴도 클리어가 되지 않게 공격음 선택이 되어야') 막대를 움직여 음을 골라야 쏠 수 있음 — 쏘고 나면 다시 골라야 함
+    const pickSync = () => { const wb = box.querySelector(".plWave"); if (wb) wb.classList.toggle("need", !!F.live && !F.pick); };
     const fallAtk = () => {   // ⚡ 음파공격
       if (!F.live || Date.now() < (F.cdTill || 0)) return; const b = fallFront(); if (!b) return;   // 볼이 아직 안 나왔으면 무시
+      if (!F.pick) { const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb"; fb.textContent = "🎚 먼저 막대를 움직여 공격할 음을 골라요"; } buzz([20]); return; }
+      F.pick = false; pickSync();
       const SH = SHIPS[F.ship] || SHIPS.a, cd = Math.max(FALL_CD, SH.cd); F.cdTill = Date.now() + cd; const wb = box.querySelector(".plWave");
       if (wb) { wb.classList.add("cd"); if (SH.cd) { wb.style.setProperty("--chg", cd + "ms"); wb.classList.remove("chg"); void wb.offsetWidth; wb.classList.add("chg"); }
         const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live) { wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
@@ -959,6 +963,7 @@
       fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 에너지 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
       if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); if (dmg) fallZap(b, lvl);
         if (cut) { fb.textContent += " · 전설은 1/4반음 안이어야 깎여요"; fallHud(); return; }
+        if (!dmg) { fb.textContent += " · 음은 그대로예요 — 막대를 다시 맞춰요"; fallHud(); return; }   // 빗나가면 새 음을 내지 않음(연타로 음이 우연히 막대에 오는 것 막기)
         fallNext(W, b); fb.textContent += " · 🎵 새 음!"; fallHud(); return; }
       fallCrush(b);
     };
