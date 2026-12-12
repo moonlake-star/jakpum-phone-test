@@ -421,7 +421,7 @@
 .plWave.cd{filter:brightness(.7) saturate(.6)}
 .plShip span svg{display:block;width:56px;height:56px}.plShip:has(svg) span{transform:none}.plShip.s-a{filter:drop-shadow(0 0 10px #4fe3ff)}.plShip.s-b{filter:drop-shadow(0 0 10px #b46bff)}.plShip.s-c{filter:drop-shadow(0 0 10px #5fe08a)}
 .plShip .shC{animation:plCore 1.2s ease-in-out infinite}@keyframes plCore{0%,100%{opacity:.6}50%{opacity:1}}.plShip .shF{transform-box:fill-box;transform-origin:50% 0;animation:plFlame .18s ease-in-out infinite}@keyframes plFlame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.3)}}
-#plSheet .plWave.chg{filter:none;background:linear-gradient(90deg,#ffd700 0 50%,#3a2a5e 50% 100%);background-size:200% 100%;background-position:100% 0;animation:plChg var(--chg,2.2s) linear forwards;color:#fff8}@keyframes plChg{to{background-position:0 0}}
+#plSheet .plWave.chg{filter:none;background:linear-gradient(90deg,#ffd700 0 50%,#3a2a5e 50% 100%);background-size:200% 100%;background-position:100% 0;animation:plChg var(--chg,2.2s) linear forwards;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000}@keyframes plChg{to{background-position:0 0}}
 #plSheet .plWave.ready{animation:plReady .45s ease-out}@keyframes plReady{0%{box-shadow:0 0 0 0 #ffd700,0 0 30px #ffd700}100%{box-shadow:0 0 0 14px #ffd70000}}
 .plHang{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left}.plHang>b{text-align:center;font-size:1.15rem}.plHang>.muted{text-align:center;font-size:.85rem}
 #plSheet .plShipC{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:16px;text-align:left;width:100%}#plSheet .plShipC.cur{border-color:#4fe3ff;background:#4fe3ff14}#plSheet .plShipC.lock{opacity:1;border-color:#4a505c;color:#9aa0aa}
@@ -673,13 +673,14 @@
     const fallLater = (fn, ms) => { (F.tm || (F.tm = [])).push(setTimeout(fn, ms)); };
     const fallStop = () => { F.tok++; F.live = false; fallClr(); holdStop(); sfxCut(); notesCut(); introDrop(); };
     const hangar = () => {   // 🛸 기체 고르기(시작 팝업 안에서)
-      const ic = box.querySelector(".plIntroC"); if (!ic) return; if (!ic.querySelector(".plHang")) F.introHtml = ic.innerHTML;
+      const ic = box.querySelector(".plIntroC"); if (!ic) return; if (!ic.querySelector(".plHang")) { F.introHtml = ic.innerHTML; if (G.Brand && G.Brand.layer && !F.hly) F.hly = G.Brand.layer(() => { F.hly = null; hangBack(); }); }   // (12/12 코덱스) 뒤로 가기 = 기체 고르기만 닫기
       const pts = +((st().sonic || {}).pts) || 0, open = shipsOpen(pts);
       ic.innerHTML = `<div class="plHang"><b>🛸 내 기체 고르기</b><div class="muted">스페이스소닉 누적 <b style="color:#ffd166">${pts.toLocaleString()}</b>점</div>` + Object.keys(SHIPS).map((k) => { const S = SHIPS[k], on = open.includes(k), cur = F.ship === k;
         return `<button type="button" class="ghost plShipC${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="ship-${k}"${on ? "" : " disabled aria-disabled=\"true\""}><span class="plShipI s-${k}">${SHIP_SVG[k]}</span><span class="plMt"><b>${on ? "" : "🔒 "}${String.fromCharCode(64 + Object.keys(SHIPS).indexOf(k) + 1)}. ${S.name}${cur ? " <em>✓ 사용 중</em>" : ""}</b><small>${on ? S.tag : `누적 ${S.need.toLocaleString()}점에 열림`}</small>${on ? "" : `<i class="plShipP"><s style="width:${Math.min(100, Math.round(pts / S.need * 100))}%"></s></i>`}</span></button>`; }).join("") + `<button type="button" class="plGo" data-q="hangback">확인</button></div>`;
       const c = ic.querySelector(".plShipC.cur") || ic.querySelector(".plGo"); if (c) c.focus();
     };
-    const introDrop = () => { const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const l = F.ly; F.ly = null; if (l) l.close(); };
+    const hangBack = () => { const ic = box.querySelector(".plIntroC"); if (!ic || !F.introHtml || !ic.querySelector(".plHang")) return; ic.innerHTML = F.introHtml; const hb = ic.querySelector("[data-q=hangar]"); if (hb) { hb.textContent = "🛸 기체 · " + (SHIPS[F.ship] || SHIPS.a).name; hb.focus(); } };
+    const introDrop = () => { const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const hl = F.hly; F.hly = null; if (hl) hl.close(); const l = F.ly; F.ly = null; if (l) l.close(); };
     const SHIP_SVG = {
       a: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M80 172 Q86 214 92 172Z M108 172 Q114 214 120 172Z" fill="#7fe3ff"/><path d="M100 14 L118 90 L176 144 L176 158 L122 146 L116 170 L84 170 L78 146 L24 158 L24 144 L82 90Z" fill="#e8eef9" stroke="#2b3a66" stroke-width="5" stroke-linejoin="round"/><path d="M24 144 L82 112 L82 126 L24 158Z M176 144 L118 112 L118 126 L176 158Z" fill="#3a7bff"/><path d="M100 34 L110 86 L90 86Z" fill="#1b2450"/><circle class="shC" cx="100" cy="122" r="20" fill="#4fe3ff"/><circle cx="100" cy="122" r="8" fill="#fff"/><path d="M30 150 L22 166 M170 150 L178 166" stroke="#ff4fd8" stroke-width="7" stroke-linecap="round"/></svg>`,
       b: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M86 182 Q100 222 114 182Z" fill="#ffb21c"/><path d="M70 18 L82 18 L88 94 L112 94 L118 18 L130 18 L126 98 L148 134 L150 166 L126 154 L118 182 L82 182 L74 154 L50 166 L52 134 L74 98Z" fill="#d9ccff" stroke="#2b1a55" stroke-width="5" stroke-linejoin="round"/><polyline class="shC" points="92,28 106,42 94,54 108,68 100,82" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round"/><ellipse cx="100" cy="124" rx="12" ry="17" fill="#1b2450"/><ellipse cx="100" cy="120" rx="6" ry="9" fill="#9cd8ff"/><path d="M52 134 L36 158 L50 166Z M148 134 L164 158 L150 166Z" fill="#ff4fd8"/></svg>`,
@@ -912,7 +913,7 @@
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
       b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl);
-      if (SH.heal && k === "perfect" && F.me < FALL_ME) { F.me = Math.min(FALL_ME, F.me + SH.heal); barHit(".plBar.me"); setTimeout(() => { if (area) fallFloat(area, "💚+" + SH.heal, "heal", (F.H || area.clientHeight || 300) - 90); }, 200); }   // C: 완벽마다 회복
+      if (SH.heal && k === "perfect" && F.me < FALL_ME) { const hv = Math.min(SH.heal, FALL_ME - F.me); F.me += hv; barHit(".plBar.me"); setTimeout(() => { if (area) fallFloat(area, "💚+" + hv, "heal", (F.H || area.clientHeight || 300) - 90); }, 200); }   // C: 완벽마다 회복
       if (SH.miss && !dmg) { F.me = Math.max(0, F.me - SH.miss); barHit(".plBar.me"); shipFx("hurt"); if (area) fallFloat(area, "−" + SH.miss, "hurt"); fallHud(); if (F.me <= 0) { meOut(); return; } }   // B: 빗나가면 반동 피해
       fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 마지막 한 방" : "💥 마지막 한 방!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
@@ -1002,7 +1003,7 @@
       if (a === "hangar") return hangar();
       if (a.startsWith("ship-")) { const k = a.slice(5), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic); if (!shipsOpen(so.pts).includes(k)) return; so.ship = k; save(sv); F.ship = k;
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
-      if (a === "hangback") { const ic = box.querySelector(".plIntroC"); if (ic && F.introHtml) { ic.innerHTML = F.introHtml; const hb = ic.querySelector("[data-q=hangar]"); if (hb) hb.textContent = "🛸 기체 · " + SHIPS[F.ship].name; } return; }
+      if (a === "hangback") { const l = F.hly; F.hly = null; if (l) l.close(); return hangBack(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
