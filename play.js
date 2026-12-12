@@ -766,7 +766,7 @@
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
       // (12/12 사용자 '슬라이더를 누르고 있는 중에도 음파공격') 두 손가락: 공격은 손가락이 닿는 순간(pointerdown) 바로 — 다른 손가락이 막대를 잡고 있으면 click이 안 오는 폰이 있음
       const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled || e.button > 0) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
-      sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; if (!F.pick) { F.pick = true; pickSync(); } tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
+      sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; if (F.pick !== (F.v !== F.pv)) { F.pick = F.v !== F.pv; pickSync(); } tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud(); difSync();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
       [...box.children].forEach((c) => { if (!c.classList.contains("plIntro")) c.inert = true; });   // (12/12 코덱스) 안내 중엔 뒤 화면을 못 누름
@@ -802,7 +802,7 @@
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
       const W = F.W = fallVolley(F.rnd, o, Math.min(1, F.fi / Math.max(1, F.foes.length - 1)));
-      Object.assign(F, { v: 0, tv: 0, balls: [], launched: 0, windJ: 0, live: true, cdTill: 0, pick: false }); pickSync();
+      Object.assign(F, { v: 0, tv: 0, balls: [], launched: 0, windJ: 0, live: true, cdTill: 0, pick: false, pv: 0 }); pickSync();
       const sl = box.querySelector("#plFallS"), area = box.querySelector(".plFall"), tg = box.querySelector(".plTgt"); if (!sl || !area) return;
       sl.min = String(-W.range); sl.max = String(W.range); sl.value = "0"; setCtl(true); vsSync(); if (tg) tg.style.display = "none";
       fallHud(); fxStart();
@@ -943,10 +943,10 @@
     const fallAtk = () => {   // ⚡ 음파공격
       if (!F.live || Date.now() < (F.cdTill || 0)) return; const b = fallFront(); if (!b) return;   // 볼이 아직 안 나왔으면 무시
       if (!F.pick) { const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb"; fb.textContent = "🎚 먼저 막대를 움직여 공격할 음을 골라요"; } buzz([20]); return; }
-      F.pick = false; pickSync();
+      F.pick = false; F.pv = F.v; pickSync();
       const SH = SHIPS[F.ship] || SHIPS.a, cd = Math.max(FALL_CD, SH.cd); F.cdTill = Date.now() + cd; const wb = box.querySelector(".plWave");
       if (wb) { wb.classList.add("cd"); if (SH.cd) { wb.style.setProperty("--chg", cd + "ms"); wb.classList.remove("chg"); void wb.offsetWidth; wb.classList.add("chg"); }
-        const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live) { wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
+        const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live && F.pick) { wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
       const W = F.W, diff = W.off + F.v - W.cums[b.j] * 100, err = Math.round(Math.abs(diff)), [k, label] = fallJudge(err), good = k === "perfect" || k === "great", cOk = err <= FALL_COUNTER;
       const D = difD(), cut = D.cut != null && err > D.cut;   // 전설: 1/4반음 밖이면 볼이 안 깎이고 음도 그대로('아깝다'는 점수만 조금)
       F.lastE = { err, diff };
