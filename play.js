@@ -411,7 +411,7 @@
 .plFloat.dmg{top:12%;font-size:1.5rem;color:#ff9d5c}.plFloat.hurt{top:70%;font-size:1.6rem;color:#ff5d5d}.plFloat.heal{top:55%;font-size:1.5rem;color:#7dffb0}.plFloat.stage{top:30%;font-size:2.2rem;color:#9ec1ff;letter-spacing:4px}
 .plWave.cd{filter:brightness(.7) saturate(.6)}#plSheet .plWave{touch-action:none;-webkit-user-select:none;user-select:none}
 #plSheet.plFull>.plPlay{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;min-height:320px;margin:6px 0 0}#plSheet.plFull .plPlay .plFall{margin:0;height:auto;min-height:320px}
-.plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;left:8px;right:8px;top:6px;z-index:4;margin:0;min-height:0;padding:5px 10px;border-radius:10px;background:#070914cc;font-size:.86rem;line-height:1.35;pointer-events:none}#plSheet .plFall .plFb:empty{display:none}
+.plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;min-height:0}
 #plSheet.plFull>.plBtns{margin-top:8px;display:block}
 #plSheet .plFall .plRe{position:absolute;left:8px;bottom:10px;z-index:5;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:#070914cc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:1.15rem;line-height:1}#plSheet .plFall .plRe small{font-size:.62rem;font-weight:700}
 #plSheet .plPlay .plCtlR{justify-content:flex-end;min-height:0}#plSheet .plPlay .plVS{flex:none;height:50%;min-height:160px}
@@ -448,7 +448,7 @@
 @keyframes plRingA{0%{transform:scale(.5);opacity:1}100%{transform:scale(5);opacity:0}}
 .plShake{animation:plShk .4s}@keyframes plShk{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
 .plFloat{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:900;white-space:nowrap;pointer-events:none;z-index:3;animation:plUp 1.1s ease-out forwards;text-shadow:0 2px 8px #000}
-.plFloat.pts{top:62%;font-size:1.7rem;color:#7dffb0}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
+.plFloat.pts{top:62%;font-size:2.2rem;color:#7dffb0;animation:plPts .9s ease-out forwards}@keyframes plPts{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;translate:0 -46px}}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
 @keyframes plUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
 #plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
@@ -849,7 +849,7 @@
       for (let i = 0; i < Math.max(0, lvl - 1); i++) FX.rings.push({ x, y, r: 10 + i * 6, vr: 260 + 90 * i, w: 5 - i, life: 0.55 + 0.1 * i, max: 0.55 + 0.1 * i, col: col[i % col.length] });
     };
     const fxBoltPath = (x0, y0, x1, y1, rough) => { let pts = [[x0, y0], [x1, y1]]; for (let d = 0; d < 5; d++) { const np = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay); np.push([(ax + bx) / 2 + (Math.random() * 2 - 1) * len * rough, (ay + by) / 2 + (Math.random() * 2 - 1) * len * rough * 0.3], pts[i]); } pts = np; } return pts; };
-    const fallFloat = (area, txt, cls) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt; area.appendChild(f); setTimeout(() => f.remove(), 1200); };
+    const fallFloat = (area, txt, cls, y) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt; if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), 1200); };
     // (12/12 사용자 '맞췄을 때 효과 이펙트는 화려하게') 단계별: 번쩍임·불꽃 폭발·흔들림·떠오르는 글·효과음·진동
     const fallFx = (lvl, area, b, add, title) => {
       if (!area) return;
@@ -857,8 +857,8 @@
       const x = (FX.w || area.clientWidth || 300) / 2, y = b.y; fxBurst(x, y, lvl);
       if (reduceFx && lvl >= 2) { const r = G.document.createElement("div"); r.className = "plRing"; r.style.top = y + "px"; area.appendChild(r); setTimeout(() => r.remove(), 1100); }
       if (lvl >= 3) { area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add(lvl >= 4 ? "plShake2" : "plShake"); }
-      if (title) fallFloat(area, title, "t" + lvl);
-      if (add) setTimeout(() => fallFloat(area, "+" + add, "pts"), 120);
+      // (12/12 사용자 '글씨가 필요 없어 · 히트될 때만 점수가 튀어나오고 사라지게') 판정 글씨 띠·제목은 화면에서 빼고(읽어 주기용으로만 남김) 맞힌 볼 자리에서 점수만 튀어나옴
+      if (add) setTimeout(() => fallFloat(area, "+" + add, "pts", y), 60);
       sfx(["miss", "good", "great", "perfect", "counter"][lvl]);
       buzz([[60], [25], [25, 40, 25], [30, 40, 30, 40, 60], [30, 40, 30, 40, 120]][lvl]);
     };
@@ -885,7 +885,7 @@
       W.cums[b.j] = nc; W.range = Math.min(900, Math.max(W.range, Math.ceil((Math.abs(nc * 100 - W.off) + 120) / 50) * 50));
       const sl = box.querySelector("#plFallS"); if (sl) { sl.min = String(-W.range); sl.max = String(W.range); } vsSync();
       b.hold = Date.now() + NEXT_MS; F.cdTill = Math.max(F.cdTill || 0, b.hold); const wb = box.querySelector(".plWave"); if (wb) { wb.classList.add("cd"); setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) wb.classList.remove("cd"); }, NEXT_MS); }
-      if (rage) { b.el.classList.add("rage"); buzz([80, 60, 80]); const area = box.querySelector(".plFall"); if (area) fallFloat(area, "🔴 보스 볼이 화났다!", "boss"); }
+      if (rage) { b.el.classList.add("rage"); buzz([80, 60, 80]); const area = box.querySelector(".plFall"); }
       const tok = F.tok; setTimeout(() => { if (tok === F.tok && !b.done) fallShoot(W.base + nc, b, true); }, 450);
     };
     const fallCrush = (b) => {   // 마지막 한 방: 볼이 금 가며 달아오름(0.1초) → 몬스터에게 돌진 → 압살(몬스터 납작·폭발·흔들림·긴 진동)
@@ -902,7 +902,7 @@
         if (fo) fo.className = "plFoe" + (o.boss ? " boss" : "") + " crush";
         const cx = (FX.w || 300) / 2, cy = F.foeY || 30, fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on4"; void fl.offsetWidth; }
         area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake2");
-        fallFloat(area, `💥 ${o.boss ? BOSS_NAME[o.boss] : "잔챙이"} 압살! +${bonus}`, o.boss ? "t4" : "t3");
+        fallFloat(area, `+${bonus}`, o.boss ? "t4" : "t3", cy + 40);
         if (o.boss) { sfx("bossKill"); buzz([60, 50, 60, 50, 400]);
           if (!reduceFx) { fxBurst(cx, cy, 4, 2.2); setTimeout(() => fxBurst(cx + 40, cy + 30, 3, 1.2), 250); setTimeout(() => fxBurst(cx - 40, cy + 20, 4, 1.2), 450); for (let i = 0; i < 5; i++) FX.rings.push({ x: cx, y: cy, r: 10, vr: 200 + 90 * i, w: 7 - i, life: 1, max: 1, col: FX_COL[4][i] }); }
           const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb ok"; fb.textContent = `${o.stage}스테이지 클리어!`; }
@@ -917,7 +917,7 @@
       F.me = Math.max(0, F.me - dmg); F.combo = 0; showTgt(F.W, b.j);
       el.className = "plNote " + (b.sz > 56 ? "bossBall " : "") + "hitM"; el.textContent = "💥"; setTimeout(() => el.remove(), 600);
       if (area) { const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash hurt"; void fl.offsetWidth; } area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake");
-        fxBurst((FX.w || 300) / 2, b.y, 3, 0.8, ["#ff3b3b", "#ff9d3b", "#ffd166"]); fallFloat(area, `💥 내 체력 −${dmg}`, "hurt"); }
+        fxBurst((FX.w || 300) / 2, b.y, 3, 0.8, ["#ff3b3b", "#ff9d3b", "#ffd166"]); fallFloat(area, `−${dmg}`, "hurt"); }
       sfx("hurt"); buzz([90, 40, 180]); barHit(".plBar.me"); shipFx("hurt");
       const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb"; fb.textContent = `💥 볼에 맞았어요 · 내 체력 −${dmg} · 🎯가 정답 자리였어요`; }
       fallHud();
