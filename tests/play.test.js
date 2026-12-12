@@ -137,7 +137,7 @@ assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡
 assert.ok(/a === "close" && M\.mode === "fall"\) \{ fallStop\(\); fsExit\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
-assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\)/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
+assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:120px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) return fallAtk\(\)/.test(src));
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
