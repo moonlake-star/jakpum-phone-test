@@ -130,6 +130,13 @@ assert.strictEqual(P.fallDmg(P.FALL_COUNTER), P.FALL_BALL, "반격 = 한 방에 
 assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.12); assert.strictEqual(P.fallKnock(51), 0); assert.ok(P.fallKnock(5) > P.fallKnock(30), "정확할수록 더 밀림");
 assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.map((S) => S.boss.ball)), "볼 한 방에 죽지 않음(보스 볼도)");
 assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없앰(압살)");
+// 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
+assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
+assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
+assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { l4: 4 } }, earSlide: [{ v: 40 }, { v: 25 }] }) }, { lv: true, sl: true, ok: true }, "4단계 4/5 + 한 번이라도 25센트 이하 = 해금");
+assert.strictEqual(P.sonicOpen({ quiz: { lv: { l8: 5 } } }).ok, false, "둘 다 해야 열림");
+assert.ok(/plLock" disabled/.test(src) && /k === "fall" && !sonicOpen\(st\(\)\)\.ok\) return/.test(src) && /🚀 스페이스소닉/.test(src) && !/🌠 떨어지는 음 받기/.test(src), "처음엔 회색 잠금 · 이름 스페이스소닉");
+assert.ok(/G\.Brand\.layer\(\(\) => \{ F\.ly = null; if \(box\.querySelector\("\.plIntro"\)\)/.test(src) && /c\.inert = true/.test(src) && /introDrop\(\); \};/.test(src), "시작 안내: 뒤로 가기 층 · 뒤 화면 잠금");
 assert.ok(/class="plShip"/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음");
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
