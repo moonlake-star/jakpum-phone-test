@@ -906,7 +906,8 @@
       setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.fi++; if (F.fi >= F.foes.length) fallEnd(true); else fallFoeIn(); }, o.boss ? 3400 : 1700);
     };
     const fallLand = (b) => {   // 볼이 땅에 닿음 → 남은 볼 에너지만큼 내 체력 깎임 → 같은 몬스터가 다시 쏨
-      b.done = true; const dmg = b.hp, area = box.querySelector(".plFall"), el = b.el;
+      b.done = true; egSync(null);   // (12/12 코덱스) 바닥에 닿으면 에너지 막대 비움
+      const dmg = b.hp, area = box.querySelector(".plFall"), el = b.el;
       F.me = Math.max(0, F.me - dmg); F.combo = 0; showTgt(F.W, b.j);
       el.className = "plNote " + (b.sz > 56 ? "bossBall " : "") + "hitM"; el.textContent = "💥"; setTimeout(() => el.remove(), 600);
       if (area) { const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash hurt"; void fl.offsetWidth; } area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake");
