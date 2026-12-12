@@ -438,7 +438,8 @@
 .plTk b{position:absolute;left:50%;top:14px;bottom:14px;width:8px;margin-left:-4px;border-radius:4px;background:#ffffff1f;overflow:hidden}.plTk b::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,.5) * 100%);border-radius:4px;background:linear-gradient(#cfe0ff,#3b5bdb);box-shadow:0 0 10px #7fb2ff}
 .plTh{position:absolute;left:4px;right:4px;height:40px;top:calc((1 - var(--p,.5)) * (100% - 40px));z-index:2;border-radius:20px;background:linear-gradient(#9ec1ff,#3b5bdb);box-shadow:0 0 0 3px #ffffff55,0 0 22px #7fb2ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;pointer-events:none}.plTh s{display:block;width:22px;height:2px;border-radius:1px;background:#fffc}
 .plVS.off .plTh{filter:grayscale(1) brightness(.7);box-shadow:none}.plPlay #plFallS{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:3;cursor:pointer}.plPlay .plVS .plTgt{z-index:4}
-#plSheet .plMode{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}.plMi{flex:none;width:52px;height:52px}.plMi svg{display:block;width:100%;height:100%}.plMt{min-width:0}.plMt b{display:block}.plMt small{display:block;font-weight:500;opacity:.8}
+#plSheet .plMode,.plEar .plMode{width:100%;margin-top:8px}.plEar .plMode.m-lv{border-color:#2ec4b6}.plEar .plMode.m-slide{border-color:#ff9f43}.plEar .plMode.m-fall{border-color:#b44bff;background:linear-gradient(90deg,#b44bff22,#ff4fd811)}.plEar .plLock{opacity:1;filter:grayscale(1);color:#9aa0aa;border-color:#4a505c}.plEar .plLock small{line-height:1.6}
+#plSheet .plMode,.plEar .plMode{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}.plMi{flex:none;width:52px;height:52px}.plMi svg{display:block;width:100%;height:100%}.plMt{min-width:0}.plMt b{display:block}.plMt small{display:block;font-weight:500;opacity:.8}
 #plSheet .plMode.m-lv{border-color:#2ec4b6}#plSheet .plMode.m-slide{border-color:#ff9f43}#plSheet .plMode.m-fall{border-color:#b44bff;background:linear-gradient(90deg,#b44bff22,#ff4fd811)}
 .plProg{display:flex;align-items:center;gap:8px;margin:2px 0 4px;font-size:.85rem;font-weight:700}.plProg .plDots{flex:1;display:flex;align-items:center;gap:6px;min-width:0}.plProg i{flex:none;width:14px;height:14px;border-radius:50%;background:#ffffff2e}.plProg i.done{background:#5fe08a}.plProg i.now{background:none;box-shadow:inset 0 0 0 3px #ffd166}.plProg u{flex:1;height:2px;background:#ffffff2e}.plProg em{font-style:normal;padding:2px 8px;border-radius:8px;background:#ff4fd833;color:#ff8cf0;white-space:nowrap}.plProg em.now{background:#ff3b3b;color:#fff;box-shadow:0 0 10px #ff3b3b}.plProg .plPn{white-space:nowrap}
 #plSheet .plBar.me{margin-top:8px}
@@ -506,8 +507,7 @@
     const pm = pastMe(D, today);
     const past = pm.length ? `<div class="plSec"><b>🥊 과거의 나와 한 판</b>${pastRowHtml(pm[0], today)}${pm.length > 1 ? `<div class="plPast"><details><summary>다른 연습도 비교 (${pm.length - 1})</summary>${pm.slice(1).map((r) => pastRowHtml(r, today)).join("")}</details></div>` : ""}
       <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
-    const qb = +(s.quiz && s.quiz.best) || 0;
-    const quiz = `<div class="plSec"><button type="button" class="ghost full" data-pl="quiz" style="width:100%">👂 귀로 푸는 10초 퀴즈${qb ? ` · 최고 연속 ${qb}` : ""}</button></div>`;
+    const quiz = `<div class="plSec plEar"><b>🎵 음감 트레이닝 놀이</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고</div>${modeMenu(s, "data-pl")}</div>`;
     return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${cheer}${past}${quiz}</div>`;
   }
   function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
@@ -529,6 +529,24 @@
     misBase = null; refresh();
   }
 
+  // (12/12 사용자 '각 게임의 특징을 알리는 멋진 아이콘') 높낮이 = 높은 막대에 금빛 화살표 · 슬라이더 = 어긋난 물결이 겹침 · 스페이스소닉 = 우주선 번개가 에너지볼을 맞힘(잠기면 회색+자물쇠)
+  const MODE_IC = {
+    lv: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2ec4b6"/><rect x="20" y="70" width="30" height="30" rx="8" fill="#ffffff55"/><rect x="62" y="38" width="30" height="62" rx="8" fill="#fff"/><path d="M77 12 L64 28 L90 28Z" fill="#ffd700"/></svg>`,
+    slide: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#e8622f"/><path d="M12 50 Q24 32 36 50 T60 50 T84 50" stroke="#ffffff77" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M12 64 Q24 46 36 64 T60 64 T84 64" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="96" y="16" width="8" height="88" rx="4" fill="#ffffff66"/><rect x="88" y="48" width="24" height="24" rx="12" fill="#fff"/></svg>`,
+    fall: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a1c71"/><circle cx="60" cy="32" r="18" fill="#ff4fd8"/><circle cx="60" cy="32" r="23" fill="none" stroke="#ffd700" stroke-width="4" stroke-dasharray="7 6"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#e8eef9"/><circle cx="60" cy="96" r="4" fill="#4fc3ff"/></svg>`,
+    lock: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a3f4a"/><circle cx="60" cy="32" r="18" fill="#6b7280"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#8a8f99" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#7b808a"/><rect x="82" y="84" width="30" height="26" rx="6" fill="#d5d9e0"/><path d="M88 84 V77 A9 9 0 0 1 106 77 V84" stroke="#d5d9e0" stroke-width="5" fill="none"/></svg>`,
+  };
+  const modeCard = (k, ic, t, d, at) => `<button type="button" class="ghost full plMode m-${k}" ${at || "data-q"}="${at ? "qm" : "mode"}-${k}"><span class="plMi">${MODE_IC[k] || ic}</span><span class="plMt"><b>${t}</b><small>${d}</small></span></button>`;
+  const lastHist = (s, key) => { const h = s[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
+  // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
+  function modeMenu(s, at) {
+    const sl = lastHist(s, "earSlide"), fa = lastHist(s, "earFall3"), so = sonicOpen(s), qb = +(s.quiz && s.quiz.best) || 0;
+    return `${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전" + (qb ? ` · 최고 연속 ${qb}` : ""), at)}
+          ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""), at)}
+          ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "잔챙이 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살" + (fa != null ? ` · 지난번 ${fa}점` : ""), at)
+            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}`;
+  }
+
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
   // (12/12 사용자 '위아래가 너무 타이트하니 전체화면을 쓰고') 떨어지는 음 받기는 브라우저 주소창·아래 막대까지 가리는 전체화면(안 되는 폰은 창만 화면 가득)
@@ -538,34 +556,21 @@
   function fsExit() { fsWant = false; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
   try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) fsMine = false; }); } catch (e) {}
   function rmSheet() { holdStop(); sfxCut(); notesCut(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
-  function quizOpen(fromMission) {
+  function quizOpen(fromMission, go) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
     const sh = d.createElement("div"); sh.id = "plShade"; sh.onclick = quizClose;
-    const box = d.createElement("div"); box.id = "plSheet"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "귀로 푸는 퀴즈");
+    const box = d.createElement("div"); box.id = "plSheet"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "음감 트레이닝 놀이");
     d.body.append(sh, box);
     try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(30); } catch (e) {}   // (12/09 사용자) 퀴즈 창이 뜰 때마다 짧게 진동
     const qs = [], S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv: null };
     const lvBest = (k) => { const q = st().quiz; return q && q.lv && +q.lv[k] >= 0 ? +q.lv[k] : null; };
     const M = { mode: null };   // null = 종목 고르기 · "lv" 높낮이 단계 · "auto" 자동 난이도 · "drone" 샵·플랫 · "slide" 음 맞추기
-    // (12/12 사용자 '각 게임의 특징을 알리는 멋진 아이콘') 높낮이 = 높은 막대에 금빛 화살표 · 슬라이더 = 어긋난 물결이 겹침 · 스페이스소닉 = 우주선 번개가 에너지볼을 맞힘(잠기면 회색+자물쇠)
-    const MODE_IC = {
-      lv: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2ec4b6"/><rect x="20" y="70" width="30" height="30" rx="8" fill="#ffffff55"/><rect x="62" y="38" width="30" height="62" rx="8" fill="#fff"/><path d="M77 12 L64 28 L90 28Z" fill="#ffd700"/></svg>`,
-      slide: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#e8622f"/><path d="M12 50 Q24 32 36 50 T60 50 T84 50" stroke="#ffffff77" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M12 64 Q24 46 36 64 T60 64 T84 64" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="96" y="16" width="8" height="88" rx="4" fill="#ffffff66"/><rect x="88" y="48" width="24" height="24" rx="12" fill="#fff"/></svg>`,
-      fall: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a1c71"/><circle cx="60" cy="32" r="18" fill="#ff4fd8"/><circle cx="60" cy="32" r="23" fill="none" stroke="#ffd700" stroke-width="4" stroke-dasharray="7 6"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#e8eef9"/><circle cx="60" cy="96" r="4" fill="#4fc3ff"/></svg>`,
-      lock: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a3f4a"/><circle cx="60" cy="32" r="18" fill="#6b7280"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#8a8f99" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#7b808a"/><rect x="82" y="84" width="30" height="26" rx="6" fill="#d5d9e0"/><path d="M88 84 V77 A9 9 0 0 1 106 77 V84" stroke="#d5d9e0" stroke-width="5" fill="none"/></svg>`,
-    };
-    const modeCard = (k, ic, t, d) => `<button type="button" class="ghost full plMode m-${k}" data-q="mode-${k}"><span class="plMi">${MODE_IC[k] || ic}</span><span class="plMt"><b>${t}</b><small>${d}</small></span></button>`;
-    const hist = (key) => { const h = st()[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
     const paint = () => {
       box.classList.toggle("plFull", M.mode === "fall"); box.classList.remove("plEnd");
       if (!M.mode) {
-        const sl = hist("earSlide"), fa = hist("earFall3"), so = sonicOpen(st());   // (12/12 사용자) 샵/플랫 판별·자동 난이도(내 귀 측정)는 목록에서 뺌
-        box.innerHTML = `<h3>👂 귀로 푸는 퀴즈</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
-          ${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전")}
-          ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""))}
-          ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "잔챙이 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살" + (fa != null ? ` · 지난번 ${fa}점` : ""))
-            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}
+        box.innerHTML = `<h3>🎵 음감 트레이닝 놀이</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
+          ${modeMenu(st())}
           <button type="button" class="ghost full" data-q="close">닫기</button>`;
         return;
       }
@@ -575,7 +580,7 @@
       if (M.mode === "slide") return paintSlide();
       if (!S.lv) {
         const last = st().quizLv || "easy";
-        box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈</h3><div class="muted">난이도를 골라 주세요 · 5문제</div>
+        box.innerHTML = `<h3>🎯 높낮이 맞히기</h3><div class="muted">난이도를 골라 주세요 · 5문제</div>
           <div class="plLv" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${LEVELS.map(([k, t, d]) => { const b = lvBest(k); return `<button type="button" class="${k === last ? "full" : "ghost full"}" data-q="lv-${k}"><b>${t}</b><small style="display:block;font-weight:500;opacity:.8">${d}${b != null ? ` · 내 최고 ${b}/5` : ""}</small></button>`; }).join("")}</div>
           <button type="button" class="ghost full" data-q="home">← 종목 고르기</button>`;
         return;
@@ -597,7 +602,7 @@
         return;
       }
       const q = qs[S.i], T = Q_TEXT[q.t];
-      box.innerHTML = `<h3>👂 귀로 푸는 10초 퀴즈 <span class="muted" style="font-size:.9rem">${((LEVELS.find((x) => x[0] === S.lv) || [])[1] || "")} ${S.i + 1}/${qs.length}</span></h3>
+      box.innerHTML = `<h3>🎯 높낮이 맞히기 <span class="muted" style="font-size:.9rem">${((LEVELS.find((x) => x[0] === S.lv) || [])[1] || "")} ${S.i + 1}/${qs.length}</span></h3>
         <div class="muted">🤫 조용한 곳에서 소리를 켜고 들어 주세요${S.run >= 2 ? ` · 🔥 ${S.run}연속` : ""}</div>
         <div class="plQ">${T[0]}</div>
         <button type="button" class="full" data-q="play">${S.heard ? "🔊 다시 듣기" : "🔊 소리 듣기"}</button>
@@ -981,9 +986,9 @@
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close" && M.mode === "fall") { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
+      if (a === "close" && M.mode === "fall" && !go) { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
       if (a === "close") { fallStop(); return quizClose(); }
-      if (a === "home") { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
+      if (a === "home") { fallStop(); fsExit(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
@@ -1024,13 +1029,14 @@
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "next"; nx.textContent = S.i + 1 < qs.length ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx);
       }
     };
-    paint();
+    if (go === "lv") { M.mode = "lv"; paint(); } else if (go === "slide" || (go === "fall" && sonicOpen(st()).ok)) startMode(go); else paint();   // 놀이터 카드에서 고른 종목으로 바로
   }
 
   if (G.document && G.addEventListener) {
     G.document.addEventListener("click", (e) => {
       const b = e.target && e.target.closest && e.target.closest("[data-pl]"); if (!b) return; const a = b.dataset.pl, day = dk();
       if (a === "quiz") quizOpen(false);
+      else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));
       else if (a === "mis-go") { const m = missionOf(day); if (m.go === "quiz") quizOpen(true); else openPitch(m.go); }
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
