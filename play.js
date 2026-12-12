@@ -385,7 +385,7 @@
 .plStars span{display:inline-block;font-size:1.7rem;color:#555;margin:0 2px;transform:scale(.6);animation:plStar .4s ease forwards}.plStars span.on{color:#ffcc33;text-shadow:0 0 10px #ffcc3388}
 @keyframes plStar{to{transform:scale(1)}}
 .plFall{position:relative;height:230px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
-.plFall .plGround{position:absolute;left:0;right:0;bottom:14px;border-top:3px dashed #7fd1ff;opacity:.85}
+.plFall .plGround{position:absolute;left:0;right:0;bottom:14px;border-top:0;opacity:0;pointer-events:none}
 .plShip{position:absolute;left:50%;bottom:14px;width:46px;height:46px;margin-left:-23px;z-index:2;pointer-events:none;filter:drop-shadow(0 0 10px #7fd1ff)}.plShip span{display:block;font-size:34px;line-height:46px;text-align:center;transform:rotate(-45deg);animation:plHover 1.6s ease-in-out infinite}
 .plShip::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:12px;margin-left:-7px;border-radius:50%;background:radial-gradient(#fff,#ffb21c 50%,transparent 70%);animation:plFlame .12s steps(2) infinite}
 @keyframes plHover{0%,100%{translate:0 0}50%{translate:0 -3px}}@keyframes plFlame{0%{scale:1 1}100%{scale:.7 1.4}}
