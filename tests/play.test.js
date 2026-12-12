@@ -134,6 +134,10 @@ assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test
 assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
 assert.ok(/wv\.addEventListener\("pointerdown"/.test(src) && /e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt \|\| 0\) < 1000/.test(src) && /const reduceFx = false;/.test(src), "막대를 잡은 채 음파공격(pointerdown) · 애니메이션 줄이기 폰에서도 번개 효과");
 assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /fallFloat\(area, "\+" \+ add, "pts", y\)/.test(src) && !/if \(title\) fallFloat/.test(src), "판정 글씨는 화면에서 빼고(읽어 주기만) 맞힐 때 점수만 튀어나옴");
+{ const S = P.SHIPS; assert.ok(S.a.need === 0 && S.b.need === 10000 && S.c.need === 25000 && S.b.cd === 2200 && S.b.mul === 1.8 && S.b.miss === 30 && S.c.heal === 25 && S.c.mul === 0.8, "기체 특성(B 느린 차지·센 한 방 · C 회복)");
+  assert.deepStrictEqual([...P.shipsOpen(0)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(9999)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(10000)], ["a", "b"]); assert.deepStrictEqual([...P.shipsOpen(25000)], ["a", "b", "c"]);
+  assert.strictEqual(P.shipPick({}), "a"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "b" } }), "b"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "c" } }), "a", "잠긴 기체는 못 고름"); }
+assert.ok(/Math\.round\(fallDmg\(err\) \* SH\.mul\)/.test(src) && /if \(SH\.miss && !dmg\)/.test(src) && /if \(SH\.heal && k === "perfect"/.test(src) && /so\.pts = \(\+so\.pts \|\| 0\) \+ F\.total/.test(src) && /data-q="hangar"/.test(src) && /🛸 새 기체 획득!/.test(src) && /SHIP_BOLT\[shp\]/.test(src), "기체: 세기·빗나감·회복·누적 점수·격납고·획득 알림·기체별 번개 색");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
 assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
 assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
@@ -141,7 +145,7 @@ assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { l4: 4 } }, earSlide: [{ 
 assert.strictEqual(P.sonicOpen({ quiz: { lv: { l8: 5 } } }).ok, false, "둘 다 해야 열림");
 assert.ok(/plLock" disabled/.test(src) && /k === "fall" && !sonicOpen\(st\(\)\)\.ok\) return/.test(src) && /🚀 스페이스소닉/.test(src) && !/🌠 떨어지는 음 받기/.test(src), "처음엔 회색 잠금 · 이름 스페이스소닉");
 assert.ok(/G\.Brand\.layer\(\(\) => \{ F\.ly = null; if \(box\.querySelector\("\.plIntro"\)\)/.test(src) && /c\.inert = true/.test(src) && /introDrop\(\); \};/.test(src), "시작 안내: 뒤로 가기 층 · 뒤 화면 잠금");
-assert.ok(/class="plShip"/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
+assert.ok(/class="plShip s-\$\{F\.ship/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음");
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
 assert.ok(!/plTime/.test(src) && !/plDist/.test(src), "시간 막대 없앰(사용자)");
