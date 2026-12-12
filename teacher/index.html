@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=312d8b0729"></script>
+<script src="../tune.js?v=06e8532cbd"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -6642,6 +6642,7 @@ function pvFtrue(cv, A, t0) {
 function pvClusters(fixes) { const out = []; for (const f of [...fixes].sort((a, b) => a.t0 - b.t0)) { const L = out[out.length - 1];
   if (L && f.t0 - L.t1 < 0.3) { L.t1 = Math.max(L.t1, f.t1); L.fx.push(f); } else out.push({ t0: f.t0, t1: f.t1, fx: [f] }); } return out; }
 function pvClusterRatio(cv, cl, dry, lvCol, sr, i0, n) {   // 덩어리 안 칸마다 보정량(센트) → 샘플마다 비율
+  PV_FR = Array.isArray(cv.fix_ref) ? cv.fix_ref : null;
   const fps = cv.fps || 25, raw = pvBins(cv, 1), ren = pvBins(cv, lvCol), m = new Map(), k0 = Math.floor(i0 / sr * fps) - 1, k1 = Math.ceil((i0 + n) / sr * fps) + 1;
   for (let k = k0; k <= k1; k++) { const tk = k / fps, f = cl.fx.find(x => tk >= x.t0 - 0.001 && tk <= x.t1 + 0.001), r0 = raw.get(k), rk = ren.get(k); let cor = 0;
     if (f && f.off) cor = dry ? 0 : (r0 != null && rk != null ? r0 - rk : 0);   // (11/09) 🎤 원음 = 부른 그대로
@@ -6708,11 +6709,15 @@ function pvPraatLoad() {
 function fxDropT(list, t0, t1) { const out = []; for (const x of list || []) { if (!x) continue; const ov = Math.min(x.t1, t1) - Math.max(x.t0, t0); if (ov <= 0) { out.push(x); continue; }
     if (Math.abs(x.t0 - t0) < 0.02 || ov > 0.5 * Math.min(x.t1 - x.t0, t1 - t0)) continue; const y = { ...x }; if (y.t0 < t0) y.t1 = +t0.toFixed(4); else y.t0 = +t1.toFixed(4); if (y.t1 - y.t0 > 0.02) out.push(y); } return out; }
 const PV_LK = new WeakMap();   // (12/09) 고친 음 → 옆 조각 잇기(Tune.fixLinks) · pvF가 나누기만 한 조각까지 보고 채움(저장 파일엔 안 섞임)
+let PV_FR = null;   // (12/13 [65]) 서버가 완성본을 만들 때 쓴 음별 기준(cv.fix_ref) — 있으면 미리듣기도 그 기준(= 완성본과 같은 높이)
 const PV_CEN = new WeakMap();   // (11/16 16:00) 계산 값은 고친 음 객체에 붙이지 않음(예전 f._cen이 저장 파일·되돌리기 비교에 섞였음)
 function pvFixCenter(f, raw, fps) {   // 고친 음 f 안의 칸마다 기준 높이: 머문 칸(빠르기 400센트/초 미만 가중 0.5 초과)만 ±2칸 가중 평균 · 없으면 가장 가까운 머문 칸 값
   const lk = PV_LK.get(f) || null, lks = lk ? JSON.stringify(lk) : "";
-  { const c0 = PV_CEN.get(f); if (c0 && c0.raw === raw && c0.lks === lks) return c0.out; }
+  { const c0 = PV_CEN.get(f); if (c0 && c0.raw === raw && c0.lks === lks && c0.fr === PV_FR) return c0.out; }
   const k0 = Math.ceil((f.t0 - 0.001) * fps), k1 = Math.floor((f.t1 + 0.001) * fps), W = new Map(), out = new Map();
+  { const fr = PV_FR && PV_FR.find(x => x && Math.abs(+x.t0 - f.t0) <= 0.01 && Math.abs(+x.t1 - f.t1) <= 0.01 && (!lk || Math.abs(+x.midi - f.midi) <= 0.005) && Number.isFinite(+x.ref));   // (12/13 사용자 'C#5인데 샵') 서버 기준 그대로
+    if (fr) { for (let k = k0; k <= k1; k++) { if (raw.get(k) == null) continue; const j = Math.round(k / fps * 25) - (+fr.k0 || 0), rv = Array.isArray(fr.r) && j >= 0 && fr.r[j] != null ? +fr.r[j] : +fr.ref; out.set(k, rv); }
+      PV_CEN.set(f, { raw, lks, fr: PV_FR, out }); return out; } }
   // (12/09 사용자 '자른 뒤 미세 올리면 음 시작이 아래에서') 붙은 옆 조각과 1반음 미만 차이면 기준 창이 경계 너머 0.1초까지(그래프 Tune.fixLinks·서버 fix_links와 같음)
   const e0 = lk && lk.kL > 0 ? Math.ceil((lk.e0 - 0.001) * fps) : k0, e1 = lk && lk.kR > 0 ? Math.floor((lk.e1 + 0.001) * fps) : k1;
   const WA = new Map(); for (let k = e0; k <= e1; k++) { const x = raw.get(k); if (x == null) continue; const xp = raw.get(k - 1) ?? x, xn = raw.get(k + 1) ?? x, w = 1 / (1 + ((Math.abs(xn - xp) / 2 * fps) / 400) ** 2), sk = k < k0 ? lk.kL : k > k1 ? lk.kR : 1; if (sk === 1) WA.set(k, w); if (w > 0.5) W.set(k, w * sk); }
@@ -6724,9 +6729,10 @@ function pvFixCenter(f, raw, fps) {   // 고친 음 f 안의 칸마다 기준 �
   if (got.length) for (let k = k0; k <= k1; k++) { if (raw.get(k) == null || out.has(k)) continue; let b = got[0]; for (const g of got) if (Math.abs(g - k) < Math.abs(b - k)) b = g; out.set(k, out.get(b)); }
   else { const o = [...WA].map(([k, w]) => [raw.get(k), w]).sort((p, q) => p[0] - q[0]), T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0, md = o.length ? o[o.length >> 1][0] : 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) { md = q[0]; break; } }
     for (const k of WA.keys()) out.set(k, md); }   // 머문 칸이 없는 음 = 그 음 전체의 가운데(빠르기 가중 중앙값) 기준
-  PV_CEN.set(f, { raw, out, lks }); return out;
+  PV_CEN.set(f, { raw, out, lks, fr: PV_FR }); return out;
 }
 function pvTotalBins(cv, lvCol, cls, mp) {   // 칸마다 '보정 전 소리(p0) 높이 → 지금 들려줄 높이' 보정(센트): 고친 음 = 정음 − 부른 높이, 그 밖 = 서버가 만든 높이 − 부른 높이, 디테일 고침 포함
+  PV_FR = Array.isArray(cv.fix_ref) ? cv.fix_ref : null;
   const fps = cv.fps || 25, raw = pvBins(cv, 1), ren = new Map(), m = new Map(), fxs = cls.flatMap((c) => c.fx), teach = new Set();
   for (const p of cv.pts || []) if (p[lvCol] != null) ren.set(Math.round(p[0] * fps), p[lvCol]);
   const adv = mp && mp.any ? mp.delta : null, K = (cv.levels || []).length ? 2 + cv.levels.length - 1 : 0;

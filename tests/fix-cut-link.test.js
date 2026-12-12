@@ -24,8 +24,8 @@ assert.ok(H.includes("const PV_LK = new WeakMap()") && H.includes("Tune.fixLinks
 assert.ok(T.includes("G.Tune = { popSync: popSyncF, fixLinks,"));
 console.log("fix-cut-link ok");
 // 미리듣기 pvFixCenter(25칸/초)도 그래프와 같은 값: 자른 자리(올라가는 중) 첫 칸이 아래로 안 남음
-{ const src2 = H.match(/function pvFixCenter\(f, raw, fps\) \{[\s\S]*?PV_CEN\.set\(f, \{ raw, out, lks \}\); return out;\n\}/)[0];
-  const mk = new Function("const PV_CEN = new WeakMap(), PV_LK = new WeakMap();" + src2 + "; return { pvFixCenter, PV_LK };")();
+{ const src2 = H.match(/function pvFixCenter\(f, raw, fps\) \{[\s\S]*?PV_CEN\.set\(f, \{ raw, out, lks, fr: PV_FR \}\); return out;\n\}/)[0];
+  const mk = new Function("const PV_CEN = new WeakMap(), PV_LK = new WeakMap(); let PV_FR = null;" + src2 + "; return { pvFixCenter, PV_LK };")();
   const sg = (t) => t < 0.4 ? 6630 : t < 0.48 ? 6630 + (t - 0.4) / 0.08 * 48 : 6678 + (Math.round(t * 25) % 2 ? 4 : -4);
   const fps = 25, raw = new Map(), P = []; for (let k = 0; k < 25; k++) { const t = +(k / fps).toFixed(2); raw.set(k, Math.round(sg(t))); P.push([t, Math.round(sg(t))]); }
   const A = { t0: 0, t1: 0.44, midi: 67, cut: true }, f = { t0: 0.44, t1: 0.96, midi: 67.01 }, f2 = { ...f };
