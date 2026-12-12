@@ -1995,7 +1995,7 @@
       onResetRange: wrapF(o.onResetRange, (a, b) => `${mmss(a)}~${mmss(b)} · 원본으로`, (a, b) => [a, b]) });
     H.go = async (i) => { if (i < 0 || i >= H.S.length || i === H.ptr) return false; H.ptr = i; H.keep(); onChange();   // (11/06 18:02) 화면 상태는 histSet이 바로 바꾸고, 인터넷 저장은 기다리지 않음(예전엔 저장 끝날 때까지 ~1초 기다린 뒤 음을 골랐음)
       try { const p = o.histSet(H.S[i]); if (p && typeof p.then === "function") p.catch((e) => console.warn("되돌리기", e)); } catch (e) { console.warn("되돌리기", e); } return true; };
-    H.canU = () => H.ptr > 0; H.canR = () => H.ptr < H.S.length - 1;
+    H.canU = () => H.ptr > 0; H.canR = () => H.ptr < H.S.length - 1; H.rec = rec;   // (12/13) 화면 밖에서 바뀐 고침(옥타브 표시 등)도 기록
     return H;
   }
   // (11/06 17:13 사용자) 전체화면을 닫았다 다시 열어도 되돌리기 기록이 남게: 곡(o.histKey)마다 메모리 + 이 기기(localStorage)에 보관
@@ -2052,7 +2052,7 @@
     tonePre();
     if (document.getElementById("tuneFs")) return;
     if (o && typeof o.editLock === "function" && o.editLock()) return;   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 완성본을 만드는 중이면 고치기 화면을 열지 않음(안내는 부르는 쪽)
-    let histUI = () => {}; const hist = typeof o.histGet === "function" && typeof o.histSet === "function" ? mkHist(o, () => histUI()) : null; if (hist) o = hist.o;   // 되돌리기·다시하기
+    let histUI = () => {}; const hist = typeof o.histGet === "function" && typeof o.histSet === "function" ? mkHist(o, () => histUI()) : null; if (hist) o = hist.o; if (cv) cv._histRec = hist ? (l) => hist.rec(l) : null;   // 되돌리기·다시하기
     // (12/11 사용자 그림 '하단 버튼: 처음 · 보정 전/후 · 팁 보기로 다이어트, 재생 버튼은 화면 가운데 반투명') 수강생 화면(고치기 없음) = ±5초·재생 버튼 없앰(두 번 톡 = 5초 이동, 그래프 톡 = 재생·멈춤)
     const stu = typeof o.onFix !== "function";
     const wrap = document.createElement("div"); wrap.id = "tuneFs"; if (stu) wrap.classList.add("tfStu"); wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "음정선 전체화면");
