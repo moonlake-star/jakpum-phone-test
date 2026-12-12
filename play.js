@@ -409,7 +409,7 @@
 .plFall.plDark::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;animation:plDk 2.6s ease-in-out both}@keyframes plDk{0%{background:#0000}15%{background:#000c}55%{background:radial-gradient(#0000 30%,#a0000088)}70%{background:radial-gradient(#ff000055,#000a)}100%{background:#0000}}
 .plFlash.hurt{background:radial-gradient(transparent 35%,#ff2020dd);animation:plFl .7s ease-out}
 .plFloat.dmg{top:12%;font-size:1.5rem;color:#ff9d5c}.plFloat.hurt{top:70%;font-size:1.6rem;color:#ff5d5d}.plFloat.heal{top:55%;font-size:1.5rem;color:#7dffb0}.plFloat.stage{top:30%;font-size:2.2rem;color:#9ec1ff;letter-spacing:4px}
-.plWave.cd{filter:brightness(.7) saturate(.6)}
+.plWave.cd{filter:brightness(.7) saturate(.6)}#plSheet .plWave{touch-action:none;-webkit-user-select:none;user-select:none}
 #plSheet.plFull>.plPlay{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;min-height:320px;margin:6px 0 0}#plSheet.plFull .plPlay .plFall{margin:0;height:auto;min-height:320px}
 .plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;left:8px;right:8px;top:6px;z-index:4;margin:0;min-height:0;padding:5px 10px;border-radius:10px;background:#070914cc;font-size:.86rem;line-height:1.35;pointer-events:none}#plSheet .plFall .plFb:empty{display:none}
 #plSheet.plFull>.plBtns{margin-top:8px;display:block}
@@ -465,8 +465,8 @@
 .plShake2{animation:plShk2 .55s}@keyframes plShk2{0%,100%{transform:none}10%{transform:translate(-10px,5px) rotate(-1deg)}25%{transform:translate(9px,-6px) rotate(1deg)}40%{transform:translate(-7px,4px)}60%{transform:translate(5px,-3px)}80%{transform:translate(-2px,1px)}}
 .plBolt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;animation:plBoltA .42s steps(6) forwards}.plBolt polyline{filter:drop-shadow(0 0 6px currentColor)}.plBolt.l3 polyline,.plBolt.l4 polyline{filter:drop-shadow(0 0 12px #fff)}
 @keyframes plBoltA{0%{opacity:1}20%{opacity:.3}40%{opacity:1}70%{opacity:.8}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.plRing,.plFloat,.plFlash,.plShake,.plShake2,.plNote,.plShip,.plShip span,.plShip::after,.plFall.plDark::after,.plBar,.plWave,.plBolt,.plFoe,.plOrb,.plSpk{animation:none!important}.plNote.chg::before,.plNote.chg::after{animation:none!important}}
-@media (prefers-reduced-motion:reduce){.plBurst{display:none}.plMedal,.plStars span,#plSheet .plAns button.pop{animation:none;transform:none}}`;
+@media (prefers-reduced-motion:reduce){.plFlash,.plShake,.plShake2,.plFall.plDark::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.plMedal,.plStars span,#plSheet .plAns button.pop{animation:none;transform:none}}`;
   function css() { const d = G.document; if (!d || d.getElementById("playCss")) return; const s = d.createElement("style"); s.id = "playCss"; s.textContent = CSS; d.head.appendChild(s); }
 
   let CTX = { lessons: [], status: null };
@@ -692,6 +692,8 @@
         <div class="plIntro" role="dialog" aria-modal="true" aria-label="게임 안내"><div class="plIntroC"><div class="plIntroS">STAGE 1</div><b>🚀 스페이스소닉</b>
           <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요</div><button type="button" class="plGo" data-q="fgo">▶ 시작</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button></div></div>`;
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
+      // (12/12 사용자 '슬라이더를 누르고 있는 중에도 음파공격') 두 손가락: 공격은 손가락이 닿는 순간(pointerdown) 바로 — 다른 손가락이 막대를 잡고 있으면 click이 안 오는 폰이 있음
+      const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled || e.button > 0) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
       sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
@@ -775,7 +777,10 @@
       const paths = [{ p: fxBoltPath(W / 2, sy, ex, ey, 0.32) }];
       for (let k = 0; k < (lvl >= 4 ? 2 : lvl >= 3 ? 1 : 0); k++) paths.push({ p: fxBoltPath(W / 2, sy, ex, ey, 0.4 + 0.1 * k) });   // 완벽·반격 = 여러 줄기
       for (let k = 0; k < [0, 1, 2, 4, 6][lvl]; k++) { const main = paths[0].p, st = main[4 + Math.floor(Math.random() * (main.length - 8))], a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.1, L = 30 + Math.random() * 60; paths.push({ br: 1, p: fxBoltPath(st[0], st[1], st[0] + Math.cos(a) * L, st[1] + Math.sin(a) * L, 0.4) }); }
-      FX.bolts.push({ paths, life: 0.3 + 0.05 * lvl, max: 0.3 + 0.05 * lvl, w: 1.5 + lvl * 1.0, col: BOLT_C[lvl] });
+      // (12/12 사용자 '우주선 공격 이펙트가 하나도 없다') 빗나가도 확실히 보이게: 굵기·지속 시간을 늘리고, 발사 고리와 끝점 불꽃을 항상 그림
+      FX.bolts.push({ paths, life: 0.5 + 0.08 * lvl, max: 0.5 + 0.08 * lvl, w: 3.2 + lvl * 1.4, col: BOLT_C[lvl] });
+      FX.rings.push({ x: W / 2, y: sy, r: 8, vr: 220 + 70 * lvl, w: 5, life: 0.4, max: 0.4, col: BOLT_C[lvl] }); FX.rings.push({ x: W / 2, y: sy, r: 4, vr: 120 + 40 * lvl, w: 3, life: 0.3, max: 0.3, col: "#ffffff" });
+      if (!lvl) fxBurst(ex, ey, 1, 0.8, [BOLT_C[0], "#ffffff"]);
       for (let i = 0; i < 8 + 5 * lvl; i++) { const a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.2, sp = 100 + Math.random() * 160; pAdd({ t: "s", x: W / 2, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 300, dr: 0.95, life: 0.35, max: 0.35, s: 1.5, col: BOLT_C[lvl] }); }
     };
     // 볼이 밀리는 동안 볼 위쪽 → 몬스터로 전기(정확할수록 굵고 갈래 많음) · 밀림이 끝날 무렵 몬스터가 찌릿(피해 없음 — 볼이 다가온다는 신호)
@@ -806,7 +811,8 @@
     };
     // (12/12 사용자 '화면 이펙트가 너무 단순') 판 뒤 캔버스 입자: 흐르는 별 · 공 꼬리(혜성) · 충전 불꽃 · 갈래 번개 · 불꽃 폭발 · 충격파 고리
     const FX = { parts: [], rings: [], bolts: [], stars: [], raf: 0, last: 0 };
-    const reduceFx = !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    // (12/12 사용자 '우주선 공격 이펙트가 하나도 없다') 폰의 '애니메이션 줄이기'(절전 모드 등)가 켜져 있으면 번개·입자가 전부 꺼졌음 → 게임 효과는 항상 켜고, 화면 번쩍임·흔들림만 CSS로 끔
+    const reduceFx = false;
     const fxRaf = G.requestAnimationFrame ? (f) => G.requestAnimationFrame(f) : (f) => setTimeout(() => f(Date.now()), 16);
     const fxCv = () => { const area = box.querySelector(".plFall"); if (!area) return null; let cv = area.querySelector("canvas.plCv"); if (!cv) { cv = G.document.createElement("canvas"); cv.className = "plCv"; area.insertBefore(cv, area.firstChild); }
       FX.n = ((FX.n || 0) + 1) % 20; if (FX.n !== 1 && FX.w && cv.width) return cv;   // 크기는 20장면마다 한 번만 잼
@@ -949,7 +955,7 @@
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
       if (a === "dnext") return paint();
       if (a === "fref") return fallReplay();
-      if (a === "fctr") return fallAtk();
+      if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;

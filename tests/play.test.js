@@ -132,6 +132,7 @@ assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.m
 assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없앰(압살)");
 assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /const MODE_IC = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 종목 아이콘 · 새 음 듣는 동안 멈춤");
 assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
+assert.ok(/wv\.addEventListener\("pointerdown"/.test(src) && /e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt \|\| 0\) < 1000/.test(src) && /const reduceFx = false;/.test(src), "막대를 잡은 채 음파공격(pointerdown) · 애니메이션 줄이기 폰에서도 번개 효과");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
 assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
 assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
@@ -154,7 +155,7 @@ assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src)
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
-assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) return fallAtk\(\)/.test(src));
+assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && !/modeCard\("auto"/.test(src) && !/modeCard\("drone"/.test(src) && /modeCard\("lv"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
