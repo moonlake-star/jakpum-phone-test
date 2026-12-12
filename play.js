@@ -138,27 +138,32 @@
   //  난이도가 낮을수록 단2도·장2도처럼 좁고, 올라갈수록 넓어지고 빨라지며, 3개까지 쏘는 보스가 나온다')
   //  3라운드 × (잔챙이 5 → 보스). 보스 음 간격 = 반음 정수만: 1보스 단2·장2도(2개) → 2보스 단3·장3도(2개) → 3보스 완전4·5도(3개)
   const FALL_MAX = 300;
-  // (12/12 사용자 6차) 스테이지 = 잔챙이 3마리 + 보스 1 · 몬스터·에너지볼·나 모두 체력 · 보스 공 사이 음 간격은 반음 정수(피아노 음정)만
+  // (12/12 사용자 9차 '압살 방식') 스테이지 = 잔챙이 3마리 + 보스 1 · 몬스터 체력 없음 · 몬스터마다 에너지볼 1개
+  //  볼 에너지를 0으로 만들면 볼이 몬스터에게 돌진해 압살 · 보스 볼은 크고 에너지가 많고, 절반 이하가 되면 음이 바뀜(iv = 바뀌는 반음 수)
   const FALL_STAGES = [
-    { mob: { n: 3, hp: 100, sec: [11, 10] }, boss: { lv: 1, hp: 450, balls: 1, ball: 180, sec: 13, gap: 0 } },
-    { mob: { n: 3, hp: 120, sec: [9.5, 8.5] }, boss: { lv: 2, hp: 550, balls: 1, ball: 220, sec: 11.5, gap: 0 } },
-    { mob: { n: 3, hp: 140, sec: [8, 7] }, boss: { lv: 3, hp: 650, balls: 1, ball: 260, sec: 10, gap: 0 } },
+    { mob: { n: 3, ball: 100, sec: [11, 10] }, boss: { lv: 1, balls: 1, ball: 300, sec: 13, gap: 0, iv: [2] } },
+    { mob: { n: 3, ball: 120, sec: [9.5, 8.5] }, boss: { lv: 2, balls: 1, ball: 360, sec: 11.5, gap: 0, iv: [3, 4] } },
+    { mob: { n: 3, ball: 140, sec: [8, 7] }, boss: { lv: 3, balls: 1, ball: 420, sec: 10, gap: 0, iv: [5, 7] } },
   ];
-  const FALL_ME = 600, FALL_BALL = 100;   // 내 체력 · 잔챙이 에너지볼 체력(보스 볼은 단계별 ball)
-  //  볼을 깨면 그 볼에 담긴 힘이 몬스터에게 되돌아감: 몬스터 피해 = 볼 최대 체력 × (그 볼에 넣은 공격들의 평균 세기 / 100) — 큰 보스 볼일수록 크게
-  //  (12/12 코덱스) 평균이라 공격 순서와 상관없이 같은 정확도면 같은 피해(놓친 공격도 평균에 들어감)
-  function fallFoeHit(ballMax, dmg) { return Math.round((ballMax || FALL_BALL) * Math.max(0, Math.min(FALL_BALL, dmg || 0)) / FALL_BALL); }
+  const FALL_ME = 600, FALL_BALL = 100;   // 내 체력 · 공격 세기 기준(완벽 = 볼 에너지 −100)
+  // (12/12 사용자 '스페이스소닉은 처음엔 회색 잠금 · 위의 두 놀이를 어느 정도 이상 하면 해금')
+  //  ① 높낮이 맞히기: 4단계(숙련·반음 1개 차이) 이상 어느 단계든 5문제 중 4개 이상 ② 음 맞추기 슬라이더: 평균 오차 25센트(약 1/4반음) 이하 한 번 이상
+  const SONIC_LV = ["l4", "hard", "l6", "l7", "l8"], SONIC_LV_MIN = 4, SONIC_SLIDE_MAX = 25;
+  function sonicOpen(s) { const q = s && s.quiz, L = q && q.lv && typeof q.lv === "object" ? q.lv : {}, h = s && Array.isArray(s.earSlide) ? s.earSlide : [];
+    const lv = SONIC_LV.some((k) => +L[k] >= SONIC_LV_MIN), sl = h.some((x) => x && x.v != null && +x.v <= SONIC_SLIDE_MAX); return { lv, sl, ok: lv && sl }; }
+  // 보스 볼이 절반 이하가 되면 바뀌는 새 음(반음 정수만)
+  function fallShift(rnd, cum, iv) { const a = iv && iv.length ? iv : [2]; return cum + (rnd() < 0.5 ? -1 : 1) * a[Math.floor(rnd() * a.length)]; }
   const IV_NAME = { 1: "단2도", 2: "장2도", 3: "단3도", 4: "장3도", 5: "완전4도", 7: "완전5도" };
   function fallFoes() {   // 나오는 몬스터 차례(12마리)
     const out = [];
     FALL_STAGES.forEach((S, si) => { const m = S.mob;
-      for (let i = 0; i < m.n; i++) out.push({ stage: si + 1, boss: 0, n: i + 1, hp: m.hp, balls: 1, ball: FALL_BALL, sec: Math.round((m.sec[0] + (m.sec[1] - m.sec[0]) * (m.n > 1 ? i / (m.n - 1) : 0)) * 10) / 10, gap: 0 });
+      for (let i = 0; i < m.n; i++) out.push({ stage: si + 1, boss: 0, n: i + 1, balls: 1, ball: m.ball, sec: Math.round((m.sec[0] + (m.sec[1] - m.sec[0]) * (m.n > 1 ? i / (m.n - 1) : 0)) * 10) / 10, gap: 0 });
       out.push(Object.assign({ stage: si + 1, boss: S.boss.lv, n: 0 }, S.boss)); });
     return out;
   }
   function fallVolley(rnd, foe, g) {   // 몬스터가 한 번 쏘는 볼들 · g = 진행도 0~1(뒤로 갈수록 정답 자리가 멀어짐)
     if (!foe.boss) { const sign = rnd() < 0.5 ? -1 : 1, mag = Math.min(250, Math.round(60 + (g || 0) * 120 + rnd() * 70));
-      return { boss: 0, ball: FALL_BALL, base: 50 + Math.floor(rnd() * 10), cums: [0], off: sign * mag, sec: foe.sec, gap: 0, range: FALL_MAX }; }
+      return { boss: 0, ball: foe.ball || FALL_BALL, base: 50 + Math.floor(rnd() * 10), cums: [0], off: sign * mag, sec: foe.sec, gap: 0, range: FALL_MAX }; }
     const cums = [0];
     for (let j = 1; j < foe.balls; j++) { const iv = (foe.iv || [2])[Math.floor(rnd() * (foe.iv || [2]).length)], dir = rnd() < 0.5 ? -1 : 1; cums.push(cums[j - 1] + dir * iv); }   // 반음 정수만
     const lo = Math.min(...cums), hi = Math.max(...cums), mid = (lo + hi) / 2, sign = rnd() < 0.5 ? -1 : 1, mag = 60 + Math.round(rnd() * 90);
@@ -281,6 +286,7 @@
       } else if (name === "charge") {   // 쏘기 전 기 모으기(0.45초 안에 끝 — 볼 음을 가리지 않게)
         sOsc(B, "sine", 160, lvl ? 420 : 640, t, 0.42, lvl ? 0.14 : 0.07); sNoise(B, t, 0.42, 0.06, "bandpass", 500, 3500, false, 2);
       } else if (name === "foeHit") { sOsc(B, "square", 240, 60, t, 0.22, 0.12); sNoise(B, t, 0.3, 0.3, "lowpass", 3500, 200, true); sOsc(B, "sine", 110, 40, t, 0.3, 0.35);
+      } else if (name === "rush") { sNoise(B, t, 0.3 + 0.15 * lvl, 0.22, "bandpass", 300, 5000, true, 2); sOsc(B, "sine", 200, 900 + 300 * lvl, t, 0.28 + 0.12 * lvl, 0.12, true);   // 돌진: 슈웅 올라가는 소리
       } else if (name === "kill") { sOsc(B, "sine", 300, 50, t, 0.4, 0.4); sNoise(B, t, 0.5, 0.35, "lowpass", 4000, 160, true); [784, 988, 1175, 1568].forEach((f, i) => sBell(B, f, t + 0.15 + i * 0.07, 0.08, 0.6));
       } else if (name === "hurt") { sOsc(B, "sine", 95, 28, t, 0.45, 0.6); sNoise(B, t, 0.5, 0.4, "lowpass", 2500, 100); sOsc(B, "sawtooth", 180, 70, t, 0.35, 0.06);
       } else if (name === "heal") { [523, 659, 784, 1047, 1319].forEach((f, i) => sBell(B, f, t + i * 0.08, 0.08, 0.7));
@@ -404,6 +410,14 @@
 .plFlash.hurt{background:radial-gradient(transparent 35%,#ff2020dd);animation:plFl .7s ease-out}
 .plFloat.dmg{top:12%;font-size:1.5rem;color:#ff9d5c}.plFloat.hurt{top:70%;font-size:1.6rem;color:#ff5d5d}.plFloat.heal{top:55%;font-size:1.5rem;color:#7dffb0}.plFloat.stage{top:30%;font-size:2.2rem;color:#9ec1ff;letter-spacing:4px}
 .plWave.cd{filter:brightness(.7) saturate(.6)}
+.plProg{display:flex;align-items:center;gap:8px;margin:2px 0 4px;font-size:.85rem;font-weight:700}.plProg .plDots{flex:1;display:flex;align-items:center;gap:6px;min-width:0}.plProg i{flex:none;width:14px;height:14px;border-radius:50%;background:#ffffff2e}.plProg i.done{background:#5fe08a}.plProg i.now{background:none;box-shadow:inset 0 0 0 3px #ffd166}.plProg u{flex:1;height:2px;background:#ffffff2e}.plProg em{font-style:normal;padding:2px 8px;border-radius:8px;background:#ff4fd833;color:#ff8cf0;white-space:nowrap}.plProg em.now{background:#ff3b3b;color:#fff;box-shadow:0 0 10px #ff3b3b}.plProg .plPn{white-space:nowrap}
+#plSheet .plBar.me{margin-top:8px}
+.plIntro{position:absolute;inset:0;z-index:20;background:#03050ccc;display:flex;align-items:center;justify-content:center;padding:24px}.plIntroC{width:100%;max-width:360px;border-radius:22px;background:#121733;box-shadow:0 0 0 1px #3b5bdb88,0 20px 60px #000c;padding:24px 20px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;word-break:keep-all}.plIntroS{font-size:.8rem;color:#9ec1ff;letter-spacing:3px;font-weight:700}.plIntroC>b{font-size:1.3rem}.plIntroC p{margin:0;font-size:1.05rem;line-height:1.6}.plIntroC p b{color:#ffd700}#plSheet .plGo{width:100%;min-height:56px;font-size:1.15rem;font-weight:900;margin:4px 0 0}#plSheet .plBack{width:100%;min-height:44px;margin:0}#plSheet .plLock{display:block;opacity:1;filter:grayscale(1);color:#9aa0aa;border-color:#4a505c;cursor:not-allowed}#plSheet .plLock small{line-height:1.6;color:#aab0ba}
+.plNote .plOrb{position:absolute;left:-30px;right:-30px;top:34%;bottom:34%;border-radius:50%;border:2px solid #9cd8ff88;animation:plSpin 1.8s linear infinite;pointer-events:none}.plNote .plSpk{position:absolute;inset:-17px;border-radius:50%;background:repeating-conic-gradient(#ffd700 0 7deg,transparent 7deg 72deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));mask:radial-gradient(farthest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));animation:plSpin 6s linear infinite reverse;pointer-events:none}
+.plNote.bossBall.rage{background:radial-gradient(circle at 35% 30%,#ffd1d1,#ff3b3b 55%,#7a0000);box-shadow:0 0 34px #ff3b3b,0 0 6px #fff inset;animation:plZp .5s ease-out}
+.plNote.crack{background:radial-gradient(circle,#fff,#fff1a8 60%,#ffb21c);box-shadow:0 0 44px 16px #fff6c2;filter:brightness(1.3)}.plNote.crack span{opacity:.35}.plNote.rush{box-shadow:0 0 60px 22px #ffd700,0 50px 40px -14px #ffd700aa}
+.plFoe.zap{animation:plFZap .35s}@keyframes plFZap{0%,100%{translate:0 0}20%{translate:-4px -3px;filter:drop-shadow(0 0 14px #ffd700) brightness(2.2)}45%{translate:4px 0}70%{translate:-2px -1px}}
+.plFoe.crush{animation:plCrush .9s ease-out forwards}@keyframes plCrush{0%{scale:1;filter:brightness(2.5)}18%{scale:1.7 .3;translate:0 -6px}55%{scale:1.8 .22;opacity:1}100%{scale:2.2 0;opacity:0}}
 .plFoe{position:absolute;left:50%;top:2px;font-size:36px;line-height:40px;width:40px;margin-left:-20px;text-align:center;z-index:2;transform:translateY(var(--y,0)) scale(var(--s,1));transition:transform .5s cubic-bezier(.3,1.4,.5,1),opacity .5s;filter:drop-shadow(0 0 8px #b46bff)}
 .plFoe.boss{font-size:72px;line-height:78px;width:78px;margin-left:-39px;filter:drop-shadow(0 0 14px #ff3b3b)}.plFoe.die{animation:plDie .9s ease-out forwards}.plFoe.flee{animation:plFlee .9s ease-in forwards}
 @keyframes plDie{0%{scale:1}30%{scale:1.8}100%{scale:2.4;opacity:0}}@keyframes plFlee{to{translate:0 -90px;opacity:0;scale:.5}}
@@ -438,7 +452,7 @@
 .plShake2{animation:plShk2 .55s}@keyframes plShk2{0%,100%{transform:none}10%{transform:translate(-10px,5px) rotate(-1deg)}25%{transform:translate(9px,-6px) rotate(1deg)}40%{transform:translate(-7px,4px)}60%{transform:translate(5px,-3px)}80%{transform:translate(-2px,1px)}}
 .plBolt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;animation:plBoltA .42s steps(6) forwards}.plBolt polyline{filter:drop-shadow(0 0 6px currentColor)}.plBolt.l3 polyline,.plBolt.l4 polyline{filter:drop-shadow(0 0 12px #fff)}
 @keyframes plBoltA{0%{opacity:1}20%{opacity:.3}40%{opacity:1}70%{opacity:.8}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.plRing,.plFloat,.plFlash,.plShake,.plShake2,.plNote,.plShip,.plShip span,.plShip::after,.plFall.plDark::after,.plBar,.plWave,.plBolt,.plFoe{animation:none!important}.plNote.chg::before,.plNote.chg::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.plRing,.plFloat,.plFlash,.plShake,.plShake2,.plNote,.plShip,.plShip span,.plShip::after,.plFall.plDark::after,.plBar,.plWave,.plBolt,.plFoe,.plOrb,.plSpk{animation:none!important}.plNote.chg::before,.plNote.chg::after{animation:none!important}}
 @media (prefers-reduced-motion:reduce){.plBurst{display:none}.plMedal,.plStars span,#plSheet .plAns button.pop{animation:none;transform:none}}`;
   function css() { const d = G.document; if (!d || d.getElementById("playCss")) return; const s = d.createElement("style"); s.id = "playCss"; s.textContent = CSS; d.head.appendChild(s); }
 
@@ -509,13 +523,12 @@
     const paint = () => {
       box.classList.toggle("plFull", M.mode === "fall"); box.classList.remove("plEnd");
       if (!M.mode) {
-        const au = hist("earAuto"), sl = hist("earSlide"), dr = hist("earDrone"), fa = hist("earFall3");
+        const sl = hist("earSlide"), fa = hist("earFall3"), so = sonicOpen(st());   // (12/12 사용자) 샵/플랫 판별·자동 난이도(내 귀 측정)는 목록에서 뺌
         box.innerHTML = `<h3>👂 귀로 푸는 퀴즈</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
           ${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전")}
-          ${modeCard("auto", "📉", "자동 난이도 — 내 귀 측정", "맞히면 차이가 점점 작아져요 · 끝나면 '내 귀 ○○센트'" + (au != null ? ` · 지난번 ${au}센트` : ""))}
-          ${modeCard("drone", "🎼", "샵·플랫 판별", "기준음 위에 얹힌 음이 맞나·높나·낮나 (노래할 때 감각)" + (dr != null ? ` · 지난번 ${dr}/10` : ""))}
           ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""))}
-          ${modeCard("fall", "🌠", "떨어지는 음 받기 (게임)", "잔챙이 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼에 맞으면 내 체력이 깎여요" + (fa != null ? ` · 지난번 ${fa}점` : ""))}
+          ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "잔챙이 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살" + (fa != null ? ` · 지난번 ${fa}점` : ""))
+            : `<button type="button" class="ghost full plLock" disabled aria-disabled="true" style="text-align:left"><b>🔒 스페이스소닉 (게임)</b><small style="display:block;font-weight:500">위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></button>`}
           <button type="button" class="ghost full" data-q="close">닫기</button>`;
         return;
       }
@@ -614,14 +627,16 @@
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       playPair(L.q.base, L.q.base, 0.9, 0.25);
     };
-    // ④ 떨어지는 음 받기 — (12/12 사용자 6차) 스테이지 = 잔챙이 3 + 보스 1 · 몬스터·에너지볼·나 모두 체력(맨 위 막대 · 볼은 테두리 고리)
-    //  공격: 땅에 가장 가까운 볼에 번개 → 정확도만큼 볼 체력이 깎이고 위로 밀려남 · 볼을 깨는 공격은 번개가 몬스터까지 닿아 몬스터 체력을 깎음(깬 공격의 세기만큼)
-    //  볼이 땅에 닿으면 남은 볼 체력만큼 내 체력이 깎임(한 방에 죽지 않음) · 내 체력 0 = 끝 · 화면을 닫거나 종목으로 가면 F.tok가 바뀌어 모두 멈춤
+    // ④ 스페이스소닉(옛 이름 '떨어지는 음 받기') — (12/12 사용자 9차 '압살') 스테이지 = 잔챙이 3 + 보스 · 몬스터 체력 없음 · 맨 위 = 진행 표시 · 맨 아래 = 내 체력
+    //  공격: 우주선 번개가 땅에 가장 가까운 볼에 닿음 → 볼 에너지 깎임 → 정확도만큼 위로 밀려남(몬스터 앞 = 멈춤) · 밀리는 동안 볼→몬스터 전기(연출, 피해 없음)
+    //  볼 에너지 0 = 금 가며 달아오름 → 몬스터에게 돌진 → 압살 · 볼이 땅에 닿으면 남은 에너지만큼 내 체력이 깎이고 같은 몬스터가 다시 쏨
+    //  시작은 멈춘 채 안내 팝업 · 화면을 닫거나 종목으로 가면 F.tok가 바뀌어 모두 멈춤
     const F = { tok: 0 };
     const fallClr = () => { (F.tm || []).forEach((x) => clearTimeout(x)); F.tm = []; };
     const fallLater = (fn, ms) => { (F.tm || (F.tm = [])).push(setTimeout(fn, ms)); };
-    const fallStop = () => { F.tok++; F.live = false; fallClr(); holdStop(); sfxCut(); notesCut(); };
-    const FALL_GAP = 900, FALL_CD = 450, WIND = 0.5, G0 = 14, SHIP = 46, STAGE_HEAL = 150;   // SHIP = 내 우주선 높이(볼은 우주선에 닿으면 맞음)
+    const fallStop = () => { F.tok++; F.live = false; fallClr(); holdStop(); sfxCut(); notesCut(); introDrop(); };
+    const introDrop = () => { const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const l = F.ly; F.ly = null; if (l) l.close(); };
+    const FALL_GAP = 900, FALL_CD = 450, WIND = 0.5, G0 = 14, SHIP = 46, STAGE_HEAL = 150, RAGE_MS = 1300;   // SHIP = 내 우주선 높이(볼은 우주선에 닿으면 맞음)
     const shipFx = (cls) => { const sh = box.querySelector(".plShip"); if (sh) { sh.classList.remove("fire", "hurt"); void sh.offsetWidth; sh.classList.add(cls); } };
     const MOB_ICON = ["👾", "👻", "🛸"], BOSS_ICON = ["", "👹", "🐲", "🐙"], BOSS_NAME = ["", "도깨비 보스", "용 보스", "문어 대왕"];
     const fallW = () => F.W, foeNow = () => F.foes[Math.min(F.fi, F.foes.length - 1)];
@@ -631,8 +646,9 @@
     const fallHud = () => { const o = foeNow(); if (!o) return;
       const bar = (sel, name, v, max) => { const e = box.querySelector(sel); if (!e) return; const r = Math.max(0, Math.min(1, v / max)), w = (r * 100) + "%";
         e.querySelector(".plBn").textContent = name; e.querySelector(".plBv").textContent = Math.max(0, Math.round(v)); const b = e.querySelector("i b"); b.style.width = w; b.style.background = hpCol(r); e.querySelector("i s").style.width = w; };
-      bar(".plBar.foe", `${foeIcon(o)} ${o.stage}스테이지 · ${foeName(o)}`, F.foeHp, o.hp); bar(".plBar.me", "🧑 나", F.me, FALL_ME);
-      const fb = box.querySelector(".plBar.foe"); if (fb) fb.classList.toggle("boss", !!o.boss);
+      bar(".plBar.me", "🧑 나", F.me, FALL_ME);
+      const pg = box.querySelector(".plProg"); if (pg) { const n = o.boss ? 3 : o.n - 1; pg.classList.toggle("boss", !!o.boss); pg.setAttribute("aria-label", `${o.stage}스테이지 · ${foeName(o)}`);
+        pg.innerHTML = `<b>${o.stage}스테이지</b><span class="plDots">${[1, 2, 3].map((i) => `<i class="${i <= n ? "done" : !o.boss && i === o.n ? "now" : ""}"></i>`).join("")}<u></u><em class="${o.boss ? "now" : ""}">${o.boss ? `${BOSS_ICON[o.boss]} ${BOSS_NAME[o.boss]}` : "보스"}</em></span>${o.boss ? "" : `<span class="plPn">${foeName(o)}</span>`}`; }
       const h = box.querySelector(".plHud"); if (h) h.innerHTML = `<b>${F.total}</b>점${F.combo >= 2 ? ` · 🔥${F.combo}` : ""}`; };
     const barHit = (sel) => { const e = box.querySelector(sel); if (e) { e.classList.remove("hit"); void e.offsetWidth; e.classList.add("hit"); } };
     const setCtl = (on) => { const sl = box.querySelector("#plFallS"); if (sl) sl.disabled = !on; box.querySelectorAll("[data-q=fctr]").forEach((x) => { x.disabled = !on; }); };
@@ -646,17 +662,21 @@
     };
     const paintFall = () => {   // 판 그리기(한 판에 한 번)
       holdStop(); F.tok++;
-      box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🌠 떨어지는 음 받기 <span class="muted plHud" style="font-size:.9rem"></span></h3>
-        <div class="plBars"><div class="plBar foe"><span class="plBn"></span><i><s></s><b></b></i><span class="plBv"></span></div></div>
+      box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🚀 스페이스소닉 <span class="muted plHud" style="font-size:.9rem"></span></h3>
+        <div class="plProg" role="img"></div>
         <div class="plFall"><div class="plFlash"></div><div class="plFoe" aria-hidden="true"></div><div class="plGround"></div><div class="plShip" aria-hidden="true"><span>🚀</span></div></div>
-        <div class="plCtl"><div class="plCtlL"><div class="plBar me" title="내 체력"><span class="plBn"></span><i><s></s><b></b></i><span class="plBv"></span></div><div class="muted plHint">오른쪽 막대로 떨어지는 음 높이를 찾아 <b>⚡ 음파공격</b> · 정확할수록 볼이 크게 깎이고 밀려나요 · 볼을 깨면 번개가 몬스터까지!</div>
-            <div class="plFb" aria-live="polite"></div>
+        <div class="plCtl"><div class="plCtlL"><div class="plFb" aria-live="polite"></div>
             <div class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격</button><button type="button" class="ghost plRe" data-q="fref">🔊 다시<br>듣기</button></div></div>
-          <div class="plCtlR"><span class="muted">⬆ 높게</span><div class="plVS"><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" aria-orientation="vertical"><div class="plTgt" aria-hidden="true">🎯</div></div><span class="muted">⬇ 낮게</span></div></div>`;
+          <div class="plCtlR"><span class="muted">⬆ 높게</span><div class="plVS"><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" aria-orientation="vertical"><div class="plTgt" aria-hidden="true">🎯</div></div><span class="muted">⬇ 낮게</span></div></div>
+        <div class="plBar me" title="내 체력"><span class="plBn"></span><i><s></s><b></b></i><span class="plBv"></span></div>
+        <div class="plIntro" role="dialog" aria-modal="true" aria-label="게임 안내"><div class="plIntroC"><div class="plIntroS">STAGE 1</div><b>🚀 스페이스소닉</b>
+          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요</div><button type="button" class="plGo" data-q="fgo">▶ 시작</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button></div></div>`;
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
       sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; if (!F.live) return; tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
-      fallFoeIn();
+      setCtl(false); fallHud();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
+      [...box.children].forEach((c) => { if (!c.classList.contains("plIntro")) c.inert = true; });   // (12/12 코덱스) 안내 중엔 뒤 화면을 못 누름
+      F.ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { F.ly = null; if (box.querySelector(".plIntro")) { fallStop(); fsExit(); M.mode = null; S.lv = null; paint(); } }) : null;   // 뒤로 가기 = 안내만 닫고 종목 목록으로
     };
     const fallFront = () => (F.balls || []).filter((b) => !b.done).sort((x, y) => y.p - x.p)[0];   // 땅에 가장 가까운 볼 = 공격 대상
     // (12/12 사용자 '각 몬스터가 등장할 땐 등장 이펙트와 효과음 · 보스는 더 웅장') 잔챙이 = 소환진(빨려드는 고리)+휘익 · 보스 = 화면 어둠 → 천둥 번개 세 번 → 포효 → 쿵 착지(충격파·크게 흔들림)
@@ -664,13 +684,13 @@
       const tok = ++F.tok, o = foeNow(); fallClr(); F.live = false; F.W = null; F.balls = [];
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"), fb = box.querySelector(".plFb"); if (!area || !fo) return;
       area.querySelectorAll(".plNote").forEach((x) => x.remove()); setCtl(false);
-      F.foeHp = o.hp; fo.textContent = foeIcon(o); fo.className = "plFoe" + (o.boss ? " boss" : ""); void fo.offsetWidth; fo.classList.add(o.boss ? "bossIn" : "spawn");
+      fo.textContent = foeIcon(o); fo.className = "plFoe" + (o.boss ? " boss" : ""); void fo.offsetWidth; fo.classList.add(o.boss ? "bossIn" : "spawn");
       F.foeY = fo.offsetTop + fo.offsetHeight / 2; fallHud(); fxStart(); fxCv();
       const cx = (FX.w || area.clientWidth || 300) / 2, cy = F.foeY;
       if (o.n === 1) fallFloat(area, `STAGE ${o.stage}`, "stage");
       if (o.boss) {
         area.classList.remove("plDark"); void area.offsetWidth; area.classList.add("plDark"); sfx("bossIn", o.boss); buzz([200, 200, 200, 200, 200]);
-        if (fb) { fb.className = "plFb"; fb.textContent = `${BOSS_NAME[o.boss]}: 크고 단단한 볼(체력 ${o.ball})을 쏴요 · 여러 번 맞혀 깨면 큰 피해!`; }
+        if (fb) { fb.className = "plFb"; fb.textContent = `${BOSS_NAME[o.boss]}: 크고 단단한 볼(에너지 ${o.ball}) · 절반을 깎으면 음이 바뀌어요!`; }
         [300, 700, 1100].forEach((at) => fallLater(() => { if (reduceFx) return; const H = FX.h || 220, x = cx + (Math.random() * 2 - 1) * 90;
           FX.bolts.push({ paths: [{ p: fxBoltPath(x, -4, cx + (Math.random() * 2 - 1) * 20, cy, 0.3) }, { br: 1, p: fxBoltPath(x, -4, x + (Math.random() * 2 - 1) * 80, H * 0.6, 0.4) }], life: 0.35, max: 0.35, w: 4, col: "#ff6b6b" });
           const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on2"; void fl.offsetWidth; } }, at));
@@ -700,7 +720,7 @@
         if (F.windJ < W.cums.length && F.windJ === F.launched && wt >= at(F.windJ) - WIND) { F.windJ++; fallWind(); }
         while (F.launched < W.cums.length && wt >= at(F.launched)) { fallLaunch(W, F.launched); F.launched++; }
         if (!(F.fr = ((F.fr || 0) + 1) % 20) || !F.H) F.H = area.clientHeight || 220; const H = F.H;
-        for (const b of F.balls) { if (b.done) continue;
+        for (const b of F.balls) { if (b.done) continue; if (b.hold > Date.now()) continue;   // 보스 볼 음 바뀌는 동안 멈춤
           if (b.kick > 0) { const d = Math.min(b.kick, dt * 2.2); b.p = Math.max(0, b.p - d); b.kick -= d; } else b.p = Math.min(1, b.p + dt / b.sec);   // 밀려나는 동안은 위로
           const dy = b.p * Math.max(40, H - G0 - SHIP - b.sz - b.top); b.el.style.transform = `translateY(${dy}px)`; b.y = b.top + dy + b.sz / 2; if (b.p >= 1) { fallLand(b); if (tok !== F.tok) return; } }
         if (F.launched >= W.cums.length && F.balls.every((b) => b.done)) return fallWaveEnd();
@@ -713,26 +733,36 @@
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"); if (!area) return;
       if (fo) { fo.classList.remove("wind", "fire"); void fo.offsetWidth; fo.classList.add("fire"); }
       const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", "떨어지는 음 다시 듣기");
-      el.innerHTML = `<i class="plHp"></i><span>${W.boss ? "🔮" : "🎵"}</span>`;
+      el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span>` : `<i class="plHp"></i><span>🎵</span>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, top = Math.max(2, Math.min(W.boss ? 70 : 44, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
-      const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0 }; F.balls.push(b); ballHp(b);
+      const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
       fallShoot(W.base + W.cums[j], b, !!W.boss);
     };
     const ballHp = (b) => { const r = Math.max(0, b.hp) / (b.max || FALL_BALL); b.el.style.setProperty("--hp", String(Math.round(r * 100))); b.el.style.setProperty("--hc", hpCol(r)); };
     // (12/12 사용자 '좌우 슬라이드 때 적당 미세간격마다 도도독 진동') 막대가 10센트 칸을 넘을 때마다 톡 · 몬스터가 쏘는 동안은 쉼
     const TICK = 10, tick = (o, v) => { if (o.tv == null) o.tv = 0; if (Math.abs(v - o.tv) < TICK) return; o.tv = Math.round(v / TICK) * TICK; if (!(F.shootTill > Date.now())) buzz(6); };
-    // ⚡ 음파공격 번개: 아래에서 볼로 갈래 번개 · 볼을 깨면 몬스터까지 이어짐 · 놓치면 옆으로 빗나감
+    // ⚡ 음파공격 번개: 우주선 앞머리 → 볼 · 정확할수록 굵고 갈래·줄기가 많고 오래감 · 놓치면 옆으로 빗나감
     const BOLT_C = ["#8a9bb0", "#ffe9a3", "#7dffb0", "#ffd700", "#ff6ff0"];
-    const fallBolt = (area, b, lvl, through) => {
+    const fallBolt = (area, b, lvl) => {
       if (!area || !b) return; sfx("zap", lvl);
-      if (reduceFx) return; fxStart(); fxCv(); const W = FX.w || area.clientWidth || 300, H = FX.h || area.clientHeight || 220, ex = W / 2 + (lvl ? 0 : (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 40)), ey = b.y;
-      const sy = H - G0 - SHIP + 6; shipFx("fire");   // 번개는 내 우주선 앞머리에서
+      if (reduceFx) return; fxStart(); fxCv(); const W = FX.w || area.clientWidth || 300, H = FX.h || area.clientHeight || 220, ex = W / 2 + (lvl ? 0 : (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 40)), ey = b.y + (lvl ? b.sz / 2 - 4 : 0);
+      const sy = H - G0 - SHIP + 6; shipFx("fire");   // 번개는 내 우주선 앞머리에서 · 볼 아래쪽에 먼저 닿음
       const paths = [{ p: fxBoltPath(W / 2, sy, ex, ey, 0.32) }];
-      for (let k = 0; k < (lvl >= 3 ? 4 : lvl >= 2 ? 2 : 1); k++) { const main = paths[0].p, st = main[4 + Math.floor(Math.random() * (main.length - 8))], a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.1, L = 30 + Math.random() * 60; paths.push({ br: 1, p: fxBoltPath(st[0], st[1], st[0] + Math.cos(a) * L, st[1] + Math.sin(a) * L, 0.4) }); }
-      if (through) { const fy = F.foeY || 30; paths.push({ p: fxBoltPath(ex, ey, W / 2, fy, 0.35) }, { p: fxBoltPath(ex, ey, W / 2, fy, 0.5) }); fxBurst(W / 2, fy, Math.max(2, lvl), 0.9); }
-      FX.bolts.push({ paths, life: through ? 0.5 : 0.32, max: through ? 0.5 : 0.32, w: 2 + lvl * 0.8 + (through ? 1.5 : 0), col: BOLT_C[lvl] });
-      for (let i = 0; i < 8 + 4 * lvl; i++) { const a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.2, sp = 100 + Math.random() * 160; pAdd({ t: "s", x: W / 2, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 300, dr: 0.95, life: 0.35, max: 0.35, s: 1.5, col: BOLT_C[lvl] }); }
+      for (let k = 0; k < (lvl >= 4 ? 2 : lvl >= 3 ? 1 : 0); k++) paths.push({ p: fxBoltPath(W / 2, sy, ex, ey, 0.4 + 0.1 * k) });   // 완벽·반격 = 여러 줄기
+      for (let k = 0; k < [0, 1, 2, 4, 6][lvl]; k++) { const main = paths[0].p, st = main[4 + Math.floor(Math.random() * (main.length - 8))], a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.1, L = 30 + Math.random() * 60; paths.push({ br: 1, p: fxBoltPath(st[0], st[1], st[0] + Math.cos(a) * L, st[1] + Math.sin(a) * L, 0.4) }); }
+      FX.bolts.push({ paths, life: 0.3 + 0.05 * lvl, max: 0.3 + 0.05 * lvl, w: 1.5 + lvl * 1.0, col: BOLT_C[lvl] });
+      for (let i = 0; i < 8 + 5 * lvl; i++) { const a = -Math.PI / 2 + (Math.random() * 2 - 1) * 1.2, sp = 100 + Math.random() * 160; pAdd({ t: "s", x: W / 2, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 300, dr: 0.95, life: 0.35, max: 0.35, s: 1.5, col: BOLT_C[lvl] }); }
+    };
+    // 볼이 밀리는 동안 볼 위쪽 → 몬스터로 전기(정확할수록 굵고 갈래 많음) · 밀림이 끝날 무렵 몬스터가 찌릿(피해 없음 — 볼이 다가온다는 신호)
+    const fallZap = (b, lvl) => {
+      const tok = F.tok;
+      setTimeout(() => { if (tok !== F.tok || b.done || !box.isConnected || reduceFx) return; fxStart(); const W = FX.w || 300, fy = (F.foeY || 30) + 12, top = b.y - b.sz / 2 - 4, n = lvl >= 3 ? 3 : lvl >= 2 ? 2 : 1, paths = [];
+        for (let i = 0; i < n; i++) paths.push({ br: i ? 1 : 0, p: fxBoltPath(W / 2 + (i ? (i % 2 ? -1 : 1) * 8 : 0), top, W / 2, fy, 0.3 + 0.1 * i) });
+        FX.bolts.push({ paths, life: 0.3, max: 0.3, w: 0.8 + lvl * 0.6, col: BOLT_C[lvl] }); }, 150);
+      setTimeout(() => { if (tok !== F.tok || b.done || !box.isConnected) return; const fo = box.querySelector(".plFoe"); sfx("foeHit"); buzz(lvl >= 3 ? [20, 30, 20] : 15);
+        if (fo) { fo.classList.remove("zap", "hit", "fire", "wind", "shoot"); void fo.offsetWidth; fo.classList.add("zap"); }
+        fxBurst((FX.w || 300) / 2, (F.foeY || 30) + 10, Math.max(1, lvl - 1), 0.4); }, 420);
     };
     // (12/12 사용자 '몬스터가 음을 쏠 때 두 번 소리 — 음표가 지글지글, 폰도 2번 진동') 소리 자체엔 잡음을 넣지 않음(음 높이를 들어야 하니까) · 보스는 볼마다 긴 음 한 번
     const SHOT_AT = [60, 1020], SHOT_LEN = 700;
@@ -811,39 +841,47 @@
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
       const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk });
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
-      b.hp = Math.max(0, b.hp - dmg); b.sum = (b.sum || 0) + dmg; b.n = (b.n || 0) + 1; const broke = dmg > 0 && b.hp <= 0;
-      fallBolt(area, b, lvl, broke);
-      fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 볼 파괴" : "💥 볼 파괴!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
+      b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
+      fallBolt(area, b, lvl);
+      fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 마지막 한 방" : "💥 마지막 한 방!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
-      fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
-      if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); fallHud(); return; }
-      b.done = true; ballHp(b); showTgt(W, b.j);
-      el.className = "plNote " + (W.boss ? "bossBall " : "") + (cOk ? "hitC" : k === "perfect" ? "hitP" : good ? "hitG" : "hitO"); el.textContent = cOk ? "⚔" : good ? "✨" : "🙂"; setTimeout(() => el.remove(), 700);
-      fallFoeDmg(fallFoeHit(b.max, b.sum / b.n));
+      fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 에너지 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
+      if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); if (dmg) fallZap(b, lvl);
+        if (W.boss && !b.half && b.hp <= b.max / 2) fallRage(W, b); fallHud(); return; }
+      fallCrush(b);
     };
-    const fallFoeDmg = (dmg) => {   // 볼을 깬 번개가 몬스터까지 → 깬 공격 세기만큼 몬스터 체력 깎임
-      const o = foeNow(), area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe");
-      F.foeHp = Math.max(0, F.foeHp - dmg); sfx("foeHit"); barHit(".plBar.foe");
-      if (fo) { fo.classList.remove("hit", "fire", "wind", "shoot"); void fo.offsetWidth; fo.classList.add("hit"); }
-      if (area) fallFloat(area, `${foeIcon(o)} −${dmg}`, "dmg");
-      fallHud(); if (F.foeHp > 0) return;
-      // 처치: 남은 볼은 함께 터짐(피해 없음) → 다음 몬스터
+    const fallRage = (W, b) => {   // 보스 볼 에너지 절반 이하: 붉게 번쩍 · 잠깐 멈춤·공격 잠금 · 새 음을 한 번 들려줌 → 새 음을 맞혀야 함
+      b.half = true; const nc = fallShift(F.rnd, W.cums[b.j], foeNow().iv); W.cums[b.j] = nc; W.range = Math.max(W.range, Math.ceil((Math.abs(nc * 100 - W.off) + 120) / 50) * 50);
+      const sl = box.querySelector("#plFallS"); if (sl) { sl.min = String(-W.range); sl.max = String(W.range); }
+      b.hold = Date.now() + RAGE_MS; F.cdTill = Math.max(F.cdTill || 0, b.hold); b.el.classList.add("rage"); buzz([80, 60, 80]);
+      const area = box.querySelector(".plFall"), fb = box.querySelector(".plFb"); if (area) fallFloat(area, "🔴 보스 볼의 음이 바뀌어요!", "boss");
+      if (fb) { fb.className = "plFb"; fb.textContent = "🔴 보스 볼의 음이 바뀌었어요 · 새 음을 듣고 다시 찾아요"; }
+      const tok = F.tok; setTimeout(() => { if (tok === F.tok && !b.done) fallShoot(W.base + nc, b, true); }, 300);
+    };
+    const fallCrush = (b) => {   // 마지막 한 방: 볼이 금 가며 달아오름(0.1초) → 몬스터에게 돌진 → 압살(몬스터 납작·폭발·흔들림·긴 진동)
+      const o = foeNow(), area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"), el = b.el;
+      b.done = true; ballHp(b); showTgt(F.W, b.j);
       F.live = false; F.tok++; const tok = F.tok; fallClr(); holdStop(); notesCut(); setCtl(false);
-      const bonus = o.boss ? 200 * o.boss : 50; F.total += bonus; F.kills++;
-      F.balls.forEach((x) => { if (!x.done) { x.done = true; fxBurst((FX.w || 300) / 2, x.y, 1); x.el.remove(); } });
-      setTimeout(() => { if (tok !== F.tok || !box.isConnected || !area) return;
-        if (fo) { fo.textContent = "💥"; fo.className = "plFoe" + (o.boss ? " boss" : "") + " die"; }
+      const bonus = o.boss ? 200 * o.boss : 50; F.total += bonus; F.kills++; fallHud();
+      el.classList.remove("chg", "zp", "hurt", "rage"); el.classList.add("crack"); const ok = () => tok === F.tok && box.isConnected && area;
+      if (!reduceFx) { fxStart(); const W = FX.w || 300, fy = (F.foeY || 30) + 12, top = b.y - b.sz / 2 - 4; FX.bolts.push({ paths: [0, 1, 2].map((i) => ({ br: i ? 1 : 0, p: fxBoltPath(W / 2 + (i ? (i % 2 ? -1 : 1) * 8 : 0), top, W / 2, fy, 0.3 + 0.1 * i) })), life: 0.35, max: 0.35, w: 3, col: "#ffd700" }); }   // (12/12 코덱스) 한 방에 깨도 전기는 흐름
+      const rush = o.boss ? 0.4 : 0.25;
+      setTimeout(() => { if (!ok()) return; sfx("rush", o.boss ? 1 : 0); const dy = (F.foeY || 30) - b.top - b.sz / 2 + (o.boss ? 12 : 6);
+        el.style.transition = `transform ${rush}s cubic-bezier(.6,0,.9,.5)`; el.style.transform = `translateY(${dy}px)`; el.classList.add("rush"); }, 100);
+      setTimeout(() => { if (!ok()) return; el.remove();
+        if (fo) fo.className = "plFoe" + (o.boss ? " boss" : "") + " crush";
         const cx = (FX.w || 300) / 2, cy = F.foeY || 30, fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on4"; void fl.offsetWidth; }
-        fallFloat(area, `💥 ${o.boss ? BOSS_NAME[o.boss] : "잔챙이"} 처치! +${bonus}`, o.boss ? "t4" : "t3");
-        if (o.boss) { area.classList.remove("plShake2"); void area.offsetWidth; area.classList.add("plShake2"); sfx("bossKill"); buzz([60, 50, 60, 50, 300]);
+        area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake2");
+        fallFloat(area, `💥 ${o.boss ? BOSS_NAME[o.boss] : "잔챙이"} 압살! +${bonus}`, o.boss ? "t4" : "t3");
+        if (o.boss) { sfx("bossKill"); buzz([60, 50, 60, 50, 400]);
           if (!reduceFx) { fxBurst(cx, cy, 4, 2.2); setTimeout(() => fxBurst(cx + 40, cy + 30, 3, 1.2), 250); setTimeout(() => fxBurst(cx - 40, cy + 20, 4, 1.2), 450); for (let i = 0; i < 5; i++) FX.rings.push({ x: cx, y: cy, r: 10, vr: 200 + 90 * i, w: 7 - i, life: 1, max: 1, col: FX_COL[4][i] }); }
           const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb ok"; fb.textContent = `${o.stage}스테이지 클리어!`; }
           if (F.fi + 1 < F.foes.length) setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.me = Math.min(FALL_ME, F.me + STAGE_HEAL); fallHud(); barHit(".plBar.me"); fallFloat(area, `💚 체력 +${STAGE_HEAL}`, "heal"); sfx("heal"); }, 1300);
-        } else { sfx("kill"); buzz([40, 40, 120]); if (!reduceFx) { fxBurst(cx, cy, 3, 1.1); FX.rings.push({ x: cx, y: cy, r: 10, vr: 260, w: 5, life: 0.6, max: 0.6, col: "#ffd700" }); } }
-      }, 250);
-      setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.fi++; if (F.fi >= F.foes.length) fallEnd(true); else fallFoeIn(); }, o.boss ? 3200 : 1500);
+        } else { sfx("kill"); buzz([30, 30, 260]); if (!reduceFx) { fxBurst(cx, cy, 3, 1.3); FX.rings.push({ x: cx, y: cy, r: 10, vr: 260, w: 5, life: 0.6, max: 0.6, col: "#ffd700" }); } }
+      }, Math.round((0.1 + rush) * 1000) + 20);
+      setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.fi++; if (F.fi >= F.foes.length) fallEnd(true); else fallFoeIn(); }, o.boss ? 3400 : 1700);
     };
-    const fallLand = (b) => {   // 볼이 땅에 닿음 → 남은 볼 체력만큼 내 체력 깎임
+    const fallLand = (b) => {   // 볼이 땅에 닿음 → 남은 볼 에너지만큼 내 체력 깎임 → 같은 몬스터가 다시 쏨
       b.done = true; const dmg = b.hp, area = box.querySelector(".plFall"), el = b.el;
       F.me = Math.max(0, F.me - dmg); F.combo = 0; showTgt(F.W, b.j);
       el.className = "plNote " + (b.sz > 56 ? "bossBall " : "") + "hitM"; el.textContent = "💥"; setTimeout(() => el.remove(), 600);
@@ -856,7 +894,7 @@
       F.live = false; F.tok++; const tok = F.tok; fallClr(); holdStop(); notesCut(); setCtl(false); sfx("down"); buzz([300, 100, 600]);
       setTimeout(() => { if (tok === F.tok && box.isConnected) fallEnd(false); }, 1600);
     };
-    const fallWaveEnd = () => {   // 이번에 쏜 볼이 모두 끝났고 몬스터는 살아 있음 → 잠깐 쉬고 다시 쏨
+    const fallWaveEnd = () => {   // 볼이 땅에 닿아 끝났고 몬스터는 그대로 → 잠깐 쉬고 다시 쏨
       F.live = false; holdStop(); setCtl(false); const o = foeNow(), tok = ++F.tok;
       fallLater(() => { if (tok === F.tok && box.isConnected) fallWave(); }, o.boss ? 1600 : FALL_GAP);
     };
@@ -865,14 +903,14 @@
       if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
       if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
       if (k === "fall") fsEnter();
-      if (k === "fall") Object.assign(F, { foes: fallFoes(), fi: 0, me: FALL_ME, foeHp: 0, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false });
+      if (k === "fall") Object.assign(F, { foes: fallFoes(), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false });
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
       if (a === "close" && M.mode === "fall") { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
       if (a === "close") { fallStop(); return quizClose(); }
       if (a === "home") { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
-      if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
+      if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
       if (a.startsWith("aa") && A.q) { const ok = +a.slice(2) === A.q.ans; const prevC = A.sv.c; stairStep(A.sv, ok); if (ok) { fxOk(b, 1); b.classList.add("pop"); } else buzz(60);
@@ -887,6 +925,7 @@
       if (a === "dnext") return paint();
       if (a === "fref") return fallReplay();
       if (a === "fctr") return fallAtk();
+      if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
@@ -918,5 +957,5 @@
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
-  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallFoeHit, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, sonicOpen, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
