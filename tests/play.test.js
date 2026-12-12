@@ -112,9 +112,10 @@ for (let seed = 1; seed < 100; seed++) { const q = P.slideQ(P.rng(seed)); assert
 assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(50)[0], "🎵");
 // ④ 떨어지는 음 받기(12/12 6차): 스테이지 = 잔챙이 3 + 보스 · 보스 음 간격은 반음 정수(피아노 음정) · 단계마다 넓어지고 빨라짐
 { const foes = P.fallFoes(); assert.strictEqual(foes.length, 12); assert.deepStrictEqual(Array.from(foes.map((o) => o.boss)), [0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3], "스테이지마다 잔챙이 3 + 보스");
-  assert.deepStrictEqual(Array.from(foes.filter((o) => o.boss).map((o) => o.balls)), [2, 2, 3], "마지막 보스는 볼 3개");
+  assert.deepStrictEqual(Array.from(foes.filter((o) => o.boss).map((o) => o.balls)), [1, 1, 1], "보스도 한 개만(사용자 12/12)");
+  assert.ok(foes.filter((o) => o.boss).every((o) => o.ball > P.FALL_BALL && o.hp >= 400), "보스 볼·보스 체력은 크게");
+  assert.ok(foes.filter((o) => !o.boss).every((o) => o.sec >= 7), "기본 낙하가 느리게(7초 이상)");
   const bs = foes.filter((o) => o.boss); assert.ok(bs[0].sec > bs[1].sec && bs[1].sec > bs[2].sec && bs[0].hp < bs[2].hp, "보스: 갈수록 빠르고 단단");
-  assert.ok(P.FALL_STAGES[0].boss.iv.every((x) => x <= 2) && P.FALL_STAGES[2].boss.iv.every((x) => x >= 5), "낮은 단계 = 단2·장2도");
   for (let seed = 1; seed < 300; seed++) { const r = P.rng(seed);
     foes.forEach((o, i) => { const W = P.fallVolley(r, o, i / 11); assert.strictEqual(W.cums.length, o.balls);
       W.cums.forEach((c, j) => { assert.ok(Number.isInteger(c), "반음 정수만"); if (j) assert.ok(o.iv.includes(Math.abs(c - W.cums[j - 1])), "단계별 음정"); assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안"); });
@@ -125,12 +126,14 @@ assert.strictEqual(P.fallPoints(20, 1), 70); assert.strictEqual(P.fallPoints(20,
 // 정확도 → 볼 체력 깎임·밀려남(사용자 '정확도에 따라 밀려남 정도와 체력 깎임이 다르게')
 assert.strictEqual(P.fallDmg(P.FALL_COUNTER), P.FALL_BALL, "반격 = 한 방에 깨짐"); assert.strictEqual(P.fallDmg(20), 70); assert.strictEqual(P.fallDmg(40), 40); assert.strictEqual(P.fallDmg(80), 0);
 assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.12); assert.strictEqual(P.fallKnock(51), 0); assert.ok(P.fallKnock(5) > P.fallKnock(30), "정확할수록 더 밀림");
-assert.ok(P.FALL_ME > P.FALL_BALL * 3, "볼 한 방에 죽지 않음");
+assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.map((S) => S.boss.ball)), "볼 한 방에 죽지 않음(보스 볼도)");
+assert.strictEqual(P.fallFoeHit(100, 70), 70); assert.strictEqual(P.fallFoeHit(260, 100), 260, "큰 보스 볼을 깨면 큰 피해"); assert.strictEqual(P.fallFoeHit(200, 40), 80);
+assert.ok(/class="plShip"/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음");
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
 assert.ok(!/plTime/.test(src) && !/plDist/.test(src), "시간 막대 없앰(사용자)");
 assert.ok(/class="plBar foe"/.test(src) && /class="plBar me"/.test(src) && /class="plHp"/.test(src) && /conic-gradient\(var\(--hc/.test(src), "몬스터·나 체력 막대(맨 위) · 볼 테두리 체력 고리");
-assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl, broke\)/.test(src) && /fallFoeDmg\(dmg\)/.test(src) && /b\.kick \+= knock/.test(src), "땅에 닿으면 남은 볼 체력만큼 · 볼을 깨면 번개가 몬스터까지 · 밀려남");
+assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl, broke\)/.test(src) && /fallFoeDmg\(fallFoeHit\(b\.max, dmg\)\)/.test(src) && /b\.kick \+= knock/.test(src), "땅에 닿으면 남은 볼 체력만큼 · 볼을 깨면 번개가 몬스터까지 · 밀려남");
 assert.ok(/fo\.classList\.add\("wind"\)/.test(src) && /fo\.classList\.add\("fire"\)/.test(src) && /\.plFoe\.wind\{/.test(src), "쏘는 시늉(기 모으기 → 내지르기)");
 assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.test(src) && /\.plFoe\.bossIn\{/.test(src) && /plDark/.test(src), "몬스터 등장 효과·효과음 · 보스는 웅장하게");
 assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><button type="button" class="ghost plRe" data-q="fref">/.test(src) && /writing-mode:vertical-lr;direction:rtl/.test(src) && /class="plCtlR"/.test(src), "왼쪽 아래 공격·다시 듣기 · 오른쪽 아래 세로 음 높이 막대");
