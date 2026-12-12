@@ -666,7 +666,7 @@
     const fallHud = () => { const o = foeNow(); if (!o) return;
       const bar = (sel, name, v, max) => { const e = box.querySelector(sel); if (!e) return; const r = Math.max(0, Math.min(1, v / max)), w = (r * 100) + "%";
         e.querySelector(".plBn").textContent = name; e.querySelector(".plBv").textContent = Math.max(0, Math.round(v)); const b = e.querySelector("i b"); b.style.width = w; b.style.background = hpCol(r); e.querySelector("i s").style.width = w; };
-      bar(".plBar.me", "🧑 나", F.me, FALL_ME);
+      bar(".plBar.me", "HP", F.me, FALL_ME);
       const pg = box.querySelector(".plProg"); if (pg) { const n = o.boss ? 3 : o.n - 1; pg.classList.toggle("boss", !!o.boss); pg.setAttribute("aria-label", `${o.stage}스테이지 · ${foeName(o)}`);
         pg.innerHTML = `<b>${o.stage}스테이지</b><span class="plDots">${[1, 2, 3].map((i) => `<i class="${i <= n ? "done" : !o.boss && i === o.n ? "now" : ""}"></i>`).join("")}<u></u><em class="${o.boss ? "now" : ""}">${o.boss ? `${BOSS_ICON[o.boss]} ${BOSS_NAME[o.boss]}` : "보스"}</em></span>${o.boss ? "" : `<span class="plPn">${foeName(o)}</span>`}`; }
       const h = box.querySelector(".plHud"); if (h) h.innerHTML = `<b>${F.total}</b>점${F.combo >= 2 ? ` · 🔥${F.combo}` : ""}`; };
