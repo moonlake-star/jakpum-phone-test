@@ -131,6 +131,7 @@ assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.1
 assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.map((S) => S.boss.ball)), "볼 한 방에 죽지 않음(보스 볼도)");
 assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없앰(압살)");
 assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /const MODE_IC = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 종목 아이콘 · 새 음 듣는 동안 멈춤");
+assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
 assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
 assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
