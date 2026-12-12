@@ -194,7 +194,7 @@
   function fallJudge(err) { return err <= 10 ? ["perfect", "👑 완벽", 100] : err <= 25 ? ["great", "🎯 좋아요", 70] : err <= 50 ? ["good", "🙂 아깝다", 40] : ["miss", "💧 놓쳤어요", 0]; }
   // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50
   // (12/12 사용자 '받기/반격 두 개 버튼을 둘 필요가 없지 않나?') 버튼은 하나(지금 이름 '⚡ 음파공격') — 눌렀을 때 15센트 안이면 저절로 반격 성공(벌점 없음)
-  const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50;
+  const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50, AUTO_OK = 1000, AUTO_NO = 2000;
   function fallPoints(err, combo) { const pts = fallJudge(err)[2]; if (pts < 70) return pts; return pts + (combo >= 3 ? 10 : 0) + (err <= FALL_COUNTER ? FALL_COUNTER_BONUS : 0); }
   // (12/12 사용자 '정확도에 따라 에너지볼의 밀려남 정도와 체력 깎임이 다르게') 볼 체력 깎임: 반격(1/7반음 안) 100 = 한 방에 깨짐 · 좋아요 70 · 아깝다 40 · 놓침 0
   function fallDmg(err) { err = Math.abs(+err || 0); return err <= FALL_COUNTER ? FALL_BALL : fallJudge(err)[2]; }
@@ -1041,7 +1041,7 @@
         if (ok) { D.score++; if (D.q.cents) D.best = D.best ? Math.min(D.best, D.q.d) : D.q.d; D.step++; fxOk(b, D.step >= 3 ? 3 : 1); b.classList.add("pop"); } else { D.step = Math.max(0, D.step - 2); buzz(60); }
         box.querySelectorAll("[data-q^=da]").forEach((x) => { const k = +x.dataset.q.slice(2); x.disabled = true; x.classList.add(k === D.q.ans ? "ok" : "no"); });
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
-        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
+        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); autoNext(nx, ok); return; }
       if (a === "dnext") return paint();
       if (a === "fref") return fallReplay();
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
@@ -1071,8 +1071,10 @@
         if (ok) { fxOk(b, S.run); b.classList.add("pop"); } else buzz(60);
         fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? (S.run >= 3 ? `정답이에요! 🔥 ${S.run}연속` : "정답이에요! 🎉") : `아깝네요 — 정답은 ‘${Q_TEXT[q.t][1][q.ans].replace(/^[⬆⬇] /, "")}’예요`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "next"; nx.textContent = S.i + 1 < qs.length ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx);
+        autoNext(nx, ok);   // (12/12 사용자 '다음 버튼 누르지 않아도 자동으로 다음 문제로') 단추는 더 빨리 넘기고 싶을 때만
       }
     };
+    function autoNext(nx, ok) { setTimeout(() => { if (nx.isConnected) nx.click(); }, ok ? AUTO_OK : AUTO_NO); }   // 정답 1초 · 오답은 정답을 읽을 시간 2초 — 그새 단추를 눌렀거나 창을 닫았으면 안 함
     if (go === "lv") { M.mode = "lv"; paint(); } else if (go === "slide" || (go === "fall" && sonicOpen(st()).ok)) startMode(go); else paint();   // 놀이터 카드에서 고른 종목으로 바로
   }
 

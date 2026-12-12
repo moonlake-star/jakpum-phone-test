@@ -187,3 +187,6 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
   let saw3 = false; for (let i = 0; i < 300; i++) if (fn(rnd, 0).iv === 4) saw3 = true; a.ok(saw3, "큰 차이에선 장3도도 나옴");
   a.ok(P.includes("(장3도 위 · 도→미)"), "장3도 표시");
   console.log("drone third ok"); }
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8");
+  require("assert").ok(/autoNext\(nx, ok\);   \/\/ \(12\/12/.test(src) && /box\.appendChild\(nx\); autoNext\(nx, ok\); return; \}/.test(src) && /if \(nx\.isConnected\) nx\.click\(\);/.test(src) && /AUTO_OK = 1000, AUTO_NO = 2000/.test(src), "답하면 저절로 다음 문제(정답 1초·오답 2초)");
+  console.log("auto next ok"); }
