@@ -969,7 +969,7 @@ async function start() {
     if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = hasDeepLink() || start._done ? null : BOOT_VIEW, rl = renderList(); start._done = true;   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
       const w = typeof vw === "string" ? { v: vw } : vw || {};
       if (w.v === "songs") openSongs(); else if (w.v === "cal") openCal(); else if (w.v === "jam" && typeof openJam === "function") openJam(); else if (w.v === "stu" && w.sid && cfg.students?.[w.sid]) openStudent(w.sid, w.tab || undefined);
-      await rl; deepLink(); }
+      lyrAltAuto(); await rl; deepLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
 async function login() {
@@ -10438,6 +10438,8 @@ async function lyrAltApplyAll(prog) {
       await lyrAltApply(job, cf, d); res.ok++; } catch (e) { res.fail++; if (!res.why) res.why = errMsg(e); } }
   return res;
 }
+// (12/12 사용자 '적용해' → '무슨 버튼?') 버튼 없이: 앱을 열면 한 번, 후보 있는 곡의 새 가사 자리를 뒤에서 적용(곡마다 백업 · 이미 적용한 곡 건너뜀 · 못 한 곡은 다음에 열 때 다시)
+function lyrAltAuto() { if (LS.get("vn_altall_1")) return; setTimeout(() => { lyrAltApplyAll().then((r) => { if (!r.fail) LS.set("vn_altall_1", 1); if (r.ok) toast(`새 가사 자리 ${r.ok}곡 적용했어요 · 원래 자리는 곡마다 백업`); }).catch(() => {}); }, 6000); }
 async function tnSave(job, c) {   // 메이크업 폴더의 주석 기록(JSON)만 고침 — 녹음 파일은 건드리지 않음
   c.doc.edited_at = new Date().toISOString();
   if (!c.doc.student_id && job?.req?.student_id) c.doc.student_id = job.req.student_id;   // 강사×수강생 학습용(서버가 이 수강생 기록을 따로 모음)
