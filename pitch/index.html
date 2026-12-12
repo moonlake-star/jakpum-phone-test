@@ -1192,7 +1192,7 @@ window.toastMsg = (t) => toast(t, 2600);
 function renderCourseUI() {
   const cm = C.mode === 'course';
   $('#segMode').querySelectorAll('button').forEach(b => { const ak = cm && C.stage === 3 ? 'scale' : C.mode; b.classList.toggle('on', GAME ? b.dataset.v === 'game' : b.dataset.v === ak); if (b.dataset.v === 'vib') b.textContent = vibUnlocked() ? '비브라토' : '🔒 비브라토';
-    b.onclick = () => { if (b.dataset.v === 'game') { if (!GAME) gameOpen(); return; } const was = GAME; gameLeave(); const k = C.mode === 'course' && C.stage === 3 ? 'scale' : C.mode; if (b.dataset.v !== k) setMode(b.dataset.v); else if (C.mode === 'course' && C.phase !== 'play' && C.phase !== 'count') loadStage(C.stage); else renderCourseUI();
+    b.onclick = () => { if (b.dataset.v === 'game') { if (!GAME) gameOpen(); return; } const was = GAME; gameLeave(); const k = C.mode === 'course' && C.stage === 3 ? 'scale' : C.mode; if (b.dataset.v !== k) setMode(b.dataset.v); else if (!was) return; else if (C.mode === 'course' && C.phase !== 'play' && C.phase !== 'count') loadStage(C.stage); else renderCourseUI();
       if (was) { if (!P.monOff) startMonitor(false); if (C.mode === 'vib') vibEnter(); } }; });
   const tb = $('#stTabs'); tb.hidden = !cm || C.stage === 3;
   if (cm && C.stage !== 3) { tb.innerHTML = STAGES.slice(0, 3).map((s, i) => `<button data-i="${i}" class="${i === C.stage ? 'on' : ''}" aria-label="스테이지 ${i + 1} ${s[0]}">${i + 1} ${starsBest(i, CFG.diff) ? '★' + starsBest(i, CFG.diff) : '☆'}</button>`).join(''); tb.querySelectorAll('button').forEach(b => b.onclick = () => { if (C.phase === 'play' || C.phase === 'count') return; loadStage(+b.dataset.i); }); }
@@ -2542,7 +2542,7 @@ function userModal() {
   bd.onclick = () => { if (!armed) { armed = true; bd.textContent = '정말 지울까요? 한 번 더'; return; } clearDemo(); closeModal(); };
 }
 $('#userBtn').onclick = (SN || TM) ? () => { if (P.running) { toast('연습 중에는 나갈 수 없어요. 먼저 "기록 끝내기"를 눌러 주세요'); return; }
-  if (EMB) { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} return; } location.href = '../student/'; } : userModal;
+  if (EMB) { const send = () => { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} }; if (gameLy) { gameLeave(); setTimeout(send, 300); } else send(); return; } location.href = '../student/'; } : userModal;   // (12/12 코덱스) 게임 탭이 남긴 뒤로 칸을 먼저 정리하고 닫음
 function switchUser(id) { if (P.running) { toast('연습 중에는 전환할 수 없어요'); return; } DB.me = id; saveDB(); cache = {}; buildTabs(); go(me().role === 'student' ? 'practice' : 'roster'); checkReminder(); }
 
 /* ============ tabs / routing ============ */
