@@ -125,6 +125,17 @@ assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(
       W.cums.forEach((c, j) => { assert.ok(Number.isInteger(c), "반음 정수만"); if (j) assert.ok(o.iv.includes(Math.abs(c - W.cums[j - 1])), "단계별 음정"); assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안"); });
       if (!o.boss) assert.ok(Math.abs(W.off) >= 60 && Math.abs(W.off) <= 250); }); } }
 assert.strictEqual(P.IV_NAME[2], "장2도"); assert.strictEqual(P.IV_NAME[7], "완전5도");
+// 난이도 확장(사용자 12/12 '지금 난이도도 유지하고 더 어려운 난이도'): 보통 = 숫자 그대로 · 위로 3단계 · 앞 단계를 깨야 열림
+{ const f0 = P.fallFoes(); assert.deepStrictEqual(JSON.parse(JSON.stringify(P.fallFoes(0))), JSON.parse(JSON.stringify(f0)), "보통 = 지금 그대로");
+  assert.strictEqual(P.FALL_DIFF.length, 4); assert.deepStrictEqual(Array.from(P.FALL_DIFF.map((d) => d.mul)), [1, 1.3, 1.6, 2]);
+  for (let d = 1; d < 4; d++) { const f = P.fallFoes(d), D = P.FALL_DIFF[d];
+    f.forEach((o, i) => { assert.ok(o.sec < f0[i].sec && o.ball > f0[i].ball, "더 빠르고 단단"); assert.ok(o.iv.every((x) => Number.isInteger(x) && x >= 1 && x <= 7), "반음 정수 간격"); });
+    for (let seed = 1; seed < 200; seed++) { const r = P.rng(seed); f.forEach((o, i) => { const W = P.fallVolley(r, o, i / 11); W.cums.forEach((c) => assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안(어려운 단계)"));
+      if (!o.boss) assert.ok(Math.abs(W.off) >= D.off[0] && Math.abs(W.off) <= D.off[1], "첫 정답 자리 더 멀리"); assert.ok(o.iv.includes(Math.abs(P.fallShift(r, 0, o.iv)))); }); } }
+  assert.strictEqual(P.FALL_DIFF[3].cut, 25); assert.strictEqual(P.FALL_DIFF[3].heal, 0); assert.strictEqual(P.FALL_DIFF[3].tgt, false); assert.strictEqual(P.FALL_DIFF[2].heal, 0.5); assert.strictEqual(P.FALL_DIFF[0].cut, null);
+  assert.strictEqual(P.difOpen({}), 1); assert.strictEqual(P.difOpen({ clear: { 0: true } }), 2); assert.strictEqual(P.difOpen({ clear: { 0: true, 2: true } }), 2, "건너뛰기 없음"); assert.strictEqual(P.difOpen({ clear: { 0: true, 1: true, 2: true } }), 4);
+  assert.strictEqual(P.difPick({ sonic: { dif: 2, clear: { 0: true } } }), 0, "안 열린 단계는 못 고름"); assert.strictEqual(P.difPick({ sonic: { dif: 1, clear: { 0: true } } }), 1); assert.strictEqual(P.IV_NAME[6], "증4도"); }
+assert.ok(/if \(won && D\.mul > 1\) F\.total = Math\.round\(raw \* D\.mul\)/.test(src) && /🔓 \$\{newDif\} 열림!/.test(src) && /data-q="dif-\$\{i\}"/.test(src) && /cut = D\.cut != null && err > D\.cut/.test(src) && !/`잔챙이/.test(src) && !/"잔챙이 3마리/.test(src) && /Void Interceptor/.test(src), "배율은 깬 판만 · 열림 알림 · 난이도 고르기 · 전설 판정 · 몬스터 영어 이름");
 assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
 assert.strictEqual(P.fallPoints(20, 1), 70); assert.strictEqual(P.fallPoints(20, 3), 80, "3연속 +10"); assert.strictEqual(P.fallPoints(5, 1), 150, "반격 +50"); assert.strictEqual(P.fallPoints(40, 5), 40); assert.strictEqual(P.fallPoints(99, 0), 0);
 // 정확도 → 볼 체력 깎임·밀려남(사용자 '정확도에 따라 밀려남 정도와 체력 깎임이 다르게')
