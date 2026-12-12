@@ -145,7 +145,8 @@
     { mob: { n: 3, hp: 140, sec: [8, 7] }, boss: { lv: 3, hp: 650, balls: 1, ball: 260, sec: 10, gap: 0 } },
   ];
   const FALL_ME = 600, FALL_BALL = 100;   // 내 체력 · 잔챙이 에너지볼 체력(보스 볼은 단계별 ball)
-  //  볼을 깨면 그 볼에 담긴 힘이 몬스터에게 되돌아감: 몬스터 피해 = 볼 최대 체력 × (깬 공격 세기 / 100) — 큰 보스 볼일수록 크게
+  //  볼을 깨면 그 볼에 담긴 힘이 몬스터에게 되돌아감: 몬스터 피해 = 볼 최대 체력 × (그 볼에 넣은 공격들의 평균 세기 / 100) — 큰 보스 볼일수록 크게
+  //  (12/12 코덱스) 평균이라 공격 순서와 상관없이 같은 정확도면 같은 피해(놓친 공격도 평균에 들어감)
   function fallFoeHit(ballMax, dmg) { return Math.round((ballMax || FALL_BALL) * Math.max(0, Math.min(FALL_BALL, dmg || 0)) / FALL_BALL); }
   const IV_NAME = { 1: "단2도", 2: "장2도", 3: "단3도", 4: "장3도", 5: "완전4도", 7: "완전5도" };
   function fallFoes() {   // 나오는 몬스터 차례(12마리)
@@ -377,7 +378,7 @@
 .plScore{font-size:1.1rem;margin-top:4px}.plScore b{font-size:2.6rem;color:var(--good);margin-right:4px}
 .plStars span{display:inline-block;font-size:1.7rem;color:#555;margin:0 2px;transform:scale(.6);animation:plStar .4s ease forwards}.plStars span.on{color:#ffcc33;text-shadow:0 0 10px #ffcc3388}
 @keyframes plStar{to{transform:scale(1)}}
-.plFall{position:relative;height:220px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
+.plFall{position:relative;height:230px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
 .plFall .plGround{position:absolute;left:0;right:0;bottom:14px;border-top:3px dashed #7fd1ff;opacity:.85}
 .plShip{position:absolute;left:50%;bottom:14px;width:46px;height:46px;margin-left:-23px;z-index:2;pointer-events:none;filter:drop-shadow(0 0 10px #7fd1ff)}.plShip span{display:block;font-size:34px;line-height:46px;text-align:center;transform:rotate(-45deg);animation:plHover 1.6s ease-in-out infinite}
 .plShip::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:12px;margin-left:-7px;border-radius:50%;background:radial-gradient(#fff,#ffb21c 50%,transparent 70%);animation:plFlame .12s steps(2) infinite}
@@ -424,7 +425,7 @@
 @keyframes plUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
 #plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
-#plSheet.plFull{overflow-y:auto}#plSheet.plFull.plEnd{justify-content:center}#plSheet.plFull.plEnd h3{text-align:center}#plSheet.plFull>*{flex:none}#plSheet.plFull .plFall{flex:1 1 auto;height:auto;min-height:120px}#plSheet.plFull h3{padding:0 50px}#plSheet .plX{position:absolute;right:10px;top:calc(6px + env(safe-area-inset-top));width:44px;min-height:40px;padding:0;margin:0;font-size:1.1rem}
+#plSheet.plFull{overflow-y:auto}#plSheet.plFull.plEnd{justify-content:center}#plSheet.plFull.plEnd h3{text-align:center}#plSheet.plFull>*{flex:none}#plSheet.plFull .plFall{flex:1 1 auto;height:auto;min-height:230px}#plSheet.plFull h3{padding:0 50px}#plSheet .plX{position:absolute;right:10px;top:calc(6px + env(safe-area-inset-top));width:44px;min-height:40px;padding:0;margin:0;font-size:1.1rem}
 #plSheet .plRe{min-height:38px;padding:0 14px;font-size:.95rem;margin:0}
 #plSheet .plWave{display:block;width:100%;min-height:64px;margin-top:8px;font-size:1.35rem;font-weight:900;letter-spacing:2px;color:#fff;border:0;border-radius:16px;background:linear-gradient(90deg,#3a7bff,#b44bff,#ff4fd8,#3a7bff);background-size:300% 100%;animation:plWaveBg 3s linear infinite;box-shadow:0 0 16px #b44bff88}
 #plSheet .plWave:active{transform:scale(.97)}#plSheet .plWave:disabled{opacity:.55;animation:none}@keyframes plWaveBg{to{background-position:300% 0}}
@@ -701,7 +702,7 @@
         if (!(F.fr = ((F.fr || 0) + 1) % 20) || !F.H) F.H = area.clientHeight || 220; const H = F.H;
         for (const b of F.balls) { if (b.done) continue;
           if (b.kick > 0) { const d = Math.min(b.kick, dt * 2.2); b.p = Math.max(0, b.p - d); b.kick -= d; } else b.p = Math.min(1, b.p + dt / b.sec);   // 밀려나는 동안은 위로
-          const dy = b.p * Math.max(10, H - G0 - SHIP - b.sz - b.top); b.el.style.transform = `translateY(${dy}px)`; b.y = b.top + dy + b.sz / 2; if (b.p >= 1) { fallLand(b); if (tok !== F.tok) return; } }
+          const dy = b.p * Math.max(40, H - G0 - SHIP - b.sz - b.top); b.el.style.transform = `translateY(${dy}px)`; b.y = b.top + dy + b.sz / 2; if (b.p >= 1) { fallLand(b); if (tok !== F.tok) return; } }
         if (F.launched >= W.cums.length && F.balls.every((b) => b.done)) return fallWaveEnd();
         raf(step);
       };
@@ -810,15 +811,15 @@
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
       const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk });
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
-      b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
+      b.hp = Math.max(0, b.hp - dmg); b.sum = (b.sum || 0) + dmg; b.n = (b.n || 0) + 1; const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl, broke);
       fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 볼 파괴" : "💥 볼 파괴!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
       fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
       if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); fallHud(); return; }
       b.done = true; ballHp(b); showTgt(W, b.j);
-      el.className = "plNote " + (cOk ? "hitC" : k === "perfect" ? "hitP" : good ? "hitG" : "hitO"); el.textContent = cOk ? "⚔" : good ? "✨" : "🙂"; setTimeout(() => el.remove(), 700);
-      fallFoeDmg(fallFoeHit(b.max, dmg));
+      el.className = "plNote " + (W.boss ? "bossBall " : "") + (cOk ? "hitC" : k === "perfect" ? "hitP" : good ? "hitG" : "hitO"); el.textContent = cOk ? "⚔" : good ? "✨" : "🙂"; setTimeout(() => el.remove(), 700);
+      fallFoeDmg(fallFoeHit(b.max, b.sum / b.n));
     };
     const fallFoeDmg = (dmg) => {   // 볼을 깬 번개가 몬스터까지 → 깬 공격 세기만큼 몬스터 체력 깎임
       const o = foeNow(), area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe");
@@ -845,7 +846,7 @@
     const fallLand = (b) => {   // 볼이 땅에 닿음 → 남은 볼 체력만큼 내 체력 깎임
       b.done = true; const dmg = b.hp, area = box.querySelector(".plFall"), el = b.el;
       F.me = Math.max(0, F.me - dmg); F.combo = 0; showTgt(F.W, b.j);
-      el.className = "plNote hitM"; el.textContent = "💥"; setTimeout(() => el.remove(), 600);
+      el.className = "plNote " + (b.sz > 56 ? "bossBall " : "") + "hitM"; el.textContent = "💥"; setTimeout(() => el.remove(), 600);
       if (area) { const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash hurt"; void fl.offsetWidth; } area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake");
         fxBurst((FX.w || 300) / 2, b.y, 3, 0.8, ["#ff3b3b", "#ff9d3b", "#ffd166"]); fallFloat(area, `💥 내 체력 −${dmg}`, "hurt"); }
       sfx("hurt"); buzz([90, 40, 180]); barHit(".plBar.me"); shipFx("hurt");

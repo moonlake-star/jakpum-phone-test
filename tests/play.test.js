@@ -133,7 +133,7 @@ assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), 
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
 assert.ok(!/plTime/.test(src) && !/plDist/.test(src), "시간 막대 없앰(사용자)");
 assert.ok(/class="plBar foe"/.test(src) && /class="plBar me"/.test(src) && /class="plHp"/.test(src) && /conic-gradient\(var\(--hc/.test(src), "몬스터·나 체력 막대(맨 위) · 볼 테두리 체력 고리");
-assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl, broke\)/.test(src) && /fallFoeDmg\(fallFoeHit\(b\.max, dmg\)\)/.test(src) && /b\.kick \+= knock/.test(src), "땅에 닿으면 남은 볼 체력만큼 · 볼을 깨면 번개가 몬스터까지 · 밀려남");
+assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl, broke\)/.test(src) && /fallFoeDmg\(fallFoeHit\(b\.max, b\.sum \/ b\.n\)\)/.test(src) && /b\.kick \+= knock/.test(src), "땅에 닿으면 남은 볼 체력만큼 · 볼을 깨면 번개가 몬스터까지 · 밀려남");
 assert.ok(/fo\.classList\.add\("wind"\)/.test(src) && /fo\.classList\.add\("fire"\)/.test(src) && /\.plFoe\.wind\{/.test(src), "쏘는 시늉(기 모으기 → 내지르기)");
 assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.test(src) && /\.plFoe\.bossIn\{/.test(src) && /plDark/.test(src), "몬스터 등장 효과·효과음 · 보스는 웅장하게");
 assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><button type="button" class="ghost plRe" data-q="fref">/.test(src) && /writing-mode:vertical-lr;direction:rtl/.test(src) && /class="plCtlR"/.test(src), "왼쪽 아래 공격·다시 듣기 · 오른쪽 아래 세로 음 높이 막대");
@@ -141,7 +141,7 @@ assert.ok(/a === "close" && M\.mode === "fall"\) \{ fallStop\(\); fsExit\(\); M\
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
-assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:120px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
+assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) return fallAtk\(\)/.test(src));
 assert.ok(/data-q="mode-\$\{k\}"/.test(src) && /modeCard\("auto"/.test(src) && /modeCard\("drone"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
