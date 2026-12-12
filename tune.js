@@ -546,11 +546,16 @@
   function fixAbs(cv) {
     function wMed(v, w) { const o = v.map((x, i) => [x, w[i]]).filter(q => q[0] != null).sort((p, q) => p[0] - q[0]); const T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) return q[0]; } return o.length ? o[o.length >> 1][0] : 0; }
     const F = (cv._fixes || []).filter(f => f && !f.off && !f.cut && f.midi != null), P = cv.pts || [];   // (11/16 16:12 사용자 '쪼개기만 했는데 보정 라인이 바뀜') 나누기만 한 조각(cut)은 서버·미리듣기처럼 무시
-    const LK = fixLinks(cv._fixes), sig = P.length + "|" + F.map(f => f.t0 + ":" + f.t1 + ":" + f.midi + ":" + JSON.stringify(LK.get(f) || 0)).join(",");
+    const LK = fixLinks(cv._fixes); let sig = P.length + "|" + F.map(f => f.t0 + ":" + f.t1 + ":" + f.midi + ":" + JSON.stringify(LK.get(f) || 0)).join(",");
+    const FR = Array.isArray(cv.fix_ref) ? cv.fix_ref : null; sig += "|fr" + (FR ? FR.length : 0);
     if (cv._fxAbs && cv._fxAbs.sig === sig) return cv._fxAbs.m;
     const m = new Map();
     for (const f of F) { const ids = [], lk = LK.get(f), ext = [], kOf = new Map(); for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t > (lk ? lk.e1 : f.t1) + 0.001) break; if (P[i][1] == null) continue;
         if (t >= f.t0 - 0.001 && t <= f.t1 + 0.001) ids.push(i); else if (lk && t >= lk.e0 - 0.001 && t < f.t0) { ext.push(i); kOf.set(i, lk.kL); } else if (lk && t > f.t1 && t <= lk.e1 + 0.001) { ext.push(i); kOf.set(i, lk.kR); } }
+      // (12/13 사용자 'C#5로 했는데 샵으로 들려' · [64]·[65]) 서버가 완성본을 만들 때 쓴 음별 기준(fix_ref)이 있으면 그대로 → 미리듣기 = 완성본
+      //  같은 구간(±0.01초)이고 음 높이도 같을 때(옆 조각과 이어진 음은 꼭) · 옆과 안 이어진 음은 높이만 바꿔도 기준은 같음(부른 소리로만 정해짐)
+      { const fr = FR && FR.find(x => x && Math.abs(+x.t0 - f.t0) <= 0.01 && Math.abs(+x.t1 - f.t1) <= 0.01 && (!lk || Math.abs(+x.midi - f.midi) <= 0.005) && Number.isFinite(+x.ref));
+        if (fr) { for (const i of ids) { const k = Math.round(P[i][0] * 25) - (+fr.k0 || 0), rv = Array.isArray(fr.r) && k >= 0 && fr.r[k] != null ? +fr.r[k] : +fr.ref; m.set(i, Math.max(f.midi * 100 - 1200, Math.min(f.midi * 100 + 1200, f.midi * 100 + (P[i][1] - rv)))); } continue; } }
       const W = new Map(); for (const i of ids.concat(ext)) { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i], dt = Math.max(1e-3, b[0] - a[0]);
         const v = a === b ? 0 : Math.abs(b[1] - a[1]) / dt, w = 1 / (1 + (v / 400) ** 2); if (w > 0.5) W.set(i, w * (kOf.has(i) ? kOf.get(i) : 1)); }   // 옆 조각 점 = 음 차이만큼 덜 봄
       // (11/16 14:50 사용자 '자른 뒤 뒤 음이 튀어 올라감') 미끄러짐의 꺾이는 꼭짓점 한 점(그 점만 느림)은 '머문' 점이 아님 → 앞뒤 점도 느려야 머문 점
