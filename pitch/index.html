@@ -181,8 +181,8 @@ input,select{font:inherit;color:var(--ink)}
 /* (11/05 사용자) 연습 화면의 메인 4개 버튼(자유·코스·비브라토·발성)을 더 눈에 띄게: 더 크고 밝은 글자·뚜렷한 테두리, 선택된 것은 금빛 테두리+빛. 아래 서브 버튼(반음 등)은 상대적으로 차분하게 */
 #segMode.seg.big{gap:8px}
 /* (12/12 사용자 '연습 천재 안에 게임 탭') 버튼 다섯 개가 폰 폭에 들어가게 · 게임 탭이면 연습 화면(막대·점수·피아노 롤·기록 도전)을 숨기고 음감 트레이닝 놀이 목록 */
-#segMode.seg.big{gap:5px}#segMode.seg.big button{font-size:15px;letter-spacing:-.6px;padding:0 2px}
-#v-practice.gameView .hud,#v-practice.gameView #subBar,#v-practice.gameView #scHead,#v-practice.gameView #scBar,#v-practice.gameView #stage,#v-practice.gameView .dock{display:none!important}
+#segMode.seg.big{gap:4px}#segMode.seg.big button{font-size:14px;letter-spacing:-.8px;padding:0 1px;white-space:nowrap}
+#v-practice.gameView .hud,#v-practice.gameView #subBar,#v-practice.gameView #scHead,#v-practice.gameView #scBar,#v-practice.gameView #stage,#v-practice.gameView .dock,#v-practice.gameView #micWarn{display:none!important}
 #gameBox{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 18px}#gameBox[hidden]{display:none}#gameBox .gmHd{font-size:15px;font-weight:800;margin:2px 2px 0}#gameBox .gmHd small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
 :where(#plSheet,#gameBox){--card:#22262c;--fg:#eceff3;--muted:#a9b1bc;--line:#363c45;--accent:#9cc3ff;--on-accent:#10141a;--good:#7fd99a;color:var(--fg)}
 :where(#plSheet,#gameBox) button{font:inherit;min-height:52px;border-radius:14px;border:0;background:var(--accent);color:var(--on-accent);font-weight:700;padding:0 18px;cursor:pointer}
