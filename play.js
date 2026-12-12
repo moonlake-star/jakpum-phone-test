@@ -152,10 +152,10 @@
     { name: "보통", ro: "으로", t: 1, e: 1, iv: null, off: null, cut: null, heal: 1, tgt: true, mul: 1, col: "#5fe08a", tag: "지금 그대로 · 단2~완전5도" },
     { name: "어려움", ro: "으로", t: 0.8, e: 1.3, iv: [[2, 3], [4, 5], [6, 7]], off: [100, 300], cut: null, heal: 1, tgt: true, mul: 1.3, col: "#ffd166", tag: "더 빨리 · 볼이 더 단단 · 간격 한 단계 넓게" },
     { name: "매우 어려움", ro: "으로", t: 0.65, e: 1.5, iv: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7]], off: [150, 350], cut: null, heal: 0.5, tgt: true, mul: 1.6, col: "#ff7a7a", tag: "간격이 단2~완전5 무작위 · 회복 절반" },
-    { name: "전설", ro: "로", t: 0.55, e: 1.6, iv: [[6, 7], [6, 7], [6, 7]], off: [200, 400], cut: 25, heal: 0, tgt: false, mul: 2, col: "#c99bff", tag: "1/4반음 안만 깎임 · 회복·🎯 없음" },
+    { name: "전설", ro: "로", t: 0.55, e: 1.6, iv: [[6, 7], [6, 7], [6, 7]], off: [200, 400], cut: 25, heal: 0, tgt: false, mul: 2, col: "#c99bff", tag: "1/4반음 안만 깎임 · 스테이지 회복·🎯 없음" },
   ];
-  function difOpen(so) { const c = (so && so.clear) || {}; let n = 1; while (n < FALL_DIFF.length && c[n - 1]) n++; return n; }   // 열린 단계 수(보통은 처음부터)
-  function difPick(s) { const so = (s && s.sonic) || {}, d = +so.dif || 0; return d > 0 && d < difOpen(so) ? d : 0; }
+  function difOpen(so) { const c = (so && so.clear) || {}; let n = 1; while (n < FALL_DIFF.length && c[n - 1] === true) n++; return n; }   // 열린 단계 수(보통은 처음부터)
+  function difPick(s) { const so = (s && s.sonic) || {}, d = +so.dif || 0; return Number.isInteger(d) && d > 0 && d < difOpen(so) ? d : 0; }   // (코덱스) 잘못 저장된 값은 보통
   const FALL_ME = 600, FALL_BALL = 100;   // 내 체력 · 공격 세기 기준(완벽 = 볼 에너지 −100)
   // (12/12 사용자 '스페이스소닉은 처음엔 회색 잠금 · 위의 두 놀이를 어느 정도 이상 하면 해금')
   //  ① 높낮이 맞히기: 4단계(숙련·반음 1개 차이) 이상 어느 단계든 5문제 중 4개 이상 ② 음 맞추기 슬라이더: 평균 오차 25센트(약 1/4반음) 이하 한 번 이상
@@ -743,12 +743,12 @@
       const D = difD(), raw = F.total; if (won && D.mul > 1) F.total = Math.round(raw * D.mul);   // 배율은 끝까지 깬 판에만
       const h = keepHist("earFall3", F.total, dk()), was = lastOther(h), g = fallGrade(raw, F.res.length); if (fromMission) setMissionDone(dk());
       const sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), before = shipsOpen(so.pts); so.pts = (+so.pts || 0) + F.total;
-      so.best = Object.assign({}, so.best); so.clear = Object.assign({}, so.clear); const op0 = difOpen(so); if (F.total > (+so.best[F.dif | 0] || 0)) so.best[F.dif | 0] = F.total; if (won) so.clear[F.dif | 0] = true;
+      so.best = Object.assign({}, so.best); so.clear = Object.assign({}, so.clear); const pb = +so.best[F.dif | 0] || 0, op0 = difOpen(so); if (F.total > (+so.best[F.dif | 0] || 0)) so.best[F.dif | 0] = F.total; if (won) so.clear[F.dif | 0] = true;
       const newDif = difOpen(so) > op0 ? FALL_DIFF[difOpen(so) - 1].name : null; save(sv);
       const got = shipsOpen(so.pts).filter((k) => !before.includes(k));   // 이번 판으로 새로 얻은 기체
       const dn = F.dif ? D.name + " · " : "", stTxt = won ? `🏆 ${dn}모든 스테이지 클리어!${D.mul > 1 ? ` (점수 ${raw.toLocaleString()} × ${D.mul})` : ""}` : `💫 ${dn}${foeNow().stage}스테이지에서 쓰러졌어요`;
       const lastTxt = !D.tgt && F.lastE ? ` · 마지막 공격 ${semi(F.lastE.err)}${F.lastE.err >= 5 ? (F.lastE.diff > 0 ? " 높았어요" : " 낮았어요") : ""}` : "";   // 전설은 판 중 🎯가 없어 결과에서 알려 줌   // (12/12) st() 저장 함수와 이름 겹치지 않게
-      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall");
+      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall");
       const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); sfx("perfect"); };
       if (got.length) note(`🛸 새 기체 획득! <b>${got.map((k) => SHIPS[k].name).join(", ")}</b><small>다음 판 시작 팝업의 [🛸 기체]에서 고를 수 있어요</small>`);
       if (newDif) note(`🔓 ${newDif} 열림! <small>다음 판 시작 팝업에서 난이도를 고를 수 있어요</small>`);
