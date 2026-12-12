@@ -822,7 +822,7 @@ html[data-theme="light"] .dk .dkWv{background:#fff!important}html[data-theme="li
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=55f0a29a72"></script>
+<script src="../tune.js?v=312d8b0729"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
@@ -9840,9 +9840,13 @@ async function openMkJob(j, backTo) {
       r.octave_marks = (r.octave_marks || []).filter(m => !(m.t0 < b - 0.005 && m.t1 > a + 0.005)); if (d) r.octave_marks.push({ t0: a, t1: b, d });
       const o_ = cv._orig || {}, rd = cv._rend || {};   // 그래프 바로: 그 구간 점(원음·보정 후·정음·서버 정음)을 한 옥타브 · 소리 기준(_orig·_rend)도 같이
       (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && p[0] <= t1 + 0.001) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += delta; if (o_[i] != null) o_[i] += delta; if (rd[i] != null) rd[i] += delta; } });
-      mkWrite().catch(() => {}); try { paintFixN(); } catch {} };
-    const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
-    const histSet = mkHistSet = async (js) => { const h = JSON.parse(js); if (h.ne) r.note_edits = h.ne; else delete r.note_edits; pvAdvSync(advGet()); await applyAll(h.fx || [], h.te || []); };
+      mkWrite().catch(() => {}); try { paintFixN(); } catch {} try { cv._histRec && cv._histRec(`🎚 옥타브 ${d > 0 ? "위로" : d < 0 ? "아래로" : "표시 지움"}`); } catch {} };
+    // (12/13 사용자 '옥타브 적용했는데 undo가 잘 안 돼') 옥타브 표시도 되돌리기 기록에 넣음 · 되돌릴 때 그래프 점도 그만큼 되돌림
+    const octShift = (m, sg) => { const t0 = toA(m.t0), t1 = toA(m.t1), dl = sg * (m.d || 0) * 1200, o_ = cv._orig || {}, rd = cv._rend || {}; if (!dl) return;
+      (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && p[0] <= t1 + 0.001) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += dl; if (o_[i] != null) o_[i] += dl; if (rd[i] != null) rd[i] += dl; } }); };
+    const octSet = (marks) => { const a = JSON.stringify(r.octave_marks || []), b = JSON.stringify(marks || []); if (a === b) return; (r.octave_marks || []).forEach(m => octShift(m, -1)); r.octave_marks = (marks || []).map(m => ({ ...m })); r.octave_marks.forEach(m => octShift(m, 1)); if (!r.octave_marks.length) delete r.octave_marks; };
+    const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null, ...((r.octave_marks || []).length ? { om: r.octave_marks } : {}) }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
+    const histSet = mkHistSet = async (js) => { const h = JSON.parse(js); if (h.ne) r.note_edits = h.ne; else delete r.note_edits; octSet(h.om || []); pvAdvSync(advGet()); await applyAll(h.fx || [], h.te || []); };
     Tune.wire($("mkTune"), cv, () => mkNow(), () => (mkRaw ? 0 : lvNow()), (t, still) => { const tt = Math.max(0, Math.min(t, mkDurS ? mkDurS - 0.05 : t)); if (still) { if (mkPlaying) mkStop(); mkOffset = tt; paintTransport(); return; } if (!mkPlaying) { mkOffset = tt; $("mkPP").click(); } else mkSeekTo(t); },
       { title: `${j.st?.name || ""} · ${r.title || "메이크업"}`, tapFull: true, teacher: true, editLock: () => { if (!["queued", "working"].includes(r.status)) return false; toast(`고음질 완성본을 만드는 중이에요${r.progress?.pct ? " " + r.progress.pct + "%" : ""} · 다 되면 고칠 수 있어요`); return true; },   /* (12/06 사용자 '만드는 동안엔 고치면 안 되지') */ webAudio: true, latency: mkLat, lvDef: +(r.pitch_level ?? 2), play: () => $("mkPP")?.click(), paused: () => !mkPlaying, mode: () => (lvNow() > 0 ? "p" : "o"),
         setMode: (m) => document.querySelector(`#mkAb [data-ab="${m === "p" ? 1 : 0}"]`)?.click(), histKey: "mk:" + (j.reqId || j.folder.id), histEmpty: JSON.stringify({ fx: [], te: [], ne: null }), saveState: () => ({ busy: mkBusy, fail: mkFail }), saveRetry: () => mkWrite().then(() => paintFixN()), remake: () => $("mkFinal")?.click(), phoneMix: () => $("mkPhoneMix")?.click(), phoneDiff: () => (["fail", "off"].includes(window.PvPraat) ? "이 폰에선 서버와 같은 엔진을 못 불러와 소리가 조금 다를 수 있어요" : ""),   /* (12/06 사용자) 폰·서버가 부득이 다를 때만 안내 */ doneState: () => ({ dirty: (() => { try { return mkDirty(); } catch { return null; } })(), total: (r.target_fixes || []).filter(x => !x.cut).length + (r.time_edits || []).length + (r.note_edits?.notes || []).length }), onFix, onFixMany, histGet, histSet, onTime, ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange: (t0, t1) => resetSome(true, true, [t0, t1]), countRange: (a, b) => (r.target_fixes || []).concat(r.time_edits || []).filter(x => toA(x.t0) < b && toA(x.t1) > a).length, voice: voiceTone, wave: () => mkTracks.mr?.buf || mkTracks.before?.buf || null, vbuf: () => { const t_ = ["bv", "p3", "q3", "p2", "p1", "p0", "dry", "before"].map(n => mkTracks[n]).find(x => x && x.buf); if (t_) return t_.buf;   // (11/14 19:09 사용자 '다시 막대로') 재생 전엔 보컬 소리를 아직 안 받아서 덩어리 모양을 못 그렸음 → 보컬 하나를 미리 받아 둠
