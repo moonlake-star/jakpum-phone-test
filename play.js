@@ -693,7 +693,7 @@
           <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요</div><button type="button" class="plGo" data-q="fgo">▶ 시작</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button></div></div>`;
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
       // (12/12 사용자 '슬라이더를 누르고 있는 중에도 음파공격') 두 손가락: 공격은 손가락이 닿는 순간(pointerdown) 바로 — 다른 손가락이 막대를 잡고 있으면 click이 안 오는 폰이 있음
-      const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
+      const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled || e.button > 0) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
       sl.addEventListener("pointerdown", () => { if (F.live) holdStart(m()); }); sl.addEventListener("input", () => { F.v = +sl.value; vsSync(); if (!F.live) return; tick(F, F.v); if (held) holdSet(m()); else holdStart(m()); });
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
@@ -955,7 +955,7 @@
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
       if (a === "dnext") return paint();
       if (a === "fref") return fallReplay();
-      if (a === "fctr") { if (Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
+      if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
