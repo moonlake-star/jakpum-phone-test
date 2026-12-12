@@ -117,7 +117,7 @@ assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(
   assert.deepStrictEqual(Array.from(foes.filter((o) => !o.boss).map((o) => o.ball)), [100, 100, 100, 120, 120, 120, 140, 140, 140], "잔챙이 볼 에너지 100/120/140");
   assert.ok(foes.filter((o) => !o.boss).every((o) => o.sec >= 7), "기본 낙하가 느리게(7초 이상)");
   const bs = foes.filter((o) => o.boss); assert.ok(bs[0].sec > bs[1].sec && bs[1].sec > bs[2].sec && bs[0].ball < bs[2].ball, "보스: 갈수록 빠르고 단단");
-  for (let seed = 1; seed < 200; seed++) { const r = P.rng(seed); bs.forEach((o) => { const c = P.fallShift(r, 0, o.iv); assert.ok(Number.isInteger(c) && o.iv.includes(Math.abs(c)), "보스 볼 음 바뀜 = 단계별 반음 정수"); }); }
+  for (let seed = 1; seed < 200; seed++) { const r = P.rng(seed); foes.forEach((o) => { const c = P.fallShift(r, 0, o.iv); assert.ok(Number.isInteger(c) && o.iv.includes(Math.abs(c)), "공격 뒤 새 음 = 단계별 반음 정수(잔챙이도)"); }); assert.ok(P.fallShift(r, 7, [2]) === 5 && P.fallShift(r, -8, [3]) === -5, "멀어지면 되돌아옴"); for (let c = -7; c <= 7; c++) for (let t = 0; t < 30; t++) assert.ok(Math.abs(P.fallShift(r, c, [5, 7])) <= 7, "새 음은 ±7반음 안(막대 밖으로 안 나감)"); }
   for (let seed = 1; seed < 300; seed++) { const r = P.rng(seed);
     foes.forEach((o, i) => { const W = P.fallVolley(r, o, i / 11); assert.strictEqual(W.cums.length, o.balls);
       W.cums.forEach((c, j) => { assert.ok(Number.isInteger(c), "반음 정수만"); if (j) assert.ok(o.iv.includes(Math.abs(c - W.cums[j - 1])), "단계별 음정"); assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안"); });
@@ -130,6 +130,7 @@ assert.strictEqual(P.fallDmg(P.FALL_COUNTER), P.FALL_BALL, "반격 = 한 방에 
 assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.12); assert.strictEqual(P.fallKnock(51), 0); assert.ok(P.fallKnock(5) > P.fallKnock(30), "정확할수록 더 밀림");
 assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.map((S) => S.boss.ball)), "볼 한 방에 죽지 않음(보스 볼도)");
 assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없앰(압살)");
+assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /const MODE_IC = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 종목 아이콘 · 새 음 듣는 동안 멈춤");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
 assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
 assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
@@ -143,10 +144,10 @@ assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallG
 assert.ok(!/plTime/.test(src) && !/plDist/.test(src), "시간 막대 없앰(사용자)");
 assert.ok(!/class="plBar foe"/.test(src) && /class="plProg"/.test(src) && /class="plBar me"[^`]*\n\s*<div class="plIntro"/.test(src) && /class="plHp"/.test(src) && /conic-gradient\(var\(--hc/.test(src), "맨 위 진행 표시 · 맨 아래 내 체력 · 볼 테두리 에너지 고리");
 assert.ok(/data-q="fgo"/.test(src) && /오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격/.test(src) && /a === "fgo"\) \{[^\n]*fallFoeIn\(\)/.test(src) && !/plHint">/.test(src), "시작은 멈춘 채 안내 팝업");
-assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl\)/.test(src) && /if \(dmg\) fallZap\(b, lvl\)/.test(src) && /fallCrush\(b\)/.test(src) && /fo\.className = "plFoe" \+ \(o\.boss \? " boss" : ""\) \+ " crush"/.test(src) && /b\.kick \+= knock/.test(src) && /fallRage\(W, b\)/.test(src) && /b\.hold > Date\.now\(\)/.test(src) && !/fallFoeDmg/.test(src), "땅에 닿으면 남은 에너지만큼 · 맞힐 때마다 몬스터로 전기(연출) · 에너지 0 = 압살 · 보스 볼 절반에서 음 바뀜");
+assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl\)/.test(src) && /if \(dmg\) fallZap\(b, lvl\)/.test(src) && /fallCrush\(b\)/.test(src) && /fo\.className = "plFoe" \+ \(o\.boss \? " boss" : ""\) \+ " crush"/.test(src) && /b\.kick \+= knock/.test(src) && /fallNext\(W, b\); fb\.textContent \+= " · 🎵 새 음!"/.test(src) && /b\.hold > Date\.now\(\)/.test(src) && !/fallFoeDmg/.test(src), "땅에 닿으면 남은 에너지만큼 · 맞힐 때마다 몬스터로 전기(연출) · 에너지 0 = 압살 · 보스 볼 절반에서 음 바뀜");
 assert.ok(/fo\.classList\.add\("wind"\)/.test(src) && /fo\.classList\.add\("fire"\)/.test(src) && /\.plFoe\.wind\{/.test(src), "쏘는 시늉(기 모으기 → 내지르기)");
 assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.test(src) && /\.plFoe\.bossIn\{/.test(src) && /plDark/.test(src), "몬스터 등장 효과·효과음 · 보스는 웅장하게");
-assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><button type="button" class="ghost plRe" data-q="fref">/.test(src) && /writing-mode:vertical-lr;direction:rtl/.test(src) && /class="plCtlR"/.test(src), "왼쪽 아래 공격·다시 듣기 · 오른쪽 아래 세로 음 높이 막대");
+assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><\/div>/.test(src) && /<button type="button" class="ghost plRe" data-q="fref" aria-label="다시 듣기">/.test(src) && /\.plFall \.plRe\{position:absolute;left:8px;bottom:10px/.test(src) && /\.plVS\{flex:none;height:50%/.test(src) && /class="plCtlR"/.test(src), "아래 음파공격 · 게임판 왼쪽 아래 구석 다시 듣기 · 절반 높이 세로 막대");
 assert.ok(/a === "close" && M\.mode === "fall"\) \{ fallStop\(\); fsExit\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
