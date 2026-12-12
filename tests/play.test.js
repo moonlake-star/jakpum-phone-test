@@ -68,7 +68,9 @@ assert.ok(J(P.actDays(D, { days: ["2026-12-02"] })).includes("2026-12-02") && J(
 // 카드 화면
 store.vn_pitch_me = JSON.stringify(D); delete store.sn_play;
 let h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-05", cheer: "숨이 길어졌어요" }], status: null }, today);
-assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="quiz"'), "미션·퀴즈");
+assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="qm-lv"') && h.includes('data-pl="qm-slide"') && h.includes("음감 트레이닝 놀이") && !h.includes("귀로 푸는"), "미션·음감 트레이닝 놀이(종목이 카드에 펼쳐짐)");
+{ const P = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8");
+  assert.ok(P.includes('else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));') && P.includes('if (go === "lv") { M.mode = "lv"; paint(); }') && P.includes('if (go) return quizClose();'), "카드 종목 → 바로 그 종목, 종목 고르기 = 창 닫기"); }
 assert.ok(h.includes("선생님 응원 1/3") && h.includes("plPips") && !h.includes("숨이 길어졌어요"), "잠긴 응원은 글이 안 보임(오늘 연습 1일)");
 assert.ok(h.includes("과거의 나와 한 판") && h.includes("한 달 전 11/4") && h.includes("오늘의 나") && h.includes("+2.5초"), "과거의 나 막대");
 assert.ok(!/undefined|NaN|null/.test(h), "빈 값 없음");
@@ -155,13 +157,13 @@ assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/
 assert.ok(/fo\.classList\.add\("wind"\)/.test(src) && /fo\.classList\.add\("fire"\)/.test(src) && /\.plFoe\.wind\{/.test(src), "쏘는 시늉(기 모으기 → 내지르기)");
 assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.test(src) && /\.plFoe\.bossIn\{/.test(src) && /plDark/.test(src), "몬스터 등장 효과·효과음 · 보스는 웅장하게");
 assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><\/div>/.test(src) && /<button type="button" class="ghost plRe" data-q="fref" aria-label="다시 듣기">/.test(src) && /\.plFall \.plRe\{position:absolute;left:8px;bottom:10px/.test(src) && /\.plVS\{flex:none;height:50%/.test(src) && /class="plCtlR"/.test(src), "아래 음파공격 · 게임판 왼쪽 아래 구석 다시 듣기 · 절반 높이 세로 막대");
-assert.ok(/a === "close" && M\.mode === "fall"\) \{ fallStop\(\); fsExit\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
+assert.ok(/a === "close" && M\.mode === "fall" && !go\) \{ fallStop\(\); fsExit\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
 assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ holdStop\(\); sfxCut\(\); notesCut\(\); fsExit\(\)/.test(src) && /src\.onended/.test(src) && /F\.shootTill > Date\.now\(\)/.test(src));
 assert.ok(/if \(!fsWant\) fsExit\(\)/.test(src) && /fullscreenchange/.test(src) && /min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
-assert.ok(/data-q="mode-\$\{k\}"/.test(src) && !/modeCard\("auto"/.test(src) && !/modeCard\("drone"/.test(src) && /modeCard\("lv"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
+assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/modeCard\("auto"/.test(src) && !/modeCard\("drone"/.test(src) && /modeCard\("lv"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
   a.ok(!/setTimeout\(\(\) => \{ if \(!S\.answered\) x\.disabled = false; \}, ms\)/.test(P) && !/\(ms \|\| 0\) \* 0\.55/.test(P), "소리 중에도 답 받음");
