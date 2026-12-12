@@ -194,7 +194,7 @@
   function fallJudge(err) { return err <= 10 ? ["perfect", "👑 완벽", 100] : err <= 25 ? ["great", "🎯 좋아요", 70] : err <= 50 ? ["good", "🙂 아깝다", 40] : ["miss", "💧 놓쳤어요", 0]; }
   // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50
   // (12/12 사용자 '받기/반격 두 개 버튼을 둘 필요가 없지 않나?') 버튼은 하나(지금 이름 '⚡ 음파공격') — 눌렀을 때 15센트 안이면 저절로 반격 성공(벌점 없음)
-  const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50;
+  const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50, AUTO_OK = 1000, AUTO_NO = 2000;
   function fallPoints(err, combo) { const pts = fallJudge(err)[2]; if (pts < 70) return pts; return pts + (combo >= 3 ? 10 : 0) + (err <= FALL_COUNTER ? FALL_COUNTER_BONUS : 0); }
   // (12/12 사용자 '정확도에 따라 에너지볼의 밀려남 정도와 체력 깎임이 다르게') 볼 체력 깎임: 반격(1/7반음 안) 100 = 한 방에 깨짐 · 좋아요 70 · 아깝다 40 · 놓침 0
   function fallDmg(err) { err = Math.abs(+err || 0); return err <= FALL_COUNTER ? FALL_BALL : fallJudge(err)[2]; }
@@ -319,7 +319,12 @@
       } else if (name === "bossFlee") { sOsc(B, "sine", 1400, 280, t, 0.7, 0.12, true); sOsc(B, "triangle", 300, 150, t + 0.5, 0.4, 0.1); }
     } catch (e) {}
   }
-  function buzz(p) { try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(p); } catch (e) {} }
+  // (12/12 사용자 '슬라이드 움직일 때 진동 · 각종 히트·축하 효과 때 진동') 갤럭시 진동 모터는 10ms 안쪽은 거의 안 느껴짐 → 울리는 칸은 최소 20ms
+  //  연습 천재는 앱 안 iframe으로 열림 — 그 안에서 진동이 막히면(vibrate가 false) 같은 사이트의 바깥 창으로 다시 울림
+  const BUZZ_MIN = 20;
+  function buzz(p) { const q = Array.isArray(p) ? p.map((x, i) => i % 2 ? x : Math.max(BUZZ_MIN, x)) : Math.max(BUZZ_MIN, +p || 0);
+    try { const n = G.navigator; if (n && n.vibrate && n.vibrate(q)) return; } catch (e) {}
+    try { const t = G.top; if (t && t !== G && t.navigator && t.navigator.vibrate) t.navigator.vibrate(q); } catch (e) {} }
   function burst(host, n, chars, big) {   // 화면 효과: 반짝이·색종이가 튀어 오름
     const d = G.document; if (!d || !host) return; const r = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: 0, top: 0, width: 300, height: 40 };
     const lay = d.createElement("div"); lay.className = "plBurst"; d.body.appendChild(lay);
@@ -341,6 +346,18 @@
     else tone([[72, 0, 0.2], [76, 0.16, 0.2], [79, 0.32, 0.5]]);
     buzz(good >= 0.6 ? [40, 60, 40, 60, 120] : [40, 60, 60]);
     burst(host, good === 1 ? 40 : good >= 0.6 ? 26 : 14, good === 1 ? ["🎉", "🏆", "⭐", "✨", "🎊"] : ["🎉", "⭐", "✨", "🎵"], true);
+  }
+  // (12/12 사용자 '스페이스소닉 해금될 때 이펙트와 효과음') 두 조건을 막 채운 그 결과 화면에서 한 번: 열림 배너 + 출격 팡파르 + 긴 진동 + 로켓 색종이
+  function sonicUnlock(box, was) {
+    const sv = st(); if (was || sv.sonicSeen || !sonicOpen(sv).ok || !box) return false;   // (12/12 코덱스) 한 번 축하했으면 기록이 밀려나 잠겼다 다시 열려도 또 안 함
+    sv.sonicSeen = true; save(sv);
+    const n = G.document.createElement("div"); n.className = "plUnlock";
+    n.innerHTML = `<div class="plUnR">🚀</div><b>🔓 스페이스소닉 열림!</b><small>높낮이 맞히기·음 맞추기 슬라이더를 모두 해냈어요</small><button type="button" class="full" data-q="mode-fall">🚀 바로 출격</button>`;
+    const w = box.querySelector(".plWin"); if (w) w.parentNode.insertBefore(n, w.nextSibling); else box.insertBefore(n, box.firstChild);
+    setTimeout(() => { if (!n.isConnected) return; n.classList.add("on");
+      tone([[67, 0, 0.14], [72, 0.12, 0.14], [76, 0.24, 0.14], [79, 0.36, 0.14], [84, 0.5, 0.9, 0.22], [88, 0.5, 0.9, 0.14], [91, 0.5, 0.9, 0.1]], "square");
+      setTimeout(() => sfx("counter"), 480); buzz([60, 40, 60, 40, 60, 80, 400]); burst(n, 36, ["🚀", "🛸", "⭐", "✨", "🎉"], true); }, 1000);   // 결과 팡파르(fxEnd)가 끝난 뒤
+    return true;
   }
   function quizEnd(score, bestRun, day, lv) {   // 최고 연속·횟수 기억 + 오늘을 '연습한 날'로
     const s = st(), q = s.quiz && typeof s.quiz === "object" ? s.quiz : {};
@@ -438,6 +455,7 @@
 .plHang{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left}.plHang>b{text-align:center;font-size:1.15rem}.plHang>.muted{text-align:center;font-size:.85rem}
 #plSheet .plShipC{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:16px;text-align:left;width:100%}#plSheet .plShipC.cur{border-color:#4fe3ff;background:#4fe3ff14}#plSheet .plShipC.lock{opacity:1;border-color:#4a505c;color:#9aa0aa}
 .plShipI{flex:none;width:48px;height:52px}.plShipI svg{display:block;width:100%;height:100%}.plShipC.lock .plShipI{filter:grayscale(1) brightness(.6)}.plShipC em{font-style:normal;font-size:.75rem;color:#4fe3ff}.plShipP{display:block;height:6px;margin-top:4px;border-radius:3px;background:#ffffff1a}.plShipP s{display:block;height:100%;border-radius:3px;background:#5fe08a}
+.plUnlock{position:relative;margin:10px auto;padding:12px 14px 10px;border-radius:16px;text-align:center;background:linear-gradient(135deg,#2a1b55,#14284f);box-shadow:0 0 0 2px #b46bff;opacity:0;transform:scale(.6)}.plUnlock.on{animation:plUnIn .7s cubic-bezier(.2,1.5,.4,1) forwards,plUnGlow 1.6s ease-in-out .7s infinite}.plUnlock b{display:block;font-size:1.25rem;color:#ffd700}.plUnlock small{display:block;opacity:.85;margin:2px 0 8px}.plUnlock .plUnR{font-size:2.4rem;line-height:1}.plUnlock.on .plUnR{animation:plUnR 1.2s ease-out}.plUnlock button{margin:0}@keyframes plUnIn{to{opacity:1;transform:scale(1)}}@keyframes plUnGlow{50%{box-shadow:0 0 0 2px #ffd700,0 0 26px #b46bff}}@keyframes plUnR{0%{transform:translateY(40px) scale(.4) rotate(-30deg)}60%{transform:translateY(-14px) scale(1.3) rotate(0)}100%{transform:none}}@media (prefers-reduced-motion:reduce){.plUnlock.on,.plUnlock.on .plUnR{animation:none;opacity:1;transform:none}}
 .plGot{margin:6px auto;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#b46bff33,#ffd70022);box-shadow:0 0 0 2px #ffd70088;text-align:center;font-weight:900;animation:plPop .5s ease}.plGot small{display:block;font-weight:500;font-size:.8rem;opacity:.85}#plSheet .plWave{touch-action:none;-webkit-user-select:none;user-select:none}
 #plSheet.plFull>.plPlay{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;min-height:320px;margin:6px 0 0}#plSheet.plFull .plPlay .plFall{margin:0;height:auto;min-height:320px}
 .plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;min-height:0}
@@ -483,7 +501,7 @@
 @keyframes plRingA{0%{transform:scale(.5);opacity:1}100%{transform:scale(5);opacity:0}}
 .plShake{animation:plShk .4s}@keyframes plShk{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
 .plFloat{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:900;white-space:nowrap;pointer-events:none;z-index:3;animation:plUp 1.1s ease-out forwards;text-shadow:0 2px 8px #000}
-.plFloat.pts{top:62%;font-size:2.2rem;color:#7dffb0;animation:plPts .9s ease-out forwards}@keyframes plPts{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;translate:0 -46px}}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
+.plFloat.pts{top:62%;font-size:2.2rem;color:#7dffb0;animation:plPts .9s ease-out forwards}.plFloat.pts .plDv{display:block;font-size:.95rem;font-weight:900;letter-spacing:0;margin-top:2px;text-shadow:0 1px 3px #000}.plDv.hi{color:#ff9e7a}.plDv.lo{color:#7ac8ff}.plDv.ok{color:#ffd700}.plFloat.pts.dvOnly .plDv{font-size:1.25rem}.plFloat.pts:has(.plDv){animation-duration:1.6s}@keyframes plPts{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;translate:0 -46px}}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
 @keyframes plUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
 #plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
@@ -603,7 +621,7 @@
         return;
       }
       if (S.i >= qs.length) {
-        const r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
+        const so0 = sonicOpen(st()).ok, r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
         const lvT = (LEVELS.find((x) => x[0] === S.lv) || [])[1] || "";
         const medal = S.score === qs.length ? "🏆" : S.score >= 4 ? "🥇" : S.score >= 3 ? "🥈" : S.score >= 1 ? "🥉" : "🎵";
         box.innerHTML = `<h3>👂 퀴즈 끝! <span class="muted" style="font-size:.9rem">${lvT}</span></h3>
@@ -615,7 +633,7 @@
           ${S.score === qs.length && S.lv !== "hard" ? `<div style="margin-top:6px">만점이에요! 한 단계 위 난이도에 도전해 보세요 💪</div>` : ""}
           <button type="button" class="full" data-q="again">같은 난이도로 한 번 더</button><button type="button" class="ghost full" data-q="pick">난이도 바꾸기</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
         const sc = box.querySelector(".plScore b"); let n = 0; const up = () => { if (!sc || n >= S.score) return; n++; sc.textContent = n; setTimeout(up, 160); }; setTimeout(up, 250);
-        fxEnd(box.querySelector(".plMedal"), S.score, qs.length);
+        fxEnd(box.querySelector(".plMedal"), S.score, qs.length); sonicUnlock(box, so0);
         return;
       }
       const q = qs[S.i], T = Q_TEXT[q.t];
@@ -626,9 +644,9 @@
         <div class="plAns">${T[1].map((t, k) => `<button type="button" class="ghost" data-q="a${k}"${S.heard ? "" : " disabled"}>${t}</button>`).join("")}</div>
         <div class="plFb" aria-live="polite"></div>`;
     };
-    const endHtml = (medal, big, unit, line, sub, againKey) => `<h3>👂 결과</h3><div class="plWin"><div class="plMedal">${medal}</div><div class="plScore"><b>${big}</b><span>${unit}</span></div></div>
+    const endHtml = (medal, big, unit, line, sub, againKey, alt) => `<h3>👂 결과</h3><div class="plWin"><div class="plMedal">${medal}</div><div class="plScore"><b>${big}</b><span>${unit}</span></div></div>
       <div class="plQ" style="margin-top:4px">${line}</div><div class="muted">${sub}</div>
-      <button type="button" class="full" data-q="${againKey}">한 번 더</button><button type="button" class="ghost full" data-q="home">← 종목 고르기</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
+      <button type="button" class="full" data-q="${alt ? alt[0] : againKey}">${alt ? alt[1] : "한 번 더"}</button><button type="button" class="ghost full" data-q="${alt ? alt[2] : "home"}">${alt ? alt[3] : "← 종목 고르기"}</button><button type="button" class="ghost full" data-q="close">닫기</button>`;
     // ① 자동 난이도
     const A = {};
     const paintAuto = () => {
@@ -670,15 +688,15 @@
     const paintSlide = () => {
       holdStop();
       if (L.i >= 5) {
-        const avg = Math.round(L.errs.reduce((a, b) => a + b, 0) / L.errs.length * 10) / 10, h = keepHist("earSlide", avg, dk()), was = lastOther(h), g = slideGrade(avg); if (fromMission) setMissionDone(dk());
+        const so0 = sonicOpen(st()).ok, avg = Math.round(L.errs.reduce((a, b) => a + b, 0) / L.errs.length * 10) / 10, h = keepHist("earSlide", avg, dk()), was = lastOther(h), g = slideGrade(avg); if (fromMission) setMissionDone(dk());
         box.innerHTML = endHtml(g[0], semi(avg).replace(/^약 /, ""), "", `평균 오차 <b>${semi(avg)}</b> · ${g[1]}`, (was != null ? (avg < was ? `지난번 ${semi(was)}보다 더 정확해졌어요 👏 · ` : `지난번 ${semi(was)} · `) : "") + `가장 정확: ${semi(Math.min(...L.errs))}`, "again-slide");
-        fxEnd(box.querySelector(".plMedal"), avg <= 10 ? 5 : avg <= 20 ? 4 : avg <= 35 ? 3 : 1, 5); return;
+        fxEnd(box.querySelector(".plMedal"), avg <= 10 ? 5 : avg <= 20 ? 4 : avg <= 35 ? 3 : 1, 5); sonicUnlock(box, so0); return;
       }
       L.q = slideQ(L.r); L.v = 0;
       box.innerHTML = `<h3>🎚 음 맞추기 <span class="muted" style="font-size:.9rem">${L.i + 1}/5</span></h3>
         <div class="muted">기준음을 듣고, 막대를 누른 채 밀면서 같은 높이가 되는 곳에서 손을 떼요</div>
         <button type="button" class="full" data-q="sref">🔊 기준음 듣기</button>
-        <input type="range" id="plSlide" min="-120" max="120" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:16px 0 4px">
+        <input type="range" id="plSlide" min="-120" max="120" step="1" value="0" aria-label="음 높이" style="width:100%;height:44px;margin:16px 0 4px;touch-action:none">
         <div class="muted" style="display:flex;justify-content:space-between"><span>⬇ 낮게</span><span>⬆ 높게</span></div>
         <button type="button" class="full" data-q="sok">✓ 이 높이로 확정</button><div class="plFb" aria-live="polite"></div>`;
       const sl = box.querySelector("#plSlide"), m = () => L.q.base + (L.q.off + L.v) / 100;
@@ -748,8 +766,8 @@
       const got = shipsOpen(so.pts).filter((k) => !before.includes(k));   // 이번 판으로 새로 얻은 기체
       const dn = F.dif ? D.name + " · " : "", stTxt = won ? `🏆 ${dn}모든 스테이지 클리어!${D.mul > 1 ? ` (점수 ${raw.toLocaleString()} × ${D.mul})` : ""}` : `💫 ${dn}${foeNow().stage}스테이지에서 쓰러졌어요`;
       const lastTxt = !D.tgt && F.lastE ? ` · 마지막 공격 ${semi(F.lastE.err)}${F.lastE.err >= 5 ? (F.lastE.diff > 0 ? " 높았어요" : " 낮았어요") : ""}` : "";   // 전설은 판 중 🎯가 없어 결과에서 알려 줌   // (12/12) st() 저장 함수와 이름 겹치지 않게
-      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall");
-      const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); sfx("perfect"); };
+      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall", ["fall-go", `▶ ${D.name}${D.ro} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"]);   // (12/12 사용자 '클리어 후 종목 고르기 대신 시작 화면(난이도 고르기)으로 가는 버튼') 한 번 더 = 팝업 없이 바로 출발
+      let noted = false; const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); if (!noted) { noted = true; setTimeout(() => { if (box.isConnected) { sfx("perfect"); buzz([40, 50, 40, 50, 160]); } }, 1100); } };   // (12/12 코덱스) 배너가 둘이어도 한 번 · 결과 팡파르 진동 뒤에
       if (got.length) note(`🛸 새 기체 획득! <b>${got.map((k) => SHIPS[k].name).join(", ")}</b><small>다음 판 시작 팝업의 [🛸 기체]에서 고를 수 있어요</small>`);
       if (newDif) note(`🔓 ${newDif} 열림! <small>다음 판 시작 팝업에서 난이도를 고를 수 있어요</small>`);
       fxEnd(box.querySelector(".plMedal"), hits, Math.max(1, F.res.length)); box.classList.add("plEnd");   // (12/12 사용자 '결과 화면이 가운데쯤') 전체화면 결과는 세로 가운데
@@ -839,7 +857,7 @@
       eg.style.setProperty("--e", mx ? (hp / mx).toFixed(3) : "0"); eg.classList.toggle("boss", !!(W && W.boss)); eg.classList.toggle("low", !!(b && mx && hp / mx <= 0.5));
       const ic = eg.querySelector(".plEgI"); if (ic && o) ic.textContent = foeIcon(o); const em = eg.querySelector("em"); if (em) em.innerHTML = b ? `${hp}<span>/${mx}</span>` : "—"; eg.setAttribute("aria-label", b ? `볼 에너지 ${hp} / ${mx}` : "볼 에너지"); };
     // (12/12 사용자 '좌우 슬라이드 때 적당 미세간격마다 도도독 진동') 막대가 10센트 칸을 넘을 때마다 톡 · 몬스터가 쏘는 동안은 쉼
-    const TICK = 10, tick = (o, v) => { if (o.tv == null) o.tv = 0; if (Math.abs(v - o.tv) < TICK) return; o.tv = Math.round(v / TICK) * TICK; if (!(F.shootTill > Date.now())) buzz(6); };
+    const TICK = 10, tick = (o, v) => { if (o.tv == null) o.tv = 0; if (Math.abs(v - o.tv) < TICK) return; o.tv = Math.round(v / TICK) * TICK; const nw = Date.now(); if (!(F.shootTill > nw) && !(nw - (o.bt || 0) < 70)) { o.bt = nw; buzz(6); } };   // (12/12 코덱스) 빨리 밀어도 톡톡(0.07초 간격)
     // ⚡ 음파공격 번개: 우주선 앞머리 → 볼 · 정확할수록 굵고 갈래·줄기가 많고 오래감 · 놓치면 옆으로 빗나감
     const BOLT_C = ["#8a9bb0", "#ffe9a3", "#7dffb0", "#ffd700", "#ff6ff0"];
     const fallBolt = (area, b, lvl) => {
@@ -924,16 +942,20 @@
       for (let i = 0; i < Math.max(0, lvl - 1); i++) FX.rings.push({ x, y, r: 10 + i * 6, vr: 260 + 90 * i, w: 5 - i, life: 0.55 + 0.1 * i, max: 0.55 + 0.1 * i, col: col[i % col.length] });
     };
     const fxBoltPath = (x0, y0, x1, y1, rough) => { let pts = [[x0, y0], [x1, y1]]; for (let d = 0; d < 5; d++) { const np = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay); np.push([(ax + bx) / 2 + (Math.random() * 2 - 1) * len * rough, (ay + by) / 2 + (Math.random() * 2 - 1) * len * rough * 0.3], pts[i]); } pts = np; } return pts; };
-    const fallFloat = (area, txt, cls, y) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt; if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), 1200); };
+    const fallFloat = (area, txt, cls, y, sub) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt;
+      if (sub) { const sm = G.document.createElement("small"); sm.className = "plDv " + sub.c; sm.textContent = sub.t; f.appendChild(sm); }
+      if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), sub ? 1700 : 1200); };
+    // (12/12 사용자 '공격했을 때 점수 옆에 얼마나 음이 높거나 낮았는지 표시') ▲ 높음 · ▼ 낮음 · 1/7반음 안(5센트 미만)은 '딱'
+    const devTag = (diff) => { const e = Math.abs(diff); return e < 5 ? { t: "🎯 딱", c: "ok" } : { t: `${diff > 0 ? "▲" : "▼"} ${semi(e).replace(/^약 /, "")} ${diff > 0 ? "높음" : "낮음"}`, c: diff > 0 ? "hi" : "lo" }; };
     // (12/12 사용자 '맞췄을 때 효과 이펙트는 화려하게') 단계별: 번쩍임·불꽃 폭발·흔들림·떠오르는 글·효과음·진동
-    const fallFx = (lvl, area, b, add, title) => {
+    const fallFx = (lvl, area, b, add, title, diff) => {
       if (!area) return;
       const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on" + lvl; void fl.offsetWidth; }
       const x = (FX.w || area.clientWidth || 300) / 2, y = b.y; fxBurst(x, y, lvl);
       if (reduceFx && lvl >= 2) { const r = G.document.createElement("div"); r.className = "plRing"; r.style.top = y + "px"; area.appendChild(r); setTimeout(() => r.remove(), 1100); }
       if (lvl >= 3) { area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add(lvl >= 4 ? "plShake2" : "plShake"); }
       // (12/12 사용자 '글씨가 필요 없어 · 히트될 때만 점수가 튀어나오고 사라지게') 판정 글씨 띠·제목은 화면에서 빼고(읽어 주기용으로만 남김) 맞힌 볼 자리에서 점수만 튀어나옴
-      if (add) setTimeout(() => fallFloat(area, "+" + add, "pts", y), 60);
+      const dv = diff == null ? null : devTag(diff); if (add || dv) setTimeout(() => fallFloat(area, add ? "+" + add : "", "pts" + (add ? "" : " dvOnly"), y, dv), 60);
       sfx(["miss", "good", "great", "perfect", "counter"][lvl]);
       buzz([[60], [25], [25, 40, 25], [30, 40, 30, 40, 60], [30, 40, 30, 40, 120]][lvl]);
     };
@@ -946,7 +968,7 @@
       F.pick = false; F.pv = F.v; pickSync();
       const SH = SHIPS[F.ship] || SHIPS.a, cd = Math.max(FALL_CD, SH.cd); F.cdTill = Date.now() + cd; const wb = box.querySelector(".plWave");
       if (wb) { wb.classList.add("cd"); if (SH.cd) { wb.style.setProperty("--chg", cd + "ms"); wb.classList.remove("chg"); void wb.offsetWidth; wb.classList.add("chg"); }
-        const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live && F.pick) { wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
+        const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live && F.pick) { buzz(25); wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
       const W = F.W, diff = W.off + F.v - W.cums[b.j] * 100, err = Math.round(Math.abs(diff)), [k, label] = fallJudge(err), good = k === "perfect" || k === "great", cOk = err <= FALL_COUNTER;
       const D = difD(), cut = D.cut != null && err > D.cut;   // 전설: 1/4반음 밖이면 볼이 안 깎이고 음도 그대로('아깝다'는 점수만 조금)
       F.lastE = { err, diff };
@@ -958,7 +980,7 @@
       fallBolt(area, b, lvl);
       if (SH.heal && k === "perfect" && F.me < FALL_ME) { const hv = Math.min(SH.heal, FALL_ME - F.me); F.me += hv; barHit(".plBar.me"); setTimeout(() => { if (area) fallFloat(area, "💚+" + hv, "heal", (F.H || area.clientHeight || 300) - 90); }, 200); }   // C: 완벽마다 회복
       if (SH.miss && !dmg) { F.me = Math.max(0, F.me - SH.miss); barHit(".plBar.me"); shipFx("hurt"); if (area) fallFloat(area, "−" + SH.miss, "hurt"); fallHud(); if (F.me <= 0) { meOut(); return; } }   // B: 빗나가면 반동 피해
-      fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 마지막 한 방" : "💥 마지막 한 방!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "");
+      fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 마지막 한 방" : "💥 마지막 한 방!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "", diff);
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
       fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 에너지 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
       if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); if (dmg) fallZap(b, lvl);
@@ -994,7 +1016,7 @@
           if (!reduceFx) { fxBurst(cx, cy, 4, 2.2); setTimeout(() => fxBurst(cx + 40, cy + 30, 3, 1.2), 250); setTimeout(() => fxBurst(cx - 40, cy + 20, 4, 1.2), 450); for (let i = 0; i < 5; i++) FX.rings.push({ x: cx, y: cy, r: 10, vr: 200 + 90 * i, w: 7 - i, life: 1, max: 1, col: FX_COL[4][i] }); }
           const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb ok"; fb.textContent = `${o.stage}스테이지 클리어!`; }
           const hv = Math.round(STAGE_HEAL * difD().heal);   // 매우 어려움 절반 · 전설 없음
-          if (F.fi + 1 < F.foes.length && hv) setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.me = Math.min(FALL_ME, F.me + hv); fallHud(); barHit(".plBar.me"); fallFloat(area, `💚 체력 +${hv}`, "heal"); sfx("heal"); }, 1300);
+          if (F.fi + 1 < F.foes.length && hv) setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.me = Math.min(FALL_ME, F.me + hv); fallHud(); barHit(".plBar.me"); fallFloat(area, `💚 체력 +${hv}`, "heal"); sfx("heal"); buzz([30, 60, 30]); }, 1300);
         } else { sfx("kill"); buzz([30, 30, 260]); if (!reduceFx) { fxBurst(cx, cy, 3, 1.3); FX.rings.push({ x: cx, y: cy, r: 10, vr: 260, w: 5, life: 0.6, max: 0.6, col: "#ffd700" }); } }
       }, Math.round((0.1 + rush) * 1000) + 20);
       setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.fi++; if (F.fi >= F.foes.length) fallEnd(true); else fallFoeIn(); }, o.boss ? 3400 : 1700);
@@ -1031,6 +1053,7 @@
       if (a === "close") { fallStop(); return quizClose(); }
       if (a === "home") { fallStop(); fsExit(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
+      if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
       if (a.startsWith("aa") && A.q) { const ok = +a.slice(2) === A.q.ans; const prevC = A.sv.c; stairStep(A.sv, ok); if (ok) { fxOk(b, 1); b.classList.add("pop"); } else buzz(60);
@@ -1041,7 +1064,7 @@
         if (ok) { D.score++; if (D.q.cents) D.best = D.best ? Math.min(D.best, D.q.d) : D.q.d; D.step++; fxOk(b, D.step >= 3 ? 3 : 1); b.classList.add("pop"); } else { D.step = Math.max(0, D.step - 2); buzz(60); }
         box.querySelectorAll("[data-q^=da]").forEach((x) => { const k = +x.dataset.q.slice(2); x.disabled = true; x.classList.add(k === D.q.ans ? "ok" : "no"); });
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
-        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); return; }
+        const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); autoNext(nx, ok); return; }
       if (a === "dnext") return paint();
       if (a === "fref") return fallReplay();
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
@@ -1071,8 +1094,10 @@
         if (ok) { fxOk(b, S.run); b.classList.add("pop"); } else buzz(60);
         fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? (S.run >= 3 ? `정답이에요! 🔥 ${S.run}연속` : "정답이에요! 🎉") : `아깝네요 — 정답은 ‘${Q_TEXT[q.t][1][q.ans].replace(/^[⬆⬇] /, "")}’예요`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "next"; nx.textContent = S.i + 1 < qs.length ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx);
+        autoNext(nx, ok);   // (12/12 사용자 '다음 버튼 누르지 않아도 자동으로 다음 문제로') 단추는 더 빨리 넘기고 싶을 때만
       }
     };
+    function autoNext(nx, ok) { setTimeout(() => { if (nx.isConnected) nx.click(); }, ok ? AUTO_OK : AUTO_NO); }   // 정답 1초 · 오답은 정답을 읽을 시간 2초 — 그새 단추를 눌렀거나 창을 닫았으면 안 함
     if (go === "lv") { M.mode = "lv"; paint(); } else if (go === "slide" || (go === "fall" && sonicOpen(st()).ok)) startMode(go); else paint();   // 놀이터 카드에서 고른 종목으로 바로
   }
 
