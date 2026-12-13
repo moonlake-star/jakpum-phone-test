@@ -114,16 +114,23 @@
     const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
     const still = !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches);
     function micOff() { gen++; G.cancelAnimationFrame(raf); raf = 0; if (mic) { const m = mic; mic = null; try { m.st.getTracks().forEach((t) => { t.onended = null; t.stop(); }); } catch (e) {} try { m.src.disconnect(); } catch (e) {} } if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
+    const ask = () => G.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    function plug(ctx, st) {
+      const src = ctx.createMediaStreamSource(st), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
+      mic = { st, src, an, sr: ctx.sampleRate, buf: new Float32Array(2048) }; st.getTracks().forEach((t) => { t.onended = lost; });
+    }
+    async function lost() {   // 블루투스 이어폰이 빠지는 등 마이크가 끊김 — 나는 중이면 판을 버리지 않음: 무음처럼 높이를 지키며 계속 가고, 그사이 마이크를 다시 이음(못 이으면 그대로 끝까지)
+      if (mode !== "fly") { stopTo("마이크 연결이 끊겼어요 · 다시 시작해 주세요"); return; }
+      const my = gen; try { const st = await ask(); if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return; } const old = mic; plug(host.actx(), st); try { old.src.disconnect(); } catch (e) {} host.octReset(); } catch (e) {}
+    }
     async function micOn() {   // 켜는 동안 나가면 바로 끄고 false
       const my = ++gen; let st = null;
       try {
         const ctx = host.actx();
         if (!G.navigator.mediaDevices || !G.navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("mic"), { name: "insecure" });
-        st = await G.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        st = await ask();
         if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return false; }
-        const src = ctx.createMediaStreamSource(st), an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
-        mic = { st, src, an, sr: ctx.sampleRate, buf: new Float32Array(2048) }; host.octReset(); noise = []; floor = 0;
-        st.getTracks().forEach((t) => { t.onended = () => stopTo("마이크 연결이 끊겼어요 · 다시 시작해 주세요"); });
+        plug(ctx, st); host.octReset(); noise = []; floor = 0;
         try { if (G.navigator.wakeLock) G.navigator.wakeLock.request("screen").then((l) => { if (my === gen && mic) lock = l; else l.release().catch(() => {}); }, () => {}); } catch (e) {}   // 노래하는 동안 손을 안 대므로 화면이 꺼지지 않게
         return true;
       } catch (e) { if (st) st.getTracks().forEach((t) => t.stop()); if (my === gen && cur) { const m = host.micMsg(e); stopTo(`${m[0]} · ${m[1]}`); } return false; }
