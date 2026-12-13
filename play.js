@@ -170,7 +170,7 @@
   const SHIPS = {
     a: { name: "소닉 윙", need: 0, cd: 0, mul: 1, miss: 0, heal: 0, tag: "균형형 · 차지 빠름 · 세기 보통" },
     b: { name: "튜닝포크 크루저", need: 10000, cd: 2200, mul: 1.8, miss: 30, heal: 0, tag: "한 방형 · 차지 느림 · 세기 아주 셈" },
-    c: { name: "스피커 아크", need: 25000, cd: 0, mul: 0.8, miss: 0, heal: 25, tag: "회복형 · 완벽마다 HP +25 · 세기 조금 약함" },
+    c: { name: "스피커 아크", need: 25000, cd: 0, mul: 0.8, miss: 0, heal: 25, tag: "회복형 · EXCELLENT마다 HP +25 · 세기 조금 약함" },
   };
   function shipsOpen(pts) { pts = +pts || 0; return Object.keys(SHIPS).filter((k) => pts >= SHIPS[k].need); }
   function shipPick(s) { const so = (s && s.sonic) || {}, k = so.ship; return SHIPS[k] && shipsOpen(so.pts).includes(k) ? k : "a"; }
@@ -210,6 +210,9 @@
   // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50
   // (12/12 사용자 '받기/반격 두 개 버튼을 둘 필요가 없지 않나?') 버튼은 하나(지금 이름 '⚡ 음파공격') — 눌렀을 때 15센트 안이면 저절로 반격 성공(벌점 없음)
   const FALL_COUNTER = 15, FALL_COUNTER_BONUS = 50, AUTO_OK = 1000, AUTO_NO = 2000;
+  // (12/14 사용자 '맞추는 정도를 bad~excellent 영어 등급으로 · 잘 맞을수록 효과·소리·흔들림·진동 세게') 0 BAD(1/2반음 밖) · 1 OKAY · 2 GOOD(1/4반음 안) · 3 GREAT(1/7반음 안) · 4 EXCELLENT(1/10반음 안) — 점수·깎임 규칙은 그대로
+  const GRADES = ["BAD", "OKAY", "GOOD", "GREAT", "EXCELLENT"];
+  function fallRank(err) { err = Math.abs(+err || 0); return err <= 10 ? 4 : err <= 15 ? 3 : err <= 25 ? 2 : err <= 50 ? 1 : 0; }
   function fallPoints(err, combo) { const pts = fallJudge(err)[2]; if (pts < 70) return pts; return pts + (combo >= 3 ? 10 : 0) + (err <= FALL_COUNTER ? FALL_COUNTER_BONUS : 0); }
   // (12/12 사용자 '정확도에 따라 에너지볼의 밀려남 정도와 체력 깎임이 다르게') 볼 체력 깎임: 반격(1/7반음 안) 100 = 한 방에 깨짐 · 좋아요 70 · 아깝다 40 · 놓침 0
   function fallDmg(err) { err = Math.abs(+err || 0); return err <= FALL_COUNTER ? FALL_BALL : fallJudge(err)[2]; }
@@ -350,6 +353,8 @@
         sOsc(B, "sine", 400, 2600, t + 0.05, 0.3, 0.09, true); [2093, 2637, 3136].forEach((f, i) => sBell(B, f, t + 0.1 + i * 0.04, 0.07, 0.45));
       } else if (name === "great") { [784, 1047, 1319].forEach((f, i) => sBell(B, f, t + i * 0.05, 0.1, 0.5)); for (let i = 0; i < 5; i++) sOsc(B, "sine", 2000 + r() * 2000, 0, t + 0.06 + i * 0.05, 0.07, 0.04, true);
       } else if (name === "good") { sOsc(B, "triangle", 660, 660, t, 0.22, 0.14, true); sOsc(B, "triangle", 880, 880, t + 0.08, 0.26, 0.12, true);
+      } else if (name === "hit") {   // 등급만큼 무거워지는 타격(새 음이 나오기 전 0.45초 안에 끝)
+        sOsc(B, "sine", 120 + 25 * lvl, 45, t, 0.12 + 0.06 * lvl, 0.1 + 0.11 * lvl); sNoise(B, t, 0.06 + 0.07 * lvl, 0.05 + 0.08 * lvl, "lowpass", 1200 + 1100 * lvl, 200, lvl > 2); if (lvl > 2) sOsc(B, "triangle", 320, 70, t, 0.22, 0.1 * (lvl - 1));
       } else if (name === "miss") { sOsc(B, "sine", 130, 55, t, 0.3, 0.3); sNoise(B, t, 0.35, 0.14, "lowpass", 900, 180); sOsc(B, "square", 300, 140, t + 0.03, 0.28, 0.04);
       } else if (name === "bossShot") { sOsc(B, "sine", 85, 42, t, 0.2, 0.3); sNoise(B, t, 0.12, 0.05, "lowpass", 400, 120);   // 음 높이 아래쪽 '쿵'만(음을 가리지 않게)
       } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(bossMu, 보스마다 다른 곡)
@@ -568,7 +573,12 @@
 @keyframes plRingA{0%{transform:scale(.5);opacity:1}100%{transform:scale(5);opacity:0}}
 .plShake{animation:plShk .4s}@keyframes plShk{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
 .plFloat{position:absolute;left:50%;top:38%;transform:translateX(-50%);font-weight:900;white-space:nowrap;pointer-events:none;z-index:3;animation:plUp 1.1s ease-out forwards;text-shadow:0 2px 8px #000}
-.plFloat.pts{top:62%;font-size:2.2rem;color:#7dffb0;animation:plPts .9s ease-out forwards}.plFloat.pts .plDv{display:block;font-size:.95rem;font-weight:900;letter-spacing:0;margin-top:2px;text-shadow:0 1px 3px #000}.plDv.hi{color:#ff9e7a}.plDv.lo{color:#7ac8ff}.plDv.ok{color:#ffd700}.plFloat.pts.dvOnly .plDv{font-size:1.25rem}.plFloat.pts:has(.plDv){animation-duration:1.6s}@keyframes plPts{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;translate:0 -46px}}.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
+.plFloat.pts{top:62%;font-size:2.2rem;color:#7dffb0;animation:plPts .9s ease-out forwards}.plFloat.pts .plDv{display:block;font-size:.95rem;font-weight:900;letter-spacing:0;margin-top:2px;text-shadow:0 1px 3px #000}.plDv.hi{color:#ff9e7a}.plDv.lo{color:#7ac8ff}.plDv.ok{color:#ffd700}.plFloat.pts.dvOnly .plDv{font-size:1.25rem}.plFloat.pts:has(.plDv){animation-duration:1.6s}@keyframes plPts{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;translate:0 -46px}}.plGd{position:absolute;left:0;right:0;height:0;z-index:4;pointer-events:none;font-weight:900;line-height:1.05;text-shadow:0 2px 0 #000,0 0 10px #000,0 0 4px #000;animation:plGdOut 1.7s linear forwards}.plGd>div{position:absolute;top:0;translate:0 -50%;white-space:nowrap}.plGd small{display:block;font-size:.95rem;margin-top:3px}
+.plGd .l{right:calc(50% + var(--r));text-align:right;font-size:1.45rem;color:#fff;animation:plGdL .3s cubic-bezier(.2,1.6,.4,1) both}.plGd .l.hi{color:#ff9e7a}.plGd .l.lo{color:#7ac8ff}.plGd .l.ok{color:#ffd700}
+.plGd .r{left:calc(50% + var(--r));font-family:Impact,"Arial Narrow","sans-serif-condensed",sans-serif;letter-spacing:.5px;transform-origin:0 50%;animation:plGdR .38s cubic-bezier(.2,1.7,.4,1) both}.plGd .r b{display:block;transform-origin:50% 60%}.plGd .r small{position:relative;z-index:1;font-family:inherit;color:#fff}
+.plGd.g0 .r{color:#ff6b6b}.plGd.g1 .r{color:#ffe9a3}.plGd.g2 .r{color:#7dffb0}.plGd.g3 .r{color:#ffd700;text-shadow:0 2px 0 #000,0 0 14px #ff9d00,0 0 4px #000}.plGd.g4 .r{color:#fff;text-shadow:0 2px 0 #a0158a,0 0 10px #ff4fd8,0 0 26px #ff4fd8,0 0 4px #000}
+@keyframes plGdOut{0%,78%{opacity:1}100%{opacity:0}}@keyframes plGdL{0%{transform:translateX(-30px);opacity:0}100%{transform:none;opacity:1}}@keyframes plGdR{0%{transform:scale(var(--z));opacity:0}100%{transform:none;opacity:1}}
+.plFloat.t1{font-size:1.2rem;color:#ffe9a3}.plFloat.t2{font-size:1.6rem;color:#5fe08a}.plFloat.t3{font-size:2rem;color:#ffd700;letter-spacing:2px}.plFloat.t4{font-size:2rem;color:#ff8cf0;letter-spacing:1px}.plFloat.t0,.plFloat.t1{font-size:1.4rem;color:#ffb3b3}
 @keyframes plUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
 #plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
@@ -814,7 +824,7 @@
     const setCtl = (on) => { const sl = box.querySelector("#plFallS"); if (sl) sl.disabled = !on; const vs = box.querySelector(".plVS"); if (vs) vs.classList.toggle("off", !on); box.querySelectorAll("[data-q=fctr]").forEach((x) => { x.disabled = !on; }); };
     const fallEnd = (won) => {
       holdStop(); F.tok++; F.live = false; fallClr();
-      const errs = F.res.map((r) => r.err), avg = Math.round(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length)), perf = F.res.filter((r) => r.k === "perfect").length, hits = F.res.filter((r) => r.k === "perfect" || r.k === "great").length, ctr = F.res.filter((r) => r.c).length;
+      const errs = F.res.map((r) => r.err), avg = Math.round(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length)), hits = F.res.filter((r) => r.k === "perfect" || r.k === "great").length;
       const D = difD(), raw = F.total; if (won && D.mul > 1) F.total = Math.round(raw * D.mul); gl("end", { v: F.total, r: raw, w: won ? 1 : 0 });   // 배율은 끝까지 깬 판에만
       const h = keepHist("earFall3", F.total, dk()), was = lastOther(h), g = fallGrade(raw, F.res.length); if (fromMission) setMissionDone(dk());
       const sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), before = shipsOpen(so.pts); so.pts = (+so.pts || 0) + F.total;
@@ -823,7 +833,7 @@
       const got = shipsOpen(so.pts).filter((k) => !before.includes(k));   // 이번 판으로 새로 얻은 기체
       const dn = F.dif ? D.name + " · " : "", stTxt = won ? `🏆 ${dn}모든 스테이지 클리어!${D.mul > 1 ? ` (점수 ${raw.toLocaleString()} × ${D.mul})` : ""}` : `💫 ${dn}${foeNow().stage}스테이지에서 쓰러졌어요`;
       const lastTxt = !D.tgt && F.lastE ? ` · 마지막 공격 ${semi(F.lastE.err)}${F.lastE.err >= 5 ? (F.lastE.diff > 0 ? " 높았어요" : " 낮았어요") : ""}` : "";   // 전설은 판 중 🎯가 없어 결과에서 알려 줌   // (12/12) st() 저장 함수와 이름 겹치지 않게
-      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall", ["fall-go", `▶ ${D.name}${D.ro} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"]);   // (12/12 사용자 '클리어 후 종목 고르기 대신 시작 화면(난이도 고르기)으로 가는 버튼') 한 번 더 = 팝업 없이 바로 출발
+      box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `${GRADES.map((n, i) => [n, F.res.filter((r) => fallRank(r.err) === i).length]).reverse().filter((x) => x[1]).map((x) => x.join(" ")).join(" · ")}${errs.length ? " · " : ""}최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall", ["fall-go", `▶ ${D.name}${D.ro} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"]);   // (12/12 사용자 '클리어 후 종목 고르기 대신 시작 화면(난이도 고르기)으로 가는 버튼') 한 번 더 = 팝업 없이 바로 출발
       const endTok = F.tok; let noted = false; const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); if (!noted) { noted = true; setTimeout(() => { if (box.isConnected && endTok === F.tok) { sfx("perfect"); buzz([40, 50, 40, 50, 160]); } }, won ? 2900 : 1100); } };   // (12/12 코덱스) 배너가 둘이어도 한 번 · 결과 팡파르 진동 뒤에
       if (got.length) note(`🛸 새 기체 획득! <b>${got.map((k) => SHIPS[k].name).join(", ")}</b><small>다음 판 시작 팝업의 [🛸 기체]에서 고를 수 있어요</small>`);
       if (newDif) note(`🔓 ${newDif} 열림! <small>다음 판 시작 팝업에서 난이도를 고를 수 있어요</small>`);
@@ -1006,19 +1016,27 @@
     const fallFloat = (area, txt, cls, y, sub) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt;
       if (sub) { const sm = G.document.createElement("small"); sm.className = "plDv " + sub.c; sm.textContent = sub.t; f.appendChild(sm); }
       if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), cls === "trait" ? 1900 : sub ? 1700 : 1200); };
-    // (12/12 사용자 '공격했을 때 점수 옆에 얼마나 음이 높거나 낮았는지 표시') ▲ 높음 · ▼ 낮음 · 1/7반음 안(5센트 미만)은 '딱'
-    const devTag = (diff) => { const e = Math.abs(diff); return e < 5 ? { t: "🎯 딱", c: "ok" } : { t: `${diff > 0 ? "▲" : "▼"} ${semi(e).replace(/^약 /, "")} ${diff > 0 ? "높음" : "낮음"}`, c: diff > 0 ? "hi" : "lo" }; };
     // (12/12 사용자 '맞췄을 때 효과 이펙트는 화려하게') 단계별: 번쩍임·불꽃 폭발·흔들림·떠오르는 글·효과음·진동
-    const fallFx = (lvl, area, b, add, title, diff) => {
+    const shakeBy = (el, amp, ms) => { if (!el || !amp || !el.animate || (G.matchMedia && G.matchMedia("(prefers-reduced-motion: reduce)").matches)) return; const k = [{ transform: "none" }]; for (let i = 1, n = Math.round(ms / 45); i < n; i++) { const a = amp * (1 - i / n), s = i % 2 ? -1 : 1; k.push({ transform: `translate(${(s * a).toFixed(1)}px,${(-s * a * 0.6).toFixed(1)}px) rotate(${(s * a * 0.07).toFixed(2)}deg)` }); } k.push({ transform: "none" }); el.animate(k, { duration: ms }); };
+    // (12/14 사용자 '볼 왼쪽엔 피치 차이, 오른쪽엔 등급') 맞힌 자리에 잠깐 크게 — 깨진 볼이면 그 자리에 남음
+    const gradeShow = (area, b, rank, diff, add, weak) => {
+      const old = area.querySelector(".plGd"); if (old) old.remove(); const W = area.clientWidth || 300, H = area.clientHeight || 300, r = b.sz / 2 + 14, room = W / 2 - r - 8, e = Math.abs(diff), g = G.document.createElement("div");
+      g.className = "plGd g" + rank; g.style.cssText = `top:${Math.min(H - 44, Math.max(44, b.y))}px;--r:${r}px;--z:${[0.8, 1.2, 1.6, 2.1, 2.8][rank]}`;
+      g.innerHTML = `<div class="l ${e < 5 ? "ok" : diff > 0 ? "hi" : "lo"}">${e < 5 ? `딱!<small>${Math.round(e) ? "거의 같아요" : "음 차이 없음"}</small>` : `${diff > 0 ? "▲" : "▼"} ${semi(e).replace("약 ", "")}<small>${diff > 0 ? "높았어요" : "낮았어요"}</small>`}</div><div class="r" style="font-size:${[30, 32, 36, 42, 46][rank]}px"><b>${GRADES[rank]}</b>${add ? `<small>+${add}점</small>` : ""}${weak ? `<small>피해 없음<br>${weak} 안에<br>맞춰요</small>` : ""}</div>`;
+      area.appendChild(g); for (const c of g.children) { const w = c.offsetWidth; if (w > room) { c.style.fontSize = parseFloat(G.getComputedStyle(c).fontSize) * room / w + "px"; if (c.className === "r") c.firstElementChild.style.scale = "1 " + Math.min(1.7, w / room).toFixed(2); } }   // 좁은 폰에서 잘리지 않게(줄인 만큼 세로로 키움)
+      const top = () => { if (!g.isConnected) return; if (!b.done) g.style.top = Math.min(H - 44, Math.max(44, b.y)) + "px"; fxRaf(top); }; top();   // 밀려나는 볼을 따라감
+      setTimeout(() => g.remove(), 1700);
+    };
+    const fallFx = (lvl, area, b, add, rank, diff, weak) => {
       if (!area) return;
       const fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on" + lvl; void fl.offsetWidth; }
       const x = (FX.w || area.clientWidth || 300) / 2, y = b.y; fxBurst(x, y, lvl);
       if (reduceFx && lvl >= 2) { const r = G.document.createElement("div"); r.className = "plRing"; r.style.top = y + "px"; area.appendChild(r); setTimeout(() => r.remove(), 1100); }
-      if (lvl >= 3) { area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add(lvl >= 4 ? "plShake2" : "plShake"); }
-      // (12/12 사용자 '글씨가 필요 없어 · 히트될 때만 점수가 튀어나오고 사라지게') 판정 글씨 띠·제목은 화면에서 빼고(읽어 주기용으로만 남김) 맞힌 볼 자리에서 점수만 튀어나옴
-      const dv = diff == null ? null : devTag(diff); if (add || dv) setTimeout(() => fallFloat(area, add ? "+" + add : "", "pts" + (add ? "" : " dvOnly"), y, dv), 60);
-      sfx(["miss", "good", "great", "perfect", "counter"][lvl]);
-      buzz([[60], [25], [25, 40, 25], [30, 40, 30, 40, 60], [30, 40, 30, 40, 120]][lvl]);
+      shakeBy(lvl >= 3 ? box : area, [0, 2, 5, 9, 15][lvl], [0, 180, 260, 380, 560][lvl]);   // GREAT부터는 화면 전체가 흔들림
+      if (lvl >= 4) setTimeout(() => { if (area.isConnected) { fxBurst(x - 60, y - 20, 3, 0.7); fxBurst(x + 60, y + 10, 4, 0.6); } }, 110);
+      gradeShow(area, b, rank, diff, add, weak);
+      if (lvl) sfx("hit", lvl); sfx(["miss", "good", "great", "perfect", "counter"][lvl]); if (lvl === 4) sfx("perfect");
+      buzz([[40], [50], [70, 30, 70], [110, 30, 160], [70, 25, 140, 25, 340]][lvl]);
     };
     const showTgt = (W, j) => { const tg = box.querySelector(".plTgt"); if (!tg || !W || !difD().tgt) return; const pc = (W.cums[j] * 100 - W.off + W.range) / (2 * W.range); tg.style.top = `calc(14px + (100% - 28px) * ${1 - pc})`; tg.style.display = "block"; };   // 정답 자리 잠깐(세로 막대 옆)
     // (12/12 사용자 '슬라이더 안 움직이고 그냥 쏴도 클리어가 되지 않게 공격음 선택이 되어야') 막대를 움직여 음을 골라야 쏠 수 있음 — 쏘고 나면 다시 골라야 함
@@ -1030,20 +1048,20 @@
       const SH = SHIPS[F.ship] || SHIPS.a, cd = Math.max(FALL_CD, SH.cd); F.cdTill = Date.now() + cd; const wb = box.querySelector(".plWave");
       if (wb) { wb.classList.add("cd"); if (SH.cd) { wb.style.setProperty("--chg", cd + "ms"); wb.classList.remove("chg"); void wb.offsetWidth; wb.classList.add("chg"); }
         const tk = F.tok; setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) { wb.classList.remove("cd", "chg"); if (SH.cd && tk === F.tok && F.live && F.pick) { buzz(25); wb.classList.remove("ready"); void wb.offsetWidth; wb.classList.add("ready"); sfx("good"); } } }, cd); }   // B: 금빛 게이지가 다 차면 반짝+띵   // 연타 막기 · (12/12 코덱스) 새 음 잠금이 더 길면 그때까지 어둡게
-      const W = F.W, diff = W.off + F.v - W.cums[b.j] * 100, err = Math.round(Math.abs(diff)), [k, label] = fallJudge(err), good = k === "perfect" || k === "great", cOk = err <= FALL_COUNTER;
+      const W = F.W, diff = W.off + F.v - W.cums[b.j] * 100, err = Math.round(Math.abs(diff)), [k] = fallJudge(err), good = k === "perfect" || k === "great", cOk = err <= FALL_COUNTER;
       const D = difD(), cut = D.cut != null && err > D.cut;   // 전설부터: 정해진 오차 밖이면 볼이 안 깎이고 음도 그대로('아깝다'는 점수만 조금)
       F.lastE = { err, diff };
       const dmg = cut ? 0 : Math.round(fallDmg(err) * SH.mul), knock = cut ? 0 : fallKnock(err), area = box.querySelector(".plFall"), el = b.el;
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
       const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk, d: diff, tr: W.tr || 0 });
-      const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
+      const rank = fallRank(err), lvl = cut ? Math.min(1, rank) : rank;   // 등급 글자는 정확도 그대로 · 볼이 안 깎이는 단계(전설~)에선 효과만 약하게
       b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl);
       if (SH.heal && k === "perfect" && F.me < FALL_ME) { const hv = Math.min(SH.heal, FALL_ME - F.me); F.me += hv; barHit(".plBar.me"); setTimeout(() => { if (area) fallFloat(area, "💚+" + hv, "heal", (F.H || area.clientHeight || 300) - 90); }, 200); }   // C: 완벽마다 회복
       if (SH.miss && !dmg) { F.me = Math.max(0, F.me - SH.miss); barHit(".plBar.me"); shipFx("hurt"); if (area) fallFloat(area, "−" + SH.miss, "hurt"); fallHud(); if (F.me <= 0) { meOut(); return; } }   // B: 빗나가면 반동 피해
-      fallFx(lvl, area, b, add, broke ? (cOk ? "⚔ 반격! 마지막 한 방" : "💥 마지막 한 방!") : cOk ? "⚔ 반격 성공!" : k === "perfect" ? "PERFECT" : good ? "GREAT" : "", diff);
+      fallFx(lvl, area, b, add, rank, diff, cut && rank ? semi(D.cut).replace("약 ", "") : "");
       const fb = box.querySelector(".plFb"); fb.className = "plFb" + (good ? " ok" : "");
-      fb.textContent = `${cOk && k !== "perfect" ? "⚔ 반격 " : ""}${label} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 에너지 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
+      fb.textContent = `${GRADES[rank]} · ${semi(err)}${err >= 5 && k !== "perfect" ? (diff > 0 ? " 높았어요" : " 낮았어요") : ""}${dmg ? ` · 볼 에너지 −${dmg}` : ""}${add ? ` · +${add}점` : ""}`;
       if (!broke) { if (knock) b.kick += knock; ballHp(b); el.classList.remove("hurt"); void el.offsetWidth; el.classList.add("hurt"); if (dmg) fallZap(b, lvl);
         if (cut) { fb.textContent += ` · ${D.name}${D.name === "신화" ? "는" : "은"} ${semi(D.cut).replace("약 ", "")} 안이어야 깎여요`; fallHud(); return; }
         if (!dmg) { fb.textContent += " · 음은 그대로예요 — 막대를 다시 맞춰요"; fallHud(); return; }   // 빗나가면 새 음을 내지 않음(연타로 음이 우연히 막대에 오는 것 막기)
@@ -1173,5 +1191,5 @@
   // (12/12) 연습 천재(iframe) 게임 탭에서 놀이를 하고 돌아오면 홈 놀이터 카드의 '지난번 점수'·잠금도 바로 새로
   if (G.document && G.MutationObserver) { const ob = () => { let had = false; new G.MutationObserver(() => { const h = !!G.document.getElementById("pitchEmb"); if (had && !h) { refresh(); gl("flush"); } had = h; }).observe(G.document.body, { childList: true }); };
     if (G.document.body) ob(); else G.document.addEventListener("DOMContentLoaded", ob); }
-  G.Play = { menuHtml: () => { css(); return modeMenu(st(), "data-pl"); }, stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, MOB_TR, trAvg, FALL_DIFF, difOpen, difPick, sonicOpen, SHIPS, shipsOpen, shipPick, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { menuHtml: () => { css(); return modeMenu(st(), "data-pl"); }, stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, MOB_TR, trAvg, FALL_DIFF, difOpen, difPick, sonicOpen, SHIPS, shipsOpen, shipPick, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallRank, GRADES, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);

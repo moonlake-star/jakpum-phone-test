@@ -39,7 +39,7 @@ store.sn_play = JSON.stringify({ quiz: { n: 3 } }); A.deepStrictEqual({ ...V.fin
 A.ok(!/MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(src)); A.ok(src.includes("echoCancellation: false, noiseSuppression: false, autoGainControl: false"));
 A.ok(/function leave\(\) \{ gl\("quit"\); micOff\(\);/.test(src) && /function done\(\) \{\s*micOff\(\);/.test(src) && src.includes('G.addEventListener("pagehide", bye)') && src.includes('d.visibilityState === "hidden"'));
 A.ok(src.includes("if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return false; }"), "마이크 켜는 사이 나가면 바로 끔");
-A.ok(pitch.includes("function starOpen()") && pitch.includes("P.monOff = true; stopMonitor();") && pitch.includes("if (cur !== 'practice' || GAME)") && pitch.includes("g === 'star'"));
+A.ok(pitch.includes("function starOpen()") && pitch.includes("P.monOff = true; stopMonitor();") && pitch.includes("if (cur !== 'practice' || GAME)") && !pitch.includes("g === 'star'"));
 A.ok(R("student/index.html").includes('"pitch:badges"') && R("pitch-embed.js").includes('"badges"') && src.includes('gl("begin", "star"'));
 // (12/14 사용자 '음정 인식이 서투른 듯') 작게 들어온 목소리도 들음 · 소음·종소리는 음으로 안 잡힘 · 연습 화면의 yin 그대로
 { const a = pitch.indexOf("function yin(buf"), b = pitch.indexOf("/* octave-jump filter"), yin = new Function("clamp", "let cmBuf = null;" + pitch.slice(a, b) + "return yin")((x, p, q) => Math.max(p, Math.min(q, x))), sr = 48000;
