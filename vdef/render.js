@@ -138,6 +138,9 @@
     function enemy(e) {
       const im = A("e_" + e.kind); if (!im) return; const p = ePos(e), kn = e.knock > 0 ? e.knock * H * .12 : 0, b = 1 + Math.sin(T * 5 + e.seed) * .025, h = p.s * b, w = p.s * im.width / im.height / b, x = p.x + kn, y = p.y, a = sm(1.06 - e.x, 0, .08), [fx, fy] = FACE[e.kind], cool = e.kind === "armored";
       if (rnd() < (e.kind === "boss" ? .5 : e.kind === "swift" ? .3 : .1) * q) add({ k: "smoke", x: x + w * rnd(.1, .45), y: y + h * rnd(-.2, .35), vx: H * rnd(.04, .16), vy: -H * rnd(0, .05), dr: 1, life: rnd(.6, 1.1), s: p.s * rnd(.3, .55), f: rnd(4) | 0, r: rnd(TAU), vr: rnd(-.6, .6), back: true });
+      if (e.warp > 0) {   // 순간이동: 있던 자리에서 잔상이 이어지고 도착한 곳이 번쩍
+        const u = cl(e.warp / .5, 0, 1); X.globalCompositeOperation = "lighter"; for (let i = 0; i < 5; i++) { const o = ePos(Object.assign({}, e, { x: e.from + (e.x - e.from) * i / 5 })); spr(im, o.x, o.y, w, h, u * (.12 + i * .09)); } spr(soft("#d9a8ff"), x, y, p.s * (1.4 + 2.2 * (1 - u)), p.s * (1.4 + 2.2 * (1 - u)), u * .9);
+      }
       X.globalCompositeOperation = "lighter"; spr(soft(cool ? "#4a5cff" : "#a02cff"), x, y, p.s * 1.9, p.s * 1.7, .34 * a); X.globalCompositeOperation = "source-over"; spr(im, x, y, w, h, a); if (e.hurt > 0 && white("e_" + e.kind)) spr(white("e_" + e.kind), x, y, w, h, e.hurt * 2.6 * a);
       X.globalCompositeOperation = "lighter"; spr(soft(cool ? "#6a86ff" : "#ff3ca8"), x + (fx - .5) * w, y + (fy - .5) * h, p.s * .5, p.s * .3, (.55 + .25 * Math.sin(T * 3 + e.seed)) * a);
       if (e.kind === "swift") { X.strokeStyle = "#b98cff"; X.lineWidth = H * .004; X.globalAlpha = .3 * a; for (let i = 0; i < 3; i++) { const yy = y + (i - 1) * p.s * .22; X.beginPath(); X.moveTo(x + w * .4, yy); X.lineTo(x + w * .4 + p.s * (.6 + .3 * Math.sin(T * 9 + i)), yy - 3); X.stroke(); } }

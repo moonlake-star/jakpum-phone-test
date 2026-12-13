@@ -380,7 +380,7 @@
   }
   // (12/12 사용자 '슬라이드 움직일 때 진동 · 각종 히트·축하 효과 때 진동') 갤럭시 진동 모터는 10ms 안쪽은 거의 안 느껴짐 → 울리는 칸은 최소 20ms
   //  연습 천재는 앱 안 iframe으로 열림 — 그 안에서 진동이 막히면(vibrate가 false) 같은 사이트의 바깥 창으로 다시 울림
-  const BUZZ_MIN = 20;
+  const BUZZ_MIN = 35;
   function buzz(p) { const q = Array.isArray(p) ? p.map((x, i) => i % 2 ? x : Math.max(BUZZ_MIN, x)) : Math.max(BUZZ_MIN, +p || 0);
     try { const n = G.navigator; if (n && n.vibrate && n.vibrate(q)) return; } catch (e) {}
     try { const t = G.top; if (t && t !== G && t.navigator && t.navigator.vibrate) t.navigator.vibrate(q); } catch (e) {} }

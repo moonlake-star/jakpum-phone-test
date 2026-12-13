@@ -9,7 +9,7 @@
   "use strict";
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
   /* ── 높이 규칙(순수 계산): m = 가운데에서 몇 반음(없으면 null), lv = 소리 크기(조용함 기준의 배수 × 0.2) ── */
-  const O = { hold: .2, far: 2.5, conf: .08, wake: .12, on: .3, off: .15, tau: .16, max: 11, stop: .02, fade: .5 };   // 시작값 — 갤럭시 실제 목소리로 조정
+  const O = { hold: .2, far: 2.5, conf: .05, wake: .08, on: .3, off: .15, tau: .09, max: 18, stop: .02, fade: .5 };   // 시작값 — 갤럭시 실제 목소리로 조정
   /* (12/13 사용자 '우주선 더 작게 · 앞 구간 훨씬 길게 · 음정 조절 더 세분화') 세 칸(4반음씩) → 편한 음을 '도'로 한 일곱 음(라시도레미파솔), 앞은 2.8초 → 약 9초(12/14 사용자 '오케이 다 진행' — 가로 화면. 세로로 들면 화면을 90도 돌려 그림)
      별은 다섯 개짜리 짧은 노래 여섯 줄(한 줄 3.6초) + 줄 사이 숨 쉴 자리. 이어지는 별은 계단 하나(또는 같은 음)씩만 */
   const DEG = [[-3, "라"], [-1, "시"], [0, "도"], [2, "레"], [4, "미"], [5, "파"], [7, "솔"]], LO = -4, HI = 8, TUNE = [[0, 2, 4, 2, 0], [0, -1, -3, -1, 0], [0, 2, 4, 5, 4], [4, 5, 7, 5, 4], [4, 2, 0, -1, -3], [-1, 0, 2, 4, 2]];
@@ -25,7 +25,7 @@
     }
     if (ok) {
       s.quiet = 0; s.rest = false; s.pk = Math.max(lv, s.pk * Math.exp(-dt / o.fade)); s.ref = m; s.cand = null; s.ct = 0;
-      if (lv >= s.pk * .5) s.tgt = cl(m, LO, HI);   // 말끝에 갑자기 작아지며 처지는 음은 무시(최근 크기는 0.5초쯤이면 잊어서, 여리게 부르는 낮은 음은 곧 따라감)
+      if (lv >= s.pk * .6) s.tgt = cl(m, LO, HI);   // 말끝에 갑자기 작아지며 처지는 음은 무시(최근 크기는 0.5초쯤이면 잊어서, 여리게 부르는 낮은 음은 곧 따라감)
       const c = cl((s.tgt - s.y) * (1 - Math.exp(-dt / o.tau)), -o.max * dt, o.max * dt); s.y += c; s.v = c / dt;
     } else if (s.rest) s.quiet += dt;
     else {   // 끊기면 곧바로 부드럽게 멈추고, hold 초가 지나면 숨으로 봄
@@ -33,6 +33,15 @@
       if (s.quiet >= o.hold) { s.rest = true; s.v = 0; s.tgt = s.y; s.ref = null; s.pk = 0; }
     }
     return s;
+  }
+  /* (12/14 사용자 '음정 인식이 서투른 듯') 실제 노래 두 곡으로 잼: 폰에서 조금 떨어진 목소리(크기 .015)는 문턱이 높아 56%만 따라갔음.
+     크기 대신 '음이 또렷한지'로 가림. 1300Hz 위를 깎아 숨·효과음(3kHz 위 종소리)은 음으로 안 잡힘. sens = 연습 화면의 마이크 민감도(1 = 보통) */
+  const EAR = { min: .003, lp: 1300, thr: .3, wake: .8, on: .7, floor: 2.2, top: .03 };
+  let lpBuf = null;
+  function listen(buf, sr, floor, sens, rest, yin, o = EAR) {   // → { r 크기, m 반음 번호|null, lv }
+    const n = buf.length, k = 1 - Math.exp(-2 * Math.PI * o.lp / sr); if (!lpBuf || lpBuf.length !== n) lpBuf = new Float32Array(n); let a = buf[0], b = a, r = 0;
+    for (let i = 0; i < n; i++) { a += k * (buf[i] - a); b += k * (a - b); lpBuf[i] = b; r += b * b; } r = Math.sqrt(r / n); const gate = Math.max(o.min * sens, floor); let m = null;
+    if (r > gate) { const y = yin(lpBuf, sr, o.thr); if (y && y.clarity > (rest ? o.wake : o.on)) m = 69 + 12 * Math.log2(y.freq / 440); } return { r, m, lv: r / gate * .3 };
   }
   /* 첫 소리·편한 음: 비슷한 높이(±1.5반음)가 need초 이어지면 그 가운데값 */
   const med = (a) => { const v = a.slice().sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
@@ -133,7 +142,7 @@
       const e = (x) => `env(safe-area-inset-${x},0px)`; [["--sl", rot ? "top" : "left"], ["--sr", rot ? "bottom" : "right"], ["--st", rot ? "right" : "top"], ["--sb", rot ? "left" : "bottom"]].forEach(([k, v]) => rt.style.setProperty(k, e(v)));
       const f = $("#svField"); if (f) { f.setAttribute("viewBox", `0 0 ${VW} ${VH}`); f.querySelector("rect").setAttribute("width", VW); f.querySelectorAll(".svRail path").forEach((q) => q.setAttribute("d", q.getAttribute("d").replace(/H.*/, "H" + VW))); }
     }
-    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = mine().fx !== 0, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "";
+    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = mine().fx !== 0, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "", tune = null;
     const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
     const still = !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches);
     function micOff() { gen++; G.cancelAnimationFrame(raf); raf = 0; if (mic) { const m = mic; mic = null; try { m.st.getTracks().forEach((t) => { t.onended = null; t.stop(); }); } catch (e) {} try { m.src.disconnect(); } catch (e) {} } if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
@@ -159,12 +168,9 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       } catch (e) { if (st) st.getTracks().forEach((t) => t.stop()); if (my === gen && cur) { const m = host.micMsg(e); stopTo(`${m[0]} · ${m[1]}`); } return false; }
     }
     function hear(now) {   // 지금 음높이(반음 번호)와 크기
-      mic.an.getFloatTimeDomainData(mic.buf); let r = 0; for (let i = 0; i < mic.buf.length; i++) r += mic.buf[i] * mic.buf[i]; r = Math.sqrt(r / mic.buf.length);
-      const gate = Math.max(host.gate(), floor) || .008; let m = null;
-      if (r > gate) { const y = host.yin(mic.buf, mic.sr, .22); if (y && y.clarity > .55) m = 69 + 12 * Math.log2(y.freq / 440); }
-      m = host.oct(m, now);
-      if (m == null && r < .06 && mode !== "fly") { noise.push(r); if (noise.length >= 60) { const v = noise.sort((a, b) => a - b); const w = Math.min(v[15] * 3, .04); floor = floor ? cl(w, floor * .75, floor * 1.25) : w; noise = []; } }   // 주변 소음에 맞춤(연습 화면과 같은 방식: 조용한 순간 하위 25% × 3). 날아가는 동안엔 숨소리가 기준을 올리지 않게 그대로 둠
-      return { m, lv: r / gate * .2 };
+      mic.an.getFloatTimeDomainData(mic.buf); const q = listen(mic.buf, mic.sr, floor, host.sens ? host.sens() : 1, !g || g.S.rest, host.yin), r = q.r, m = host.oct(q.m, now);
+      if (m == null && r < .06 && mode !== "fly") { noise.push(r); if (noise.length >= 60) { const v = noise.sort((a, b) => a - b); const w = Math.min(v[15] * EAR.floor, EAR.top); floor = floor ? cl(w, floor * .75, floor * 1.25) : w; noise = []; } }   // 주변 소음에 맞춤(연습 화면과 같은 방식: 조용한 순간 하위 25%의 2.2배). 날아가는 동안엔 숨소리가 기준을 올리지 않게 그대로 둠
+      return { m, lv: q.lv };
     }
     const set = (q, k, v) => { if (memo[q + k] === v) return; memo[q + k] = v; const e = $(q); if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v; else if (k === "on") e.classList.toggle("on", v); else e.setAttribute(k, v); };
     function show(m, html) { mode = m; memo = {}; $("header span").hidden = m === "wait" || m === "start" || m === "end"; $(".re").hidden = m !== "wait";   // 첫 소리가 헛기침 등으로 잘못 잡히면 바로 다시(가운데 높이도 새로)
@@ -200,7 +206,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
     /* ── 효과(그림판 한 장)와 소리 ── 소리는 음높이가 안 잡히는 바람·종 배음만 써서 우주선을 움직이지 않고, 쉬는 중에는 그동안 마이크도 안 들음 */
     const R = Math.random, PT = []; let boost = 0, shake = 0, glowT = 0, mute = 0, red = 0, beatT = 0, nb = null;
     const puff = (o) => { if (PT.length < 260) PT.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, r: R() * 6.3, w: (R() - .5) * 10 }, o)); };
-    const buzz = (p) => { if (fx) try { G.navigator.vibrate && G.navigator.vibrate(p); } catch (e) {} };
+    const buzz = (p) => { if (fx) try { if (G.navigator.vibrate) G.navigator.vibrate((Array.isArray(p) ? p : [p]).map((x, i) => i % 2 ? x : Math.max(35, x))); } catch (e) {} };   // 35ms 아래는 거의 안 느껴짐
     function hiss(x, t, d, v, f0, f1, type) { if (!nb) { nb = x.createBuffer(1, x.sampleRate, x.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = R() * 2 - 1; } const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = .8; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f); f.connect(g); g.connect(x.destination); s.start(t, R() * .5); s.stop(t + d + .02); }
     function bell(x, t, f, v, d) { const o = x.createOscillator(), g = x.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0003, t + d); o.connect(g); g.connect(x.destination); o.start(t); o.stop(t + d + .02); }
     function launch() {   // 투앙! — 움찔 → 튀어나감
@@ -256,9 +262,12 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       if (mode !== "fly" && ((idle = h.m != null && h.lv >= O.on ? 0 : idle + dt) > 60 || (held += dt) > 120)) { stopTo("소리가 들리지 않아서 마이크를 껐어요 · 준비되면 다시 시작해 주세요"); return; }   // 켜 둔 채 자리를 비워도 마이크가 계속 안 켜져 있게(TV 소리가 들려도 2분이면 끔)
       if (mode === "find") { const r = center(c, h.m, h.lv, dt, 1.5); $("#svMt").style.width = cl((c.t || 0) / 1.5 * 100, 0, 100) + "%"; if (r != null) { keep({ c: Math.round(r * 10) / 10, cd: dk() }); micOff(); show("found", `<div class="gap"></div><div class="box" style="padding:24px 20px;text-align:center"><div class="j" style="font-size:27px;color:var(--star)">편한 음을 찾았어요!</div><p>이 높이가 가운데예요. 오늘은 이 음에 맞춰 날아가요.</p></div><button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><div class="gap"></div>`); } return; }
       if (mode === "wait") {   // 첫 소리가 들려야 30초가 시작. 편한 음을 안 찾았으면 이 소리가 가운데
-        const r = center(c, h.m, h.lv, dt, .3); if (r != null) { if (ref == null) ref = r; mode = "fly"; Object.assign(g.S, { rest: false, quiet: 0, ref: h.m == null ? 0 : h.m - ref, pk: h.lv }); launch(); gl("begin", "star", () => g ? Object.assign(nums(), lanes(g.took)) : {}); }
+        const r = center(c, h.m, h.lv, dt, .3); if (r != null) { tune = ref == null ? { a: [], t: 0 } : null; if (ref == null) ref = r; mode = "fly"; Object.assign(g.S, { rest: false, quiet: 0, ref: h.m == null ? 0 : h.m - ref, pk: h.lv }); launch(); gl("begin", "star", () => g ? Object.assign(nums(), lanes(g.took)) : {}); }
         if (mode === "wait") { draw(dt, false); return; } }
       if (g.halt) { draw(dt, true); return; } if (g.over) { g.over -= dt; if (g.over <= 0) done(); else draw(dt, true); return; }   // 마지막 부딪힘은 잠깐 보여 주고 결과로
+      if (tune) {   // 첫 소리는 흔히 아래에서 끌어올려 냄 → 이어지는 0.9초 동안 자리 잡은 음으로 '도'를 다시 맞춤(첫 별은 4초 뒤)
+        tune.t += dt; if (h.m != null && Math.abs(h.m - ref) < 2) tune.a.push(h.m); else tune.t = 9;
+        if (tune.t >= .9) { if (tune.a.length > 8) ref = med(tune.a.slice(tune.a.length >> 1)); tune = null; } }
       const deaf = g.S.rest && G.performance.now() < mute, got = tick(g, h.m == null || deaf ? null : h.m - ref, h.lv, dt);
       got.forEach((i) => { pops.push({ t: g.t, y: yOf(LANE[i]), x: g.S.rest ? "쉬면서도 +1" : "+1" }); catchStar(i); }); events();
       if (my !== gen) return;
@@ -304,5 +313,5 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
     cur = { live: () => !!mic, mode: () => mode, g: () => g };
     const top = layer(shut); size(); paintStart();
   }
-  G.StarVoice = { open, cardHtml, isOpen: () => !!cur, step, ship0, center, run0, tick, lanes, total, finish, O, LANE, STAR, ROCK, HP, DUR, LO, HI, SX, SPD, _cur: () => cur };
+  G.StarVoice = { open, cardHtml, listen, isOpen: () => !!cur, step, ship0, center, run0, tick, lanes, total, finish, O, LANE, STAR, ROCK, HP, DUR, LO, HI, SX, SPD, _cur: () => cur };
 })(typeof window !== "undefined" ? window : this);

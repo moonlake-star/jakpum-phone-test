@@ -259,8 +259,8 @@
     "hopMs": 10,
     "goldGraphWindowSeconds": 6,
     "blueGraphWindowSeconds": 2,
-    "goldGraphRangeCents": 100,
-    "blueGraphRangeCents": 125,
+    "goldGraphRangeCents": 250,
+    "blueGraphRangeCents": 200,
     "graphRefreshHz": [
       30,
       60

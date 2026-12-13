@@ -8,6 +8,10 @@
   const med = (a) => { if (!a.length) return null; const v = a.slice().sort((x, y) => x - y), n = v.length >> 1; return v.length % 2 ? v[n] : (v[n - 1] + v[n]) / 2; };
   const cv = (a) => { const m = mean(a); return m ? Math.sqrt(mean(a.map((x) => (x - m) ** 2))) / Math.abs(m) : 1; };
   VD.math = { cl, mean, med, cv };
+  /* (12/14 사용자 '멈추면 지체 없이 바로 발사') 소리가 '뚝 끊겼는지': 방금까지 크기의 1/5 아래로 떨어지면 조용함. (코덱스) 음이 또렷이 이어지면 1/10 아래로 더 엄격하게 — 여리게 이어 부르는 소리를 끊지 않게.
+     방 울림 꼬리에 음이 잠깐 남아도 멈춘 것으로 봄.
+     음만 잠깐 놓친 때(크기는 그대로)는 조용함이 아님 → 노래 중 잘못 쏘지 않음 */
+  VD.stopSense = function (T) { let pk = 0; return { reset() { pk = 0; }, step(f) { pk = Math.max(f.lv, pk * Math.exp(-f.dt / T.peakFade)); return f.lv < pk * (f.midi == null ? T.drop : T.drop / 2); } }; };
 
   function createTracker({ sr, yin, oct, gate, cfg, learn }) {
     const A = cfg.tune.analysis, win = sr > 30000 ? 2048 : 1024, hop = Math.round(sr * A.hopMs / 1000), size = Math.ceil(sr * 1.2), ring = new Float32Array(size), buf = new Float32Array(win);

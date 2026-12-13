@@ -7,7 +7,7 @@
   const FIRE = [[60, 20, 160, 25, 90], [70, 20, 220, 25, 140], [80, 20, 280, 25, 180, 25, 110], [90, 20, 380, 25, 260, 25, 220]], KILL = { wisp: 32, swift: 32, armored: 60, giant: [90, 25, 110], boss: [160, 30, 160, 30, 320] };
   VD.createHaptics = function (on, now) {
     const clock = now || (() => G.performance.now()); let en = on, until = 0, pr = 0, next = 0, stage = 0; const n = G.navigator;
-    function go(p, level) { if (!en || !n || !n.vibrate) return false; const t = clock(), a = Array.isArray(p) ? p : [p]; if (t < until && level < pr) return false; pr = level; until = t + a.reduce((x, y) => x + y, 0); try { n.vibrate(a); } catch (e) {} return true; }
+    function go(p, level) { if (!en || !n || !n.vibrate) return false; const t = clock(), a = (Array.isArray(p) ? p : [p]).map((x, i) => i % 2 ? x : Math.max(35, x)); if (t < until && level < pr) return false; pr = level; until = t + a.reduce((x, y) => x + y, 0); try { n.vibrate(a); } catch (e) {} return true; }
     return {
       set(v) { en = v; if (!v) this.stop(); }, stop() { until = 0; try { if (n && n.vibrate) n.vibrate(0); } catch (e) {} },
       charge(E, good) {   // 매 장면 부름. 20·50·75·100%를 넘을 때 한 번 더 세게
