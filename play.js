@@ -490,7 +490,7 @@
 .plNote.bossBall{background:radial-gradient(circle at 35% 30%,#ffd1f7,#c03cff 55%,#5a00b3);box-shadow:0 0 26px #d36bff,0 0 6px #fff inset}
 .plFloat.boss{top:30%;font-size:1.6rem;color:#ff6b6b;letter-spacing:1px}
 .plFoe.hit{animation:plKnock .5s ease-out}@keyframes plKnock{0%{filter:drop-shadow(0 0 14px #ff3b3b) brightness(2)}30%{translate:0 -14px;rotate:-18deg}60%{rotate:12deg}100%{translate:0 0;rotate:0deg}}
-.plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
+.plFloat.pull{font-size:1rem;color:#ffb057}.plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
 .plNote{position:absolute;left:50%;top:44px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb21c 60%,#ff7a00);font-size:28px;line-height:56px;text-align:center;box-shadow:0 0 22px #ffcf4d,0 0 6px #fff inset;cursor:pointer;will-change:transform;z-index:2}
 .plNote{touch-action:none;-webkit-tap-highlight-color:transparent}.plNote .plHit{position:absolute;inset:-24px;border-radius:50%}.plNote.bossBall .plHit{inset:-18px}.plNote.tap span{display:inline-block;animation:plTapB .3s ease-out}@keyframes plTapB{50%{scale:1.35}}
 .plNote.hitP{background:radial-gradient(circle,#fffbe0,#ffd700);box-shadow:0 0 40px 12px #ffd700;animation:plPopN .5s ease}.plNote.hitC{background:radial-gradient(circle,#fff,#ff4fd8 55%,#7a3cff);box-shadow:0 0 50px 18px #ff4fd8;animation:plPopN .55s ease}
@@ -729,7 +729,7 @@
     };
     // 기체별 번개 색(정확도 0~4) · B는 굵은 금빛 · C는 민트
     const SHIP_BOLT = { a: ["#8fa6c8", "#bfefff", "#7fe3ff", "#4fe3ff", "#ffffff"], b: ["#b9a07a", "#ffe9a3", "#ffd700", "#ffc21c", "#fff3b0"], c: ["#8fb8a8", "#c8f5dc", "#7dffb0", "#5fe08a", "#e0fff0"] };
-    const FALL_GAP = 900, FALL_CD = 450, WIND = 0.5, G0 = 14, SHIP = 56, STAGE_HEAL = 150, NEXT_MS = 1400;   // 새 음: 0.45초 뒤 0.9초 재생 → 그동안 볼은 안 떨어지고 공격 잠금   // SHIP = 내 우주선 높이(볼은 우주선에 닿으면 맞음)
+    const FALL_GAP = 900, FALL_CD = 450, WIND = 0.5, G0 = 14, SHIP = 56, STAGE_HEAL = 150, NEXT_MS = 1400, PULL = 0.12;   // 새 음: 0.45초 뒤 0.9초 재생 → 그동안 볼은 안 떨어지고 공격 잠금   // SHIP = 내 우주선 높이(볼은 우주선에 닿으면 맞음)
     const shipFx = (cls) => { const sh = box.querySelector(".plShip"); if (sh) { sh.classList.remove("fire", "hurt"); void sh.offsetWidth; sh.classList.add(cls); } };
     const MOB_ICON = ["👾", "👻", "🛸"], BOSS_ICON = ["", "👹", "🐲", "🐙"], BOSS_NAME = ["", "도깨비 보스", "용 보스", "문어 대왕"];
     const fallW = () => F.W, foeNow = () => F.foes[Math.min(F.fi, F.foes.length - 1)];
@@ -741,7 +741,7 @@
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3"); if (F.dif) fa.classList.add("dif" + F.dif); } };
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
-          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼을 터치하면 음을 다시 들려줘요</div>
+          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼을 터치하면 다시 듣기 · 대신 볼이 가까워져요</div>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
             return `<button type="button" class="ghost plDifB${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="dif-${i}" role="radio" aria-checked="${cur}"${on ? "" : ' disabled aria-disabled="true"'} style="--dc:${X.col}"><span class="plDifN">${on ? i + 1 : "🔒"}</span><span class="plMt"><b>${X.name}${clr[i] ? " 👑" : ""}${cur ? " <em>✓</em>" : ""}</b><small>${on ? X.tag + (X.mul > 1 ? ` · 깨면 점수 ×${X.mul}` : "") + (best[i] ? ` · 최고 ${(+best[i]).toLocaleString()}점` : "") : `${FALL_DIFF[i - 1].name}을 끝까지 깨면 열려요 · 깨면 점수 ×${X.mul}`}</small></span></button>`; }).join("")}</div>
           <button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 기체 · ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button>`; };
@@ -834,6 +834,7 @@
         while (F.launched < W.cums.length && wt >= at(F.launched)) { fallLaunch(W, F.launched); F.launched++; }
         if (!(F.fr = ((F.fr || 0) + 1) % 20) || !F.H) F.H = area.clientHeight || 220; const H = F.H;
         for (const b of F.balls) { if (b.done) continue;
+          if (b.pull > 0) { const d = Math.min(b.pull, dt * 0.6); b.p += d; b.pull -= d; }   // 다시 듣기 벌칙: 0.2초 동안 우주선 쪽으로 훅 다가옴(1 넘는 셈은 아래에서 밀어내기와 합친 뒤 자름)
           if (b.kick > 0) { const d = Math.min(b.kick, dt * 2.2); b.p = Math.max(0, b.p - d); b.kick -= d; } else if (!(b.hold > Date.now())) b.p = Math.min(1, b.p + dt / b.sec);   // 밀려나는 동안은 위로 · 새 음 듣는 동안은 멈춤
           const dy = b.p * Math.max(40, H - G0 - SHIP - b.sz - b.top); b.el.style.transform = `translateY(${dy}px)`; b.y = b.top + dy + b.sz / 2; if (b.p >= 1) { fallLand(b); if (tok !== F.tok) return; } }
         if (F.launched >= W.cums.length && F.balls.every((b) => b.done)) return fallWaveEnd();
@@ -845,13 +846,14 @@
     const fallLaunch = (W, j) => {   // 볼 하나 발사(몬스터가 앞으로 내지르는 동작)
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"); if (!area) return;
       if (fo) { fo.classList.remove("wind", "fire"); void fo.offsetWidth; fo.classList.add("fire"); }
-      const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", "떨어지는 음 다시 듣기");
+      const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", "떨어지는 음 다시 듣기(볼이 가까워져요)");
       el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span><i class="plHit"></i>` : `<i class="plHp"></i><span>🎵</span><i class="plHit"></i>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, fb0 = fo ? fo.offsetTop + fo.offsetHeight + 2 : 44, top = Math.max(2, Math.min(fb0, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
-      const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
+      const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, pull: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
       // (12/13 사용자 '다시듣기 버튼 삭제하고 볼을 터치하면 다시듣기') 볼이 움직이고 다른 손가락이 막대를 잡고 있어도 되게 닿는 순간(pointerdown) 바로 · 손가락 크기만큼 넓은 투명 테두리(.plHit)
       //  (12/13 코덱스) 공격 직후 새 음이 나오기 전엔 무시(b.newAt) · 막대 소리는 잠깐 멈춰 볼 음만 들리게(막대를 움직이면 다시 남)
-      const tap = () => { if (b.done || !F.live || Date.now() < (b.newAt || 0)) return; holdStop(); fallReplay(); buzz(20); el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
+      //  (12/13 사용자 '다시듣기를 하면 볼이 일정 거리만큼 가까워지는 패널티') 한 번에 떨어지는 길의 12%(PULL) · (안티그라비티) 벌칙만으로 바로 맞지는 않게 바닥 앞 95%까지 · 0.5초 안 겹친 터치는 한 번으로
+      const tap = () => { const nw = Date.now(); if (b.done || !F.live || nw < (b.newAt || 0) || nw - (b.tapAt || 0) < 500) return; b.tapAt = nw; holdStop(); fallReplay(); buzz(40); const pl = Math.max(0, Math.min(PULL, 0.95 - (b.p + b.pull - b.kick))); if (pl > 0) { b.pull += pl; fallFloat(area, "▼ 가까워졌어요", "pull", b.y - b.sz / 2 - 10); } el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
       el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); tap(); });
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } });
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
@@ -863,7 +865,7 @@
       eg.style.setProperty("--e", mx ? (hp / mx).toFixed(3) : "0"); eg.classList.toggle("boss", !!(W && W.boss)); eg.classList.toggle("low", !!(b && mx && hp / mx <= 0.5));
       const ic = eg.querySelector(".plEgI"); if (ic && o) ic.textContent = foeIcon(o); const em = eg.querySelector("em"); if (em) em.innerHTML = b ? `${hp}<span>/${mx}</span>` : "—"; eg.setAttribute("aria-label", b ? `볼 에너지 ${hp} / ${mx}` : "볼 에너지"); };
     // (12/12 사용자 '좌우 슬라이드 때 적당 미세간격마다 도도독 진동') 막대가 10센트 칸을 넘을 때마다 톡 · 몬스터가 쏘는 동안은 쉼
-    const TICK = 10, tick = (o, v) => { if (o.tv == null) o.tv = 0; if (Math.abs(v - o.tv) < TICK) return; o.tv = Math.round(v / TICK) * TICK; const nw = Date.now(); if (!(F.shootTill > nw) && !(nw - (o.bt || 0) < 70)) { o.bt = nw; buzz(6); } };   // (12/12 코덱스) 빨리 밀어도 톡톡(0.07초 간격)
+    const TICK = 10, tick = (o, v) => { if (o.tv == null) o.tv = 0; if (Math.abs(v - o.tv) < TICK) return; o.tv = Math.round(v / TICK) * TICK; const nw = Date.now(); if (!(F.shootTill > nw) && !(nw - (o.bt || 0) < 90)) { o.bt = nw; buzz(40); } };   // (12/12 코덱스) 빨리 밀어도 톡톡 · (12/13 사용자 '슬라이드 움직일 때 진동 안 느껴져') 20ms → 40ms, 0.09초 간격
     // ⚡ 음파공격 번개: 우주선 앞머리 → 볼 · 정확할수록 굵고 갈래·줄기가 많고 오래감 · 놓치면 옆으로 빗나감
     const BOLT_C = ["#8a9bb0", "#ffe9a3", "#7dffb0", "#ffd700", "#ff6ff0"];
     const fallBolt = (area, b, lvl) => {
@@ -897,8 +899,8 @@
     const fallPulse = (el) => { el.classList.remove("zp"); void el.offsetWidth; el.classList.add("zp"); };
     const fallShoot = (midi, b, boss) => {
       const tok = F.tok, el = b.el; el.classList.add("chg"); notesCut();
-      if (boss) { playSeq([midi], 0.9, 0); sfx("bossShot"); buzz(130); F.shootTill = Date.now() + 250; fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, 60); fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, 1500); return; }
-      playPair(midi, midi, 0.7, 0.2); sfx("bossShot"); buzz([110, SHOT_AT[1] - SHOT_AT[0] - 110, 110]); F.shootTill = Date.now() + SHOT_AT[1] + 150;
+      if (boss) { playSeq([midi], 0.9, 0); sfx("bossShot"); buzz(130); F.shootTill = Date.now() + 150; fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, 60); fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, 1500); return; }
+      playPair(midi, midi, 0.7, 0.2); sfx("bossShot"); buzz([110, SHOT_AT[1] - SHOT_AT[0] - 110, 110]); F.shootTill = Date.now() + 130;
       SHOT_AT.forEach((at) => fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, at));
       fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, SHOT_AT[1] + SHOT_LEN);
     };
