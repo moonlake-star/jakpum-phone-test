@@ -22,9 +22,13 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL('./', self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    for (const c of cs) if (c.url.startsWith(url) && 'focus' in c) { try { c.navigate(url); } catch (err) {} return c.focus(); }
+  // (12/14 사용자 '알림 누르면 해당 페이지로') 새 노트 알림 = 홈이 아니라 '새 노트'를 바로 엶(?new=1 → 앱이 안 읽은 가장 최근 노트, 없으면 가장 최근 노트를 폄. 알림 본문이 비어 있어 레슨 id는 앱이 로그인 뒤 정함)
+  const url = new URL('./?new=1', self.registration.scope).href, scope = new URL('./', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
+    for (const c of cs) if (c.url.startsWith(scope) && 'focus' in c) {
+      try { await c.focus(); } catch (err) { break; }
+      try { return await c.navigate(url); } catch (err) { c.postMessage({ type: 'sn-open', url }); return; }   // navigate가 안 되는 기기: 앱이 메시지로 직접 열기
+    }
     return self.clients.openWindow(url);
   }));
 });

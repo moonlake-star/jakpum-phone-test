@@ -325,6 +325,12 @@ function portalCacheGet() { const c = LS.get(PCACHE); return c && c.j && c.sub &
 function portalCachePut(j) { if (j && j.state !== "pending" && j.state !== "rejected" && j.state !== "closed" && Array.isArray(j.lessons)) LS.set(PCACHE, { sub: tokSub(idToken || ""), at: Date.now(), j }); }
 function portalCacheClear() { LS.set(PCACHE, null); }
 let snOpened = false;
+// (12/14 사용자 '알림 누르면 해당 페이지로') 새 노트 알림 ?new=1 → 안 읽은 가장 최근 노트(없으면 가장 최근 노트). 한 번 쓰면 지워서 다시 안 열림
+function newLessonId(p, ls) {
+  if (!p.has("new")) return ""; p.delete("new");
+  const seen = seenLocal(), l = (ls || []).find(x => !seen[x.id] && !x.seen_at) || (ls || [])[0];
+  return l ? l.id : "";
+}
 function applyPortal(j, quiet) {   // quiet: 데이터만 바꾸고 화면은 다시 그리지 않음
   if (j.state === "pending") { portalCacheClear(); return $("view").innerHTML = `<div class="card"><h2>가입 신청 완료 🙌</h2><p>${esc(j.name || "")}님, 선생님이 확인하시면 바로 볼 수 있어요. 승인되면 이 페이지를 다시 열어 주세요.</p></div>`; }
   if (j.state === "rejected") { portalCacheClear(); return $("view").innerHTML = `<div class="card"><p>이 계정은 연결되지 않았어요. 선생님께 문의해 주세요.</p></div>`; }
@@ -339,14 +345,14 @@ function applyPortal(j, quiet) {   // quiet: 데이터만 바꾸고 화면은 �
   const gl = (j.lessons || []).find(l => l && l.id === "_goal"); data.goal = gl && gl.kind === "goal" && gl.title ? gl : null;   // (11/05) 🎯 목표곡
   data.lessons = (j.lessons || []).filter(l => l && l.id !== "_status" && l.id !== "_growth" && l.id !== "_goal" && !String(l.id).startsWith("_month_") && !String(l.id).startsWith("_pack_"));
   if (quiet) return;
-  const want = params.get("l");
+  const want = params.get("l") || newLessonId(params, data.lessons);
   if (want && data.lessons.some(l => l.id === want)) openLesson(want); else timeline();
 }
 async function load() {
   idToken = idToken || saved();
   if (!idToken) return loginView();
   try { GameLog.init({ who: () => GameLog.sub(idToken), send: (day, plays) => call("play_save", { day, plays }) }); } catch {}   // (12/13) 게임 시간·성적 → 선생님 리포트
-  const cj = portalCacheGet(); let shown = false;
+  const cj = params.has("new") ? null : portalCacheGet(); let shown = false;   // (12/14) 새 노트 알림으로 연 경우: 지난 캐시엔 새 노트가 없어 옛 노트가 열리므로 새로 받은 뒤에 그림
   if (cj) { try { applyPortal(JSON.parse(JSON.stringify(cj)), false); shown = true; } catch { portalCacheClear(); } }   // 지난 노트를 먼저 그림(중계 서버 응답 기다리지 않음)
   try { if (!shown) Brand.loading(true); } catch {}
   try {
@@ -1465,6 +1471,7 @@ async function pushPaint() {
     pushPaint(); };
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "sn-open" && typeof d.url === "string" && /\?new=1$/.test(d.url)) location.href = d.url; });   // (12/14) 알림 누름 + 열린 앱을 서비스워커가 직접 못 옮길 때 → 새 노트 화면으로 다시 열기
 // (12/11 사용자 '수강생 화면에 왜 마디 세로선이 없냐') 앱을 켜 둔 채로 쓰면 아침 버전이 그대로 남아 새로 고친 화면이 안 보였음
 //  → 앱으로 돌아올 때(그리고 30분마다) 새 버전이 올라왔는지 보고, 재생·전체화면 중이 아니면 조용히 새로 불러옴
 (() => { const mine = (document.querySelector('script[src*="tune.js?v="]') || {}).src || ""; const vOf = (t) => { const m = /tune\.js\?v=([\w]+)/.exec(t || ""); return m ? m[1] : ""; }, cur = vOf(mine); if (!cur) return;
