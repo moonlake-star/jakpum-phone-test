@@ -88,7 +88,15 @@ body.brTipOn::after{content:"";display:block;height:calc(58px + env(safe-area-in
   function backToBase() { try { const k = bN(); if (k > 0) { bSkip++; history.go(-k); } } catch {} }   // 첫 화면에서 뒤로: 쌓아 둔 칸을 한 번에 비움 → 다음 뒤로 가기 = 앱 닫기(그 사이 화면을 만지면 다시 쌓임)
   if (typeof G.addEventListener === "function") { G.addEventListener("pointerdown", backArm, true); G.addEventListener("keydown", backArm, true);
     G.addEventListener("popstate", (e) => { if (bSkip > 0) { bSkip--; try { e.jkSkip = true; e.layerClosed = true; e.tuneClosed = true; } catch {} } }); }
-  if (typeof G.addEventListener === "function") G.addEventListener("popstate", (e) => { if (e && e.jkSkip) return; if (lSkip > 0) { lSkip--; lMark(e); return; } if (layers.length) { const L = layers.pop(); try { L.closeFn(true); } catch {} lMark(e); } });
+  // (12/13 사용자 '뒤로 밀었는데 가끔 그대로 — 근본 해결') 뒤로 가기 한 번 = 눈에 보이는 변화 한 번. 이미 닫힌 창의 남은 기록 칸(버튼으로 끝낸 게임·다시 그려져 사라진 창 등)을
+  //   닫으면 화면이 그대로라 '먹통'처럼 느껴짐 → 닫은 뒤 화면이 하나도 안 바뀌었으면 그 칸은 빈 칸으로 보고 바로 한 칸 더 뒤로(바뀔 때까지)
+  function popVisible(L) {
+    let n = 0; const mo = typeof MutationObserver === "function" && document.body ? new MutationObserver((m) => { n += m.length; }) : null;
+    try { if (mo) mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); } catch {}
+    try { L.closeFn(true); } catch {}
+    if (!mo) return; setTimeout(() => { try { mo.disconnect(); } catch {} if (n === 0) { try { history.back(); } catch {} } }, 150);
+  }
+  if (typeof G.addEventListener === "function") G.addEventListener("popstate", (e) => { if (e && e.jkSkip) return; if (lSkip > 0) { lSkip--; lMark(e); return; } if (layers.length) { const L = layers.pop(); popVisible(L); lMark(e); } });
   function tipSheet(list, first, host) {   // 팁 목록 창: 고른 팁이 맨 위(강조), 나머지가 아래로 · 바깥 톡·✕ = 닫기
     document.getElementById("brTipSheet")?.remove(); const L = (list || []).map(String); if (!L.length) return;
     const f = Math.min(Math.max(0, first | 0), L.length - 1), order = [L[f], ...L.filter((_, i) => i !== f)];

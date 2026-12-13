@@ -426,7 +426,10 @@ summary{cursor:pointer;color:var(--ink2)}
 if (!window.Brand) (function () { const layers = []; let skip = 0;
   function layer(fn) { const L = { id: Math.random().toString(36).slice(2), fn }; layers.push(L); try { history.pushState(Object.assign({}, history.state || {}, { brLayer: L.id }), ""); } catch (e) {}
     return { close() { const i = layers.indexOf(L); if (i < 0) return; layers.splice(i, 1); try { L.fn(false); } catch (e) {} try { if (history.state && history.state.brLayer === L.id) { skip++; history.back(); } } catch (e) {} } }; }
-  addEventListener("popstate", () => { if (skip > 0) { skip--; return; } if (layers.length) { const L = layers.pop(); try { L.fn(true); } catch (e) {} } });
+  // (12/13 사용자 '근본 해결') 닫았는데 화면이 안 바뀐 칸(이미 끝난 게임의 남은 칸)은 빈 칸 → 한 칸 더 뒤로. 칸이 다 떨어지면 다음 뒤로 = 연습 천재 닫기(바깥 앱)
+  addEventListener("popstate", () => { if (skip > 0) { skip--; return; } if (layers.length) { const L = layers.pop(); let n = 0; const mo = new MutationObserver((m) => { n += m.length; });
+    try { mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) {} try { L.fn(true); } catch (e) {}
+    setTimeout(() => { try { mo.disconnect(); } catch (e) {} if (n === 0) { try { history.back(); } catch (e) {} } }, 150); } });
   window.Brand = { layer }; })();
 /* ============ 수강생 앱 연결 ============
    수강생 앱(../student/)에서 '발성 연습' 버튼으로 열면(?from=student) 같은 사이트의 로그인 기록(sn_tok)으로 '내 계정' 모드가 돼요.
