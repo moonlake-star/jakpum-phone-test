@@ -11,4 +11,5 @@ assert.ok(/\.tfTop\.tfTop>button:not\(\.tfX\)\{flex:none;height:32px!important/.
 const src = T.match(/fitTop = (\(\) => \{ let f = 1;.*?\} \});\n/)[1].replace(/\};?$/, "}");
 const run = (need, have) => { let v = 1; const topEl = { style: { setProperty: (k, x) => { v = +x; } }, get scrollWidth() { return Math.max(have, need * v); }, clientWidth: have }; new Function("topEl", "return " + src)(topEl)(); return v; };
 assert.strictEqual(run(380, 388), 1, "넉넉하면 그대로"); const f = run(450, 388); assert.ok(f < 1 && 450 * f <= 389, "모자라면 들어갈 만큼만 " + f); assert.ok(run(5000, 388) >= 0.66, "끝없이 줄이지 않음");
+assert.ok(T.includes('return !(e && e.closest(".tfTime"));'), "(코덱스) 매 순간 바뀌는 시간 글자로는 폭을 다시 재지 않음");
 console.log("ok graph-top");

@@ -2081,7 +2081,7 @@
       box.style.setProperty("--ui", Math.min(1.5, Math.max(1, Math.min(W, H) / 480)).toFixed(3)); if (st.placeAdv) st.placeAdv(); fitTop(); };
     // (12/14 사용자 '각 버튼들 상하 폭 정렬 · 한 화면에 다 나오게') 위 줄 버튼은 높이가 같고 한 줄 — 폭이 모자라면 글자·여백을 같이 줄여(최소 70%) 모두 보이게
     const topEl = wrap.querySelector(".tfTop"), fitTop = () => { let f = 1; topEl.style.setProperty("--tf", "1"); while (f > 0.7 && topEl.scrollWidth > topEl.clientWidth + 1) { f = Math.round((f - 0.04) * 100) / 100; topEl.style.setProperty("--tf", String(f)); } };
-    if (typeof MutationObserver === "function") new MutationObserver(fitTop).observe(topEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    if (typeof MutationObserver === "function") new MutationObserver((ms) => { if (ms.some((m) => { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !(e && e.closest(".tfTime")); })) fitTop(); }).observe(topEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
     layout();
     try {   // 열 때: 카드 자리에서 커지며 돌아감
       const r = src.getBoundingClientRect(), W = parseFloat(box.style.width), s = Math.max(0.2, r.width / W);
@@ -2829,7 +2829,7 @@
 /* (12/14 사용자) 키·조 = 그래프 왼쪽 위 피아노 옆(피드백 상자 z6보다 아래) · 닫기 = ✕만, 맨 오른쪽 · 위 줄 버튼 높이 통일·한 줄 */
 #tuneFs .tfCvBox .tfKey{position:absolute;left:48px;top:8px;z-index:4;margin:0;height:28px;padding:0 10px;font-size:13px;opacity:.92}#tuneFs .tfCvBox.hasOv .tfKey{top:46px}
 #tuneFs .tfBox.tfBox .tfTop.tfTop .tfX{position:static!important;order:9!important;width:36px!important;height:32px!important;min-height:0!important;padding:0!important;margin:0 0 0 auto!important;justify-content:center;align-items:center;gap:0;border-width:1.5px!important;border-radius:16px!important}#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX i{font-size:16px!important;margin:0}
-#tuneFs .tfBox.port .tfTop.tfTop .tfXp{display:flex!important}
+#tuneFs .tfBox.port .tfTop.tfTop .tfXp{display:flex!important}#tuneFs .tfTop.tfTop .tfTheme{height:32px;border-radius:16px}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop{flex-wrap:nowrap!important;padding-right:0!important;gap:calc(6px*var(--tf,1))!important}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop>button:not(.tfX){flex:none;height:32px!important;min-height:0!important;margin:0!important;padding:0 calc(10px*var(--tf,1))!important;border-radius:16px!important;font-size:calc(13px*var(--tf,1))!important;line-height:1!important;white-space:nowrap;box-sizing:border-box}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop>.tfTheme{width:calc(34px*var(--tf,1));padding:0!important}
