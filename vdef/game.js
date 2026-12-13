@@ -61,11 +61,12 @@
     if (cur || !G.document) return; const d = G.document;
     if (!d.getElementById("vdCss")) { const s = d.createElement("style"); s.id = "vdCss"; s.textContent = CSS; d.head.appendChild(s); const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&family=Song+Myung&display=swap"; d.head.appendChild(l); }
     const box = d.createElement("div"); box.id = "vdBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "지속음 수호전"); box.innerHTML = `<div class="vdR"><canvas class="vdC" aria-hidden="true"></canvas><div class="vdH"></div><div class="vdP"></div></div>`; d.body.appendChild(box);
-    const $ = (q) => box.querySelector(q), root = $(".vdR"), hud = $(".vdH"), pan = $(".vdP"), sv = read(), set = Object.assign({ dragon: "gold", diff: "easy", vol: .8, ear: false, calm: !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches), vary: false }, sv.set); if (!VD.getDragon(set.dragon)) set.dragon = "gold"; if (!C.difficulty[set.diff]) set.diff = "easy";
-    const scene = VD.createScene($(".vdC"), { base: env.base, ver: env.art, still: set.calm }), ctx = host.actx(), snd = VD.createSound(ctx, { vol: set.vol, ear: set.ear }), keepSet = () => write((s) => { s.set = Object.assign({}, set); });
+    const $ = (q) => box.querySelector(q), root = $(".vdR"), hud = $(".vdH"), pan = $(".vdP"), sv = read(), set = Object.assign({ dragon: "gold", diff: "easy", vol: .8, ear: false, hap: true, calm: !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches), vary: false }, sv.set); if (!VD.getDragon(set.dragon)) set.dragon = "gold"; if (!C.difficulty[set.diff]) set.diff = "easy";
+    const scene = VD.createScene($(".vdC"), { base: env.base, ver: env.art, still: set.calm }), ctx = host.actx(), snd = VD.createSound(ctx, { vol: set.vol, ear: set.ear }), hap = VD.createHaptics(set.hap), keepSet = () => write((s) => { s.set = Object.assign({}, set); });
     let W = 0, H = 0, raf = 0, last = 0, mode = "select", gen = 0, mic = null, trk = null, lastPcm = 0, lock = null, eng = null, dg = VD.getDragon(set.dragon), seq = [], paused = false, ignore = 0, graph = null, cal = null, note = null, base = null, notes = [], sub = null, memo = {}, t0 = 0, logged = false, learn = false, lastView = null, resumeT = null, tester = null, err = "";
     let pauseLy = null, dropping = false, resuming = false, rot = false; const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
 
+    const hapBtn = () => `<button type="button" data-o="hap" class="${set.hap ? "on" : ""}" aria-pressed="${set.hap}">진동<small>${set.hap ? "켬" : "끔"}</small></button>`;
     /* ── 크기·방향 ── */
     function size() {
       const w = box.clientWidth, h = box.clientHeight; rot = h > w; W = rot ? h : w; H = rot ? w : h; root.style.width = W + "px"; root.style.height = H + "px"; root.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ""; root.style.fontSize = cl(Math.min(H / 412, W / 780) * 15.5, 12.5, 26) + "px";
@@ -108,7 +109,7 @@
         <div class="sg" role="group" aria-label="난이도">${VD.DIFFS.map(([k, n]) => `<button type="button" data-df="${k}" class="${k === set.diff ? "on" : ""}" aria-pressed="${k === set.diff}">${n}</button>`).join("")}</div>
         <button type="button" class="go" data-v="start">수호 시작</button>
         <button type="button" class="ln" data-v="grow" style="min-height:2.5em;font-size:.98em">${last ? `내 성장 · 지난번 ${last.won ? "승리" : last.wave + "웨이브까지"} · 최장 ${f1(last.bestHold)}초` : rot ? "📱 폰을 옆으로 돌려 두 손으로 잡아 주세요" : "내 성장 보기"}</button>
-        <div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}" aria-pressed="${set.ear}">이어폰 ${set.ear ? "켬" : "끔"}<small>${set.ear ? "노래할 때도 음악이 나요" : "노래할 땐 게임 소리가 줄어요"}</small></button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}" aria-pressed="${set.calm}">번쩍임·흔들림<small>${set.calm ? "줄임" : "그대로"}</small></button></div>
+        <div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}" aria-pressed="${set.ear}">이어폰 ${set.ear ? "켬" : "끔"}<small>${set.ear ? "노래할 때도 효과음이 커요" : "노래할 땐 효과음이 작아요"}</small></button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}" aria-pressed="${set.calm}">번쩍임·흔들림<small>${set.calm ? "줄임" : "그대로"}</small></button>${hapBtn()}</div>
         <p class="sub" style="text-align:center">녹음은 저장하지 않아요 · 불편하면 언제든 쉬어요</p>`); err = "";
     }
     function growth() {
@@ -122,7 +123,7 @@
     async function begin() {
       inSub(); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
       const my = loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load") fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; scene.setDragon(set.dragon);
-      const s = read(); if (s.note && s.note.day === dk() && Number.isFinite(s.note.base)) { base = s.note.base; note = s.note.note || base; confirm(); } else calibrate();
+      const s = read(); if (s.note && s.note.day === dk() && Number.isFinite(s.note.base)) { base = s.note.base; note = s.note.v === 2 ? s.note.note || base : VD.suggest(base, C.tune.range); confirm(); } else calibrate();
     }
     function calFail() {   // 용 고르기까지 돌려보내지 않고 그 자리에서 다시
       micOff(); cal = null; mode = "calfail"; panel(`<p class="se" style="font-size:1.5em">아직 편한 음을 못 쟀어요</p><p class="er" role="alert">${esc(err)}</p><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button><button type="button" class="go" data-v="recal">다시 재기</button></div>`, "vMid"); err = "";
@@ -133,12 +134,12 @@
     }
     function calStep(f) {
       if (!cal) return; if (f.midi != null) { if (cal.start == null) { cal.start = f.t; learn = false; const h = pan.querySelector("[data-h]"); if (h) { h.textContent = "잘 들려요! 그대로 편하게 이어 주세요"; h.style.cssText = "color:#aef7d2;font-size:1.2em;font-weight:700"; } } cal.m.push(f.midi); } const b = pan.querySelector(".mt i"), el = cal.start == null ? 0 : f.t - cal.start; if (b) b.style.width = cl(cal.m.length * cal.dt / (C.calibration.seconds * .8) * 100, 0, 100) + "%";
-      if (cal.start != null && el >= C.calibration.seconds) { const r = VD.calibrate(cal.m, cal.dt, C.tune.calib); cal = null; if (r.ok) { base = note = r.note; write((s) => { s.note = { day: dk(), base, note }; }); micOff(); confirm(); } else { mode = "calwait"; cal = { m: [], start: null, t0: f.t, dt: C.tune.analysis.hopMs / 1000 }; mode = "calib"; learn = true; const h = pan.querySelector("[data-h]"); if (h) h.textContent = r.why === "short" ? "조금만 더 길게 이어 주세요" : "한 높이로 편하게 이어 주세요"; } }
+      if (cal.start != null && el >= C.calibration.seconds) { const r = VD.calibrate(cal.m, cal.dt, C.tune.calib); cal = null; if (r.ok) { base = r.note; note = VD.suggest(base, C.tune.range); write((s) => { s.note = { day: dk(), base, note, v: 2 }; }); micOff(); confirm(); } else { mode = "calwait"; cal = { m: [], start: null, t0: f.t, dt: C.tune.analysis.hopMs / 1000 }; mode = "calib"; learn = true; const h = pan.querySelector("[data-h]"); if (h) h.textContent = r.why === "short" ? "조금만 더 길게 이어 주세요" : "한 높이로 편하게 이어 주세요"; } }
       else if (cal.start == null && f.t - cal.t0 > C.tune.calib.timeoutSeconds) fault("소리가 들리지 않아서 마이크를 껐어요 · 폰을 조금 가까이 대고 편하게 내 주세요");
     }
     function confirm() {
-      mode = "confirm"; const lo = base - C.calibration.maxSemitoneOffset, hi = base + C.calibration.maxSemitoneOffset; note = cl(note, lo, hi);
-      panel(`<p>오늘의 제시음</p><div class="st2"><button type="button" data-n="-1" aria-label="반음 낮게" ${note <= lo ? "disabled style='opacity:.3'" : ""}>−</button><span class="nt se">${nn(note)}</span><button type="button" data-n="1" aria-label="반음 높게" ${note >= hi ? "disabled style='opacity:.3'" : ""}>＋</button></div>${err ? `<p class="er" role="alert">${esc(err)}</p>` : ""}<p class="sub">내 편한 음(${nn(base)}) 근처에서만 조금 낮추거나 높여요</p>
+      mode = "confirm"; const lo = base - C.tune.range.down, hi = base + C.tune.range.up; note = cl(note, lo, hi);
+      panel(`<p>오늘의 제시음</p><div class="st2"><button type="button" data-n="-1" aria-label="반음 낮게" ${note <= lo ? "disabled style='opacity:.3'" : ""}>−</button><span class="nt se">${nn(note)}</span><button type="button" data-n="1" aria-label="반음 높게" ${note >= hi ? "disabled style='opacity:.3'" : ""}>＋</button></div>${err ? `<p class="er" role="alert">${esc(err)}</p>` : ""}<p class="sub">편하게 낸 소리(${nn(base)})에 맞춰 부르기 좋은 높이로 골랐어요</p>
         <div class="op"><button type="button" data-v="hear">제시음 듣기</button><button type="button" data-o="vary" class="${set.vary ? "on" : ""}" aria-pressed="${set.vary}">${set.vary ? "웨이브마다 조금씩 바꿈" : "같은 음으로 계속"}</button><button type="button" data-v="recal">다시 재기</button></div><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button><button type="button" class="go" data-v="play">전투 시작</button></div>`, "vMid"); err = "";
     }
 
@@ -146,57 +147,58 @@
     const D = () => C.difficulty[set.diff], tolNow = () => dg.tol(D(), C, set.diff);
     function buildHud() {
       memo = {}; hud.innerHTML = `<div class="vdTop"><button type="button" class="fr vIc" data-v="pause" aria-label="일시정지">${SVG.pause}</button><div class="vNm se">지속음 수호전<small>${dg.name} · ${dg.skill} · ${DN(set.diff)}</small></div><div class="fr wv se"><span class="wt">WAVE 1 / 5</span><span class="dots">${C.waves.map(() => "<i></i>").join("")}</span></div><div class="fr hp"><span>용의 체력</span><span class="br"><b style="width:100%"></b></span><em>100%</em></div></div>
-        <div class="fr dia say"><b class="se"></b><span></span></div><button type="button" class="vdOrb" data-orb aria-label="${dg.auto ? "여의주 — 누르면 쉬기" : "여의주 — 누르면 발사"}"><span></span></button><div class="fr tag" hidden></div>
+        <div class="fr dia say"><b class="se"></b><span></span></div><button type="button" class="vdOrb" data-orb aria-label="여의주 — 누르면 제시음 다시 듣기"><span></span></button><div class="fr tag" hidden></div>
         <div class="fr dk"><div><div class="q"><b class="hd1">0.0초</b><small>${dg.id === "red" ? "이어 간 시간" : dg.id === "blue" ? "비브라토 유지" : "지속 유지 시간"}</small></div></div><div class="gw"><canvas></canvas><span style="top:0">${dg.id === "red" ? "음정" : "음정 일치도"}</span>${dg.graph === "red" ? '<span style="top:62%">기준음색 유지도(추정)</span>' : ""}</div><div><div class="q"><b class="ac">—</b><small class="al">정확도</small></div></div></div>`;
       graph = VD.createGraph($(".gw canvas"), { kind: dg.graph, window: dg.window(C), range: dg.range(C), tol: tolNow(), color: dg.colors.line }); root.style.setProperty("--c1", dg.colors.glow); place();
     }
     async function play() {
-      inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; t0 = Date.now(); notes = []; base = base == null ? note : base; write((s) => { s.note = { day: dk(), base, note }; });
-      const s = read(), ref = s.ref && s.ref[set.dragon]; eng = VD.createEngine({ cfg: C, diff: set.diff, dragon: dg, context: { note, mic: mic.label, reference: ref || null } }); start0 = note; scene.clear(); buildHud(); snd.bgm("battle"); prompt(1);
+      inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; toneT = 0; t0 = Date.now(); notes = []; base = base == null ? note : base; write((s) => { s.note = { day: dk(), base, note, v: 2 }; });
+      const s = read(), ref = s.ref && s.ref[set.dragon]; eng = VD.createEngine({ cfg: C, diff: set.diff, dragon: dg, context: { note, mic: mic.label, reference: ref || null } }); start0 = note; scene.clear(); buildHud(); snd.bgm(null); prompt(1);
     }
     let start0 = 0, waveNo = 1;
     const later = (t, f) => { seq.push({ t, f }); };
     function prompt(n) {   // 제시음 → 숨 → 3·2·1. 이 동안 소리는 판정하지 않음
-      waveNo = n; seq = []; if (set.vary && n > 1) { const o = [0, 1, -1, 2, -2][n - 1]; note = cl(start0 + o, base - C.calibration.maxSemitoneOffset, base + C.calibration.maxSemitoneOffset); } else note = start0; eng.api.context.note = note; notes.push(note); snd.sing(false); learn = false; graph.reset(); const P = C.tune.prompt;
+      waveNo = n; seq = []; if (set.vary && n > 1) { const o = [0, 1, -1, 2, -2][n - 1]; note = cl(start0 + o, base - C.tune.range.down, base + C.tune.range.up); } else note = start0; eng.api.context.note = note; notes.push(note); snd.sing(false); learn = false; graph.reset(); const P = C.tune.prompt;
       const b = (h) => { const o = hud.querySelector(".vBig"); if (o) o.remove(); if (h) { const e = d.createElement("div"); e.className = "vBig se"; e.innerHTML = h; hud.appendChild(e); } }; snd.wave();
       b(`<span>${n === 5 ? "마지막 웨이브 · 암흑룡이 온다" : `웨이브 ${n}`}</span><b>♪ ${nn(note)}</b><span>제시음을 잘 들어 보세요</span>`);
-      later(n === 1 ? 1 : .9, () => { host.tone(note, P.toneSeconds); scene.roar(0); }); const t = (n === 1 ? 1 : .9) + P.toneSeconds + C.calibration.postPromptIgnoreMs / 1000; later(t, () => { learn = true; b(`<span>숨을 편안하게 들이쉬고</span><b>3</b>`); snd.count(1); }); later(t + .7, () => { b(`<span>숨을 편안하게 들이쉬고</span><b>2</b>`); snd.count(1); }); later(t + 1.4, () => { b(`<span>${dg.id === "red" ? "아! 아! 아! 아—" : dg.id === "blue" ? "제시음을 내고 편안하게 흔들어요" : "제시음을 편안하게 “아—”"}</span><b>1</b>`); snd.count(1); });
+      later(n === 1 ? 1 : .9, () => { host.tone(note, P.toneSeconds); scene.roar(0); }); const t = (n === 1 ? 1 : .9) + P.toneSeconds + C.calibration.postPromptIgnoreMs / 1000; later(t, () => { learn = true; b(`<span>숨을 편안하게 들이쉬고</span><b>3</b>`); snd.count(1); hap.tick(); }); later(t + .7, () => { b(`<span>숨을 편안하게 들이쉬고</span><b>2</b>`); snd.count(1); hap.tick(); }); later(t + 1.4, () => { b(`<span>${dg.id === "red" ? "아! 아! 아! 아—" : dg.id === "blue" ? "제시음을 내고 편안하게 흔들어요" : "제시음을 편안하게 “아—”"}</span><b>1</b>`); snd.count(1); hap.tick(); });
       later(t + 1.75, () => snd.sing(true)); later(t + 2.1, () => { b(""); learn = false; go(n); });   // 배경음 꼬리가 첫 판정에 섞이지 않게 조금 먼저 줄임
     }
     function go(n) { ignore = (trk ? trk.time : 0) + C.tune.analysis.resumeIgnoreMs / 1000; host.octReset(); eng.startWave(n); if (n === 1) gl("begin", "vdef", () => eng && !logged ? logOf(sum(false)) : {}); snd.sing(true); lastPcm = G.performance.now(); }
     const sum = (won) => summary({ eng, dragon: dg.id, diff: set.diff, note: start0, base, notes: notes.slice(), won, t0 });
-    function fireTouch() { if (mode !== "play" || !eng || paused || eng.S.phase !== "active") return; eng.touch(); drain(); }
+    function fireTouch() { if (mode !== "play" || !eng || paused || toneT > 0) return; eng.touch(C.tune.prompt.againSeconds + C.calibration.postPromptIgnoreMs / 1000 + .1); drain(); }
     function drain() {
       for (const ev of eng.events()) {
         scene.on(ev); const T = ev.type;
-        if (T === "fire") { if (ev.kind === "pulse") snd.pulse(ev.n); else { snd.sing(false); snd.fire(ev.tier, dg.id); pop("skill se", dg.tiers[ev.tier], 1000); try { G.navigator.vibrate && G.navigator.vibrate(ev.tier > 1 ? [20, 40, 60] : 25); } catch (e) {} } }
-        else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) snd.kill(ev.e.kind); else if (ev.last) snd.hit(); } }
+        if (T === "fire") { if (ev.kind === "pulse") { snd.pulse(ev.n); hap.pulse(ev.n); } else { snd.sing(false); snd.fire(ev.tier, dg.id); pop("skill se", dg.tiers[ev.tier], 1000); hap.fire(ev.tier); } }
+        else if (T === "listen") { toneT = ev.sec; hushed = true; snd.hush(); hap.tap(); hud.querySelectorAll(".br2").forEach((e) => e.remove()); host.tone(note, C.tune.prompt.againSeconds); pop("br2", `♪ ${nn(note)} 다시 들어 보세요`, ev.sec * 1000); }
+        else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) snd.kill(ev.e.kind); else if (ev.last) snd.hit(); } if (ev.kill) hap.kill(ev.e.kind); else if (ev.last) hap.hit(); }
         else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
-        else if (T === "contact") { snd.contact(); try { G.navigator.vibrate && G.navigator.vibrate(60); } catch (e) {} }
-        else if (T === "pulse") { if (ev.n === 3) snd.pulse(3); } else if (T === "beam") { if (ev.on) snd.beam(); } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
+        else if (T === "contact") { snd.contact(); hap.contact(); }
+        else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { snd.beam(); hap.beam(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
         else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); snd.sing(true); }
         else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
         else if (T === "won" || T === "lost") end(T === "won");
       }
     }
-    let hushed = false;
-    function end(won) { const x = sum(won); logged = true; gl("end", logOf(x)); micOff(); snd.bgm(null); snd.sing(false); won ? snd.won() : snd.lost(); seq = []; later(won ? 2.2 : 1.1, () => result(x)); mode = "ending"; }
+    let hushed = false, toneT = 0;
+    function end(won) { const x = sum(won); logged = true; gl("end", logOf(x)); micOff(); snd.bgm(null); snd.sing(false); won ? snd.won() : snd.lost(); won ? hap.won() : hap.lost(); seq = []; later(won ? 2.2 : 1.1, () => result(x)); mode = "ending"; }
 
     /* ── 일시정지 ── */
     function pause() {
-      if (mode !== "play") return; if (resumeT) { resumeT.e.remove(); resumeT = null; } if (paused) { micOff(); showPause(); return; } paused = true; eng.pause(true); drain(); micOff(); snd.bgm("calm"); snd.sing(false); showPause();
+      if (mode !== "play") return; if (resumeT) { resumeT.e.remove(); resumeT = null; } if (paused) { micOff(); showPause(); return; } paused = true; eng.pause(true); drain(); micOff(); snd.bgm(null); snd.sing(false); hap.stop(); showPause();
     }
     function dropPause() { if (!pauseLy) return; const l = pauseLy; pauseLy = null; dropping = true; try { l.close(); } finally { dropping = false; } }
     function showPause() {   // 뒤로 가기 = 이 창만 닫고 이어서 하기
       if (!pauseLy) pauseLy = layer(() => { pauseLy = null; if (!dropping) resume(); });
-      panel(`<p class="se" style="font-size:1.6em">잠깐 쉬는 중</p>${err ? `<p class="er" role="alert">${esc(err)}</p>` : `<p class="sub">몬스터도 여의주도 그대로 멈춰 있어요</p>`}<label class="vl">소리 크기<input type="range" min="0" max="1" step="0.05" value="${set.vol}" data-vol aria-label="소리 크기"></label><div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}">이어폰 ${set.ear ? "켬" : "끔"}</button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}">번쩍임·흔들림 ${set.calm ? "줄임" : "그대로"}</button></div><div class="rw"><button type="button" class="ln" data-v="sub">그만하기</button><button type="button" class="ln" data-v="again">처음부터</button><button type="button" class="go" data-v="resume">이어서 하기</button></div>`, "vMid"); err = "";
+      panel(`<p class="se" style="font-size:1.6em">잠깐 쉬는 중</p>${err ? `<p class="er" role="alert">${esc(err)}</p>` : `<p class="sub">몬스터도 여의주도 그대로 멈춰 있어요</p>`}<label class="vl">소리 크기<input type="range" min="0" max="1" step="0.05" value="${set.vol}" data-vol aria-label="소리 크기"></label><div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}">이어폰 ${set.ear ? "켬" : "끔"}</button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}">번쩍임·흔들림 ${set.calm ? "줄임" : "그대로"}</button>${hapBtn()}</div><div class="rw"><button type="button" class="ln" data-v="sub">그만하기</button><button type="button" class="ln" data-v="again">처음부터</button><button type="button" class="go" data-v="resume">이어서 하기</button></div>`, "vMid"); err = "";
     }
     async function resume() {
       if (!paused || mode !== "play" || resumeT || resuming) return; resuming = true; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); let on = false; try { on = await micOn(); } finally { resuming = false; } if (!on) { if (cur && paused && mode === "play" && !pan.innerHTML.includes("data-v=\"resume\"")) showPause(); return; } if (!paused || mode !== "play") { micOff(); return; } if (d.visibilityState === "hidden") { err = "화면을 벗어나서 멈췄어요"; pause(); return; } panel(""); graph.reset(); eng.api.context.mic = mic.label; dropPause();   // 마이크가 켜진 뒤에야 뒤로 가기 칸을 정리(바로 실패하면 칸을 다시 쌓아 순서가 꼬이지 않게)
-      snd.bgm("battle"); if (eng.S.phase !== "active" && eng.S.phase !== "recovery") { paused = false; eng.pause(false); prompt(eng.S.phase === "clear" ? eng.S.wave + 1 : waveNo); return; }
+      if (eng.S.phase !== "active" && eng.S.phase !== "recovery") { paused = false; eng.pause(false); prompt(eng.S.phase === "clear" ? eng.S.wave + 1 : waveNo); return; }
       const e = d.createElement("div"); e.className = "vBig se cd"; hud.appendChild(e); resumeT = { t: 2.1, n: 0, e }; learn = true;
     }
-    function resumeTick(dt) { const r = resumeT; r.t -= dt; const n = Math.ceil(r.t / .7); if (n !== r.n && n > 0) { r.n = n; r.e.innerHTML = `<span>♪ ${nn(note)}</span><b>${n}</b>`; snd.count(1); } if (r.t <= 0) { r.e.remove(); resumeT = null; learn = false; paused = false; ignore = trk ? trk.time + .12 : 0; host.octReset(); eng.pause(false); if (eng.module.resume) eng.module.resume("pause"); snd.sing(eng.S.phase === "active"); lastPcm = G.performance.now(); } }
+    function resumeTick(dt) { const r = resumeT; r.t -= dt; const n = Math.ceil(r.t / .7); if (n !== r.n && n > 0) { r.n = n; r.e.innerHTML = `<span>♪ ${nn(note)}</span><b>${n}</b>`; snd.count(1); hap.tick(); } if (r.t <= 0) { r.e.remove(); resumeT = null; learn = false; paused = false; ignore = trk ? trk.time + .12 : 0; host.octReset(); eng.pause(false); if (eng.module.resume) eng.module.resume("pause"); snd.sing(eng.S.phase === "active"); lastPcm = G.performance.now(); } }
 
     /* ── 화면 4: 결과 ── */
     function result(x) {
@@ -208,27 +210,27 @@
       panel(`<div class="hd"><div><div class="tt se" style="font-size:1.9em">${x.won ? "수호 성공!" : `웨이브 ${x.wave}까지 지켰어요`}</div><p class="sub">${dg.name} · ${DN(x.diff)} · 제시음 ${nn(x.note)}</p></div><div class="sr" aria-label="별 ${n}개">${[0, 1, 2].map((i) => i < n ? "<i>★</i>" : "★").join("")}</div></div>
         <div class="rs">${c(f1(x.bestHold) + "초", "최장 유지")}${c(x.acc == null ? "—" : x.acc + "%", "음정 정확도")}${c(x.hp + "%", "남은 체력")}${c(`${x.kills}/${x.all}`, "정화한 요괴")}${c("×" + x.chain, "최고 연쇄")}${c(`${x.wave}/5`, "웨이브")}${own}</div>
         ${say ? `<p style="text-align:center;color:#c8ffe4;font-weight:700">${say}</p>` : ""}<p class="sub" style="text-align:center">${ok && ok2 ? "기록을 저장했어요" : "⚠ 폰 저장 공간 문제로 기록을 저장하지 못했어요"}${x.dragon === "red" ? " · 닮은 정도는 추정이고, 건강을 판단하지 않아요" : ""}</p>
-        ${canRef ? `<button type="button" class="ln" data-v="ref">🎓 선생님이 듣고 괜찮다고 한 소리면 → 내 기준음색으로 저장</button>` : ""}<div class="rw"><button type="button" class="ln" data-v="sub">용 바꾸기</button>${x.won && host.badges ? `<button type="button" class="ln" data-v="badges">배지</button>` : ""}<button type="button" class="go" data-v="again">한 판 더</button></div>`); snd.bgm("calm");
+        ${canRef ? `<button type="button" class="ln" data-v="ref">🎓 선생님이 듣고 괜찮다고 한 소리면 → 내 기준음색으로 저장</button>` : ""}<div class="rw"><button type="button" class="ln" data-v="sub">용 바꾸기</button>${x.won && host.badges ? `<button type="button" class="ln" data-v="badges">배지</button>` : ""}<button type="button" class="go" data-v="again">한 판 더</button></div>`);
     }
-    let lastRef = null, hudT = 0;
+    let lastRef = null, hudT = 0, beamT = 0;
 
     /* ── 한 장면 ── */
     function loop(now) {
       raf = G.requestAnimationFrame(loop); const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now; if (!(dt > 0)) return; let v = null;
       if (!paused && seq.length) { seq.forEach((s) => { s.t -= dt; }); const due = seq.filter((s) => s.t <= 0); seq = seq.filter((s) => s.t > 0); due.forEach((s) => s.f()); }
-      if (resumeT) resumeTick(dt);
+      if (resumeT) resumeTick(dt); if (!paused && toneT > 0) toneT -= dt;
       if (mode === "calib" && G.performance.now() - lastPcm > 1500) fault("마이크 소리가 들어오지 않아요 · 다른 앱이 쓰고 있는지 확인해 주세요");
       if (eng && mode === "play" && !paused) {
         if (G.performance.now() - lastPcm > C.tune.analysis.staleMs && eng.S.phase === "active") { fault("마이크 소리가 들어오지 않아요 · 다른 앱이 쓰고 있는지 확인해 주세요"); }
         else { eng.step(dt); if (eng.S.phase === "recovery" && eng.S.rec < .26 && !hushed) { hushed = true; snd.hush(); } drain(); }
       }
       if (eng) { v = lastView = eng.module.view(); if (dg.id === "red" && eng.module.currentRef()) lastRef = eng.module.currentRef(); if (now - hudT > 33) { hudT = now; paint(v); } }
-      const un = v && eng.S.phase === "active" && eng.S.E > 0 ? ({ silent: 1, high: .55, low: .55 })[v.state] || 0 : 0; scene.frame(dt, { eng, E: eng ? eng.S.E : tester ? tester.E : mode === "select" ? 62 : 30, beam: !!(v && v.state === "beam"), quality: v ? v.quality : null, unstable: un, charging: !!(v && (v.state === "ok" || v.state === "beam")) }); if (v) snd.charge(eng.S.E, un > 0);
+      const un = v && eng.S.phase === "active" && eng.S.E > 0 ? ({ silent: 1, high: .55, low: .55 })[v.state] || 0 : 0; scene.frame(dt, { eng, E: eng ? eng.S.E : tester ? tester.E : mode === "select" ? 62 : 30, beam: !!(v && v.state === "beam"), quality: v ? v.quality : null, unstable: un, charging: !!(v && (v.state === "ok" || v.state === "beam")) }); if (v) { snd.charge(eng.S.E, un > 0); const good = eng.S.phase === "active" && !paused && v.state === "ok" && !dg.auto, st = hap.charge(eng.S.E, good); if (st) snd.stage(st); if (v.state === "beam" && now - beamT > 170) { beamT = now; hap.hit(); } }
     }
     function paint(v) {
       const S = eng.S, E = Math.floor(S.E + 1e-6), act = S.phase === "active", rd = !dg.auto && E >= C.common.minFireEnergyPct; put(".wt", "text", `WAVE ${Math.max(1, S.wave || waveNo)} / ${S.waves}`); const w = S.wave || waveNo; if (memo.w !== w) { memo.w = w; hud.querySelectorAll(".dots i").forEach((e, i) => { e.className = i + 1 < w ? "on" : i + 1 === w ? "cur" : ""; }); }
-      const hp = Math.round(S.hp / S.maxHp * 100); put(".hp b", "width", hp + "%"); put(".hp em", "text", hp + "%"); put(".hp", "class", "fr hp" + (hp <= 30 ? " low" : "")); put(".say b", "text", "♪ " + nn(note)); put(".say span", "text", act ? v.line : S.phase === "recovery" ? "호흡 회복 · 몬스터도 멈췄어요" : "준비"); put(".say", "class", "fr dia say" + (act ? v.state === "ok" || v.state === "beam" ? " vOk" : /high|low|silent/.test(v.state) ? " bad" : "" : "")); put(".say", "opacity", S.phase === "ready" || S.phase === "clear" ? "0" : "1");
-      put(".vdOrb span", "text", dg.auto ? (v.state === "beam" ? `남은 ${f1(Math.max(0, v.beamMax - v.beam))}초` : `${v.n}/3`) : E + "%"); put(".vdOrb", "class", "vdOrb" + (act && rd ? E >= 100 ? " rdy vFull" : " rdy" : "")); const tg = !act ? "" : dg.auto ? "누르면 쉬기" : E >= 100 ? "지금 발사!" : rd ? "여의주 터치 발사" : ""; put(".tag", "text", tg); const t = hud.querySelector(".tag"); if (t && t.hidden !== !tg) t.hidden = !tg;
+      const hp = Math.round(S.hp / S.maxHp * 100); put(".hp b", "width", hp + "%"); put(".hp em", "text", hp + "%"); put(".hp", "class", "fr hp" + (hp <= 30 ? " low" : "")); put(".say b", "text", "♪ " + nn(note)); put(".say span", "text", act ? v.line : S.phase === "recovery" ? (toneT > 0 ? "제시음을 들어요 · 몬스터도 멈췄어요" : "호흡 회복 · 몬스터도 멈췄어요") : "준비"); put(".say", "class", "fr dia say" + (act ? v.state === "ok" || v.state === "beam" ? " vOk" : /high|low|silent/.test(v.state) ? " bad" : "" : "")); put(".say", "opacity", S.phase === "ready" || S.phase === "clear" ? "0" : "1");
+      put(".vdOrb span", "text", dg.auto ? (v.state === "beam" ? `남은 ${f1(Math.max(0, v.beamMax - v.beam))}초` : `${v.n}/3`) : E + "%"); put(".vdOrb", "class", "vdOrb" + (act && rd ? E >= 100 ? " rdy vFull" : " rdy" : "")); const tg = !act || v.state === "beam" ? "" : rd && (v.state === "ok" || E >= 100) ? "멈추면 발사!" : "♪ 누르면 제시음"; put(".tag", "text", tg); const t = hud.querySelector(".tag"); if (t && t.hidden !== !tg) t.hidden = !tg;
       put(".hd1", "text", f1(v.hold) + "초"); const r = eng.module.report(); if (dg.id === "blue") { put(".ac", "text", v.rate ? f1(v.rate) + "Hz" : "—"); put(".al", "text", v.reg != null ? `규칙성 ${Math.round(v.reg)}%` : "속도"); } else if (dg.id === "red") { put(".ac", "text", v.quality != null ? Math.round(v.quality) + "%" : "—"); put(".al", "text", v.state !== "beam" ? "기준음색" : v.quality == null ? "측정 중" : v.refKind === "saved" ? "승인한 기준" : "방금 낸 소리 기준"); } else put(".ac", "text", r.accuracy == null ? "—" : f0(r.accuracy) + "%");
       if (graph) graph.draw(v);
     }
@@ -238,15 +240,15 @@
     box.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("button"); if (!b || b.disabled) return; const a = b.dataset; if (a.orb != null) { if (e.detail === 0) fireTouch(); return; } snd.click();
       if (a.dr) { if (a.dr !== set.dragon) pick(a.dr); } else if (a.df) { set.diff = a.df; keepSet(); select(); }
-      else if (a.o) { set[a.o] = !set[a.o]; keepSet(); if (a.o === "ear") snd.set("ear", set.ear); if (a.o === "calm") scene.setCalm(set.calm); if (mode === "select") select(); else if (mode === "confirm") confirm(); else if (paused) showPause(); }
+      else if (a.o) { set[a.o] = !set[a.o]; keepSet(); if (a.o === "ear") snd.set("ear", set.ear); if (a.o === "hap") { hap.set(set.hap); hap.pulse(3); } if (a.o === "calm") scene.setCalm(set.calm); if (mode === "select") select(); else if (mode === "confirm") confirm(); else if (paused) showPause(); }
       else if (a.n) { note += +a.n; confirm(); host.tone(note, 1); }
       else if (a.v === "back") top.close(); else if (a.v === "start") begin(); else if (a.v === "sub") { dropPause(); if (sub) sub.close(); else leaveToSelect(); } else if (a.v === "recal") calibrate(); else if (a.v === "hear") host.tone(note, C.tune.prompt.toneSeconds); else if (a.v === "play") play(); else if (a.v === "pause") pause(); else if (a.v === "resume") resume(); else if (a.v === "grow") growth(); else if (a.v === "list") select();
       else if (a.v === "again") { if (mode === "play" && !logged) gl("quit"); dropPause(); micOff(); seq = []; paused = false; eng = null; hud.innerHTML = ""; scene.clear(); snd.sing(false); confirm(); } else if (a.v === "badges" && host.badges) host.badges();
       else if (a.v === "ref" && lastRef) { const r = lastRef, ok = write((s) => { s.ref = Object.assign({}, s.ref, { red: { ref: r.ref, note: r.note, mic: r.mic, day: dk(), by: host.teacher ? "teacher" : "lesson" } }); }); b.textContent = ok ? `저장했어요 · ${nn(r.note)} 근처, 같은 마이크일 때 기준으로 써요` : "저장하지 못했어요"; b.disabled = true; }
     });
     box.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.vol != null) { set.vol = +e.target.value; snd.set("vol", set.vol); keepSet(); } });
-    const hid = () => { if (d.visibilityState !== "hidden") { last = G.performance.now(); try { host.actx(); } catch (e) {} if (mode === "select" || mode === "result") snd.bgm("calm"); return; } if (mode === "play") { err = "화면을 벗어나서 멈췄어요"; pause(); } else if (mode === "calib" || mode === "calwait" || mode === "playwait") fault("화면을 벗어나서 마이크를 껐어요"); else micOff(); snd.bgm(null); }, bye = () => micOff(), rs = () => size();
-    const shut = () => { if (!cur) return; cur = null; if (mode === "play" && !logged) gl("quit"); micOff(); G.cancelAnimationFrame(raf); snd.close(); d.removeEventListener("visibilitychange", hid); G.removeEventListener("pagehide", bye); G.removeEventListener("resize", rs); box.remove(); host.onClose(); };
+    const hid = () => { if (d.visibilityState !== "hidden") { last = G.performance.now(); try { host.actx(); } catch (e) {} if (mode === "select") snd.bgm("calm"); return; } if (mode === "play") { err = "화면을 벗어나서 멈췄어요"; pause(); } else if (mode === "calib" || mode === "calwait" || mode === "playwait") fault("화면을 벗어나서 마이크를 껐어요"); else micOff(); snd.bgm(null); }, bye = () => micOff(), rs = () => size();
+    const shut = () => { if (!cur) return; cur = null; if (mode === "play" && !logged) gl("quit"); micOff(); G.cancelAnimationFrame(raf); snd.close(); hap.stop(); d.removeEventListener("visibilitychange", hid); G.removeEventListener("pagehide", bye); G.removeEventListener("resize", rs); box.remove(); host.onClose(); };
     const top = layer(shut); cur = { mode: () => mode, eng: () => eng, mic: () => mic, trk: () => trk, scene, snd, view: () => lastView, set, note: () => note, test: (o) => { tester = o; }, fire: fireTouch, hud };
     d.addEventListener("visibilitychange", hid); G.addEventListener("pagehide", bye); G.addEventListener("resize", rs); size(); pick(set.dragon); last = G.performance.now(); raf = G.requestAnimationFrame(loop); void med;
   };

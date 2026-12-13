@@ -149,7 +149,9 @@
       spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65 },
     attack: { windup: .12, startDelay: .3, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5 },
-    prompt: { toneSeconds: 1.8, countdown: 3 },
+    release: { auto: true, minSeconds: .2 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈춘 뒤 무음 유예가 지나는 순간 발사
+    range: { lift: [[45, 5], [50, 4], [57, 3], [62, 2]], down: 2, up: 7 },   // 편한 음(말하듯 낸 소리)은 대개 자기 음역의 아래쪽 → 낮을수록 조금 더 올려 제시. [이 음 이하, 올릴 반음]
+    prompt: { toneSeconds: 1.8, againSeconds: 1.4, countdown: 3 },
     records: { keep: 60 }
   };
   const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === "object") freeze(v); }); return Object.freeze(o); };

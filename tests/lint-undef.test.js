@@ -13,7 +13,7 @@ const inline = (html, out) => { const s = fs.readFileSync(path.join(root, html),
 inline("teacher/index.html", "teacher_inline.js"); inline("student/index.html", "student_inline.js");
 // 수강생 앱도 songdeck.js를 불러 씀 → 수강생 인라인 + songdeck.js를 한 덩어리로 검사(곡 화면이 부르는 toast·readBlob·sgCur 등을 수강생 앱이 다 만들어 뒀는지)
 { const f = files[files.length - 1]; fs.writeFileSync(f, fs.readFileSync(f, "utf8") + "\n" + SD); }
-for (const f of ["tune.js", "adv.js", "brand.js", "pitch-embed.js", "lesson-replies.js", "theme.js", "play.js", "game-log.js", "star-voice.js", "vocal-defense.js", "growth-badges.js", "vdef/config.js", "vdef/voice.js", "vdef/engine.js", "vdef/dragons.js", "vdef/graph.js", "vdef/render.js", "vdef/sound.js", "vdef/game.js"]) { const d = path.join(tmp, path.basename(f)); fs.copyFileSync(path.join(root, f), d); files.push(d); }
+for (const f of ["tune.js", "adv.js", "brand.js", "pitch-embed.js", "lesson-replies.js", "theme.js", "play.js", "game-log.js", "star-voice.js", "vocal-defense.js", "growth-badges.js", "vdef/config.js", "vdef/voice.js", "vdef/engine.js", "vdef/dragons.js", "vdef/graph.js", "vdef/render.js", "vdef/sound.js", "vdef/haptics.js", "vdef/game.js"]) { const d = path.join(tmp, path.basename(f)); fs.copyFileSync(path.join(root, f), d); files.push(d); }
 (async () => {
   const eslint = new ESLint({ cwd: tmp, overrideConfigFile: true, overrideConfig: [{ files: ["**/*.js"],
     languageOptions: { ecmaVersion: 2023, sourceType: "script", globals: { ...globals.browser, ...globals.es2021,

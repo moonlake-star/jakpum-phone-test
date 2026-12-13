@@ -1,13 +1,13 @@
 /* 지속음 수호전 — 효과음·배경음(WebAudio로 만들어 냄, 음원 파일 없음 → 라이선스 걱정 없음)
    마이크로 새어 들어가 충전되지 않게: ① 큰 소리는 숨 쉬는 구간(판정 멈춤)에만 ② 그 구간이 끝나기 전에 모두 줄임(hush)
-   ③ 소리 내는 동안에는 음높이 없는 짧은 소리만 아주 작게 ④ 배경음·충전음은 이어폰 모드에서만 전투 중에 남. 무음이어도 화면만으로 할 수 있음 */
+   ③ 소리 내는 동안에는 음높이 없는 짧은 소리만 아주 작게 ④ 음악은 처음 화면에서만(12/13 사용자) · 전투는 효과음만. 충전음은 이어폰 모드에서만. 무음이어도 화면만으로 할 수 있음 */
 (function (G) {
   "use strict";
   const VD = G.VDef = G.VDef || {}, rnd = (a, b) => a + Math.random() * (b - a);
   const PENTA = [0, 3, 5, 7, 10], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   VD.createSound = function (ctx, opt) {
     const C = ctx, o = Object.assign({ vol: .8, ear: false }, opt), out = C.createGain(), lim = C.createDynamicsCompressor(), sfx = C.createGain(), low = C.createGain(), bgm = C.createGain(), hum = C.createGain();
-    lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .16; [sfx, low, bgm, hum].forEach((n) => n.connect(out)); out.connect(lim); lim.connect(C.destination); out.gain.value = o.vol; low.gain.value = .22; bgm.gain.value = 0; hum.gain.value = 0;
+    lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .16; [sfx, low, bgm, hum].forEach((n) => n.connect(out)); out.connect(lim); lim.connect(C.destination); out.gain.value = o.vol; low.gain.value = .34; bgm.gain.value = 0; hum.gain.value = 0;
     const rv = C.createConvolver(), rvG = C.createGain(); { const n = Math.round(C.sampleRate * 1.1), b = C.createBuffer(2, n, C.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); } rv.buffer = b; } rvG.gain.value = .2; rv.connect(rvG); rvG.connect(sfx);
     const NB = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); { const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const now = () => C.currentTime, env = (g, t, a, v, d) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, v), t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
@@ -31,6 +31,8 @@
       hush() { if (!o.ear) ramp(sfx, 0, .1); },
       bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .08; step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
       charge(E, un) { if (!o.ear || !singing) return; humOn(); hums.forEach((h, i) => { h.g.gain.setTargetAtTime(E > i * 24 ? .06 + E / 1600 : 0, now(), .12); h.s.frequency.setTargetAtTime(55 * [1, 1.5, 2, 3][i] * (1 + E / 420 + (un ? Math.sin(now() * 40) * .03 : 0)), now(), .05); }); },
+      stage(n) { const b = o.ear ? sfx : low, t = now(); for (let i = 0; i < 2 + n; i++) noise({ t: t + i * .045, d: .09 + n * .02, v: .2 + n * .07, type: "bandpass", f0: 5200 + i * 700, f1: 8200, q: 1.4, bus: b }); if (o.ear) bell(t, 69 + n * 5, .1, .5); },   // 20·50·75·100% — 음높이 없는 반짝임
+      spawn(kind) { const boss = kind === "boss"; if (!boss && kind !== "giant") return; noise({ d: boss ? 1.1 : .5, a: .12, v: boss ? 1 : .6, type: "lowpass", f0: 260, f1: 90, bus: o.ear ? sfx : low }); if (o.ear) roar(now(), boss ? .9 : .5, .3, .7); },
       click() { noise({ d: .03, v: .12, type: "bandpass", f0: 2400, bus: singing ? low : sfx }); }, weak() { noise({ d: .1, v: .2, type: "lowpass", f0: 300, bus: low }); },
       fire(tier, kind) { const t = now(), v = .34 + tier * .1, p = kind === "blue" ? 1.3 : kind === "red" ? .9 : 1; noise({ t, d: .12, v: .22, a: .1, type: "bandpass", f0: 400, f1: 4200, q: 1.2 }); roar(t + .1, .55 + tier * .12, v, p); tone({ t: t + .12, d: .5 + tier * .1, v: .75, f0: 150, f1: 34 }); noise({ t: t + .12, d: .5, v: .42, type: "lowpass", f0: 5200, f1: 180, wet: true }); if (kind === "blue") for (let i = 0; i < 3 + tier * 2; i++) { noise({ t: t + .24 + i * .045, d: .09, v: .2, type: "bandpass", f0: 3400 + i * 150, f1: 900, q: 2 }); tone({ t: t + .24 + i * .045, d: .1, v: .07, type: "sawtooth", f0: 1500 + i * 90, f1: 300 }); } else if (tier > 0) [0, 3, 7, 10].slice(0, tier + 1).forEach((i, k) => bell(t + .14 + k * .03, 74 + i, .07, .6)); if (tier === 3) { drum(t + .12, .8, sfx, .7); noise({ t: t + .3, d: .75, v: .3, type: "highpass", f0: 2600, f1: 900, wet: true }); } },
       pulse(n) { noise({ d: .1, v: n === 3 ? .5 : .7, type: "highpass", f0: 3600, f1: 6000, bus: o.ear ? sfx : low }); if (o.ear) drum(now(), .3, sfx, 1.2); },
