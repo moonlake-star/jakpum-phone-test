@@ -116,14 +116,20 @@ assert.strictEqual(P.slideGrade(4)[0], "👑"); assert.strictEqual(P.slideGrade(
 { const foes = P.fallFoes(); assert.strictEqual(foes.length, 12); assert.deepStrictEqual(Array.from(foes.map((o) => o.boss)), [0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3], "스테이지마다 잔챙이 3 + 보스");
   assert.deepStrictEqual(Array.from(foes.filter((o) => o.boss).map((o) => o.balls)), [1, 1, 1], "보스도 한 개만(사용자 12/12)");
   assert.ok(foes.filter((o) => o.boss).every((o) => o.ball >= 300 && o.hp == null), "몬스터 체력 없음(압살) · 보스 볼 에너지는 크게");
-  assert.deepStrictEqual(Array.from(foes.filter((o) => !o.boss).map((o) => o.ball)), [100, 100, 100, 120, 120, 120, 140, 140, 140], "잔챙이 볼 에너지 100/120/140");
+  assert.deepStrictEqual(Array.from(foes.filter((o) => !o.boss).map((o) => o.ball)), [70, 115, 110, 84, 138, 132, 98, 161, 154], "일반 몬스터 볼 에너지 = 스테이지(100/120/140) × 특성(0.7·1.15·1.1)");
+  // 몬스터 특성(사용자 12/13): 👾 옆 음 1~2반음 · 👻 느리고 단단·다시 들어도 안 가까워짐 · 🛸 4~7반음 점프
+  for (let d = 0; d < 4; d++) { const f = P.fallFoes(d), base = [11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7], mob = f.filter((o) => !o.boss), lo = Math.min(...mob.map((o, i) => base[i] * P.FALL_DIFF[d].t));
+    assert.deepStrictEqual(Array.from(mob.map((o) => o.tr)), [1, 2, 3, 1, 2, 3, 1, 2, 3]); assert.ok(f.filter((o) => o.boss).every((o) => !o.tr), "보스는 특성 없음");
+    mob.forEach((o) => { assert.ok(o.sec >= lo - 0.1, "전보다 빠른 몬스터는 없음(전체에서 가장 빠른 것보다)"); if (o.tr === 1) assert.deepStrictEqual(Array.from(o.iv), [1, 2]); if (o.tr === 3) assert.ok(o.iv.every((x) => x >= (d || o.stage > 1 ? 4 : 3) && x <= 7));
+      const W = P.fallVolley(P.rng(3), o, 0.5); assert.strictEqual(W.safe, o.tr === 2); assert.strictEqual(W.tr, o.tr); }); }
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(P.trAvg([{ tr: 1, err: 10 }, { tr: 1, err: 21 }, { tr: 3, err: 60 }, { tr: 0, err: 99 }]))), { x1: 16, x3: 60 }, "종류별 평균 오차 · 안 쏜 종류는 칸 없음");
   assert.ok(foes.filter((o) => !o.boss).every((o) => o.sec >= 7), "기본 낙하가 느리게(7초 이상)");
   const bs = foes.filter((o) => o.boss); assert.ok(bs[0].sec > bs[1].sec && bs[1].sec > bs[2].sec && bs[0].ball < bs[2].ball, "보스: 갈수록 빠르고 단단");
   for (let seed = 1; seed < 200; seed++) { const r = P.rng(seed); foes.forEach((o) => { const c = P.fallShift(r, 0, o.iv); assert.ok(Number.isInteger(c) && o.iv.includes(Math.abs(c)), "공격 뒤 새 음 = 단계별 반음 정수(잔챙이도)"); }); assert.ok(P.fallShift(r, 7, [2]) === 5 && P.fallShift(r, -8, [3]) === -5, "멀어지면 되돌아옴"); for (let c = -7; c <= 7; c++) for (let t = 0; t < 30; t++) assert.ok(Math.abs(P.fallShift(r, c, [5, 7])) <= 7, "새 음은 ±7반음 안(막대 밖으로 안 나감)"); }
   for (let seed = 1; seed < 300; seed++) { const r = P.rng(seed);
     foes.forEach((o, i) => { const W = P.fallVolley(r, o, i / 11); assert.strictEqual(W.cums.length, o.balls);
       W.cums.forEach((c, j) => { assert.ok(Number.isInteger(c), "반음 정수만"); if (j) assert.ok(o.iv.includes(Math.abs(c - W.cums[j - 1])), "단계별 음정"); assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안"); });
-      if (!o.boss) assert.ok(Math.abs(W.off) >= 60 && Math.abs(W.off) <= 250); }); } }
+      if (!o.boss) assert.ok(Math.abs(W.off) >= [0, 60, 60, o.stage === 1 ? 150 : 200][o.tr] && Math.abs(W.off) <= [0, 150, 250, o.stage === 1 ? 250 : 350][o.tr], "첫 정답 자리도 특성대로"); }); } }
 assert.strictEqual(P.IV_NAME[2], "장2도"); assert.strictEqual(P.IV_NAME[7], "완전5도");
 // 난이도 확장(사용자 12/12 '지금 난이도도 유지하고 더 어려운 난이도'): 보통 = 숫자 그대로 · 위로 3단계 · 앞 단계를 깨야 열림
 { const f0 = P.fallFoes(); assert.deepStrictEqual(JSON.parse(JSON.stringify(P.fallFoes(0))), JSON.parse(JSON.stringify(f0)), "보통 = 지금 그대로");
@@ -131,7 +137,7 @@ assert.strictEqual(P.IV_NAME[2], "장2도"); assert.strictEqual(P.IV_NAME[7], "�
   for (let d = 1; d < 4; d++) { const f = P.fallFoes(d), D = P.FALL_DIFF[d];
     f.forEach((o, i) => { assert.ok(o.sec < f0[i].sec && o.ball > f0[i].ball, "더 빠르고 단단"); assert.ok(o.iv.every((x) => Number.isInteger(x) && x >= 1 && x <= 7), "반음 정수 간격"); });
     for (let seed = 1; seed < 200; seed++) { const r = P.rng(seed); f.forEach((o, i) => { const W = P.fallVolley(r, o, i / 11); W.cums.forEach((c) => assert.ok(Math.abs(c * 100 - W.off) <= W.range - 50, "정답 자리가 막대 안(어려운 단계)"));
-      if (!o.boss) assert.ok(Math.abs(W.off) >= D.off[0] && Math.abs(W.off) <= D.off[1], "첫 정답 자리 더 멀리"); assert.ok(o.iv.includes(Math.abs(P.fallShift(r, 0, o.iv)))); }); } }
+      if (!o.boss) assert.ok(Math.abs(W.off) >= D.off[0] && Math.abs(W.off) <= D.off[1] + (o.tr === 3 ? 50 : 0), "첫 정답 자리 더 멀리"); assert.ok(o.iv.includes(Math.abs(P.fallShift(r, 0, o.iv)))); }); } }
   assert.strictEqual(P.FALL_DIFF[3].cut, 25); assert.strictEqual(P.FALL_DIFF[3].heal, 0); assert.strictEqual(P.FALL_DIFF[3].tgt, false); assert.strictEqual(P.FALL_DIFF[2].heal, 0.5); assert.strictEqual(P.FALL_DIFF[0].cut, null);
   assert.strictEqual(P.difOpen({}), 1); assert.strictEqual(P.difOpen({ clear: { 0: true } }), 2); assert.strictEqual(P.difOpen({ clear: { 0: true, 2: true } }), 2, "건너뛰기 없음"); assert.strictEqual(P.difOpen({ clear: { 0: true, 1: true, 2: true } }), 4);
   assert.strictEqual(P.difPick({ sonic: { dif: 2, clear: { 0: true } } }), 0, "안 열린 단계는 못 고름"); assert.strictEqual(P.difPick({ sonic: { dif: 1, clear: { 0: true } } }), 1); assert.strictEqual(P.IV_NAME[6], "증4도"); }
@@ -208,7 +214,7 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
   const a = require("assert"), m = src.match(/const GOB_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");
   const { GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU } = require("vm").runInNewContext(m[0] + "\n; ({ GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU })", {});
   for (const M of [GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me, M.cr || [])) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
-  a.ok(GOB_MU.len < DRA_MU.len && DRA_MU.len < BOSS_MU.len && [GOB_MU, DRA_MU, BOSS_MU].every((M) => M.ch.some((c) => c[0] === 1.58)), '보스마다 다른 음악 · 앞 두 보스는 더 짧게'); a.ok(BOSS_MU.len <= 4.4 && /bossMu\(o\.boss\)\[0\]\.len \* 1000\) \+ 100 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
+  a.ok(GOB_MU.len < DRA_MU.len && DRA_MU.len < BOSS_MU.len && [GOB_MU, DRA_MU, BOSS_MU].every((M) => M.ch.some((c) => c[0] === 1.58)), '보스마다 다른 음악 · 앞 두 보스는 더 짧게'); a.ok(BOSS_MU.len <= 4.4 && /bossMu\(o\.boss\)\[0\]\.len \* 1000\) \+ 100 : 1500/.test(src), "보스 음악이 끝난 뒤 쏨");
   a.ok(WIN_MU.len + 0.4 + 0.52 <= 3.4, "다음 몬스터 전에 끝남");
   a.ok(/sfx\("bossKill", F\.fi \+ 1 >= F\.foes\.length \? 1 : 0\)/.test(src) && /music\(B, lvl \? ALL_MU : WIN_MU, t \+ 0\.4, 0, true\)/.test(src) && /F\.res\.length\), won\)/.test(src) && /holdStop\(\); sfxCut\(\); F\.tok\+\+;/.test(src), "클리어 음악 이어짐 · 다시 시작하면 끊김");
   console.log("boss/win music ok"); }

@@ -150,7 +150,7 @@
   //  t = 떨어지는 시간 배율 · e = 볼 에너지 배율 · iv = 스테이지별 공격 뒤 음 간격(반음 정수 · null = 보통 그대로) · off = 첫 정답 자리(센트)
   //  cut = 이 오차(센트) 안이어야 볼이 깎임(null = 보통 판정) · heal = 스테이지 사이 회복 배율 · tgt = 맞은 뒤 🎯 정답 자리 표시 · mul = 끝까지 깬 판에만 붙는 점수 배율(코덱스: 일부러 지는 판으로 기체 해금 못 하게)
   const FALL_DIFF = [
-    { name: "보통", ro: "으로", t: 1, e: 1, iv: null, off: null, cut: null, heal: 1, tgt: true, mul: 1, col: "#5fe08a", tag: "지금 그대로 · 단2~완전5도" },
+    { name: "보통", ro: "으로", t: 1, e: 1, iv: null, off: null, cut: null, heal: 1, tgt: true, mul: 1, col: "#5fe08a", tag: "기본 · 단2~완전5도" },
     { name: "어려움", ro: "으로", t: 0.8, e: 1.3, iv: [[2, 3], [4, 5], [6, 7]], off: [100, 300], cut: null, heal: 1, tgt: true, mul: 1.3, col: "#ffd166", tag: "더 빨리 · 볼이 더 단단 · 간격 한 단계 넓게" },
     { name: "매우 어려움", ro: "으로", t: 0.65, e: 1.5, iv: [[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7]], off: [150, 350], cut: null, heal: 0.5, tgt: true, mul: 1.6, col: "#ff7a7a", tag: "간격이 단2~완전5 무작위 · 회복 절반" },
     { name: "전설", ro: "로", t: 0.55, e: 1.6, iv: [[6, 7], [6, 7], [6, 7]], off: [200, 400], cut: 25, heal: 0, tgt: false, mul: 2, col: "#c99bff", tag: "1/4반음 안만 깎임 · 스테이지 회복·🎯 없음" },
@@ -175,23 +175,37 @@
   function shipsOpen(pts) { pts = +pts || 0; return Object.keys(SHIPS).filter((k) => pts >= SHIPS[k].need); }
   function shipPick(s) { const so = (s && s.sonic) || {}, k = so.ship; return SHIPS[k] && shipsOpen(so.pts).includes(k) ? k : "a"; }
   const IV_NAME = { 1: "단2도", 2: "장2도", 3: "단3도", 4: "장3도", 5: "완전4도", 6: "증4도", 7: "완전5도" };
-  function fallFoes(d) {   // 나오는 몬스터 차례(12마리) · d = 난이도(0 보통 = 지금 그대로)
+  // (12/13 사용자 '일반 몬스터도 몬스터마다 특성을 다변화 · 구현해') 종류마다 키우는 귀가 다름 — 소리 자체는 흐리거나 흔들지 않고, 갑자기 빨라지지도 않음(코덱스·안티그라비티)
+  //  t·e = 떨어지는 시간·볼 에너지 배율 · iv = 맞힌 뒤 음 간격(null = 스테이지 그대로) · near/far = 첫 정답 자리도 가깝게/멀게 · safe = 다시 들어도 안 가까워짐 · iv1·off1 = 보통 1스테이지(첫 판 초보)에선 조금만 점프(안티그라비티)
+  const MOB_TR = [null,
+    { id: "step", tag: "옆 음으로 조금씩 움직여요", ear: "작은 음 차이", t: 0.87, e: 0.7, iv: [1, 2], off: [60, 150] },
+    { id: "echo", tag: "몇 번이든 다시 들어도 돼요", ear: "정확히 맞추기", t: 1.25, e: 1.15, iv: null, off: null, safe: true },
+    { id: "jump", tag: "멀리 점프해요", ear: "큰 도약", t: 1.15, e: 1.1, iv: [4, 5, 6, 7], off: [200, 350], iv1: [3, 4], off1: [150, 250] },
+  ];
+  function mobTrait(o, D, hard) {   // 일반 몬스터 하나에 특성 입히기 · 전설은 도약이 늘 6~7반음
+    const T = MOB_TR[(o.n - 1) % 3 + 1], R = D.off; o.tr = (o.n - 1) % 3 + 1; o.sec = Math.round(o.sec * T.t * 10) / 10; o.ball = Math.round(o.ball * T.e);
+    if (T.iv) o.iv = T.id === "jump" && D.cut != null ? [6, 7] : T.iv;
+    if (!hard) { if (T.off) o.offR = T.off; if (o.stage === 1 && T.iv1) { o.iv = T.iv1; o.offR = T.off1; } } else if (T.id === "step") o.offR = [R[0], Math.round((R[0] + R[1]) / 2)]; else if (T.id === "jump") o.offR = [Math.round((R[0] + R[1]) / 2), R[1] + 50];
+    return o;
+  }
+  function fallFoes(d) {   // 나오는 몬스터 차례(12마리) · d = 난이도
     const out = [], D = FALL_DIFF[d | 0] || FALL_DIFF[0], hard = D !== FALL_DIFF[0];
     FALL_STAGES.forEach((S, si) => { const m = S.mob, iv = D.iv ? D.iv[si] : null;
-      for (let i = 0; i < m.n; i++) { const o = { stage: si + 1, boss: 0, n: i + 1, balls: 1, ball: Math.round(m.ball * D.e), iv: iv || m.iv, sec: Math.round((m.sec[0] + (m.sec[1] - m.sec[0]) * (m.n > 1 ? i / (m.n - 1) : 0)) * D.t * 10) / 10, gap: 0 }; if (hard) o.offR = D.off; out.push(o); }
+      for (let i = 0; i < m.n; i++) { const o = { stage: si + 1, boss: 0, n: i + 1, balls: 1, ball: Math.round(m.ball * D.e), iv: iv || m.iv, sec: Math.round((m.sec[0] + (m.sec[1] - m.sec[0]) * (m.n > 1 ? i / (m.n - 1) : 0)) * D.t * 10) / 10, gap: 0 }; if (hard) o.offR = D.off; out.push(mobTrait(o, D, hard)); }
       const b = Object.assign({ stage: si + 1, boss: S.boss.lv, n: 0 }, S.boss); if (hard) Object.assign(b, { ball: Math.round(S.boss.ball * D.e), sec: Math.round(S.boss.sec * D.t * 10) / 10, iv: iv || S.boss.iv, offR: D.off }); out.push(b); });
     return out;
   }
   function fallVolley(rnd, foe, g) {   // 몬스터가 한 번 쏘는 볼들 · g = 진행도 0~1(뒤로 갈수록 정답 자리가 멀어짐)
-    const R = foe.offR;   // 어려운 단계: 첫 정답 자리 범위(센트) — 막대 범위는 정답이 항상 닿게 넓힘
+    const R = foe.offR;   // 어려운 단계·몬스터 특성: 첫 정답 자리 범위(센트) — 막대 범위는 정답이 항상 닿게 넓힘
     if (!foe.boss) { const sign = rnd() < 0.5 ? -1 : 1, mag = R ? Math.round(R[0] + (R[1] - R[0]) * (0.5 * Math.min(1, g || 0) + 0.5 * rnd())) : Math.min(250, Math.round(60 + (g || 0) * 120 + rnd() * 70));
-      return { boss: 0, ball: foe.ball || FALL_BALL, base: 50 + Math.floor(rnd() * 10), cums: [0], off: sign * mag, sec: foe.sec, gap: 0, range: R ? Math.max(FALL_MAX, Math.ceil((mag + 120) / 50) * 50) : FALL_MAX }; }
+      return { boss: 0, tr: foe.tr || 0, safe: !!(MOB_TR[foe.tr] && MOB_TR[foe.tr].safe), ball: foe.ball || FALL_BALL, base: 50 + Math.floor(rnd() * 10), cums: [0], off: sign * mag, sec: foe.sec, gap: 0, range: R ? Math.max(FALL_MAX, Math.ceil((mag + 120) / 50) * 50) : FALL_MAX }; }
     const cums = [0];
     for (let j = 1; j < foe.balls; j++) { const iv = (foe.iv || [2])[Math.floor(rnd() * (foe.iv || [2]).length)], dir = rnd() < 0.5 ? -1 : 1; cums.push(cums[j - 1] + dir * iv); }   // 반음 정수만
     const lo = Math.min(...cums), hi = Math.max(...cums), mid = (lo + hi) / 2, sign = rnd() < 0.5 ? -1 : 1, mag = R ? R[0] + Math.round(rnd() * (R[1] - R[0])) : 60 + Math.round(rnd() * 90);
     const off = Math.round(mid * 100) + sign * mag, span = Math.max(Math.abs(lo * 100 - off), Math.abs(hi * 100 - off));
     return { boss: foe.boss, ball: foe.ball, base: 52 + Math.floor(rnd() * 6) - Math.round(mid), cums, off, sec: foe.sec, gap: foe.gap, range: Math.max(FALL_MAX, Math.ceil((span + 120) / 50) * 50) };
   }
+  function trAvg(R) { const o = {}; [1, 2, 3].forEach((t) => { const a = (R || []).filter((x) => x.tr === t); if (a.length) o["x" + t] = Math.round(a.reduce((s, x) => s + x.err, 0) / a.length); }); return o; }   // 게임 기록: 몬스터 종류별 평균 오차(센트) — 쏜 적 없으면 칸 없음
   function fallJudge(err) { return err <= 10 ? ["perfect", "👑 완벽", 100] : err <= 25 ? ["great", "🎯 좋아요", 70] : err <= 50 ? ["good", "🙂 아깝다", 40] : ["miss", "💧 놓쳤어요", 0]; }
   // (12/12 사용자 '음정에 자신 있으면 반격 버튼, 특정 범위 이내로 맞추면 추가 점수') 반격 = 15센트(약 1/7반음) 안이면 +50
   // (12/12 사용자 '받기/반격 두 개 버튼을 둘 필요가 없지 않나?') 버튼은 하나(지금 이름 '⚡ 음파공격') — 눌렀을 때 15센트 안이면 저절로 반격 성공(벌점 없음)
@@ -538,7 +552,7 @@
 .plNote.bossBall{background:radial-gradient(circle at 35% 30%,#ffd1f7,#c03cff 55%,#5a00b3);box-shadow:0 0 26px #d36bff,0 0 6px #fff inset}
 .plFloat.boss{top:30%;font-size:1.6rem;color:#ff6b6b;letter-spacing:1px}
 .plFoe.hit{animation:plKnock .5s ease-out}@keyframes plKnock{0%{filter:drop-shadow(0 0 14px #ff3b3b) brightness(2)}30%{translate:0 -14px;rotate:-18deg}60%{rotate:12deg}100%{translate:0 0;rotate:0deg}}
-.plFloat.pull{font-size:1rem;color:#ffb057}.plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
+.plFloat.pull{font-size:1rem;color:#ffb057}.plFloat.pull.safe{color:#d9c8ff}.plFloat.trait{top:52%;font-size:1.05rem;color:#fff;width:94%;text-align:center;animation-duration:1.9s}.plNote.tr1{background:radial-gradient(circle at 35% 30%,#f0ffd0,#7fe04a 60%,#2f9a3a);box-shadow:0 0 22px #8dff6a,0 0 6px #fff inset}.plNote.tr2{background:radial-gradient(circle at 35% 30%,#fff,#c9b3ff 60%,#7d5be0);box-shadow:0 0 22px #c9b3ff,0 0 6px #fff inset}.plNote.tr3{background:radial-gradient(circle at 35% 30%,#e6fbff,#4fd0ff 60%,#1673d6);box-shadow:0 0 22px #6fd8ff,0 0 6px #fff inset}.plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
 .plNote{position:absolute;left:50%;top:44px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb21c 60%,#ff7a00);font-size:28px;line-height:56px;text-align:center;box-shadow:0 0 22px #ffcf4d,0 0 6px #fff inset;cursor:pointer;will-change:transform;z-index:2}
 .plNote{touch-action:none;-webkit-tap-highlight-color:transparent}.plNote .plHit{position:absolute;inset:-24px;border-radius:50%}.plNote.bossBall .plHit{inset:-18px}.plNote.tap span{display:inline-block;animation:plTapB .3s ease-out}@keyframes plTapB{50%{scale:1.35}}
 .plNote.hitP{background:radial-gradient(circle,#fffbe0,#ffd700);box-shadow:0 0 40px 12px #ffd700;animation:plPopN .5s ease}.plNote.hitC{background:radial-gradient(circle,#fff,#ff4fd8 55%,#7a3cff);box-shadow:0 0 50px 18px #ff4fd8;animation:plPopN .55s ease}
@@ -784,10 +798,10 @@
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3"); if (F.dif) fa.classList.add("dif" + F.dif); } };
     const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
-    const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
+    const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { ...trAvg(R), d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
-          <ol class="plHow" aria-label="게임 방법"><li><i>👂</i><span>볼이 들려주는 <b>음을 잘 들어요</b><small>볼 터치 = 다시 듣기(볼이 가까워져요)</small></span></li>
+          <ol class="plHow" aria-label="게임 방법"><li><i>👂</i><span>볼이 들려주는 <b>음을 잘 들어요</b><small>볼 터치 = 다시 듣기(볼이 가까워져요 · 👻는 괜찮아요)</small></span></li>
             <li><i>🎚</i><span>막대를 밀어 <b>같은 높이</b>를 찾아요</span></li><li><i>⚡</i><span><b>음파공격</b>을 눌러요<small>정확할수록 볼 에너지가 많이 깎여요</small></span></li>
             <li><i>💥</i><span>볼 에너지가 0이면 <b>몬스터 격파!</b><small>볼이 나에게 닿으면 내 HP가 줄어요</small></span></li></ol>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
@@ -862,9 +876,10 @@
         sfx("spawn", o.stage); buzz(40);
         if (!reduceFx) { for (let i = 0; i < 3; i++) FX.rings.push({ x: cx, y: cy, r: 70 + 20 * i, vr: -130 - 30 * i, w: 3, life: 0.5, max: 0.5, col: ["#b46bff", "#4fc3ff", "#ffffff"][i] });
           fallLater(() => fxBurst(cx, cy, 2, 0.6, ["#b46bff", "#4fc3ff", "#ffffff"]), 450); }
-        if (fb && o.n === 1) { fb.className = "plFb"; fb.textContent = `${o.stage}스테이지 — 몬스터 3마리를 잡으면 보스가 나와요`; }
+        const T = MOB_TR[o.tr]; if (T) { fallLater(() => fallFloat(area, `${foeIcon(o)} ${T.tag}`, "trait"), 350);   // 등장할 때마다 특성 한 줄
+          if (fb) { fb.className = "plFb"; fb.textContent = `${o.n === 1 ? `${o.stage}스테이지 — 몬스터 3마리를 잡으면 보스가 나와요 · ` : ""}${foeName(o)}: ${T.tag}`; } }
       }
-      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? Math.round(bossMu(o.boss)[0].len * 1000) + 100 : 1200);   // 보스 음악이 끝난 뒤 쏨 — 볼 음을 가리지 않게
+      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? Math.round(bossMu(o.boss)[0].len * 1000) + 100 : 1500);   // 보스 음악이 끝난 뒤 쏨 — 볼 음을 가리지 않게
     };
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
@@ -894,14 +909,14 @@
     const fallLaunch = (W, j) => {   // 볼 하나 발사(몬스터가 앞으로 내지르는 동작)
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"); if (!area) return;
       if (fo) { fo.classList.remove("wind", "fire"); void fo.offsetWidth; fo.classList.add("fire"); }
-      const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", "떨어지는 음 다시 듣기(볼이 가까워져요)");
+      const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : W.tr ? " tr" + W.tr : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", W.safe ? "떨어지는 음 다시 듣기" : "떨어지는 음 다시 듣기(볼이 가까워져요)");
       el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span><i class="plHit"></i>` : `<i class="plHp"></i><span>🎵</span><i class="plHit"></i>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, fb0 = fo ? fo.offsetTop + fo.offsetHeight + 2 : 44, top = Math.max(2, Math.min(fb0, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
       const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, pull: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
       // (12/13 사용자 '다시듣기 버튼 삭제하고 볼을 터치하면 다시듣기') 볼이 움직이고 다른 손가락이 막대를 잡고 있어도 되게 닿는 순간(pointerdown) 바로 · 손가락 크기만큼 넓은 투명 테두리(.plHit)
       //  (12/13 코덱스) 공격 직후 새 음이 나오기 전엔 무시(b.newAt) · 막대 소리는 잠깐 멈춰 볼 음만 들리게(막대를 움직이면 다시 남)
       //  (12/13 사용자 '다시듣기를 하면 볼이 일정 거리만큼 가까워지는 패널티') 한 번에 떨어지는 길의 12%(PULL) · (안티그라비티) 벌칙만으로 바로 맞지는 않게 바닥 앞 95%까지 · 0.5초 안 겹친 터치는 한 번으로
-      const tap = () => { const nw = Date.now(); if (b.done || !F.live || nw < (b.newAt || 0) || nw - (b.tapAt || 0) < 500) return; b.tapAt = nw; holdStop(); fallReplay(); buzz(40); const pl = Math.max(0, Math.min(PULL, 0.95 - (b.p + b.pull - b.kick))); if (pl > 0) { b.pull += pl; fallFloat(area, "▼ 가까워졌어요", "pull", b.y - b.sz / 2 - 10); } el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
+      const tap = () => { const nw = Date.now(); if (b.done || !F.live || nw < (b.newAt || 0) || nw - (b.tapAt || 0) < 500) return; b.tapAt = nw; holdStop(); fallReplay(); buzz(40); const safe = W.safe, pl = safe ? 0 : Math.max(0, Math.min(PULL, 0.95 - (b.p + b.pull - b.kick))); if (safe) fallFloat(area, "👻 그대로예요", "pull safe", b.y - b.sz / 2 - 10); if (pl > 0) { b.pull += pl; fallFloat(area, "▼ 가까워졌어요", "pull", b.y - b.sz / 2 - 10); } el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
       el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); tap(); });
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } });
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
@@ -996,7 +1011,7 @@
     const fxBoltPath = (x0, y0, x1, y1, rough) => { let pts = [[x0, y0], [x1, y1]]; for (let d = 0; d < 5; d++) { const np = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay); np.push([(ax + bx) / 2 + (Math.random() * 2 - 1) * len * rough, (ay + by) / 2 + (Math.random() * 2 - 1) * len * rough * 0.3], pts[i]); } pts = np; } return pts; };
     const fallFloat = (area, txt, cls, y, sub) => { const f = G.document.createElement("div"); f.className = "plFloat " + (cls || ""); f.textContent = txt;
       if (sub) { const sm = G.document.createElement("small"); sm.className = "plDv " + sub.c; sm.textContent = sub.t; f.appendChild(sm); }
-      if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), sub ? 1700 : 1200); };
+      if (y != null) f.style.top = Math.max(10, y - 20) + "px"; area.appendChild(f); setTimeout(() => f.remove(), cls === "trait" ? 1900 : sub ? 1700 : 1200); };
     // (12/12 사용자 '공격했을 때 점수 옆에 얼마나 음이 높거나 낮았는지 표시') ▲ 높음 · ▼ 낮음 · 1/7반음 안(5센트 미만)은 '딱'
     const devTag = (diff) => { const e = Math.abs(diff); return e < 5 ? { t: "🎯 딱", c: "ok" } : { t: `${diff > 0 ? "▲" : "▼"} ${semi(e).replace(/^약 /, "")} ${diff > 0 ? "높음" : "낮음"}`, c: diff > 0 ? "hi" : "lo" }; };
     // (12/12 사용자 '맞췄을 때 효과 이펙트는 화려하게') 단계별: 번쩍임·불꽃 폭발·흔들림·떠오르는 글·효과음·진동
@@ -1026,7 +1041,7 @@
       F.lastE = { err, diff };
       const dmg = cut ? 0 : Math.round(fallDmg(err) * SH.mul), knock = cut ? 0 : fallKnock(err), area = box.querySelector(".plFall"), el = b.el;
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
-      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk, d: diff });
+      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk, d: diff, tr: W.tr || 0 });
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
       b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl);
@@ -1164,5 +1179,5 @@
   // (12/12) 연습 천재(iframe) 게임 탭에서 놀이를 하고 돌아오면 홈 놀이터 카드의 '지난번 점수'·잠금도 바로 새로
   if (G.document && G.MutationObserver) { const ob = () => { let had = false; new G.MutationObserver(() => { const h = !!G.document.getElementById("pitchEmb"); if (had && !h) { refresh(); gl("flush"); } had = h; }).observe(G.document.body, { childList: true }); };
     if (G.document.body) ob(); else G.document.addEventListener("DOMContentLoaded", ob); }
-  G.Play = { menuHtml: () => { css(); return modeMenu(st(), "data-pl"); }, stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, FALL_DIFF, difOpen, difPick, sonicOpen, SHIPS, shipsOpen, shipPick, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
+  G.Play = { menuHtml: () => { css(); return modeMenu(st(), "data-pl"); }, stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, MOB_TR, trAvg, FALL_DIFF, difOpen, difPick, sonicOpen, SHIPS, shipsOpen, shipPick, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
