@@ -850,8 +850,9 @@
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, fb0 = fo ? fo.offsetTop + fo.offsetHeight + 2 : 44, top = Math.max(2, Math.min(fb0, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
       const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
       // (12/13 사용자 '다시듣기 버튼 삭제하고 볼을 터치하면 다시듣기') 볼이 움직이고 다른 손가락이 막대를 잡고 있어도 되게 닿는 순간(pointerdown) 바로 · 손가락 크기만큼 넓은 투명 테두리(.plHit)
-      const tap = () => { if (b.done || !F.live) return; fallReplay(); buzz(20); el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
-      el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); F.rpAt = Date.now(); tap(); });
+      //  (12/13 코덱스) 공격 직후 새 음이 나오기 전엔 무시(b.newAt) · 막대 소리는 잠깐 멈춰 볼 음만 들리게(막대를 움직이면 다시 남)
+      const tap = () => { if (b.done || !F.live || Date.now() < (b.newAt || 0)) return; holdStop(); fallReplay(); buzz(20); el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
+      el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); tap(); });
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } });
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
       fallShoot(W.base + W.cums[j], b, !!W.boss);
@@ -998,7 +999,7 @@
       const o = foeNow(), c0 = W.cums[b.j], n0 = fallShift(F.rnd, c0, o.iv), nc = Math.abs(n0 * 100 - W.off) + 120 > 900 ? 2 * c0 - n0 : n0, rage = W.boss && !b.half && b.hp <= b.max / 2; if (rage) b.half = true;
       W.cums[b.j] = nc; W.range = Math.min(900, Math.max(W.range, Math.ceil((Math.abs(nc * 100 - W.off) + 120) / 50) * 50));
       const sl = box.querySelector("#plFallS"); if (sl) { sl.min = String(-W.range); sl.max = String(W.range); } vsSync();
-      b.hold = Date.now() + NEXT_MS; F.cdTill = Math.max(F.cdTill || 0, b.hold); const wb = box.querySelector(".plWave"); if (wb) { wb.classList.add("cd"); setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) wb.classList.remove("cd"); }, NEXT_MS); }
+      b.newAt = Date.now() + 450; b.hold = Date.now() + NEXT_MS; F.cdTill = Math.max(F.cdTill || 0, b.hold); const wb = box.querySelector(".plWave"); if (wb) { wb.classList.add("cd"); setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) wb.classList.remove("cd"); }, NEXT_MS); }
       if (rage) { b.el.classList.add("rage"); buzz([80, 60, 80]); const area = box.querySelector(".plFall"); }
       const tok = F.tok; setTimeout(() => { if (tok === F.tok && !b.done) fallShoot(W.base + nc, b, true); }, 450);
     };
@@ -1071,7 +1072,7 @@
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); autoNext(nx, ok); return; }
       if (a === "dnext") return paint();
-      if (a === "fref") { if (!F.live || (e.detail !== 0 && Date.now() - (F.rpAt || 0) < 1000)) return; return fallReplay(); }   // 볼 터치는 pointerdown에서 이미 처리(뒤따르는 click 무시)
+      if (a === "fref") return;   // 볼 터치는 pointerdown에서 이미 처리 — 뒤따르는 click은 길게 눌렀다 떼도 무시
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a === "hangar") return hangar();
