@@ -51,7 +51,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   assert.strictEqual(L.month(days, "2026-12"), "게임 3판 · 6분 20초 · 스페이스소닉 ‘전설’ 클리어"); assert.strictEqual(L.month(days, "2026-10"), null);
   assert.ok(L.card([{ day: "2026-12-13", sec: 60 }]).includes("아직 기록이 없어요")); assert.ok(L.card(undefined));
   assert.ok(!/[<>]/.test(L.line({ t: T, g: "quiz", l: "<b>", v: "<i>", e: 1 })), "서버에서 온 글자는 화면에 그대로 안 나감");
-  assert.strictEqual(L.line({ t: T, g: "star", s: 30, e: 1, v: 7, n: 9, sh: 2, sm: 4, sl: 1 }), "별을 부르는 목소리 — 별 7/9 · 높은 2 · 가운데 4 · 낮은 1 · 30초");
+  assert.strictEqual(L.line({ t: T, g: "star", s: 30, e: 1, v: 7, n: 9, sh: 2, sm: 4, sl: 1, i: 5 }), "별을 부르는 목소리 — 별 7/9(소리 내며 5 · 쉬면서 2) · 높은 2/3 · 가운데 4/4 · 낮은 1/2 · 30초");
   { const z = world(); let sv = 0; z.L.init({ who: () => "u1", send: async () => ({ saved: sv }) }); z.L.begin("star", () => ({ v: 3, n: 9 })); z.run(30); z.L.end({ v: 7, n: 9, sh: 2, sm: 4, sl: 1 }); await later(); assert.strictEqual(z.db().q.length, 1, "새 게임을 모르는 옛 서버면 폰에 남겨 둠"); sv = 1; await z.L.flush(); assert.strictEqual(z.db().q.length, 0); }
   // play.js와 이름이 어긋나지 않게(게임 설계가 바뀌면 여기서 걸림)
   ["quiz", "auto", "drone", "slide", "fall"].forEach((g) => assert.ok(play.includes(`gl("begin", "${g}"`), g));

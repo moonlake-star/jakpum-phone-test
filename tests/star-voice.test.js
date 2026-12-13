@@ -20,8 +20,8 @@ const V = w.StarVoice, dt = 1 / 60, go = (s, sec, m, lv = 1) => { for (let i = 0
 // 편한 음: 0.3초 이어진 소리의 가운데값, 끊기거나 크게 움직이면 처음부터
 { const c = {}; let r = null, n = 0; while (r == null && n < 60) { r = V.center(c, 57 + (n % 3) * .1, 1, dt, .3); n++; } A.ok(Math.abs(r - 57.1) < .11 && n >= 17 && n <= 20); const k = {}; for (let i = 0; i < 12; i++) V.center(k, 57, 1, dt, .3); for (let i = 0; i < 10; i++) V.center(k, null, 0, dt, .3); A.strictEqual(V.center(k, 57, 1, dt, .3), null); for (let i = 0; i < 60; i++) A.strictEqual(V.center({}, 57, .1, dt, .3), null, "작은 잡음으로 출발 안 함"); }
 // 한 판: 조용히만 있어도 끝까지 가고(실패 없음) 가운데 별은 쉬면서도 얻음 · 끝까지 부르면 9개
-{ const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.deepStrictEqual({ ...V.lanes(g.took) }, { sh: 0, sm: 4, sl: 0 }); A.ok(g.took.every((x) => x === 0 || x === 2)); }
-{ const g = V.run0(); while (g.t < V.DUR) { const i = V.LANE.findIndex((_, k) => (k + 1) * V.GAP > g.t - .4); V.tick(g, (i < 0 ? 0 : V.LANE[i]) * 4, 1, dt); } A.strictEqual(g.n, 9); }
+{ const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.deepStrictEqual({ ...V.lanes(g.took) }, { sh: 0, sm: 4, sl: 0, i: 0 }); A.ok(g.took.every((x) => x === 0 || x === 2)); }
+{ const g = V.run0(); while (g.t < V.DUR) { const i = V.LANE.findIndex((_, k) => (k + 1) * V.GAP > g.t - .4); V.tick(g, (i < 0 ? 0 : V.LANE[i]) * 4, 1, dt); } A.strictEqual(g.n, 9); A.deepStrictEqual({ ...V.lanes(g.took) }, { sh: 3, sm: 4, sl: 2, i: 9 }, "리포트 글의 3·4·2와 같음"); }
 for (let i = 1; i < V.LANE.length; i++) A.ok(Math.abs(V.LANE[i] - V.LANE[i - 1]) <= 1, "이웃 별은 한 칸까지");
 // 기록: 다른 놀이 기록은 그대로 · 오늘 최고 · 첫 별 = 첫 비행 배지
 store.sn_play = JSON.stringify({ quiz: { n: 3 } }); A.deepStrictEqual({ ...V.finish(0, "2026-12-13") }, { first: false, best: 0 }); A.deepStrictEqual({ ...V.finish(7, "2026-12-13") }, { first: true, best: 7 }); A.deepStrictEqual({ ...V.finish(5, "2026-12-13") }, { first: false, best: 7 }); A.strictEqual(V.finish(4, "2026-12-14").best, 4);
