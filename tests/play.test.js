@@ -203,7 +203,15 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
   console.log("buzz ok"); }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
   a.ok(/const devTag = \(diff\) =>/.test(src) && /good \? "GREAT" : "", diff\);/.test(src) && /if \(add \|\| dv\) setTimeout/.test(src), "공격 점수 옆 ▲높음/▼낮음(빗나가도 표시)");
-  console.log("dev tag ok"); }
+  console.log("dev tag ok");
+{ // (12/13) 보스 등장·클리어 음악: 악보 길이와 나오는 자리
+  const a = require("assert"), m = src.match(/const BOSS_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");
+  const { BOSS_MU, WIN_MU, ALL_MU } = require("vm").runInNewContext(m[0] + "; ({ BOSS_MU, WIN_MU, ALL_MU })", {});
+  for (const M of [BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me)) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
+  a.ok(BOSS_MU.len <= 3.5 && /o\.boss \? 3500 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
+  a.ok(WIN_MU.len + 0.4 + 0.52 <= 3.4, "다음 몬스터 전에 끝남");
+  a.ok(/sfx\("bossKill", F\.fi \+ 1 >= F\.foes\.length \? 1 : 0\)/.test(src) && /music\(B, lvl \? ALL_MU : WIN_MU, t \+ 0\.4, 0, true\)/.test(src) && /F\.res\.length\), won\)/.test(src) && /holdStop\(\); sfxCut\(\); F\.tok\+\+;/.test(src), "클리어 음악 이어짐 · 다시 시작하면 끊김");
+  console.log("boss/win music ok"); } }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
   a.ok(/"again-fall", \["fall-go", `▶ \$\{D\.name\}\$\{D\.ro\} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"\]\)/.test(src) && /if \(a === "fall-go"\) \{ if \(!sonicOpen\(st\(\)\)\.ok\) return; startMode\("fall"\);/.test(src), "스페이스소닉 결과: 바로 한 번 더 · 난이도·기체 고르기(종목 고르기 대신)");
   console.log("fall end buttons ok"); }
