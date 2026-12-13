@@ -418,10 +418,10 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../game-log.js?v=156cf6ecb1"></script>
+<script src="../game-log.js?v=23bfe9f2e9"></script>
 <script src="../play.js?v=b9adb2cf62"></script>
 <script src="../star-voice.js?v=bc98c6aedd"></script>
-<script src="../vocal-defense.js?v=346dffc83a"></script>
+<script src="../vocal-defense.js?v=1722374e77"></script>
 <script>
 (() => {
 'use strict';
@@ -1212,7 +1212,7 @@ document.addEventListener('click', e => { if (e.target && e.target.closest && e.
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);
-  VocalDefense.open({ actx, yin, oct: octFix, octReset, gate: () => Math.max(P.sens, P.gate || 0), tone: (m, sec) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03, { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint, live: () => GAME, teacher: !FROM_STUDENT,
+  VocalDefense.open({ actx, yin, oct: octFix, octReset, gate: () => Math.max(P.sens, P.gate || 0), tone: (m, sec) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03, { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600)).finally(() => { vdBusy = false; });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-vdef]')) vdefOpen(); });

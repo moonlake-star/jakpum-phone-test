@@ -23,7 +23,7 @@
 
   VD.createScene = function (canvas, { base, ver, still }) {
     const X = canvas.getContext("2d", { alpha: false }), art = {}, P = [], shots = [], arcs = [], nums = [], later = [];
-    let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [];
+    let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], fpsT = 0, T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [];
     let shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null;
 
     /* ── 소재 ── */
@@ -37,7 +37,7 @@
      
       const c = cv(im.width, im.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data, K = PAL[pal || "gold"], L = new Uint8Array(768);
       for (let i = 0; i < 256; i++) { const v = i / 255; let j = 1; while (K[j][0] < v) j++; const t = (v - K[j - 1][0]) / (K[j][0] - K[j - 1][0]); for (let k = 0; k < 3; k++) L[i * 3 + k] = mix(K[j - 1][k + 1], K[j][k + 1], t); }
-      for (let i = 0; i < a.length; i += 4) { let R = a[i], Q = a[i + 1], B = a[i + 2]; if (pal) { const v = Math.min(255, (R * .34 + Q * .5 + B * .16) * gain) | 0; R = L[v * 3]; Q = L[v * 3 + 1]; B = L[v * 3 + 2]; } const m = Math.max(R, Q, B, 1); a[i] = R * 255 / m; a[i + 1] = Q * 255 / m; a[i + 2] = B * 255 / m; a[i + 3] = m; } x.putImageData(d, 0, 0); return c;
+      for (let i = 0; i < a.length; i += 4) { let R = a[i], Q = a[i + 1], B = a[i + 2]; if (pal) { const v = Math.min(255, (R * .34 + Q * .5 + B * .16) * gain) | 0; R = L[v * 3]; Q = L[v * 3 + 1]; B = L[v * 3 + 2]; } const m = Math.max(R, Q, B, 1); a[i] = R * 255 / m; a[i + 1] = Q * 255 / m; a[i + 2] = B * 255 / m; a[i + 3] = m; } x.putImageData(d, 0, 0); const o = cv(c.width, c.height); o.getContext("2d").drawImage(c, 0, 0); return o;   // 읽기용 그림판은 매 장면 다시 올려져 느림 → 그리기용으로 옮김
     }
     const sheets = {}, bolts = {}, whites = {}; let clouds = null, dusk = null;
     const sheet = (p) => sheets[p] || (A("boom") ? (sheets[p] = tint(A("boom"), p, 1)) : null), bolt = () => bolts[id] || (A("bolt") ? (bolts[id] = tint(A("bolt"), id === "gold" ? null : LOOK[id].pal, .8)) : null);
@@ -90,7 +90,7 @@
     function on(ev) {
       const L = LOOK[id];
       if (ev.type === "hit") { const p = ePos(ev.e); if (ev.kill) killFx(ev.e, p, ev.n);
-        else if (ev.beam) { sparks(p.x - p.s * .25, p.y, 4, L.c1, H * .6); if (rnd() < .35) boom(p.x - p.s * .2, p.y + rnd(-.2, .2) * p.s, p.s * .5, L.pal); }
+        else if (ev.beam) { sparks(p.x - p.s * .25, p.y, 4, L.c1, H * .6); if (rnd() < .3) add({ k: "boom", x: p.x - p.s * .2, y: p.y + rnd(-.2, .2) * p.s, s: p.s * .5, pal: L.pal, life: .4, r: rnd(TAU), a: .6 }); }
         else { boom(p.x - p.s * .15, p.y, p.s * .9, L.pal); ring(p.x, p.y, p.s * .9, L.c1, .3); sparks(p.x, p.y, 10, L.c3, H * .9); bump(.006); if (id === "blue") arc(p.x - p.s * .8, p.y - p.s * .4, p.x, p.y, 2); if (ev.last) nums.push({ x: p.x, y: p.y - p.s * .45, t: 0, v: Math.round(ev.sum) }); }
         ev.e.knock = .16; }
       else if (ev.type === "contact") { const p = ePos(ev.e); hurt = 1; bump(.035); light("#ff2a4a", .3, .35); boom(g.defX, p.y, p.s * 1.3, "violet"); ring(g.defX, p.y, p.s * 1.8, "#ff5a78", .45); sparks(g.defX, p.y, 18, "#ff6a8a", H * .9); smoke(g.defX, p.y, 5, p.s); }
@@ -145,8 +145,9 @@
     }
     function drawBeam() {   // 적룡 브레스: 기준음색 유지도에 따라 폭이 달라짐
       const L = LOOK[id], sh = sheet(L.pal); if (!sh) return; const x0 = g.mx - H * .03, y0 = g.my, y1 = g.ground - H * .13, len = W * 1.06 - x0, wd = H * (.075 + .1 * beamQ) * beamOn, at = (u) => [x0 + len * u, mix(y0, y1, sm(u, 0, .5)) + Math.sin(u * 9 - T * 11) * wd * .12];
-      for (let i = 0; i < 26; i++) { const u = (i / 26 + T * .95) % 1, p = at(u), s = wd * (1.5 + u * 2.6) * (1 + .2 * Math.sin(i * 5 + T * 20)); cell(sh, 6 + (i * 7 + T * 24) % 9, p[0], p[1] + Math.sin(i * 2.4) * wd * .3, s * 1.7, i * 1.3, .8 * beamOn); }
-      X.globalCompositeOperation = "lighter"; X.lineCap = "round"; for (const [c, w, a] of [[L.c2, 1.3, .16], [L.c1, .7, .3], ["#fff2c4", .3, .8]]) { X.strokeStyle = c; X.globalAlpha = a * beamOn; X.lineWidth = wd * w; X.beginPath(); for (let i = 0; i <= 14; i++) { const p = at(i / 14); i ? X.lineTo(p[0], p[1]) : X.moveTo(p[0], p[1]); } X.stroke(); }
+      X.globalCompositeOperation = "source-over"; for (let i = 0; i < 26; i++) { const u = (i / 26 + T * .95) % 1, p = at(u), s = wd * (1.5 + u * 2.6) * (1 + .2 * Math.sin(i * 5 + T * 20)); cell(sh, 10 + (i * 7 + T * 24) % 8, p[0], p[1] + Math.sin(i * 2.4) * wd * .34, s * 1.35, i * 1.3, .85 * beamOn); }
+      const b = bolt(); if (b) { const bw = b.width * .74, h = wd * 3.1, w = h * bw / b.height; for (let k = 0; k < 6; k++) { const u = (k / 6 + T * 1.5) % 1, p = at(u), q2 = at(Math.min(1, u + .04)); X.save(); X.translate(p[0], p[1]); X.rotate(Math.atan2(q2[1] - p[1], q2[0] - p[0] + .01)); X.globalAlpha = Math.sin(Math.PI * Math.min(1, u * 1.15 + .08)) * .95 * beamOn; X.drawImage(b, 0, 0, bw, b.height, -w * .5, -h * .5, w, h); X.restore(); } }   // 흐르는 불꽃 결
+      X.globalCompositeOperation = "lighter"; X.lineCap = X.lineJoin = "round"; for (let k = 0; k < 4; k++) for (const [c, w, a] of [[L.c1, .2, .22], ["#fff0bc", .055, .8]]) { X.strokeStyle = c; X.globalAlpha = a * beamOn; X.lineWidth = wd * w; X.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30, p = at(u), y = p[1] + Math.sin(u * (13 + k * 3) - T * (17 + k * 2) + k * 1.7) * wd * .34 * sm(u, 0, .25); i ? X.lineTo(p[0], y) : X.moveTo(p[0], y); } X.stroke(); }
       spr(soft(L.c1), x0, y0, H * .5, H * .5, .6 * beamOn); if (rnd() < .6) { const p = at(rnd()); sparks(p[0], p[1], 2, L.c3, H * .5); }
     }
     function shot(s) {   // 빛의 용: 여의주에서 나와 방어선을 지나는 때가 엔진의 명중 시각과 같음
@@ -183,7 +184,7 @@
 
     /* st = { eng|null, E, beam, quality, unstable 0~1, charging } */
     function frame(dt, st) {
-      fps.push(dt); if (fps.length >= 50) { const m = fps.reduce((a, b) => a + b, 0) / fps.length; fps = []; if (m > .0235 && (q > .5 || dprNow > 1)) { q = Math.max(.45, q * .8); cap = Math.max(1, dprNow * .86); resize(W, H); } }   // 느린 폰: 해상도·알갱이를 줄임
+      fps.push(dt); fpsT += dt; if (fps.length > 5 && fpsT > .8) { const m = fpsT / fps.length; fps = []; fpsT = 0; if (m > .0235 && (q > .5 || dprNow > 1)) { const f = m > .045 ? .6 : .85; q = Math.max(.4, q * f); cap = Math.max(1, dprNow * f); resize(W, H); } }   // 느린 폰: 해상도·알갱이를 줄임
       const vd = dt * (slow > 0 ? .35 : 1), L = LOOK[id], eng = st.eng; if (slow > 0) slow -= dt; T += vd;   // 느린 화면은 그림에만 — 엔진·소리 분석 시계와 무관
       later.forEach((x) => { x.t -= dt; if (x.t <= 0) x.f(); }); prune(later, (x) => x.t <= 0);
       orbE += (st.E - orbE) * (st.E < orbE - 40 ? 1 : 1 - Math.exp(-dt * 14)); shake *= Math.exp(-dt * 7.5); zoom *= Math.exp(-dt * 3); hurt = Math.max(0, hurt - dt * 2.6); wind = Math.max(0, wind - dt * 5); dim = Math.max(0, dim - dt * .7); wob = Math.max(0, wob - dt * 3); eyeUp = Math.max(0, eyeUp - dt); roar = st.beam ? .2 : Math.max(0, roar - dt); beamOn = st.beam ? Math.min(1, beamOn + dt * 7) : Math.max(0, beamOn - dt * 5); beamQ += ((st.quality == null ? .7 : st.quality / 100) - beamQ) * .1;
@@ -212,7 +213,8 @@
     return {
       resize, frame, on, ePos, geo: () => g, info: () => ({ q, dpr: dprNow, particles: P.length }),
       load: (d) => Promise.all(["bg", d + "_a", d + "_ac", "orb", "smoke"].map(img)),
-      loadPlay: (d) => Promise.all([d + "_b", d + "_bc", "boom", "bolt", ...Object.keys(SIZE).map((k) => "e_" + k)].map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); Object.keys(SIZE).forEach((k) => white("e_" + k)); }),
+      loadPlay: (d) => Promise.all([d + "_b", d + "_bc", "boom", "bolt", ...Object.keys(SIZE).map((k) => "e_" + k)].map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); Object.keys(SIZE).forEach((k) => white("e_" + k)); const c = LOOK[d]; [c.c1, c.c2, c.c3, "#ffffff", "#d56bff", "#ffd98a", "#e07bff", "#ffe9a8"].forEach((k) => { glow(k); soft(k); hoop(k); });
+        X.globalAlpha = .01; [...Object.keys(art).map(A), ...Object.values(sheets), ...Object.values(bolts), ...Object.values(whites)].forEach((m) => { if (m) X.drawImage(m, 0, 0, 2, 2); }); X.globalAlpha = 1; }),   // 첫 발사 때 그림 풀기·올리기로 멈칫하지 않게 미리 한 번씩
       setDragon(d) { id = d; ring(g.ox, g.oy, H * .9, LOOK[d].c1, .6); eyeUp = 1; }, setCalm(v) { calm = !!v; }, roar(s) { roar = s; eyeUp = 1; },
       clear() { P.length = shots.length = arcs.length = nums.length = later.length = 0; vortex = flash = null; roar = beamOn = dim = shake = slow = 0; }
     };

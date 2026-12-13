@@ -85,7 +85,7 @@
   VD.openMic = async function (ctx, onPcm, onEnd, live) {
     if (!G.navigator.mediaDevices || !G.navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("mic"), { name: "insecure" });
     const st = await G.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });   // 보정이 음정·비브라토를 바꾸지 않게
-    const stop = []; let dead = false; const close = () => { if (dead) return; dead = true; stop.forEach((f) => { try { f(); } catch (e) {} }); st.getTracks().forEach((t) => { t.onended = null; t.stop(); }); };
+    const stop = []; let dead = false; const close = () => { if (dead) return; dead = true; stop.forEach((f) => { try { f(); } catch (e) {} }); st.getTracks().forEach((t) => { t.onended = t.onmute = null; t.stop(); }); };
     if (!live()) { close(); return null; }
     try {
       const src = ctx.createMediaStreamSource(st); stop.push(() => src.disconnect()); let kind = "worklet";
@@ -98,7 +98,7 @@
         kind = "analyser"; const an = ctx.createAnalyser(); an.fftSize = 8192; src.connect(an); const b = new Float32Array(8192); let last = ctx.currentTime;
         const tm = G.setInterval(() => { const now = ctx.currentTime, k = Math.min(8192, Math.round((now - last) * ctx.sampleRate)); if (k < 256 || dead) return; last = now; an.getFloatTimeDomainData(b); onPcm(b.slice(8192 - k)); }, 20); stop.push(() => { G.clearInterval(tm); an.disconnect(); });
       }
-      st.getTracks().forEach((t) => { t.onended = () => { if (!dead) onEnd(); }; });
+      st.getTracks().forEach((t) => { t.onended = () => { if (!dead) onEnd(); }; t.onmute = () => G.setTimeout(() => { if (!dead && t.muted) onEnd(); }, 400); });   // 통화·블루투스 전환으로 소리가 0만 들어오는 때도 무음 벌점 대신 멈춤
       const tr = st.getAudioTracks()[0]; return { close, kind, sr: ctx.sampleRate, label: tr && tr.label || "", get muted() { return !!(tr && tr.muted); } };
     } catch (e) { close(); throw e; }
   };

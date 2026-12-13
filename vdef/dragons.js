@@ -18,7 +18,7 @@
   function holdStat() { const h = { now: 0, segs: [], voiced: 0, good: 0 }; h.add = (dt) => { h.now += dt; }; h.end = () => { if (h.now >= .2) h.segs.push(h.now); h.now = 0; };
     h.report = () => { const a = h.segs.concat(h.now >= .2 ? [h.now] : []); return { bestHold: a.length ? Math.max(...a) : null, avgHold: a.length ? mean(a) : null, goodTime: h.good, voicedTime: h.voiced, accuracy: h.voiced > .5 ? h.good / h.voiced * 100 : null }; }; return h; }
   function shoot(api, kind, o) {   // 터치 발사: 누른 순간의 충전량으로 위력이 정해지고 바로 0
-    const { cfg } = api, E = api.E; if (E < cfg.common.minFireEnergyPct) { api.emit("weak", { E }); return { weak: true }; }
+    const { cfg } = api, E = api.E; if (E < cfg.common.minFireEnergyPct - 1e-9) { api.emit("weak", { E }); return { weak: true }; }
     const tier = VD.tierOf(cfg, E), t = cfg.attack.tiers[tier], A = cfg.tune.attack, base = VD.lerpKnots(cfg.attack.goldDamageKnots, E); api.setE(0);
     const n = api.attack(Object.assign({ range: t.range, delay: A.startDelay, travel: A.travel, kind }, o(base, t))); api.emit("fire", { kind, E, tier, targets: n }); api.recover(); return { E, tier, targets: n }; }
 
@@ -48,7 +48,7 @@
 
   /* ═══ 청룡: 비브라토 ═══ 빠르기 자체는 점수가 아님 */
   VD.dragon({
-    id: "blue", name: "청룡", skill: "비브라토", how: "제시음을 낸 뒤 고르게 흔들면 빠르게 충전돼요", verb: "여의주를 누르면 연발!", graph: "pitch", window: (c) => c.analysis.blueGraphWindowSeconds, range: (c) => c.analysis.blueGraphRangeCents,
+    id: "blue", name: "청룡", skill: "비브라토", how: "힘을 빼고 제시음이 고르게 출렁이면 충전돼요", verb: "여의주를 누르면 연발!", graph: "pitch", window: (c) => c.analysis.blueGraphWindowSeconds, range: (c) => c.analysis.blueGraphRangeCents,
     tiers: ["청파탄 3연사", "나선파 5연사", "뇌룡진 7연사", "창해회오리"], colors: { main: "#6fe6ff", line: "#5ff0ff", glow: "#38a8ff" }, tol: (D) => D.blueCenterToleranceCents,
     create(api) {
       const { D, cfg } = api, B = cfg.tune.blue, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), shots = []; let buf = [], st = "wait", m = null, q = null, k = 0, rate = 5.5, on0 = null, valid = false, form = [], keep = [], vt = 0, shown = false;
@@ -73,7 +73,7 @@
         },
         touch() { const A = cfg.attack, r = shoot(api, "blue", (b, t) => ({ damage: (e) => Math.max(b * A.blueDamageMultiplier, e.max <= 25 ? A.blueSmallEnemyMinDamage : 0), pieces: t.blueHits, gap: cfg.tune.attack.blueGap, travel: cfg.tune.attack.travel * .8 })); if (!r.weak) { H.end(); shots.push(r.E); } return r; },
         reset() { g.reset(); buf = []; st = "wait"; valid = false; on0 = null; m = q = null; }, resume() { this.reset(); }, stop() { H.end(); },
-        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: api.E >= 100 ? "가득 찼어요 · 지금 여의주를 눌러요!" : ({ ok: "좋아요 · 고르게 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "편안하게 살짝 흔들어 보세요", fast: "조금 천천히 흔들어도 좋아요", slow: "조금만 더 자주 흔들어요", wide: "폭을 조금 줄여요", small: "조금 더 넓게 흔들어요", silent: "빛이 줄어요 · 누르거나 다시 소리 내요", form: "비브라토 만드는 중…", wait: "제시음을 내고 편안하게 흔들어요" })[st] }),
+        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: api.E >= 100 ? "가득 찼어요 · 지금 여의주를 눌러요!" : ({ ok: "좋아요 · 고르게 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "힘을 빼고 소리를 살짝 출렁여요", fast: "천천히 해도 좋아요 · 힘을 빼요", slow: "힘을 빼고 자연스럽게 출렁여요", wide: "폭을 조금 줄여요", small: "좋아요 · 힘을 빼면 더 넓어져요", silent: "빛이 줄어요 · 누르거나 다시 소리 내요", form: "비브라토 만드는 중…", wait: "제시음을 내고 편안하게 흔들어요" })[st] }),
         report: () => Object.assign(H.report(), { shots: shots.slice(), formTime: form.length ? med(form) : null, vibTime: vt, vibRate: keep.length ? med(keep.map((x) => x.rate)) : null, vibAmp: keep.length ? med(keep.map((x) => x.amp)) : null, vibCenter: keep.length ? med(keep.map((x) => x.center)) : null, vibReg: keep.length ? med(keep.map((x) => x.reg)) : null })
       };
     }
@@ -81,48 +81,50 @@
 
   /* ═══ 적룡: 짧게 세 번 → 길게 ═══ 짧은 소리 사이의 무음은 규칙의 일부라 공통 무음 감소를 쓰지 않음. 자동 발사 */
   VD.dragon({
-    id: "red", name: "적룡", skill: "스타카토 → 지속음", how: "짧고 편안하게 “아! 아! 아!” 다음 같은 소리로 “아—”", verb: "소리로 자동 발사 · 여의주를 누르면 쉬기", auto: true, graph: "red", window: () => 5, range: () => 100,
+    id: "red", name: "적룡", skill: "스타카토 → 지속음", how: "작고 가볍게 “아 · 아 · 아” 다음 같은 소리로 “아—”", verb: "소리로 자동 발사 · 여의주를 누르면 쉬기", auto: true, graph: "red", window: () => 5, range: () => 100,
     tiers: ["화염탄", "강화 화염탄", "화염 브레스", "화염 브레스"], colors: { main: "#ff8a5c", line: "#ffb25a", glow: "#ff4b2e" }, tol: (D, c, d) => c.red.difficulty[d].pitchToleranceCents,
     create(api) {
       const { cfg } = api, R = cfg.red, T = cfg.tune.red, X = R.difficulty[api.diff], G0 = cfg.difficulty[api.diff].silenceGraceSeconds, [pMin, pMax] = R.pulseSeconds, [sMin, sMax] = T.pulseSlackSeconds;
-      let n = 0, seg = null, sil = 9, wait = 0, beam = null, feats = [], ref = null, fails = 0, msg = null, q = null, qT = 0, log = { ok: 0, bad: 0, links: 0, beams: [], gaps: [], q: [], qNull: 0, qAll: 0, short: 0 }, pulses = [], voiced = 0, good = 0;
+      let loud = 0, n = 0, seg = null, sil = 9, beam = null, feats = [], ref = null, made = null, fails = 0, msg = null, q = null, qT = 0, log = { ok: 0, bad: 0, links: 0, beams: [], gaps: [], q: [], qNull: 0, qAll: 0, short: 0 }, pulses = [], voiced = 0, good = 0;
       const saved = () => { const r = api.context.reference; return r && api.context.note != null && Math.abs(r.note - api.context.note) <= T.refSemitones && r.mic === api.context.mic ? r : null; };
       const say = (id, text) => { msg = { id, text }; api.emit("say", msg); }, lights = () => { if (!beam) api.setE(n * 100 / 3); };
       function restart(id, text) { n = 0; feats = []; lights(); if (id) { fails++; log.bad++; say(id, fails >= T.failsBeforeRest ? "괜찮아요 · 편하게 쉬었다가 다시 해 봐요" : text); if (fails >= T.failsBeforeRest) { fails = 0; api.recover(); } } }
       function closePulse() {
         const s = seg, d = s.t1 - s.t0, c = med(s.c); seg = null; const gap = s.gap;
         if (beam || s.long) return; if (d < pMin - sMin) return;   // 클릭·받침처럼 아주 짧은 소리는 세지 않음
-        if (d > pMax + sMax) { restart("long", "조금 더 짧게 끊어요 · “아! 아! 아!”"); return; }
+        if (d > pMax + sMax) { restart("long", "조금 더 짧게 끊어요 · “아 · 아 · 아”"); return; }
         if (Math.abs(c) > X.pitchToleranceCents) { restart("pitch", c > 0 ? "음이 조금 높아요 · 처음부터 편하게" : "음이 조금 낮아요 · 처음부터 편하게"); return; }
         if (n === 3) { restart("four", "세 번 다음엔 길게 이어요"); return; }
         if (n > 0) log.gaps.push(gap); if (d < R.minUsableVowelSeconds) log.short++;
-        const trim = R.trimBoundaryMsProposal / 1000, fe = s.clip > T.clipRatio || s.lv < T.minSnr || d < T.minFeatureSeconds + trim * 2 ? null : s.feat && s.feat(s.t0 + trim, s.t1 - trim, s.f0()); feats.push(fe); n++; log.ok++; pulses.push({ t: s.t1, n }); sil = Math.max(sil, 0); wait = 0; msg = d < R.minUsableVowelSeconds ? { id: "short", text: "좋아요 · 조금만 더 길게 내도 돼요" } : null; lights(); api.emit("pulse", { n, usable: !!fe });
+        const trim = R.trimBoundaryMsProposal / 1000, fe = s.clip > T.clipRatio || s.lv < T.minSnr || d < T.minFeatureSeconds + trim * 2 ? null : s.feat && s.feat(s.t0 + trim, s.t1 - trim, s.f0()); feats.push(fe); n++; log.ok++; pulses.push({ t: s.t1, n }); msg = d < R.minUsableVowelSeconds ? { id: "short", text: "좋아요 · 조금만 더 길게 내도 돼요" } : null; lights(); api.emit("pulse", { n, usable: !!fe });
         const dmg = R.pulseDamage[n - 1]; if (dmg) { api.attack({ range: R.pulseRange, damage: () => dmg, delay: cfg.tune.attack.pulseDelay, travel: cfg.tune.attack.pulseTravel, kind: "pulse" + n }); api.emit("fire", { kind: "pulse", n, tier: n - 1 }); }
-        if (n === 3) { const a = saved(); ref = a ? a.ref : VD.reference(feats, T); }
+        if (n === 3) { const a = saved(); ref = a ? a.ref : VD.reference(feats, T); made = !a && ref ? { ref, note: api.context.note, mic: api.context.mic } : null; }   // 기준은 만든 순간의 음높이·마이크와 한 묶음
       }
-      function startBeam(f) { beam = { t: 0, tick: 0, off: 0, hits: 0 }; seg.long = true; log.links++; fails = 0; msg = null; q = null; qT = 0; api.setE(100); api.emit("beam", { on: true }); }
+      function startBeam(f) { beam = { t: 0, w: 0, tick: 0, off: 0 }; seg.long = true; log.links++; fails = 0; msg = null; q = null; qT = 0; api.setE(100); api.emit("beam", { on: true }); }
       function endBeam(why) { if (!beam) return; log.beams.push(beam.t); const t = beam.t; beam = null; n = 0; feats = []; api.setE(0); api.emit("beam", { on: false, why, t }); api.recover(); }
       return {
         frame(f, live) {
-          if (!live) return; const v = f.cents != null;
+          if (!live) return; const v = f.cents != null; loud = f.clip > T.clipRatio ? 1.2 : Math.max(0, loud - f.dt);
           if (v) { voiced += f.dt; const ok = Math.abs(f.cents) <= X.pitchToleranceCents; if (ok) good += f.dt;
-            if (!seg) { const gap = sil; if (n > 0 && n < 3 && gap > X.pulseGapSeconds[1]) restart("gap", "조금만 더 이어서 · 처음부터 “아! 아! 아!”"); else if (n === 3 && gap > X.connectGapSeconds[1]) restart("gap", "세 번 다음 바로 길게 · 처음부터"); if (api.phase !== "active") return; seg = { t0: f.t - f.dt, t1: f.t, c: [], m: [], clip: 0, lv: 99, gap, feat: f.feat, f0: () => med(seg0.m) }; const seg0 = seg; }
+            if (!seg) { const gap = sil; if (n > 0 && n < 3 && gap > X.pulseGapSeconds[1]) restart("gap", "조금만 더 이어서 · 처음부터 “아 · 아 · 아”"); else if (n === 3 && gap > X.connectGapSeconds[1]) restart("gap", "세 번 다음 바로 길게 · 처음부터"); if (api.phase !== "active") return; seg = { t0: f.t - f.dt, t1: f.t, c: [], m: [], clip: 0, lv: 99, gap, feat: f.feat, f0: () => med(seg0.m) }; const seg0 = seg; }
             seg.t1 = f.t; seg.c.push(f.cents); seg.m.push(f.f0 || 0); seg.clip = Math.max(seg.clip, f.clip || 0); seg.lv = seg.lv === 99 ? f.lv : Math.max(seg.lv, f.lv); sil = 0;
             const d = seg.t1 - seg.t0; if (n === 3 && !beam && d >= T.connectConfirmSeconds) { if (Math.abs(med(seg.c)) <= X.pitchToleranceCents) startBeam(f); }
-            if (!beam && n < 3 && d > pMax + sMax && !seg.warn) { seg.warn = true; say("long", "조금 더 짧게 끊어요 · “아! 아! 아!”"); }
+            if (!beam && n < 3 && d > pMax + sMax && !seg.warn) { seg.warn = true; say("long", "조금 더 짧게 끊어요 · “아 · 아 · 아”"); }
           } else { sil += f.dt; if (seg && sil >= T.segmentCloseSeconds - 1e-9) closePulse(); }
           if (beam && api.phase === "active") {
-            if (v) { beam.t += f.dt; beam.off = 0; } else { beam.off += f.dt; if (beam.off >= Math.max(G0, T.segmentCloseSeconds)) { endBeam("voice"); return; } }
+            beam.w += f.dt; if (v) { beam.t += f.dt; beam.off = 0; } else { beam.off += f.dt; if (beam.off >= Math.max(G0, T.segmentCloseSeconds)) { endBeam("voice"); return; } }
             qT += f.dt; if (v && qT >= R.hopMs / 1000 - 1e-9 && beam.t >= R.analysisWindowSeconds[0]) { qT = 0; log.qAll++; const fe = f.clip > T.clipRatio || f.lv < T.minSnr || !f.feat ? null : f.feat(f.t - R.analysisWindowSeconds[0] - .05, f.t, f.f0), x = VD.similarity(fe, ref, R.qualityWeights, med(seg.c.slice(-8)), X.pitchToleranceCents, T); if (x == null) { q = null; log.qNull++; } else { q = q == null ? x : q + (x - q) * .35; log.q.push(q); } }
-            beam.tick += f.dt; while (beam.tick >= R.beamDamageTickSeconds - 1e-9) { beam.tick -= R.beamDamageTickSeconds; const pitchOk = v && Math.abs(med(seg.c.slice(-5))) <= X.pitchToleranceCents, [d0, d1] = R.beamDamagePerSecondRange, k = q == null ? 1 : cl(q / 100, 0, 1); if (v) api.tick((d0 + (d1 - d0) * k) * R.beamDamageTickSeconds * (pitchOk ? 1 : T.beamPitchOffMultiplier), R.beamRange); }   // 측정이 안 되면(null) 품질로 깎지 않음
-            if (beam.t >= X.beamMaxSeconds) endBeam("max");
-          } else if (!v && n > 0 && !seg && sil > (n === 3 ? X.connectGapSeconds[1] : X.pulseGapSeconds[1])) restart("gap", n === 3 ? "세 번 다음 바로 길게 · 처음부터" : "조금만 더 이어서 · 처음부터 “아! 아! 아!”");
+            if (v) beam.tick += f.dt; while (beam.tick >= R.beamDamageTickSeconds - 1e-9) { beam.tick -= R.beamDamageTickSeconds; const pitchOk = v && Math.abs(med(seg.c.slice(-5))) <= X.pitchToleranceCents, [d0, d1] = R.beamDamagePerSecondRange, k = q == null ? 1 : cl(q / 100, 0, 1); api.tick((d0 + (d1 - d0) * k) * R.beamDamageTickSeconds * (pitchOk ? 1 : T.beamPitchOffMultiplier), R.beamRange); }   // 측정이 안 되면(null) 품질로 깎지 않음
+            if (beam.w >= X.beamMaxSeconds - 1e-9) endBeam("max");   // 상한은 실제 지난 시간(끊었다 이었다 해도 안 늘어남)
+          } else if (!v && n > 0 && !seg && sil > (n === 3 ? X.connectGapSeconds[1] : X.pulseGapSeconds[1])) restart("gap", n === 3 ? "세 번 다음 바로 길게 · 처음부터" : "조금만 더 이어서 · 처음부터 “아 · 아 · 아”");
         },
         touch() { if (beam) { endBeam("touch"); return { rest: true }; } n = 0; feats = []; seg = null; api.setE(0); api.recover(); api.emit("rest", {}); return { rest: true }; },
-        reset() { n = 0; seg = null; beam = null; feats = []; sil = 9; msg = null; q = null; lights(); }, resume() { n = 0; seg = null; sil = 9; q = null; lights(); }, pause() { if (beam) { log.beams.push(beam.t); beam = null; api.emit("beam", { on: false, why: "pause" }); } n = 0; seg = null; api.setE(0); },
+        reset() { n = 0; seg = null; beam = null; feats = []; ref = null; sil = 9; msg = null; q = null; lights(); },
+        resume(why) { if (why !== "pause" || (made && made.mic !== api.context.mic)) { n = 0; feats = []; ref = null; sil = 9; } else sil = 0; seg = null; q = null; lights(); },   // 일시정지였으면 켜진 불씨(1~3)는 그대로
+        pause() { if (beam) { log.beams.push(beam.t); beam = null; n = 0; api.emit("beam", { on: false, why: "pause" }); } seg = null; lights(); },
         stop() { if (beam) { log.beams.push(beam.t); beam = null; api.emit("beam", { on: false, why: "stop" }); } },
-        view: () => ({ state: beam ? "beam" : n === 3 ? "connect" : n ? "pulse" : "wait", n, beam: beam ? beam.t : 0, beamMax: X.beamMaxSeconds, quality: beam ? q : null, refKind: saved() ? "saved" : ref ? "temp" : null, hold: beam ? beam.t : 0, cents: seg ? seg.c[seg.c.length - 1] : null, pulses: pulses.slice(-12), line: beam ? (q != null && q < T.warnBelow ? "처음 소리와 달라졌어요 · 편하게" : "좋아요 · 같은 소리로 이어 가요") : msg ? msg.text : n === 3 ? "지금! 같은 소리로 길게 “아—”" : n ? `좋아요 ${n}/3 · 같은 소리로 한 번 더` : "짧고 편안하게 “아! 아! 아!”" }),
-        feats: () => feats.slice(), currentRef: () => ref,
+        view: () => ({ state: beam ? "beam" : n === 3 ? "connect" : n ? "pulse" : "wait", n, beam: beam ? beam.w : 0, beamMax: X.beamMaxSeconds, quality: beam ? q : null, refKind: saved() ? "saved" : ref ? "temp" : null, hold: beam ? beam.t : 0, cents: seg ? seg.c[seg.c.length - 1] : null, pulses: pulses.slice(-12), line: loud > 0 ? "소리가 너무 커요 · 힘 빼고 작게 내도 돼요" : beam ? (q != null && q < T.warnBelow ? "처음 소리와 달라졌어요 · 편하게" : "좋아요 · 같은 소리로 이어 가요") : msg ? msg.text : n === 3 ? "지금! 같은 소리로 길게 “아—”" : n ? `좋아요 ${n}/3 · 같은 소리로 한 번 더` : "작고 가볍게 “아 · 아 · 아”" }),
+        feats: () => feats.slice(), currentRef: () => made,
         report: () => ({ bestHold: log.beams.length ? Math.max(...log.beams) : null, avgHold: log.beams.length ? mean(log.beams) : null, goodTime: good, voicedTime: voiced, accuracy: voiced > .5 ? good / voiced * 100 : null, shots: [], pulsesOk: log.ok, pulsesBad: log.bad, links: log.links, gap: log.gaps.length ? med(log.gaps) : null, timbre: log.q.length ? med(log.q) : null, timbreRef: saved() ? "saved" : ref ? "temp" : null, timbreNull: log.qAll ? log.qNull / log.qAll * 100 : null })
       };
     }
