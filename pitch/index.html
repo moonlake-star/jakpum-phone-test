@@ -418,10 +418,10 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../game-log.js?v=7ef893226b"></script>
-<script src="../play.js?v=c776718c47"></script>
-<script src="../star-voice.js?v=afb291f04e"></script>
-<script src="../vocal-defense.js?v=16813fb8c5"></script>
+<script src="../game-log.js?v=e39cbc8f20"></script>
+<script src="../play.js?v=46b5e9546c"></script>
+<script src="../star-voice.js?v=d60474cb96"></script>
+<script src="../vocal-defense.js?v=26421105a0"></script>
 <script>
 (() => {
 'use strict';
@@ -1199,17 +1199,17 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
   if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
-function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/13 사용자) 순서 ① 별을 부르는 목소리 ② 스페이스소닉 ③ 지속음 수호전. 높낮이 맞히기·슬라이더는 뺌
-  b.innerHTML = '<div class="gmHd">🎮 게임<small>🎤 목소리 게임은 시작할 때만 마이크를 켜고, 끝나면 바로 꺼요</small></div>' + (window.StarVoice ? StarVoice.cardHtml() : '') + '<div class="plEar">' + Play.menuHtml() + '</div>';
-  if (window.VocalDefense) b.querySelector('.plSonicCard').insertAdjacentHTML('afterend', VocalDefense.cardHtml()); }
-/* (12/13 사용자 '구현해') 🌟 별을 부르는 목소리 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
+function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 별을 부르는 소리 ③ 보컬 드래곤 · 위 글은 '음감을 키워주는 게임'
+  b.innerHTML = '<div class="gmHd" style="margin-bottom:10px"><small>음감을 키워주는 게임</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
+  b.querySelector('.gSo').insertAdjacentHTML('afterend', (window.StarVoice ? StarVoice.cardHtml() : '') + (window.VocalDefense ? VocalDefense.cardHtml() : '')); }
+/* (12/13 사용자 '구현해') 🌟 별을 부르는 소리 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });
   StarVoice.open({ actx, yin, oct: octFix, octReset, gate: () => Math.max(P.sens, P.gate || 0), micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-star]')) starOpen(); });
-/* (12/13 사용자 '보컬 디펜스 게임 구현해 줘') 🐉 지속음 수호전 — 별을 부르는 목소리와 같은 약속(자기 마이크만 켰다 끔). 본체는 카드를 누를 때 내려받음 */
+/* (12/13 사용자 '보컬 디펜스 게임 구현해 줘') 🐉 보컬 드래곤 — 별을 부르는 소리와 같은 약속(자기 마이크만 켰다 끔). 본체는 카드를 누를 때 내려받음 */
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);

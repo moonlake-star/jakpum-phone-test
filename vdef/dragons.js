@@ -1,4 +1,4 @@
-/* 지속음 수호전 — 용 모듈. 새 용은 VDef.dragon({...}) 하나만 더 쓰면 선택 화면·그래프·기록에 나타남(엔진·화면 코드는 안 고침)
+/* 보컬 드래곤 — 용 모듈. 새 용은 VDef.dragon({...}) 하나만 더 쓰면 선택 화면·그래프·기록에 나타남(엔진·화면 코드는 안 고침)
    { id, name, skill, how, hint, graph: "pitch"|"red", window, range, colors, create(api) → { frame(f, live), step?(dt), fire?(), busy?()(여의주를 눌러도 안 끊을 때), reset?(), resume?(), pause?(), stop?(), view(), report() } }
    f = { t, dt, cents|null(기준음과의 차이), clip, lv, feat?(t0,t1,f0) }. live = 전투 중일 때만 충전·감소 */
 (function (G) {

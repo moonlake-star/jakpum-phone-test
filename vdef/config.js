@@ -1,4 +1,4 @@
-/* 지속음 수호전 — 밸런스·판정 설정(한 곳). balance 는 개발 패키지 config/balance.json v1.1 그대로(시험이 값을 대조),
+/* 보컬 드래곤 — 밸런스·판정 설정(한 곳). balance 는 개발 패키지 config/balance.json v1.1 그대로(시험이 값을 대조),
    tune 은 구현하며 정한 시작값. 모두 실제 목소리로 검증 전의 '초기 가설'이라 여기 숫자만 바꿔 조정함 */
 (function (G) {
   "use strict";

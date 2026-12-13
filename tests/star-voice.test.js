@@ -1,4 +1,4 @@
-// (12/13 사용자 '구현해') 별을 부르는 목소리 — 필수 규칙 '무음 = 현재 높이 유지 + 전진 계속'과 마이크 분리
+// (12/13 사용자 '구현해') 별을 부르는 소리 — 필수 규칙 '무음 = 현재 높이 유지 + 전진 계속'과 마이크 분리
 const fs = require("fs"), vm = require("vm"), path = require("path"), A = require("assert");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n"), src = R("star-voice.js"), pitch = R("pitch/index.html");
 const store = {}, w = { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, JSON, Math, Date, Number, Object, String }; w.window = w; vm.createContext(w); vm.runInContext(src, w);
@@ -20,7 +20,7 @@ const V = w.StarVoice, dt = 1 / 60, go = (s, sec, m, lv = 1) => { for (let i = 0
 // 편한 음: 0.3초 이어진 소리의 가운데값, 끊기거나 크게 움직이면 처음부터
 { const c = {}; let r = null, n = 0; while (r == null && n < 60) { r = V.center(c, 57 + (n % 3) * .1, 1, dt, .3); n++; } A.ok(Math.abs(r - 57.1) < .11 && n >= 17 && n <= 20); const k = {}; for (let i = 0; i < 12; i++) V.center(k, 57, 1, dt, .3); for (let i = 0; i < 10; i++) V.center(k, null, 0, dt, .3); A.strictEqual(V.center(k, 57, 1, dt, .3), null); for (let i = 0; i < 60; i++) A.strictEqual(V.center({}, 57, .1, dt, .3), null, "작은 잡음으로 출발 안 함"); }
 // (12/13 사용자 '앞 구간 훨씬 길게·음정 조절 세분화') 일곱 음 · 앞이 6초 넘게 보임 · 별 30개 · 이어지는 별은 계단 하나씩
-{ const D = [-3, -1, 0, 2, 4, 5, 7]; A.strictEqual(V.LANE.length, 30); A.deepStrictEqual([...new Set(V.LANE)].sort((a, b) => a - b), D); for (let i = 1; i < 30; i++) A.ok(Math.abs(D.indexOf(V.LANE[i]) - D.indexOf(V.LANE[i - 1])) <= 1, "계단 하나까지 " + i); A.ok((412 - V.SX) / V.SPD > 6, "앞으로 보이는 시간"); A.ok(V.STAR[29].t < V.DUR - 1); for (let k = 1; k < 6; k++) A.ok(V.STAR[k * 5].t - V.STAR[k * 5 - 1].t >= 2, "줄 사이 숨 쉴 자리"); }
+{ const D = [-3, -1, 0, 2, 4, 5, 7]; A.strictEqual(V.LANE.length, 30); A.deepStrictEqual([...new Set(V.LANE)].sort((a, b) => a - b), D); for (let i = 1; i < 30; i++) A.ok(Math.abs(D.indexOf(V.LANE[i]) - D.indexOf(V.LANE[i - 1])) <= 1, "계단 하나까지 " + i); A.ok((430 * 800 / 392 - V.SX) / V.SPD > 8, "가로 화면에서 앞으로 보이는 시간"); A.ok(src.includes("rotate(90deg)") && !/requestFullscreen/.test(src), "세로로 들면 돌려 그림"); A.ok(V.STAR[29].t < V.DUR - 1); for (let k = 1; k < 6; k++) A.ok(V.STAR[k * 5].t - V.STAR[k * 5 - 1].t >= 2, "줄 사이 숨 쉴 자리"); }
 // 한 판: 조용히만 있어도 끝까지 가고(실패 없음) '도' 별은 쉬면서도 얻음 · 따라 부르면 30개 · 반음만 어긋나도 다른 음 별은 못 얻음
 { const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.strictEqual(g.S.y, 0); A.ok(g.took.every((x) => x === 0 || x === 2)); }
 const sing = (off) => { const g = V.run0(); while (g.t < V.DUR) { const q = V.STAR.find((x) => x.t > g.t - .12) || V.STAR[29]; V.tick(g, q.m + off, 1, dt); } return g; };

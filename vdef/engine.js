@@ -1,4 +1,4 @@
-/* 지속음 수호전 — 전투 엔진(순수 계산: 화면·소리·마이크를 모름). 용의 발성 규칙은 dragons.js 모듈이 api로만 손댐
+/* 보컬 드래곤 — 전투 엔진(순수 계산: 화면·소리·마이크를 모름). 용의 발성 규칙은 dragons.js 모듈이 api로만 손댐
    좌표 x: 1 = 나타나는 곳, 0 = 방어선(여의주 표시 크기와 무관하게 고정). 시계는 active에서만 감 — recovery(숨 쉬기)·일시정지에서는 이동·스폰·충전 모두 멈춤
    phase: ready → active ⇄ recovery → clear → (다음 wave) … → won | lost */
 (function (G) {
