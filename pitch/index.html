@@ -419,7 +419,7 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="toast"></div>
 
 <script src="../game-log.js?v=b9c31db75f"></script>
-<script src="../play.js?v=d6d8fc4f39"></script>
+<script src="../play.js?v=a7ef419bb9"></script>
 <script src="../star-voice.js?v=cb2a93870a"></script>
 <script src="../vocal-defense.js?v=a71ffee00f"></script>
 <script>
@@ -2699,7 +2699,7 @@ function afterVoice(fn) {   // (12/13 코덱스 P2) 목소리 고르는 창이 �
 }
 function resumeLast() {   // (12/13) 들어오자마자 직전에 하던 연습·게임으로 — 미션 바로가기(vn_pitch_go)가 있으면 그게 먼저
   const L = LAST0; if (!L || typeof L !== 'object') return;
-  if (L.v === 'game') { gameOpen(); const g = String(L.g || ''); if (GAME && g === 'star') { starOpen(); return; } if (GAME && g === 'vdef') return; if (GAME && /^[a-z]+$/.test(g)) { const b = document.querySelector('#gameBox [data-pl="qm-' + g + '"]:not([disabled])'); if (b) b.click(); } return; }
+  if (L.v === 'game') { gameOpen(); return; }   // (12/14 사용자) 직전에 게임을 하던 중이었으면 그 게임을 바로 시작하지 않고 게임 고르는 화면으로
   if (L.v === 'scale') { setMode('scale'); return; }
   if (L.v === 'course') { if (C.mode !== 'course') setMode('course'); const st = +L.st; if (st >= 0 && st < 3 && st !== C.stage) { loadStage(st); renderCourseUI(); } return; }
   if (L.v === 'vib' || L.v === 'free') { if (C.mode !== L.v) setMode(L.v); }

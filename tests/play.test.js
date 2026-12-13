@@ -144,7 +144,7 @@ assert.strictEqual(P.IV_NAME[2], "장2도"); assert.strictEqual(P.IV_NAME[7], "�
 assert.ok(/if \(won && D\.mul > 1\) F\.total = Math\.round\(raw \* D\.mul\)/.test(src) && /🔓 \$\{newDif\} 열림!/.test(src) && /data-q="dif-\$\{i\}"/.test(src) && /cut = D\.cut != null && err > D\.cut/.test(src) && !/`잔챙이/.test(src) && !/"잔챙이 3마리/.test(src) && /Void Interceptor/.test(src), "배율은 깬 판만 · 열림 알림 · 난이도 고르기 · 전설 판정 · 몬스터 영어 이름");
 assert.ok(/if \(!F\.pick\) \{[^}]*막대를 움직여/.test(src) && /F\.pick = F\.v !== F\.pv/.test(src) && /F\.pick = false; F\.pv = F\.v;/.test(src) && /pick: false, pv: 0 \}\); pickSync\(\);/.test(src) && /if \(!dmg\) \{[^}]*음은 그대로/.test(src), "막대로 음을 골라야 공격 · 쏘면 다시 골라야 · 빗나가면 새 음 없음");
 assert.strictEqual(P.fallJudge(10)[0], "perfect"); assert.strictEqual(P.fallJudge(25)[0], "great"); assert.strictEqual(P.fallJudge(50)[0], "good"); assert.strictEqual(P.fallJudge(51)[0], "miss");
-assert.strictEqual(P.fallPoints(20, 1), 70); assert.strictEqual(P.fallPoints(20, 3), 80, "3연속 +10"); assert.strictEqual(P.fallPoints(5, 1), 150, "반격 +50"); assert.strictEqual(P.fallPoints(40, 5), 40); assert.strictEqual(P.fallPoints(99, 0), 0);
+assert.deepStrictEqual([0, 10, 11, 15, 16, 25, 26, 50, 51, -8].map((e) => P.GRADES[P.fallRank(e)]), ["EXCELLENT", "EXCELLENT", "GREAT", "GREAT", "GOOD", "GOOD", "OKAY", "OKAY", "BAD", "EXCELLENT"]); assert.strictEqual(P.fallPoints(20, 1), 70); assert.strictEqual(P.fallPoints(20, 3), 80, "3연속 +10"); assert.strictEqual(P.fallPoints(5, 1), 150, "반격 +50"); assert.strictEqual(P.fallPoints(40, 5), 40); assert.strictEqual(P.fallPoints(99, 0), 0);
 // 정확도 → 볼 체력 깎임·밀려남(사용자 '정확도에 따라 밀려남 정도와 체력 깎임이 다르게')
 assert.strictEqual(P.fallDmg(P.FALL_COUNTER), P.FALL_BALL, "반격 = 한 방에 깨짐"); assert.strictEqual(P.fallDmg(20), 70); assert.strictEqual(P.fallDmg(40), 40); assert.strictEqual(P.fallDmg(80), 0);
 assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.12); assert.strictEqual(P.fallKnock(51), 0); assert.ok(P.fallKnock(5) > P.fallKnock(30), "정확할수록 더 밀림");
@@ -153,7 +153,7 @@ assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없�
 assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 새 음 듣는 동안 멈춤");
 assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
 assert.ok(/wv\.addEventListener\("pointerdown"/.test(src) && /e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt \|\| 0\) < 1000/.test(src) && /const reduceFx = false;/.test(src), "막대를 잡은 채 음파공격(pointerdown) · 애니메이션 줄이기 폰에서도 번개 효과");
-assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /fallFloat\(area, add \? "\+" \+ add : "", "pts"/.test(src) && !/if \(title\) fallFloat/.test(src), "판정 글씨는 화면에서 빼고(읽어 주기만) 맞힐 때 점수 + (12/12) 높음·낮음만 튀어나옴");
+assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /const gradeShow = \(area, b, rank, diff, add, weak\) =>/.test(src) && /class="r"/.test(src), "(12/14) 긴 판정 글은 읽어 주기만 · 볼 옆에 음 차이와 등급");
 { const S = P.SHIPS; assert.ok(S.a.need === 0 && S.b.need === 10000 && S.c.need === 25000 && S.b.cd === 2200 && S.b.mul === 1.8 && S.b.miss === 30 && S.c.heal === 25 && S.c.mul === 0.8, "기체 특성(B 느린 차지·센 한 방 · C 회복)");
   assert.deepStrictEqual([...P.shipsOpen(0)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(9999)], ["a"]); assert.deepStrictEqual([...P.shipsOpen(10000)], ["a", "b"]); assert.deepStrictEqual([...P.shipsOpen(25000)], ["a", "b", "c"]);
   assert.strictEqual(P.shipPick({}), "a"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "b" } }), "b"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "c" } }), "a", "잠긴 기체는 못 고름"); }
@@ -205,7 +205,8 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-fall"') && !/mo
   a.ok(/if \(!noted\) \{ noted = true;/.test(src) && /sv\.sonicSeen = true; save\(sv\);/.test(src) && /nw - \(o\.bt \|\| 0\) < 90\)\) \{ o\.bt = nw; buzz\(40\);/.test(src) && /sfx\("heal"\); buzz\(/.test(src), "열림 배너·회복도 진동");
   console.log("buzz ok"); }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
-  a.ok(/const devTag = \(diff\) =>/.test(src) && /good \? "GREAT" : "", diff\);/.test(src) && /if \(add \|\| dv\) setTimeout/.test(src), "공격 점수 옆 ▲높음/▼낮음(빗나가도 표시)");
+  a.ok(/gradeShow\(area, b, rank, diff, add, weak\);/.test(src) && /fallFx\(lvl, area, b, add, rank, diff, cut && rank \?/.test(src) && /const rank = fallRank\(err\), lvl = cut \? Math\.min\(1, rank\) : rank;/.test(src), "볼 왼쪽 음 차이 · 오른쪽 등급(빗나가도 표시)");
+  const amp = src.match(/\[0, 2, 5, 9, 15\]\[lvl\]/), bz = JSON.parse(src.match(/buzz\((\[\[40\][^;]*?\]\])\[lvl\]\)/)[1]).map((q) => q.filter((x, i) => i % 2 === 0).reduce((s, x) => s + x, 0)); a.ok(amp); for (let i = 1; i < 5; i++) a.ok(bz[i] > bz[i - 1], "등급이 높을수록 진동이 셈 " + bz);
   console.log("dev tag ok");
 { // (12/13) 보스 등장·클리어 음악: 악보 길이와 나오는 자리
   const a = require("assert"), m = src.match(/const GOB_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");

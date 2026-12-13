@@ -7,7 +7,7 @@ assert.ok(H.includes("const LAST0 = CFG.last;"), "첫 화면 그리기 전에 �
 assert.ok(H.includes("if (cur === 'practice') afterVoice(() => { if (GO) setMode(GO); else resumeLast(); });"), "미션 바로가기가 먼저, 없으면 직전 것 · 목소리 고른 뒤에");
 assert.ok(H.includes("if (gameLy) { gameLeave(); setLast({ ...CFG.last, v: 'game' });"), "(코덱스 P1) 닫기 버튼으로 나가도 게임 기억");
 assert.ok(H.includes("gameOffAt = -1e9; setLast(lastNow());"), "(코덱스 P2) 새로 고른 연습은 게임으로 덮이지 않음");
-assert.ok(H.includes("if (L.v === 'game') { gameOpen();") && H.includes("'#gameBox [data-pl=\"qm-' + g + '\"]:not([disabled])'"), "게임 탭 + 종목까지(잠긴 종목은 안 엶)");
+assert.ok(H.includes("if (L.v === 'game') { gameOpen(); return; }"), "(12/14) 게임을 하던 중이었으면 게임 고르는 화면까지만");
 assert.ok(H.includes("setLast({ ...lastNow(), v: 'game', g: b.dataset.pl.slice(3) })"), "게임 종목을 누르면 기억");
 assert.ok(H.includes("performance.now() - gameOffAt < 4000"), "뒤로 가기로 게임 탭이 먼저 닫히고 바로 나가도 게임으로 기억");
 console.log("pitch-resume ok");
