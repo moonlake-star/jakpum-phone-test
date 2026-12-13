@@ -5,7 +5,7 @@ assert.ok(t.includes("VIB_GRACE = 600") && t.includes("SLOW_Q = .5,") && t.inclu
 const a = t.indexOf("const VLV = {"), b = t.indexOf("const VM = {");
 const pre = `const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const mkEl=()=>new Proxy(function(){}, {get:(o,k)=>k==='classList'?{toggle(){},add(){},remove(){}}:k==='style'?{}:k==='querySelectorAll'?()=>[]:k==='textContent'?'':mkEl(), set:()=>true, apply:()=>mkEl()});
-const $=()=>mkEl(); const document={querySelectorAll:()=>[]}; const CFG={vw:1,vgd:1,vstv:3,vst:{},vgr:{}}; const C={mode:'vib'}; let cur='practice';
+const $=()=>mkEl(); const document={querySelectorAll:()=>[]}; const CFG={vw:1,vgd:1,vstv:3,vst:{},vgr:{}}; const C={mode:'vib'}; let cur='practice'; const GAME=false;
 const P={an:{fftSize:2048},ctx:{sampleRate:48000},sfxUntil:0,earphone:true,mon:true,cal:false,target:null,H:600,W:400,toneUntil:0,running:false,cues:[]};
 const popBanner=()=>{}; const sfx=()=>{}; const saveCfg=()=>{}; const flash=()=>{}; const burst=()=>{}; const toast=()=>{}; function fireVib(){}
 const VOICE_RC={}; const BREATH_MS=1300, SCOOP_MS=700; const scaleCfg=()=>({g:'m'}); const actx=()=>{throw 0}; const pianoOut=()=>{}; const PIANO_W=60; const renderCourseUI=()=>{}; const cache={};`;

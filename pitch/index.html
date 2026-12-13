@@ -1461,7 +1461,7 @@ function vibPickRoot() { const [a, b] = vibRange(); let m = a; for (let i = 0; i
 const VIB_CUE = 1.55;
 const repOpen = () => !!P.rep && $('#modal').classList.contains('open');
 function vibCue() {
-  if (GAME || repOpen()) return;
+  if (repOpen()) return; if (GAME) return;
   try {
     const ctx = actx(), t0 = ctx.currentTime + .02, r = vibRoot(), w = CFG.vw, now = performance.now();
     pianoVoice(ctx, mFreq(r), t0, { dur: .8, vol: .5 }); pianoVoice(ctx, mFreq(r + w), t0 + .55, { dur: 1, vol: .5 });
