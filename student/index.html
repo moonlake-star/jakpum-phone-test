@@ -651,7 +651,7 @@ async function songsView() {
 async function songsLoad() {
   let j; try { j = await call("songs"); } catch (e) { if ($("sgList")) $("sgList").innerHTML = `<p class="muted">곡 목록을 못 불러왔어요: ${esc(e.message || e)}</p>`; return; }
   if (!$("sgList")) return;
-  if (!j.on) { $("sgList").innerHTML = `<div class="card"><p class="muted" style="margin:0">선생님이 곡서랍을 아직 열지 않았어요</p></div>`; return; }
+  if (!j.on) { try { caches.delete(SG_CACHE); } catch {} $("sgList").innerHTML = `<div class="card"><p class="muted" style="margin:0">선생님이 곡서랍을 아직 열지 않았어요</p></div>`; return; }
   SG.list = j; songsPaint();
   clearTimeout(SG.t); if ((j.mine || []).some(x => x.status !== "done" && x.status !== "error")) SG.t = setTimeout(() => { if ($("sgList")) songsLoad(); }, 30000);   // 나누는 중인 곡이 있으면 30초마다
 }
@@ -677,8 +677,18 @@ function songDestroy() { const c = sgCur; sgCur = null; if (!c) return; try { c.
 function songStop() { try { sgCur?.eng?.pause(); } catch {} const b = document.getElementById("sgPb"); if (b) b.textContent = "▶"; }
 function pauseOthers(me) { for (const a of document.querySelectorAll("audio")) if (a !== me && !a.paused) a.pause(); if (me !== "song") songStop(); }
 document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElement) songStop(); }, true);   // 다른 녹음을 틀면 곡서랍은 멈춤
-const readBlob = async (id) => { for (let k = 0; ; k++) { try { const r = await fetch(driveUrl(id)); if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? "선생님이 아직 이 파일을 열지 않았어요" : "파일을 못 받았어요(" + r.status + ")"); return await r.blob(); }
-  catch (e) { if (k >= 2 || !(e instanceof TypeError)) throw e; await new Promise(r => setTimeout(r, k ? 3000 : 1000)); } } };
+// (12/13 사용자 '수강생 한 명만 켜도 곡서랍 전체가 링크 공개 — 수정해') 공개 링크 없음: 수강생노트 서버가 '곡서랍 허용 + 이 곡의 파일'을 확인하고 넘겨 줌
+//   한 번 받은 파일은 이 폰에 보관(다시 들을 땐 바로) · 선생님이 곡서랍을 끄면 목록을 열 때 보관분도 지움
+const SG_CACHE = "sg_files_v1";
+const readBlob = async (id) => {
+  const src = SG.src || {}, key = "https://sg.local/" + encodeURIComponent(id);
+  try { const c = await caches.open(SG_CACHE), hit = await c.match(key); if (hit) return await hit.blob(); } catch {}
+  const j = await call("song_file", { id, ...(src.folder ? { folder: src.folder } : { f: src.f }) });
+  const bin = atob(j.b64 || ""), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const blob = new Blob([u8], { type: j.mime || "audio/mpeg" });
+  try { const c = await caches.open(SG_CACHE); await c.put(key, new Response(blob)); } catch {}
+  return blob;
+};
 function songSave(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 function pvLoadScript(src) { return new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error(src)); document.head.appendChild(e); }); }
 const cvLt = () => document.documentElement.getAttribute("data-theme") === "light";
@@ -690,9 +700,9 @@ const sgKeep = (f, ch) => { try { localStorage.setItem("sgx_" + sgWho() + "_" + 
 async function songsPlay(x, mine) {
   songsStop(); const box = $("sgPl"); if (!box) return; const f = x.folder || x.f || x.mr, tok = SG.cur = { f };
   box.innerHTML = `<p class="muted" style="margin:10px 0 0">곡 정보를 불러오는 중…</p>`;
-  let d = {};   // 가사·코드·박자·파형(선생님 앱이 쓰는 곡 파일 그대로) — 선생님 곡은 원장 앱이 연 파일, 내 곡은 서버가 읽어 줌(공개 안 함 · 코덱스 P1)
-  if (mine) { try { d = (await call("song_get", { folder: x.folder })).d || {}; } catch {} }
-  else if (x.sj) { try { const r = await fetch(driveUrl(x.sj) + "&_=" + Date.now(), { cache: "no-store" }); if (r.ok) d = await r.json() || {}; } catch {} }
+  let d = {};   // 가사·코드·박자·파형(선생님 앱이 쓰는 곡 파일 그대로) — 서버가 읽어 줌(공개 안 함)
+  SG.src = mine ? { folder: x.folder } : { f: x.f };   // 파일을 받을 때 서버가 '이 곡의 파일인지' 확인하는 데 씀
+  try { d = (await call("song_get", mine ? { folder: x.folder } : { f: x.f })).d || {}; } catch {}
   if (SG.cur !== tok || !$("sgPl")) return;
   const st = d.stems || {}, me = sgMine(f), title = d.title || x.t || x.title || "", bvOk = !!((x.mrb || (mine && st.mr_bv)) && (x.vl || (mine && st.voc_lead))), bvOn = bvOk && !!me.bv;
   const ids = bvOn ? { mr: x.mrb || st.mr_bv, voc: x.vl || st.voc_lead, orig: x.orig || st.orig } : { mr: x.mr || st.mr, voc: x.voc || st.voc, orig: x.orig || st.orig };
