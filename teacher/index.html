@@ -1836,8 +1836,17 @@ async function rootFile(st, name) {
   if (c && c.at === f.modifiedTime) return c.data;
   const data = await readJSON(f.id); st._root[name] = { at: f.modifiedTime, data }; return data;
 }
+// (12/13 곡 공유 다음 단계) 수강생이 '선생님께 보내기'로 보낸 곡 = 레슨 전 브리핑의 '🎵 하고 싶은 곡' — 맨 위 한 줄 글자에도 개수(높이는 그대로)
+async function songInboxGet() { const m = songInboxGet._m; if (m && Date.now() - m.t < 3e5) return m.v; let v = []; try { v = (await portal("t_song_inbox")).items || []; } catch {} songInboxGet._m = { t: Date.now(), v }; return v; }
+async function paintWish(sid) {
+  if (!portalUrl()) return; const L = (await songInboxGet()).filter(x => x.sid === sid).slice(0, 5);
+  const box = $("stuWish"); if (!box || stuCur?.sid !== sid) return;
+  box.innerHTML = L.length ? `<div style="padding:0 12px 10px"><b>🎵 하고 싶은 곡</b> <span class="muted" style="font-size:.8rem">수강생이 보냄 · 곡서랍 ‘수강생이 보낸 곡’에서 바로 듣기</span>${L.map(x => `<div style="margin:3px 0">🎵 ${esc(x.t || "")}${x.a ? " · " + esc(x.a) : ""}${x.note ? ` <span class="muted">“${esc(x.note)}”</span>` : ""} <span class="muted">${esc(String(x.at || "").slice(5, 10).replace("-", "/"))}</span></div>`).join("")}</div>` : "";
+  const n = $("stuBriefN"); if (n && L.length && !/하고 싶은 곡/.test(n.textContent)) n.textContent += ` · 🎵 하고 싶은 곡 ${L.length}`;   // 펼치지는 않음(목록 위 높이가 바뀌면 잘못 누름 — 11/20 규칙) · 한 줄 글자로만 알림
+}
 async function paintBriefing(sid) {
   const st = cfg.students[sid];
+  paintWish(sid).catch(() => {});
   try {
     const rec = await rootFile(st, "수강생기록.json");
     if (stuCur?.sid === sid && $("stuSaid")) paintSaid($("stuSaid"), sid, null, rec);   // 확인 전 '수강생이 한 말'(맞아요/아니에요) — 학생 탭 맨 아래(#858), 개수는 맨 위 한 줄에
@@ -1845,7 +1854,8 @@ async function paintBriefing(sid) {
     if (stuCur?.sid === sid) paintGrowth4(rec, st);
     if (stuCur?.sid === sid && $("stuBriefN")) {   // 맨 위 한 줄: 높이는 그대로, 글자만 바뀜
       const n = saidPending(rec, null).filter(x => !saidQueued(x)).length;
-      $("stuBriefN").textContent = (rec?.briefing ? "있어요" : "아직 없어요") + (n ? ` · 💬 확인할 말 ${n}개 ↓` : "");
+      const w = (songInboxGet._m?.v || []).filter(x => x.sid === sid).length;
+      $("stuBriefN").textContent = (rec?.briefing ? "있어요" : "아직 없어요") + (n ? ` · 💬 확인할 말 ${n}개 ↓` : "") + (w ? ` · 🎵 하고 싶은 곡 ${w}` : "");
     }
     if (!rec?.briefing || !$("stuBrief") || stuCur?.sid !== sid) return;
     const songs = Object.entries(rec.songs || {}).slice(-5);
@@ -3864,7 +3874,7 @@ function lessonRowsHTML(rows) {
     : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`;
 }
 function lessonsTabHTML(st, rows) {
-  return `<details class="card briefLine" id="stuBriefD"><summary><b>🤖 AI 자동 브리핑</b><span class="muted briefNote" id="stuBriefN">불러오는 중…</span></summary><div id="stuBrief"></div></details>`
+  return `<details class="card briefLine" id="stuBriefD"><summary><b>🤖 AI 자동 브리핑</b><span class="muted briefNote" id="stuBriefN">불러오는 중…</span></summary><div id="stuBrief"></div><div id="stuWish"></div></details>`
     + `<div class="card" id="stuLessons">${lessonRowsHTML(rows)}</div>`
     + `<div id="stuReport"></div><div id="grLine"></div>${intakeCard(st)}<div id="stuKakao"></div><div id="stuKakaoCand"></div><div id="stuSaid"></div>`;
 }

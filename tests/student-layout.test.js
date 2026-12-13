@@ -9,7 +9,7 @@ const html = M.lessonsTabHTML({}, rows);
 const ids = [...html.matchAll(/id="?([\w]+)"?/g)].map((m) => m[1]);
 const iList = ids.indexOf("stuLessons");
 assert.ok(iList >= 0, "레슨 목록 칸");
-assert.deepEqual(ids.slice(0, iList), ["stuBriefD", "stuBriefN", "stuBrief"], "목록 위에는 높이 고정 브리핑 한 줄(접힘)만");
+assert.deepEqual(ids.slice(0, iList), ["stuBriefD", "stuBriefN", "stuBrief", "stuWish"], "목록 위에는 높이 고정 브리핑 한 줄(접힘)만 — 하고 싶은 곡(12/13)도 그 접힌 칸 안");
 assert.equal(ids.at(-1), "stuSaid", "한 말 확인은 맨 아래(#858)");
 for (const late of ["stuSaid", "stuReport", "grLine", "intake", "stuKakao", "stuKakaoCand"]) assert.ok(ids.indexOf(late) > iList, late + "는 목록 아래");
 assert.ok(!/<details[^>]*id="stuBriefD"[^>]*open/.test(html), "브리핑은 처음엔 접힘");
