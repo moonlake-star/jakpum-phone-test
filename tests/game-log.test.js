@@ -63,3 +63,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   const R = (f) => fs.readFileSync(path.join(root, f), "utf8"); assert.ok(R("student/index.html").includes('call("play_save"') && R("pitch/index.html").includes("action: 'play_save'") && R("teacher/index.html").includes("GameLog.card(") && R("teacher/index.html").includes("GameLog.month("));
   console.log("game-log ok");
 })().catch((e) => { console.error(e); process.exit(1); });
+{ // 스페이스소닉 몬스터 종류별 오차(12/13 사용자 '게임 설계가 바뀌면 기록·리포트도')
+  const A = require("assert"), src = require("fs").readFileSync(require("path").join(__dirname, "..", "game-log.js"), "utf8"), w = { localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, document: { addEventListener() {} } }; w.window = w;
+  new Function("window", "localStorage", "document", src)(w, w.localStorage, w.document); const b = { t: 1, g: "fall", s: 45, e: 1, d: 0, v: 300, r: 300, sg: 1, k: 1, n: 12, h: 4, a: 20, p: 1, c: 2 };
+  A.ok(w.GameLog.line({ ...b, x1: 12, x3: 48 }).includes("몬스터별 오차(센트): 작은 차이 12 / 큰 도약 48")); A.ok(!w.GameLog.line(b).includes("몬스터별"), "옛 기록은 그대로"); }
