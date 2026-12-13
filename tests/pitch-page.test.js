@@ -2,13 +2,13 @@
 const fs = require("fs"), assert = require("assert");
 const src = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
 // 1) 외부로 나가는 코드 없음(스크립트·이미지·통신) — 데이터는 이 폰의 localStorage에만
-assert.ok(!/<script[^>]+src=(?!"\.\.\/play\.js\?v=[0-9a-f]{10}")/i.test(src) && (src.match(/<script[^>]+src=/gi) || []).length === 1, "외부 스크립트 금지(같은 사이트의 play.js — 게임 탭 — 하나만)");
+assert.ok(!/<script[^>]+src=(?!"\.\.\/(?:play|game-log)\.js\?v=[0-9a-f]{10}")/i.test(src) && (src.match(/<script[^>]+src=/gi) || []).length === 2, "외부 스크립트 금지(같은 사이트의 play.js·game-log.js — 게임 탭 — 둘만)");
 assert.ok(src.includes('<button data-v="game">🎮 게임</button>') && src.includes("function gameOpen()") && src.includes("if (cur !== 'practice' || GAME)") && src.includes("GAME = true; gameMonOff = P.monOff; P.monOff = true; stopMonitor();") && src.includes("기록 도전 중이에요 · 먼저 기록을 끝낸 뒤"), "게임 탭: 마이크 쉼·기록 도전 중엔 막음");
 assert.ok(!/XMLHttpRequest|sendBeacon|WebSocket|createMediaStreamDestination/.test(src), "다른 전송 방식 금지");
 // 녹음은 '기록 도전'만, 폰 안에만 쌓고 사용자가 고른 것만 제출(자동 전송 없음)
 assert.ok(src.includes("MediaRecorder") && src.includes("function recSubmit(") && src.includes("pitch_rec_put") && src.includes("openModal(`<h3 style=\"margin-top:0\">선생님께 녹음을 제출할까요?"), "녹음 제출은 확인 팝업 뒤에만");
 // 네트워크 전송은 '수강생 앱에서 연 내 계정 모드'의 날짜별 요약 한 곳뿐
-assert.strictEqual((src.match(/\bfetch\(/g) || []).length, 3, "fetch는 요약 전송·녹음 제출 두 곳 + 같은 사이트의 피아노 녹음 파일 받기(11/11)만");
+assert.strictEqual((src.match(/\bfetch\(/g) || []).length, 4, "fetch는 요약 전송·녹음 제출·게임 기록(12/13) 세 곳 + 같은 사이트의 피아노 녹음 파일 받기(11/11)만");
 assert.ok(src.includes("fetch('piano/' + k + o + '.mp3')"), "피아노 파일은 같은 사이트에서만 받아요(보내는 것 없음)");
 assert.ok(src.includes("fetch(PORTAL_URL, { method: 'POST'") && src.includes("action: 'pitch_save'") && src.includes("if (!SN || P.syncing) return;"), "요약 전송은 내 계정 모드에서만");
 assert.ok(src.includes("const PORTAL_URL = 'https://script.google.com/macros/s/") && require("fs").readFileSync(__dirname + "/../student/index.html", "utf8").includes(src.match(/const PORTAL_URL = '([^']+)'/)[1]), "전송 주소는 수강생 앱과 같은 노트 서버");

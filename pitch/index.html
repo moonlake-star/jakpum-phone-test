@@ -418,7 +418,8 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../play.js?v=c778874a96"></script>
+<script src="../game-log.js?v=de9069844f"></script>
+<script src="../play.js?v=6921d92e83"></script>
 <script>
 (() => {
 'use strict';
@@ -2651,6 +2652,9 @@ buildTabs(); go(me().role === 'student' ? 'practice' : 'roster');
 renderVoiceSeg();
 window.addEventListener('pagehide', () => { try { freeFlush(); if (P.running) stopSession(); } catch (e) {} });
 markVisit();   // 앱 안 창이 닫히거나 화면을 나가면 진행 중이던 기록을 저장
+if (FROM_STUDENT && window.GameLog) GameLog.init({   // (12/13) 게임 한 판의 시간·성적 → 서버(선생님 리포트). 선생님 앱에서 연 것은 기록 안 함
+  who: () => GameLog.sub(JSON.parse(localStorage.getItem('sn_tok'))),
+  send: async (day, plays) => { const t = snToken(); if (!t) return null; const r = await fetch(PORTAL_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'play_save', id_token: t.tok, day, plays }) }); return r.json(); } });
 if (SN || TM) { pitchSync(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { freeFlush(); } catch (e) {} pitchSync(); } }); }
 if (C.mode === 'vib' && !vibUnlocked()) C.mode = 'free';
 resize(); if (C.mode === 'course') loadStage(0); else renderCourseUI(); P.raf = requestAnimationFrame(loop); setTimeout(checkReminder, 1500);

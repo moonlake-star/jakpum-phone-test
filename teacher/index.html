@@ -738,6 +738,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <script src="../tune.js?v=06e8532cbd"></script>
 <script src="../songdeck.js?v=dbf04f2a97"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
+<script src="../game-log.js?v=de9069844f"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
 <script>
@@ -5141,9 +5142,12 @@ async function pushGrowthAll() {   // 음정성향 파일이 바뀐 수강생만
 }
 async function paintGrowthTab(sid) {
   const st = cfg.students[sid];
-  $("stuTab").innerHTML = `<div id="grUse"></div><div id="grPitch"></div><div id="grTop"></div><div id="grGoal"></div><div id="grPack"></div><div id="grMonth"></div><div id="grShare"></div><div id="mkHabit"><p class="muted">불러오는 중…</p></div><div id="stuGrowth4"></div>`;
+  $("stuTab").innerHTML = `<div id="grUse"></div><div id="grPitch"></div><div id="grGame"></div><div id="grTop"></div><div id="grGoal"></div><div id="grPack"></div><div id="grMonth"></div><div id="grShare"></div><div id="mkHabit"><p class="muted">불러오는 중…</p></div><div id="stuGrowth4"></div>`;
   usageOf().then(u => { if (stuCur?.sid === sid && stuCur.tab === "growth" && $("grUse")) $("grUse").innerHTML = usageCard(u?.[sid]); }).catch(() => {});
-  portal("t_pitch", { sid, days: 14 }).then(j => { if (stuCur?.sid === sid && stuCur.tab === "growth" && $("grPitch")) { $("grPitch").innerHTML = pitchCard(j.days); const pr = $("grPitch").querySelector(".pitchRec"); if (pr) recListInto(pr, sid, !isStaffApp()); } }).catch(() => {});
+  portal("t_pitch", { sid, days: 62 }).then(j => { st._games = j.days || []; if (stuCur?.sid === sid && stuCur.tab === "growth" && $("grPitch")) { $("grPitch").innerHTML = pitchCard((j.days || []).slice(0, 14));
+    const c14 = new Date(Date.now() + 9 * 36e5 - 13 * 864e5).toISOString().slice(0, 10); if ($("grGame")) $("grGame").innerHTML = GameLog.card((j.days || []).filter(d => d.day >= c14));   // (12/13 사용자) 게임 시간·성적
+    if ($("grMonth")?.innerHTML && document.activeElement?.id !== "moSay") wireMonth(sid);   // 월간 리포트가 먼저 그려졌으면 게임 줄을 넣어 다시
+    const pr = $("grPitch").querySelector(".pitchRec"); if (pr) recListInto(pr, sid, !isStaffApp()); } }).catch(() => {});
   paintHabit(sid, "growth").then(() => { if (stuCur?.sid === sid && stuCur.tab === "growth") { if (st._habit) { wireGrowthShare(sid); pushGrowth(sid).catch(() => {}); } wireMonth(sid); try { wirePack(sid); } catch (e) { console.warn("pack", e); } try { wireGoal(sid); } catch (e) { console.warn("goal", e); } } });
   try { const rec = await rootFile(st, "수강생기록.json"); if (stuCur?.sid === sid && stuCur.tab === "growth") paintGrowth4(rec, st); } catch {}
 }
@@ -5624,11 +5628,12 @@ function monthFacts(inp, ym) {   // inp: {lessons:[날짜], subs:[날짜], songs
     if (oldBest.length && best > Math.round(Math.max(...oldBest) * 100)) miles.push({ k: "best", ic: "🏆", text: `정확도 최고 기록 ${best}% 새로 세움`, on: true }); }
   const sb = (inp.subs || []).filter(d => moYm(d) === ym).length;
   if (sb) items.push({ k: "subs", ic: "📝", text: `연습 녹음 ${sb}번 보냄`, on: true });
+  const gm = typeof GameLog !== "undefined" ? (inp.games || []).length < 62 || inp.games.some(d => d.day < ym) ? GameLog.month(inp.games, ym) : null : null; if (gm) items.push({ k: "games", ic: "🎮", text: gm, on: true });   // (12/13) 음감 게임 시간·성적
   const [, mm] = ym.split("-").map(Number);
   return { ym, title: `${mm}월 성장 리포트`, lessons: inM.length, dates: inM, total, items: [...miles, ...items], acc };
 }
 function monthInput(st) {
-  return { lessons: (st._rows || []).filter(r => !r.err && r.l?.name).map(r => r.l.name.slice(0, 10)), subs: (st._subs || []).map(x => moDate(x.received_on)),
+  return { games: st._games || [], lessons: (st._rows || []).filter(r => !r.err && r.l?.name).map(r => r.l.name.slice(0, 10)), subs: (st._subs || []).map(x => moDate(x.received_on)),
     songs: (st._habit?.songs || []).filter(x => !keyShaky(x)).map(x => ({ date: x.date, title: x.title || "", acc: songStats(x)?.in15 ?? null })) };
 }
 function monthNote(f, pick, say) {
@@ -5775,13 +5780,14 @@ async function pitchAllLoad(sids) {
   const run = limiter(3), rows = await Promise.all(sids.map(sid => run(async () => { try { return { sid, days: (await portal("t_pitch", { sid, days: 7 })).days || [] }; } catch (e) { return { sid, err: true }; } })));
   pitchAllMem = { at: Date.now(), k: sids.join(), rows }; return rows;
 }
+const pGame = (d) => typeof GameLog !== "undefined" ? GameLog.secs([d]) : 0;   // 그날 게임한 초
 function pitchAllHtml(rows) {
   const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), mm = (x) => x >= 60 ? `${Math.round(x / 60)}분` : `${Math.round(x)}초`;
   const R = rows.map(r => { const t = (r.days || []).find(d => d.day === today); return { ...r, t, n: (r.days || []).length }; })
     .sort((a, b) => (!!a.err - !!b.err) || (!!b.t - !!a.t) || (b.n - a.n) || String(cfg.students[a.sid]?.name).localeCompare(String(cfg.students[b.sid]?.name), "ko"));
   const nToday = R.filter(r => r.t).length, bad = R.filter(r => r.err).length;
   return { sum: `오늘 접속 ${nToday}명 / 전체 ${R.length}명`, html: R.map(r => `<div class="paRow" data-s="${esc(r.sid)}"><b>${esc(cfg.students[r.sid]?.name || r.sid)}</b>
-    <span class="muted">${r.err ? "불러오지 못함" : r.t ? (r.t.sec >= 1 ? `오늘 연습 ${mm(r.t.sec)}${r.t.score != null ? ` · ${Math.round(r.t.score)}점` : ""}` : "오늘 접속만") : "오늘 안 들어옴"}${!r.err ? ` · 최근 7일 ${r.n}일 접속` : ""}</span></div>`).join("") + (bad ? `<p class="muted" style="margin:6px 0 0;font-size:.85rem">${bad}명은 불러오지 못했어요(서버가 새 버전이 아니거나 담당이 아닌 수강생)</p>` : "") };
+    <span class="muted">${r.err ? "불러오지 못함" : r.t ? (r.t.sec >= 1 ? `오늘 연습 ${mm(r.t.sec)}${r.t.score != null ? ` · ${Math.round(r.t.score)}점` : ""}` : pGame(r.t) ? "오늘 게임만" : "오늘 접속만") + (pGame(r.t) ? ` · 🎮 ${GameLog.plays([r.t]).length}판 ${mm(pGame(r.t))}` : "") : "오늘 안 들어옴"}${!r.err ? ` · 최근 7일 ${r.n}일 접속` : ""}</span></div>`).join("") + (bad ? `<p class="muted" style="margin:6px 0 0;font-size:.85rem">${bad}명은 불러오지 못했어요(서버가 새 버전이 아니거나 담당이 아닌 수강생)</p>` : "") };
 }
 // (12/06 사용자 '수강생 카드에 연습 상황') 카드 아래 줄: 🎤 최근 7일 발성 연습 · 📱 수강생 앱 마지막 접속(원장). 서버가 있을 때만, 5분 보관
 function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜}
@@ -5791,7 +5797,8 @@ function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜}
   const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
   if (last) { const n = Math.round((Date.parse(today) - Date.parse(last)) / 864e5); out.push(seg(`레슨 ${n <= 0 ? "오늘" : n + "일 전"}`, n >= 14 ? "w" : "")); }
   if (Array.isArray(days)) { const pd = days.filter(d => d.sec >= 1), tot = pd.reduce((a, d) => a + d.sec, 0);
-    out.push(pd.length ? seg(`연습 ${pd.length}/7일 ${mm(tot)}`, "g") : seg("연습 없음(7일)")); }
+    out.push(pd.length ? seg(`연습 ${pd.length}/7일 ${mm(tot)}`, "g") : seg("연습 없음(7일)"));
+    const gs = typeof GameLog !== "undefined" ? GameLog.secs(days) : 0; if (gs >= 1) out.push(seg(`게임 ${mm(gs)}(7일)`, "g")); }   // (12/13) 음감 게임 시간
   if (u && u.last_at && Number.isFinite(Date.parse(u.last_at))) { const ago = Math.floor((Date.now() - Date.parse(u.last_at)) / 864e5);
     out.push(seg(`접속 ${ago <= 0 ? "오늘" : ago + "일 전"}`, ago >= 7 ? "w" : "")); }   // (12/06 사용자 '앱 → 접속', '미션 녹음은 빼자')
   return out.join('<i aria-hidden="true"> · </i>');
@@ -5887,7 +5894,7 @@ function pitchCard(days) {
   const mm = (s) => s >= 60 ? `${Math.round(s / 60)}분` : `${Math.round(s)}초`, md = (d) => `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}`;
   const tot = days.reduce((a, d) => a + (d.sec || 0), 0), sc = days.filter(d => d.score != null);
   return `<div class="card pitchCard"><b>🎤 발성 연습</b> <span class="muted" style="font-size:.85rem">최근 ${days.length}일 접속 · 연습 합계 ${mm(tot)}${sc.length ? ` · 평균 점수 ${Math.round(sc.reduce((a, d) => a + d.score, 0) / sc.length)}점` : ""}</span>
-    ${days.slice(0, 14).map(d => `<p style="margin:6px 0 0"><b>${md(d.day)}</b> · ${!(d.sec >= 1) ? "접속만 (소리 낸 연습 없음)" : `연습 ${mm(d.sec)}${d.score != null ? ` · 기록 도전 ${Math.round(d.score)}점` : " (기록 도전 안 함)"}`}${d.hold ? ` · 최고 유지 ${d.hold}초` : ""}${(d.co || []).length ? ` · 코스 ${"★".repeat(Math.max(...d.co.map(x => x.s || 0)))}` : ""}</p>`).join("")}
+    ${days.slice(0, 14).map(d => `<p style="margin:6px 0 0"><b>${md(d.day)}</b> · ${!(d.sec >= 1) ? (d.g || []).length ? "게임만 (소리 낸 연습 없음)" : "접속만 (소리 낸 연습 없음)" : `연습 ${mm(d.sec)}${d.score != null ? ` · 기록 도전 ${Math.round(d.score)}점` : " (기록 도전 안 함)"}`}${d.hold ? ` · 최고 유지 ${d.hold}초` : ""}${(d.co || []).length ? ` · 코스 ${"★".repeat(Math.max(...d.co.map(x => x.s || 0)))}` : ""}</p>`).join("")}
     <p class="muted" style="margin:8px 0 0;font-size:.85rem">연습 시간은 목소리가 잡힌 시간만(기록 도전 안 해도) · 점수는 기록 도전에서 목표음에 맞은 시간 비율이에요. 아래 녹음은 수강생이 ‘미션 제출’한 것만 보여요.</p><div class="pitchRec" data-pr="1"></div></div>`;
 }
 // (11/05 사용자) 수강생이 '미션 제출'한 연습 녹음 — 원장·담당 강사가 듣기(서버가 담당 아니면 거절), 지우기는 원장만. 수강생이 그만둬도 자동 삭제 없음

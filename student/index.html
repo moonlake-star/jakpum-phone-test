@@ -197,7 +197,8 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../tune.js?v=06e8532cbd"></script>
 <script src="../songdeck.js?v=dbf04f2a97"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
-<script src="../play.js?v=c778874a96"></script>
+<script src="../game-log.js?v=de9069844f"></script>
+<script src="../play.js?v=6921d92e83"></script>
 <script src="../growth-badges.js?v=29a0c5f723"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
@@ -344,6 +345,7 @@ function applyPortal(j, quiet) {   // quiet: 데이터만 바꾸고 화면은 �
 async function load() {
   idToken = idToken || saved();
   if (!idToken) return loginView();
+  try { GameLog.init({ who: () => GameLog.sub(idToken), send: (day, plays) => call("play_save", { day, plays }) }); } catch {}   // (12/13) 게임 시간·성적 → 선생님 리포트
   const cj = portalCacheGet(); let shown = false;
   if (cj) { try { applyPortal(JSON.parse(JSON.stringify(cj)), false); shown = true; } catch { portalCacheClear(); } }   // 지난 노트를 먼저 그림(중계 서버 응답 기다리지 않음)
   try { if (!shown) Brand.loading(true); } catch {}

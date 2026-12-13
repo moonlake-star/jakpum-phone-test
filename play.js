@@ -3,7 +3,7 @@
    ② 귀로 푸는 10초 퀴즈: WebAudio로 두 소리(또는 세 음)를 들려주고 높은 쪽·올라감/내려감 맞히기. 5문제, 쉬운 음 차이부터. 최고 연속만 이 폰에 기억
    ③ 오늘의 뽑기 미션: 날짜로 정해지는 15초 미니 미션 하나(기존 연습으로 바로 가기). 완료 표시는 이 폰에
    ④ 선생님 응원 해금: 지난 레슨 뒤 연습한 날이 3일이 되면 선생님 응원이 열림(서버 칸 status.cheer_unlock 이 있으면 그것, 없으면 최근 레슨 노트의 응원)
-   서버로 보내는 것 없음 — 모두 이 폰의 localStorage(sn_play)만. */
+   여기 저장은 모두 이 폰의 localStorage(sn_play)만 · 게임 한 판의 시간·성적은 game-log.js가 따로 적어 서버로 보냄(12/13 — 게임 설계가 바뀌면 그 파일의 이름표·성적 글도 함께) */
 (function (G) {
   "use strict";
   const KEY = "sn_play", PKEY = "vn_pitch_me", NEED = 3;
@@ -19,6 +19,7 @@
   };
   const st = () => { const s = LS.get(KEY); return s && typeof s === "object" ? s : {}; };
   const save = (s) => LS.set(KEY, s);
+  const gl = (f, ...a) => { try { if (G.GameLog) G.GameLog[f](...a); } catch (e) {} };   // 게임 기록(시간·성적)
   function markDay(day) { const s = st(), d = Array.isArray(s.days) ? s.days : []; if (!d.includes(day)) d.push(day); s.days = d.sort().slice(-60); save(s); }
 
   /* ── ① 과거의 나와 한 판 ── */
@@ -499,12 +500,12 @@
 #plSheet.plFull>.plBtns{margin-top:8px;display:block}
 
 #plSheet .plPlay .plCtlR{justify-content:flex-end;min-height:0}#plSheet .plPlay .plVS{flex:none;height:50%;min-height:160px}
-.plEg{flex:1 1 auto;min-height:110px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #ffffff1a}.plEgI{font-style:normal;font-size:1.25rem;line-height:1;min-height:1.25rem}.plEg small{font-size:.66rem;font-weight:900;color:#ffd166;white-space:nowrap}.plEgT{flex:1;width:28px;min-height:40px;position:relative;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff22;overflow:hidden}.plEgT b{position:absolute;left:4px;right:4px;bottom:4px;height:calc((100% - 8px) * var(--e,0));border-radius:10px;background:linear-gradient(#ffe066,#ff4fd8 60%,#8a2be2);box-shadow:0 0 12px #ff4fd8;transition:height .35s ease}.plEgT u{display:none;position:absolute;left:0;right:0;top:50%;height:2px;background:#ff3b3b}.plEg.boss .plEgT u{display:block}.plEg.boss.low .plEgT b{background:linear-gradient(#ff8a8a,#ff3b3b)}.plEg em{font-style:normal;font-size:.82rem;font-weight:900;line-height:1}.plEg em span{font-size:.62rem;color:#aab3d6}
-.plPlay .plCtlR{gap:4px;font-size:.72rem;font-weight:700}.plPlay .plHi{color:#ff9cf4}.plPlay .plLo{color:#9ec1ff}.plPlay .plVS{flex:1;width:56px;height:auto;min-height:200px}
-.plTk{position:absolute;inset:0;border-radius:28px;background:linear-gradient(#ff4fd82e,#3b5bdb33);box-shadow:inset 0 0 0 2px #ffffff22}.plTk::before{content:"";position:absolute;inset:14px 9px;background:repeating-linear-gradient(#ffffff40 0 2px,transparent 2px 10%);-webkit-mask:linear-gradient(90deg,#000 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px));mask:linear-gradient(90deg,#000 9px,transparent 9px calc(100% - 9px),#000 calc(100% - 9px))}
+.plEg{flex:1 1 auto;min-height:110px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #ffffff1a}.plEgI{font-style:normal;font-size:1.25rem;line-height:1;min-height:1.25rem}.plEg small{font-size:.66rem;font-weight:900;color:#ffd166;white-space:nowrap}.plEgT{flex:1;width:42px;min-height:40px;position:relative;border-radius:21px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff22;overflow:hidden}.plEgT b{position:absolute;left:4px;right:4px;bottom:4px;height:calc((100% - 8px) * var(--e,0));border-radius:17px;background:linear-gradient(#ffe066,#ff4fd8 60%,#8a2be2);box-shadow:0 0 12px #ff4fd8;transition:height .35s ease}.plEgT u{display:none;position:absolute;left:0;right:0;top:50%;height:2px;background:#ff3b3b}.plEg.boss .plEgT u{display:block}.plEg.boss.low .plEgT b{background:linear-gradient(#ff8a8a,#ff3b3b)}.plEg em{font-style:normal;font-size:.82rem;font-weight:900;line-height:1}.plEg em span{font-size:.62rem;color:#aab3d6}
+.plPlay .plCtlR{gap:4px;font-size:.72rem;font-weight:700}.plPlay .plHi{color:#ff9cf4}.plPlay .plLo{color:#9ec1ff}.plPlay .plVS{flex:1;width:42px;height:auto;min-height:200px}
+.plTk{position:absolute;inset:0;border-radius:21px;background:linear-gradient(#ff4fd82e,#3b5bdb33);box-shadow:inset 0 0 0 2px #ffffff22}.plTk::before{content:"";position:absolute;inset:14px 6px;background:repeating-linear-gradient(#ffffff40 0 2px,transparent 2px 10%);-webkit-mask:linear-gradient(90deg,#000 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(90deg,#000 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
 .plTk b{position:absolute;left:50%;top:14px;bottom:14px;width:8px;margin-left:-4px;border-radius:4px;background:#ffffff1f;overflow:hidden}.plTk b::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,.5) * 100%);border-radius:4px;background:linear-gradient(#cfe0ff,#3b5bdb);box-shadow:0 0 10px #7fb2ff}
-.plTh{position:absolute;left:4px;right:4px;height:40px;top:calc((1 - var(--p,.5)) * (100% - 40px));z-index:2;border-radius:20px;background:linear-gradient(#9ec1ff,#3b5bdb);box-shadow:0 0 0 3px #ffffff55,0 0 22px #7fb2ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;pointer-events:none}.plTh s{display:block;width:22px;height:2px;border-radius:1px;background:#fffc}
-.plVS.off .plTh{filter:grayscale(1) brightness(.7);box-shadow:none}.plPlay #plFallS{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:3;cursor:pointer}.plPlay .plVS .plTgt{z-index:4}
+.plTh{position:absolute;left:2px;right:2px;height:40px;top:calc((1 - var(--p,.5)) * (100% - 40px));z-index:2;border-radius:20px;background:linear-gradient(#9ec1ff,#3b5bdb);box-shadow:0 0 0 3px #ffffff55,0 0 22px #7fb2ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;pointer-events:none}.plTh s{display:block;width:22px;height:2px;border-radius:1px;background:#fffc}
+.plVS.off .plTh{filter:grayscale(1) brightness(.7);box-shadow:none}.plPlay #plFallS{position:absolute;inset:0 -9px;width:calc(100% + 18px);height:100%;opacity:0;z-index:3;cursor:pointer}.plPlay .plVS .plTgt{z-index:4}
 #plSheet .plMode,.plEar .plMode{width:100%;margin-top:8px}.plEar .plMode.m-lv{border-color:#2ec4b6}.plEar .plMode.m-slide{border-color:#ff9f43}.plEar .plMode.m-fall{border-color:#b44bff;background:linear-gradient(90deg,#b44bff22,#ff4fd811)}.plEar .plLock{opacity:1;filter:grayscale(1);color:#9aa0aa;border-color:#4a505c}.plEar .plLock small{line-height:1.6}
 #plSheet .plMode,.plEar .plMode{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}.plMi{flex:none;width:52px;height:52px}.plMi svg{display:block;width:100%;height:100%}.plMt{min-width:0}.plMt b{display:block}.plMt small{display:block;font-weight:500;opacity:.8}
 #plSheet .plMode.m-lv{border-color:#2ec4b6}#plSheet .plMode.m-slide{border-color:#ff9f43}#plSheet .plMode.m-fall{border-color:#b44bff;background:linear-gradient(90deg,#b44bff22,#ff4fd811)}
@@ -613,11 +614,12 @@
   const lastHist = (s, key) => { const h = s[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
   // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
   function modeMenu(s, at) {
+    let see = ""; try { if (G.GameLog && G.GameLog.on()) see = `<div class="muted" style="margin-top:8px;font-size:.82rem">게임 시간과 성적은 선생님도 볼 수 있어요</div>`; } catch (e) {}   // (12/13 안티그래비티) 기록이 공유되는 걸 알고 하게
     const sl = lastHist(s, "earSlide"), fa = lastHist(s, "earFall3"), so = sonicOpen(s), qb = +(s.quiz && s.quiz.best) || 0, sc = (s.sonic && s.sonic.clear) || {}, top = [3, 2, 1, 0].find((i) => sc[i]);
     return `${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전" + (qb ? ` · 최고 연속 ${qb}` : ""), at)}
           ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""), at)}
           ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "몬스터 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살 · 난이도 4단계" + (fa != null ? ` · 지난번 ${fa.toLocaleString()}점` : "") + (top != null ? ` · ${FALL_DIFF[top].name} 👑` : ""), at)
-            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}`;
+            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}${see}`;
   }
 
   let qLy = null;
@@ -630,7 +632,7 @@
   function fsEnter() { fsWant = true; try { const d = G.document, de = d && d.documentElement; if (de && de.requestFullscreen && !d.fullscreenElement) { fsAt = Date.now(); de.requestFullscreen({ navigationUI: "hide" }).then(() => { fsAt = Date.now(); fsMine = true; if (!fsWant) fsExit(); }, () => { fsAt = 0; }); } } catch (e) { fsAt = 0; } }
   function fsExit() { fsWant = false; fsAt = 0; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
   try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) { fsMine = false; fsAt = 0; } }); } catch (e) {}
-  function rmSheet() { holdStop(); sfxCut(); notesCut(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
+  function rmSheet() { gl("quit"); holdStop(); sfxCut(); notesCut(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission, go) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
@@ -643,7 +645,7 @@
     const M = { mode: null };   // null = 종목 고르기 · "lv" 높낮이 단계 · "auto" 자동 난이도 · "drone" 샵·플랫 · "slide" 음 맞추기
     const paint = () => {
       box.classList.toggle("plFull", M.mode === "fall"); box.classList.remove("plEnd");
-      if (!M.mode) {
+      if (!M.mode) { gl("quit");
         box.innerHTML = `<h3>🎵 음감 트레이닝 놀이</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
           ${modeMenu(st())}
           <button type="button" class="ghost full" data-q="close">닫기</button>`;
@@ -661,7 +663,7 @@
         return;
       }
       if (S.i >= qs.length) {
-        const so0 = sonicOpen(st()).ok, r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
+        gl("end", { n: qs.length }); const so0 = sonicOpen(st()).ok, r = quizEnd(S.score, S.bestRun, dk(), S.lv); if (fromMission) setMissionDone(dk());
         const lvT = (LEVELS.find((x) => x[0] === S.lv) || [])[1] || "";
         const medal = S.score === qs.length ? "🏆" : S.score >= 4 ? "🥇" : S.score >= 3 ? "🥈" : S.score >= 1 ? "🥉" : "🎵";
         box.innerHTML = `<h3>👂 퀴즈 끝! <span class="muted" style="font-size:.9rem">${lvT}</span></h3>
@@ -691,7 +693,7 @@
     const A = {};
     const paintAuto = () => {
       if (stairDone(A.sv)) {
-        const v = stairResult(A.sv), h = keepHist("earAuto", v, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
+        const v = stairResult(A.sv); gl("end", { v }); const h = keepHist("earAuto", v, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
         const medal = v <= 10 ? "👑" : v <= 20 ? "🥇" : v <= 40 ? "🥈" : v <= 80 ? "🥉" : "🎵";
         box.innerHTML = endHtml(medal, v, " 센트", `오늘 내 귀는 약 <b>${v}센트</b> 차이까지 구분해요`, (was != null ? (v < was ? `지난번 ${was}센트보다 ${Math.round((was - v) * 10) / 10}센트 더 예민해졌어요 👏 · ` : `지난번 ${was}센트 · `) : "") + "반음 = 100센트 · 보통 20~50, 훈련하면 10센트 안쪽", "again-auto");
         fxEnd(box.querySelector(".plMedal"), v <= 40 ? 5 : v <= 80 ? 3 : 1, 5); return;
@@ -709,7 +711,7 @@
     const D = {};
     const paintDrone = () => {
       if (D.i >= 10) {
-        const h = keepHist("earDrone", D.score, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
+        gl("end"); const h = keepHist("earDrone", D.score, dk()), was = lastOther(h); if (fromMission) setMissionDone(dk());
         const medal = D.score >= 9 ? "🏆" : D.score >= 7 ? "🥇" : D.score >= 5 ? "🥈" : D.score >= 3 ? "🥉" : "🎵";
         box.innerHTML = endHtml(medal, D.score, " / 10", `가장 작게 맞힌 차이: <b>${D.best ? D.best + "센트" : "—"}</b>`, (was != null ? `지난번 ${was}/10 · ` : "") + "노래할 때 음이 뜨는지·처지는지 듣는 귀예요", "again-drone");
         fxEnd(box.querySelector(".plMedal"), D.score, 10); return;
@@ -728,7 +730,7 @@
     const paintSlide = () => {
       holdStop();
       if (L.i >= 5) {
-        const so0 = sonicOpen(st()).ok, avg = Math.round(L.errs.reduce((a, b) => a + b, 0) / L.errs.length * 10) / 10, h = keepHist("earSlide", avg, dk()), was = lastOther(h), g = slideGrade(avg); if (fromMission) setMissionDone(dk());
+        gl("end"); const so0 = sonicOpen(st()).ok, avg = Math.round(L.errs.reduce((a, b) => a + b, 0) / L.errs.length * 10) / 10, h = keepHist("earSlide", avg, dk()), was = lastOther(h), g = slideGrade(avg); if (fromMission) setMissionDone(dk());
         box.innerHTML = endHtml(g[0], semi(avg).replace(/^약 /, ""), "", `평균 오차 <b>${semi(avg)}</b> · ${g[1]}`, (was != null ? (avg < was ? `지난번 ${semi(was)}보다 더 정확해졌어요 👏 · ` : `지난번 ${semi(was)} · `) : "") + `가장 정확: ${semi(Math.min(...L.errs))}`, "again-slide");
         fxEnd(box.querySelector(".plMedal"), avg <= 10 ? 5 : avg <= 20 ? 4 : avg <= 35 ? 3 : 1, 5); sonicUnlock(box, so0); return;
       }
@@ -781,7 +783,8 @@
     const goStop = () => { clearTimeout(F.goT); F.goT = 0; F.goF = false; };
     const goNow = () => { const fs = F.goF; goStop(); const it = box.querySelector(".plIntro"), g = it && it.querySelector(".plGo"); if (!g || !box.isConnected) return; if (fs && !fsMine) { it.querySelector(".plIntroC").innerHTML = introInner(); return; }   // (12/13 코덱스) 기다리는 중 뒤로 가기로 전체화면을 풀면 출발 취소
       const w = fsWait();   // [시작]: 브라우저 전체화면 안내가 사라진 뒤 출발
-      if (w > 0) { g.textContent = `🚀 곧 출발해요 ${Math.ceil(w / 1000)}`; F.goF = fsMine; F.goT = setTimeout(goNow, Math.min(w, 200)); return; } introDrop(); fallFoeIn(); };
+      if (w > 0) { g.textContent = `🚀 곧 출발해요 ${Math.ceil(w / 1000)}`; F.goF = fsMine; F.goT = setTimeout(goNow, Math.min(w, 200)); return; } introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
+    const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
           <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼 터치 = 다시 듣기(볼이 가까워져요)${G.document.documentElement.requestFullscreen ? `<br>📱 전체 화면 끝내기 = 오른쪽 위 ✕` : ""}</div>
@@ -802,7 +805,7 @@
     const fallEnd = (won) => {
       holdStop(); F.tok++; F.live = false; fallClr();
       const errs = F.res.map((r) => r.err), avg = Math.round(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length)), perf = F.res.filter((r) => r.k === "perfect").length, hits = F.res.filter((r) => r.k === "perfect" || r.k === "great").length, ctr = F.res.filter((r) => r.c).length;
-      const D = difD(), raw = F.total; if (won && D.mul > 1) F.total = Math.round(raw * D.mul);   // 배율은 끝까지 깬 판에만
+      const D = difD(), raw = F.total; if (won && D.mul > 1) F.total = Math.round(raw * D.mul); gl("end", { v: F.total, r: raw, w: won ? 1 : 0 });   // 배율은 끝까지 깬 판에만
       const h = keepHist("earFall3", F.total, dk()), was = lastOther(h), g = fallGrade(raw, F.res.length); if (fromMission) setMissionDone(dk());
       const sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), before = shipsOpen(so.pts); so.pts = (+so.pts || 0) + F.total;
       so.best = Object.assign({}, so.best); so.clear = Object.assign({}, so.clear); const pb = +so.best[F.dif | 0] || 0, op0 = difOpen(so); if (F.total > (+so.best[F.dif | 0] || 0)) so.best[F.dif | 0] = F.total; if (won) so.clear[F.dif | 0] = true;
@@ -1025,7 +1028,7 @@
       F.lastE = { err, diff };
       const dmg = cut ? 0 : Math.round(fallDmg(err) * SH.mul), knock = cut ? 0 : fallKnock(err), area = box.querySelector(".plFall"), el = b.el;
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
-      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk });
+      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk, d: diff });
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
       b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl);
@@ -1091,10 +1094,10 @@
       F.live = false; holdStop(); setCtl(false); const o = foeNow(), tok = ++F.tok;
       fallLater(() => { if (tok === F.tok && box.isConnected) fallWave(); }, o.boss ? 1600 : FALL_GAP);
     };
-    const startMode = (k) => { M.mode = k; const r = rng(Date.now());
-      if (k === "auto") Object.assign(A, { sv: stairNew(200), r });
-      if (k === "drone") Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r });
-      if (k === "slide") Object.assign(L, { i: 0, errs: [], r });
+    const startMode = (k) => { gl("quit"); M.mode = k; const r = rng(Date.now());
+      if (k === "auto") { Object.assign(A, { sv: stairNew(200), r }); gl("begin", "auto", () => ({ i: A.sv.n })); }
+      if (k === "drone") { Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r }); gl("begin", "drone", () => ({ v: D.score, i: D.i, n: 10, b: D.best })); }
+      if (k === "slide") { Object.assign(L, { i: 0, errs: [], sg: 0, r }); gl("begin", "slide", () => { const e = L.errs; return e.length ? { v: Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10, b: Math.min(...e), m: Math.round(L.sg / e.length), i: e.length, n: 5 } : { i: 0, n: 5 }; }); }
       if (k === "fall") fsEnter();
       if (k === "fall") { const dif = difPick(st()); Object.assign(F, { dif, lastE: null, ship: shipPick(st()), foes: fallFoes(dif), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false }); }
       paint(); };
@@ -1128,10 +1131,10 @@
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
       if (a === "hangback") { const l = F.hly; F.hly = null; if (l) l.close(); return hangBack(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
-      if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
+      if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.sg += L.q.off + L.v; L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
         if (ok) fxOk(b, err <= 5 ? 3 : 1); else buzz(60); b.disabled = true; setTimeout(paint, 1300); return; }
-      const start = (lv) => { qs.splice(0, qs.length, ...quizQs(rng(Date.now()), lv)); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv }); const s_ = st(); s_.quizLv = lv; save(s_); paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); };
+      const start = (lv) => { gl("quit"); qs.splice(0, qs.length, ...quizQs(rng(Date.now()), lv)); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv }); const s_ = st(); s_.quizLv = lv; save(s_); gl("begin", "quiz", () => ({ l: S.lv, v: S.score, i: Math.min(qs.length, S.i + (S.answered ? 1 : 0)), n: qs.length, c: S.bestRun })); paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); };
       if (a.startsWith("lv-")) return start(a.slice(3));
       if (a === "again") return start(S.lv);
       if (a === "pick") { S.lv = null; return paint(); }
@@ -1162,7 +1165,7 @@
     });
   }
   // (12/12) 연습 천재(iframe) 게임 탭에서 놀이를 하고 돌아오면 홈 놀이터 카드의 '지난번 점수'·잠금도 바로 새로
-  if (G.document && G.MutationObserver) { const ob = () => { let had = false; new G.MutationObserver(() => { const h = !!G.document.getElementById("pitchEmb"); if (had && !h) refresh(); had = h; }).observe(G.document.body, { childList: true }); };
+  if (G.document && G.MutationObserver) { const ob = () => { let had = false; new G.MutationObserver(() => { const h = !!G.document.getElementById("pitchEmb"); if (had && !h) { refresh(); gl("flush"); } had = h; }).observe(G.document.body, { childList: true }); };
     if (G.document.body) ob(); else G.document.addEventListener("DOMContentLoaded", ob); }
   G.Play = { menuHtml: () => { css(); return modeMenu(st(), "data-pl"); }, stairNew, stairStep, stairDone, stairResult, droneQ, slideQ, slideGrade, fallFoes, fallVolley, fallShift, FALL_DIFF, difOpen, difPick, sonicOpen, SHIPS, shipsOpen, shipPick, FALL_STAGES, FALL_ME, FALL_BALL, IV_NAME, fallJudge, fallPoints, fallGrade, fallDmg, fallKnock, FALL_MAX, FALL_COUNTER, FALL_COUNTER_BONUS, semi, DRONE_D, PLANS, LEVELS, cardHtml, refresh, pitchDays, pastMe, pastMsg, quizQs, rng, missionOf, MISSIONS, cheerSrc, cheerProgress, actDays, quizEnd, missionDone, setMissionDone, NEED };
 })(typeof window !== "undefined" ? window : this);
