@@ -410,3 +410,4 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
   console.log("scoop grace ok");
 }
 { const f = src.slice(src.indexOf("function gamePaint()"), src.indexOf("function starOpen()")); assert.ok(f.includes("음감을 키워주는 게임") && f.indexOf("Play.menuHtml()") < f.indexOf("StarVoice.cardHtml()") && f.indexOf("StarVoice.cardHtml()") < f.indexOf("VocalDefense.cardHtml()"), "(12/14 사용자 시안) 게임 순서: 스페이스 소닉 → 별을 부르는 소리 → 보컬 드래곤"); console.log("pitch-page: 게임 순서 ok"); }
+{ const L = src.slice(src.indexOf("function loop(ts)")); assert.ok(L.indexOf("if (GAME) { P.lastT = 0; return; }") > 0 && L.indexOf("if (GAME) { P.lastT = 0; return; }") < L.indexOf("if (C.paused)")); assert.ok(src.includes("if (GAME || repOpen()) return;") && /stopMonitor\(\); pianoCut\(\);/.test(src) && src.includes("onClose: () => { pianoCut(); gamePaint(); }"), "(12/14) 게임 탭에서는 뒤쪽 연습 화면·안내음이 멈춤"); console.log("pitch-page: 게임 중 뒤 소리 없음 ok"); }
