@@ -292,7 +292,16 @@
     for (const m of ms) for (const c of [-9, 8]) { const o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.detune.value = c; bs.forEach((b) => o.connect(b)); o.start(t); o.stop(end + 0.03); os.push(o); }
     g.connect(B.dry); g.connect(B.rev); os[os.length - 1].onended = () => { try { os.forEach((o) => o.disconnect()); bs.forEach((b) => b.disconnect()); g.disconnect(); } catch (e) {} };
   }
-  const BOSS_MU = {   // (12/13 사용자 '더 어둡고 웅장하길') 낮은 다단조: 같은 화음을 무겁게 두 번 → 세온음(파#)으로 뒤틀림 → 착지(1.58초) 총주 → 내림가단조(먼 단조)로 꺼짐 → 다단조로 짓누르며 끝
+  // (12/13 사용자 '보스마다 등장 음악이 달랐으면 · 지금 것은 문어 · 그 전 두 보스는 더 짧게') 셋 다 착지(1.58초)에 총주가 오게 — 천둥·화면 흔들림과 맞춤
+  const GOB_MU = {   // 도깨비: 낮은 미단조, 북이 앞서 달리는 발 구르기 → 반음 위(파)로 비틀었다 제자리로 쾅
+    ch: [[0.3, 0.2, [40, 47, 52]], [0.7, 0.2, [40, 47, 52]], [1.1, 0.2, [41, 48, 53]], [1.34, 0.2, [38, 45, 50]], [1.58, 0.9, [40, 47, 52, 55]]],
+    me: [[0.3, 0.2, 64], [0.7, 0.2, 67], [1.1, 0.2, 65], [1.34, 0.2, 62], [1.58, 0.9, 64]], be: [[1.58, 40, 0.9]],
+    ti: [[0.3, 40], [0.5, 40], [0.7, 40], [0.9, 40], [1.1, 41], [1.22, 41], [1.34, 38], [1.46, 38], [1.58, 40]], len: 2.55 };
+  const DRA_MU = {   // 용: 라단조에서 반음씩 솟구치는 금관 → 착지에 높은 총주+합창 → 풀리지 않는 딸림화음으로 끝(싸움 시작)
+    ch: [[0.3, 0.36, [38, 45, 50, 53]], [0.7, 0.36, [39, 46, 51, 55]], [1.1, 0.44, [40, 46, 52, 55]], [1.58, 0.68, [38, 45, 50, 53, 57]], [2.3, 0.85, [33, 45, 49, 52, 57]]],
+    me: [[0.3, 0.36, 62], [0.7, 0.36, 67], [1.1, 0.44, 70], [1.58, 0.68, 74], [2.3, 0.85, 73]], cr: [[1.58, 0.7, [50, 57, 62, 65]], [2.3, 0.85, [49, 57, 61, 64]]], be: [[0, 50, 1.4], [1.58, 50, 1.4]],
+    ti: [[0.3, 38], [0.7, 39], [1.1, 40], [1.34, 40], [1.46, 40], [1.58, 38], [2.06, 33], [2.18, 33], [2.3, 33]], len: 3.2 };
+  const BOSS_MU = {   // 문어(마지막 보스) · (12/13 사용자 '더 어둡고 웅장하길') 낮은 다단조: 같은 화음을 무겁게 두 번 → 세온음(파#)으로 뒤틀림 → 착지(1.58초) 총주 → 내림가단조(먼 단조)로 꺼짐 → 다단조로 짓누르며 끝
     ch: [[0.3, 0.32, [36, 43, 48, 51]], [0.7, 0.32, [36, 43, 48, 51]], [1.1, 0.44, [36, 42, 48, 51]], [1.58, 0.88, [36, 43, 48, 51, 55]], [2.5, 0.76, [32, 44, 47, 51]], [3.3, 1, [36, 43, 48, 51, 55]]],
     me: [[0.3, 0.32, 60], [0.7, 0.32, 60], [1.1, 0.44, 66], [1.58, 0.56, 67], [2.18, 0.28, 63], [2.5, 0.46, 71], [3, 0.28, 68], [3.3, 1, 67]],
     cr: [[1.58, 1, [48, 55, 60, 63]], [2.5, 0.86, [51, 56, 59, 63]], [3.3, 1, [48, 55, 60, 63]]], be: [[0, 48, 1.5], [1.58, 48, 1.5], [3.3, 48, 1.05]],
@@ -305,7 +314,8 @@
     ch: WIN_MU.ch.slice(0, 3).concat([[1.25, 0.72, [48, 55, 60, 64, 67]], [2.05, 0.34, [45, 52, 60, 64]], [2.45, 0.34, [50, 57, 60, 65]], [2.85, 0.34, [55, 59, 62, 65]], [3.25, 0.36, [55, 59, 62, 67]], [3.65, 1.6, [36, 48, 55, 60, 64, 67]]]),
     me: WIN_MU.me.slice(0, 7).concat([[1.25, 0.72, 84], [2.05, 0.16, 76], [2.25, 0.16, 81], [2.45, 0.26, 84], [2.75, 0.1, 81], [2.85, 0.16, 83], [3.05, 0.16, 84], [3.25, 0.16, 86], [3.45, 0.16, 83], [3.65, 1.6, 88]]),
     ti: WIN_MU.ti.concat([[2.05, 45], [2.85, 43], [3.25, 43], [3.45, 43], [3.65, 36]]), cy: [3.65], len: 5.25 };
-  function music(B, M, t, up, win) {   // up = 반음 옮김(보스 2·3은 한 반음씩 더 낮게) · win = 종소리 겹침·심벌
+  const bossMu = (lv) => lv >= 3 ? [BOSS_MU, -2] : lv === 2 ? [DRA_MU, 0] : [GOB_MU, 0];   // [악보, 반음 옮김] — 문어는 전에 들리던 높이 그대로
+  function music(B, M, t, up, win) {   // up = 반음 옮김 · win = 종소리 겹침·심벌
     const hz = (m) => 440 * Math.pow(2, (m + up - 69) / 12);
     M.ch.forEach(([at, len, ms]) => sBrass(B, ms.map((m) => m + up), t + at, len, win ? 0.055 : 0.08, win ? 1.1 : 0.6));
     M.me.forEach(([at, len, m]) => { sBrass(B, win ? [m + up] : [m + up, m + up - 12], t + at, len, win ? 0.12 : 0.14, win ? 1.5 : 1); if (win) sBell(B, hz(m), t + at, 0.035, Math.max(0.3, Math.min(0.9, len))); });
@@ -328,7 +338,7 @@
       } else if (name === "good") { sOsc(B, "triangle", 660, 660, t, 0.22, 0.14, true); sOsc(B, "triangle", 880, 880, t + 0.08, 0.26, 0.12, true);
       } else if (name === "miss") { sOsc(B, "sine", 130, 55, t, 0.3, 0.3); sNoise(B, t, 0.35, 0.14, "lowpass", 900, 180); sOsc(B, "square", 300, 140, t + 0.03, 0.28, 0.04);
       } else if (name === "bossShot") { sOsc(B, "sine", 85, 42, t, 0.2, 0.3); sNoise(B, t, 0.12, 0.05, "lowpass", 400, 120);   // 음 높이 아래쪽 '쿵'만(음을 가리지 않게)
-      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(BOSS_MU, 보스마다 한 반음씩 낮게)
+      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(bossMu, 보스마다 다른 곡)
         const roar = (t0, f, v) => { const o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), bp = AC.createBiquadFilter(), g = AC.createGain(); o.type = "sawtooth";
           o.frequency.setValueAtTime(f, t0); o.frequency.linearRampToValueAtTime(f * 0.7, t0 + 1.2); l.frequency.value = 9; lg.gain.value = f * 0.08; l.connect(lg); lg.connect(o.frequency);
           bp.type = "bandpass"; bp.Q.value = 2; bp.frequency.setValueAtTime(450, t0); bp.frequency.linearRampToValueAtTime(950, t0 + 0.4); bp.frequency.linearRampToValueAtTime(320, t0 + 1.2);
@@ -338,7 +348,7 @@
         [0.3, 0.7, 1.1].forEach((at) => { sNoise(B, t + at, 0.5, 0.22, "lowpass", 6000, 300, true); sOsc(B, "sine", 90, 40, t + at, 0.4, 0.25); });
         roar(t + 0.9, 75 + 10 * lvl, 0.18); roar(t + 0.95, 112 + 15 * lvl, 0.1);
         sOsc(B, "sine", 130, 24, t + 1.58, 1.0, 0.36); sNoise(B, t + 1.58, 1.0, 0.4, "lowpass", 5000, 120, true);
-        music(B, BOSS_MU, t, -Math.max(0, lvl - 1), false);
+        music(B, bossMu(lvl)[0], t, bossMu(lvl)[1], false);
       } else if (name === "spawn") {   // 잔챙이 소환진: 휘익 + 올라가는 소리 + 반짝
         sNoise(B, t, 0.5, 0.16, "bandpass", 300, 4000, true, 3); sOsc(B, "sine", 260 + 60 * lvl, 1100 + 120 * lvl, t, 0.45, 0.1, true); sOsc(B, "square", 1300, 1300, t + 0.42, 0.08, 0.04);
         [1568, 2093].forEach((f, i) => sBell(B, f, t + 0.45 + i * 0.06, 0.06, 0.5));
@@ -854,7 +864,7 @@
           fallLater(() => fxBurst(cx, cy, 2, 0.6, ["#b46bff", "#4fc3ff", "#ffffff"]), 450); }
         if (fb && o.n === 1) { fb.className = "plFb"; fb.textContent = `${o.stage}스테이지 — 몬스터 3마리를 잡으면 보스가 나와요`; }
       }
-      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? 4400 : 1200);   // 보스 음악(4.3초)이 끝난 뒤 쏨 — 볼 음을 가리지 않게
+      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? Math.round(bossMu(o.boss)[0].len * 1000) + 100 : 1200);   // 보스 음악이 끝난 뒤 쏨 — 볼 음을 가리지 않게
     };
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
@@ -895,7 +905,7 @@
       el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); tap(); });
       el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } });
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
-      fallShoot(W.base + W.cums[j], b, !!W.boss);
+      fallShoot(W.base + W.cums[j], b);
     };
     const ballHp = (b) => { const r = Math.max(0, b.hp) / (b.max || FALL_BALL); b.el.style.setProperty("--hp", String(Math.round(r * 100))); b.el.style.setProperty("--hc", hpCol(r)); egSync(b); };
     // (12/12 사용자 '슬라이더는 화면 절반 · 그 위는 에너지볼 체력 표시') 오른쪽 줄 위 = 지금 볼의 에너지 막대(보스는 절반 빨간 줄 = 화나는 자리)
@@ -932,21 +942,17 @@
         if (fo) { fo.classList.remove("zap", "hit", "fire", "wind", "shoot"); void fo.offsetWidth; fo.classList.add("zap"); }
         fxBurst((FX.w || 300) / 2, (F.foeY || 30) + 10, Math.max(1, lvl - 1), 0.4); }, 420);
     };
-    // (12/12 사용자 '몬스터가 음을 쏠 때 두 번 소리 — 음표가 지글지글, 폰도 2번 진동') 소리 자체엔 잡음을 넣지 않음(음 높이를 들어야 하니까) · 보스는 볼마다 긴 음 한 번
-    const SHOT_AT = [60, 1020], SHOT_LEN = 700;
+    // (12/13 사용자 '일반 몬스터 볼도 제시음은 한 번') 모든 볼 = 긴 음 한 번 + 지글 한 번 + 진동 한 번 · 소리 자체엔 잡음을 넣지 않음(음 높이를 들어야 하니까)
     const fallPulse = (el) => { el.classList.remove("zp"); void el.offsetWidth; el.classList.add("zp"); };
-    const fallShoot = (midi, b, boss) => {
-      const tok = F.tok, el = b.el; el.classList.add("chg"); notesCut();
-      if (boss) { playSeq([midi], 0.9, 0); sfx("bossShot"); buzz(130); F.shootTill = Date.now() + 150; fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, 60); fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, 1500); return; }
-      playPair(midi, midi, 0.7, 0.2); sfx("bossShot"); buzz([110, SHOT_AT[1] - SHOT_AT[0] - 110, 110]); F.shootTill = Date.now() + 130;
-      SHOT_AT.forEach((at) => fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, at));
-      fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, SHOT_AT[1] + SHOT_LEN);
+    const fallShoot = (midi, b) => {
+      const tok = F.tok, el = b.el; el.classList.add("chg"); notesCut(); playSeq([midi], 0.9, 0); sfx("bossShot"); buzz(130); F.shootTill = Date.now() + 150;
+      fallLater(() => { if (tok === F.tok && !b.done) fallPulse(el); }, 60); fallLater(() => { if (tok === F.tok && !b.done) el.classList.remove("chg", "zp"); }, 1000);
     };
     const fallReplay = () => {   // 다시 듣기: 잔챙이 = 그 음 · 보스 = 볼 음을 차례로(음 간격)
       const W = fallW(); if (!W) return;
       notesCut();   // (12/12 코덱스) 연달아 눌러도 겹치지 않게
       if (W.boss) { playSeq(W.cums.map((c) => W.base + c), 0.6, 0.15); return; }
-      const b = F.live && fallFront(); if (b) { fallClr(); fallShoot(W.base + W.cums[b.j], b, false); } else playPair(W.base, W.base, 0.7, 0.2);
+      const b = F.live && fallFront(); if (b) { fallClr(); fallShoot(W.base + W.cums[b.j], b); } else playSeq([W.base], 0.9, 0);
     };
     // (12/12 사용자 '화면 이펙트가 너무 단순') 판 뒤 캔버스 입자: 흐르는 별 · 공 꼬리(혜성) · 충전 불꽃 · 갈래 번개 · 불꽃 폭발 · 충격파 고리
     const FX = { parts: [], rings: [], bolts: [], stars: [], raf: 0, last: 0 };
@@ -1041,7 +1047,7 @@
       const sl = box.querySelector("#plFallS"); if (sl) { sl.min = String(-W.range); sl.max = String(W.range); } vsSync();
       b.newAt = Date.now() + 450; b.hold = Date.now() + NEXT_MS; F.cdTill = Math.max(F.cdTill || 0, b.hold); const wb = box.querySelector(".plWave"); if (wb) { wb.classList.add("cd"); setTimeout(() => { if (Date.now() >= (F.cdTill || 0) - 30) wb.classList.remove("cd"); }, NEXT_MS); }
       if (rage) { b.el.classList.add("rage"); buzz([80, 60, 80]); const area = box.querySelector(".plFall"); }
-      const tok = F.tok; setTimeout(() => { if (tok === F.tok && !b.done) fallShoot(W.base + nc, b, true); }, 450);
+      const tok = F.tok; setTimeout(() => { if (tok === F.tok && !b.done) fallShoot(W.base + nc, b); }, 450);
     };
     const fallCrush = (b) => {   // 마지막 한 방: 볼이 금 가며 달아오름(0.1초) → 몬스터에게 돌진 → 압살(몬스터 납작·폭발·흔들림·긴 진동)
       const o = foeNow(), area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"), el = b.el;
