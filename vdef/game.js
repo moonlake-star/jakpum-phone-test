@@ -121,7 +121,7 @@
 
     /* ── 화면 2: 편한 음 ── */
     async function begin() {
-      inSub(); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
+      inSub(); snd.bgm(null); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
       const my = loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load") fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; scene.setDragon(set.dragon);
       const s = read(); if (s.note && s.note.day === dk() && Number.isFinite(s.note.base)) { base = s.note.base; note = s.note.v === 2 ? s.note.note || base : VD.suggest(base, C.tune.range); confirm(); } else calibrate();
     }
@@ -171,7 +171,7 @@
       for (const ev of eng.events()) {
         scene.on(ev); const T = ev.type;
         if (T === "fire") { if (ev.kind === "pulse") { snd.pulse(ev.n); hap.pulse(ev.n); } else { snd.sing(false); snd.fire(ev.tier, dg.id); pop("skill se", dg.tiers[ev.tier], 1000); hap.fire(ev.tier); } }
-        else if (T === "listen") { toneT = ev.sec; hushed = true; snd.hush(); hap.tap(); hud.querySelectorAll(".br2").forEach((e) => e.remove()); host.tone(note, C.tune.prompt.againSeconds); pop("br2", `♪ ${nn(note)} 다시 들어 보세요`, ev.sec * 1000); }
+        else if (T === "listen") { toneT = ev.sec; hushed = true; snd.sing(false); snd.hush(); hap.tap(); hud.querySelectorAll(".br2").forEach((e) => e.remove()); host.tone(note, C.tune.prompt.againSeconds); pop("br2", `♪ ${nn(note)} 다시 들어 보세요`, ev.sec * 1000); }
         else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) snd.kill(ev.e.kind); else if (ev.last) snd.hit(); } if (ev.kill) hap.kill(ev.e.kind); else if (ev.last) hap.hit(); }
         else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
         else if (T === "contact") { snd.contact(); hap.contact(); }
@@ -230,7 +230,7 @@
     function paint(v) {
       const S = eng.S, E = Math.floor(S.E + 1e-6), act = S.phase === "active", rd = !dg.auto && E >= C.common.minFireEnergyPct; put(".wt", "text", `WAVE ${Math.max(1, S.wave || waveNo)} / ${S.waves}`); const w = S.wave || waveNo; if (memo.w !== w) { memo.w = w; hud.querySelectorAll(".dots i").forEach((e, i) => { e.className = i + 1 < w ? "on" : i + 1 === w ? "cur" : ""; }); }
       const hp = Math.round(S.hp / S.maxHp * 100); put(".hp b", "width", hp + "%"); put(".hp em", "text", hp + "%"); put(".hp", "class", "fr hp" + (hp <= 30 ? " low" : "")); put(".say b", "text", "♪ " + nn(note)); put(".say span", "text", act ? v.line : S.phase === "recovery" ? (toneT > 0 ? "제시음을 들어요 · 몬스터도 멈췄어요" : "호흡 회복 · 몬스터도 멈췄어요") : "준비"); put(".say", "class", "fr dia say" + (act ? v.state === "ok" || v.state === "beam" ? " vOk" : /high|low|silent/.test(v.state) ? " bad" : "" : "")); put(".say", "opacity", S.phase === "ready" || S.phase === "clear" ? "0" : "1");
-      put(".vdOrb span", "text", dg.auto ? (v.state === "beam" ? `남은 ${f1(Math.max(0, v.beamMax - v.beam))}초` : `${v.n}/3`) : E + "%"); put(".vdOrb", "class", "vdOrb" + (act && rd ? E >= 100 ? " rdy vFull" : " rdy" : "")); const tg = !act || v.state === "beam" ? "" : rd && (v.state === "ok" || E >= 100) ? "멈추면 발사!" : "♪ 누르면 제시음"; put(".tag", "text", tg); const t = hud.querySelector(".tag"); if (t && t.hidden !== !tg) t.hidden = !tg;
+      put(".vdOrb span", "text", dg.auto ? (v.state === "beam" ? `남은 ${f1(Math.max(0, v.beamMax - v.beam))}초` : `${v.n}/3`) : E + "%"); put(".vdOrb", "class", "vdOrb" + (act && rd ? E >= 100 ? " rdy vFull" : " rdy" : "")); const tg = !act || v.state === "beam" ? "" : rd && v.state === "ok" ? "멈추면 발사!" : "♪ 누르면 제시음"; put(".tag", "text", tg); const t = hud.querySelector(".tag"); if (t && t.hidden !== !tg) t.hidden = !tg;
       put(".hd1", "text", f1(v.hold) + "초"); const r = eng.module.report(); if (dg.id === "blue") { put(".ac", "text", v.rate ? f1(v.rate) + "Hz" : "—"); put(".al", "text", v.reg != null ? `규칙성 ${Math.round(v.reg)}%` : "속도"); } else if (dg.id === "red") { put(".ac", "text", v.quality != null ? Math.round(v.quality) + "%" : "—"); put(".al", "text", v.state !== "beam" ? "기준음색" : v.quality == null ? "측정 중" : v.refKind === "saved" ? "승인한 기준" : "방금 낸 소리 기준"); } else put(".ac", "text", r.accuracy == null ? "—" : f0(r.accuracy) + "%");
       if (graph) graph.draw(v);
     }

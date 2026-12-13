@@ -419,9 +419,9 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="toast"></div>
 
 <script src="../game-log.js?v=961c5bdd82"></script>
-<script src="../play.js?v=38728d06a7"></script>
+<script src="../play.js?v=c776718c47"></script>
 <script src="../star-voice.js?v=bc98c6aedd"></script>
-<script src="../vocal-defense.js?v=406dd20a7c"></script>
+<script src="../vocal-defense.js?v=16813fb8c5"></script>
 <script>
 (() => {
 'use strict';
@@ -1199,8 +1199,9 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
   if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
-function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false; b.innerHTML = '<div class="gmHd">🎵 음감 트레이닝 놀이<small>🤫 조용한 곳에서 소리를 켜고 · 귀로만 하는 놀이라 마이크는 쉬어요</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
-  if (window.StarVoice) b.insertAdjacentHTML('afterbegin', '<div class="gmHd">🎤 목소리 놀이<small>시작할 때만 마이크를 켜고, 끝나면 바로 꺼요</small></div>' + (window.VocalDefense ? VocalDefense.cardHtml() : '') + StarVoice.cardHtml()); }
+function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/13 사용자) 순서 ① 별을 부르는 목소리 ② 스페이스소닉 ③ 지속음 수호전. 높낮이 맞히기·슬라이더는 뺌
+  b.innerHTML = '<div class="gmHd">🎮 게임<small>🎤 목소리 게임은 시작할 때만 마이크를 켜고, 끝나면 바로 꺼요</small></div>' + (window.StarVoice ? StarVoice.cardHtml() : '') + '<div class="plEar">' + Play.menuHtml() + '</div>';
+  if (window.VocalDefense) b.querySelector('.plSonicCard').insertAdjacentHTML('afterend', VocalDefense.cardHtml()); }
 /* (12/13 사용자 '구현해') 🌟 별을 부르는 목소리 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });

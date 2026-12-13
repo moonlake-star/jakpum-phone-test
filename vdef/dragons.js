@@ -17,8 +17,10 @@
   /* 유지 시간·정확도 집계(금룡·청룡 공통) */
   function holdStat() { const h = { now: 0, segs: [], voiced: 0, good: 0 }; h.add = (dt) => { h.now += dt; }; h.end = () => { if (h.now >= .2) h.segs.push(h.now); h.now = 0; };
     h.report = () => { const a = h.segs.concat(h.now >= .2 ? [h.now] : []); return { bestHold: a.length ? Math.max(...a) : null, avgHold: a.length ? mean(a) : null, goodTime: h.good, voicedTime: h.voiced, accuracy: h.voiced > .5 ? h.good / h.voiced * 100 : null }; }; return h; }
-  /* 소리를 멈춘 지 유예가 지났고 20% 이상이면 발사(유예 동안엔 빛이 안 줄어 모은 만큼 그대로 나감). 아직 소리를 안 냈으면(fresh) 쏘지도 줄이지도 않음 */
-  const released = (api, g) => api.cfg.tune.release.auto && !g.fresh && api.E >= api.cfg.common.minFireEnergyPct - 1e-9 && g.sil >= Math.max(api.D.silenceGraceSeconds, api.cfg.tune.release.minSeconds) - 1e-9;
+  /* 멈추면 자동 발사(사용자 '숨이 짧은 사람은 자주, 긴 사람은 모아서'): 20% 이상이고 무음 유예가 지나면. 유예 동안엔 빛이 안 줄어 모은 만큼 그대로 나감
+     아직 소리를 안 냈거나(fresh) 다시 내기 시작한 순간(run)엔 안 쏨 · 사거리에 몬스터가 없으면 빛을 들고 있다가 들어오는 순간 쏨(헛발사 없음) */
+  const inReach = (api) => { const t = VD.tierOf(api.cfg, api.E), r = t < 0 ? 0 : api.cfg.attack.tiers[t].range; return api.enemies.some((e) => e.x <= r); };
+  const released = (api, g) => api.cfg.tune.release.auto && !g.fresh && !g.run && api.E >= api.cfg.common.minFireEnergyPct - 1e-9 && inReach(api) && g.sil >= Math.max(api.D.silenceGraceSeconds, api.cfg.tune.release.minSeconds) - 1e-9;
   function shoot(api, kind, o) {   // 그 순간의 충전량으로 위력이 정해지고 바로 0
     const { cfg } = api, E = api.E; if (api.phase !== "active") return null; if (E < cfg.common.minFireEnergyPct - 1e-9) { api.emit("weak", { E }); return { weak: true }; }
     const tier = VD.tierOf(cfg, E), t = cfg.attack.tiers[tier], A = cfg.tune.attack, base = VD.lerpKnots(cfg.attack.goldDamageKnots, E); api.setE(0);
@@ -41,8 +43,8 @@
           if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
         },
         fire() { const r = shoot(api, "gold", (b) => ({ damage: () => b })); if (r && !r.weak) { H.end(); shots.push(r.E); } return r; },
-        reset() { g.reset(); win = []; st = "wait"; }, resume() { g.reset(); win = []; st = "wait"; }, stop() { H.end(); },
-        view: () => ({ state: st, cents: g.on ? c : null, hold: H.now, full: api.E >= 100, line: api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : st === "ok" ? (api.E >= cfg.common.minFireEnergyPct ? "좋아요 · 멈추면 발사돼요" : "좋아요 · 그대로 편안하게") : st === "high" ? "조금 높아요 · 살짝 내려요" : st === "low" ? "조금 낮아요 · 살짝 올려요" : st === "silent" ? "조금만 더 모아요 · 다시 소리 내요" : "편안하게 “아—” 소리 내요" }),
+        reset() { H.end(); g.reset(); win = []; st = "wait"; }, resume() { this.reset(); }, stop() { H.end(); },
+        view: () => ({ state: st, cents: g.on ? c : null, hold: H.now, full: api.E >= 100, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 가까이 오면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : st === "ok" ? (api.E >= cfg.common.minFireEnergyPct ? "좋아요 · 멈추면 발사돼요" : "좋아요 · 그대로 편안하게") : st === "high" ? "조금 높아요 · 살짝 내려요" : st === "low" ? "조금 낮아요 · 살짝 올려요" : st === "silent" ? "조금만 더 모아요 · 다시 소리 내요" : "편안하게 “아—” 소리 내요" }),
         report: () => Object.assign(H.report(), { shots: shots.slice() })
       };
     }
@@ -74,8 +76,8 @@
           if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
         },
         fire() { const A = cfg.attack, r = shoot(api, "blue", (b, t) => ({ damage: (e) => Math.max(b * A.blueDamageMultiplier, e.max <= 25 ? A.blueSmallEnemyMinDamage : 0), pieces: t.blueHits, gap: cfg.tune.attack.blueGap, travel: cfg.tune.attack.travel * .8 })); if (r && !r.weak) { H.end(); shots.push(r.E); } return r; },
-        reset() { g.reset(); buf = []; st = "wait"; valid = false; on0 = null; m = q = null; }, resume() { this.reset(); }, stop() { H.end(); },
-        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : ({ ok: "좋아요 · 고르게 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "힘을 빼고 소리를 살짝 출렁여요", fast: "천천히 해도 좋아요 · 힘을 빼요", slow: "힘을 빼고 자연스럽게 출렁여요", wide: "폭을 조금 줄여요", small: "좋아요 · 힘을 빼면 더 넓어져요", silent: "조금만 더 모아요 · 다시 소리 내요", form: "비브라토 만드는 중…", wait: "제시음을 내고 편안하게 흔들어요" })[st] }),
+        reset() { H.end(); g.reset(); buf = []; st = "wait"; valid = false; on0 = null; m = q = null; }, resume() { this.reset(); }, stop() { H.end(); },
+        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 가까이 오면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : ({ ok: "좋아요 · 고르게 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "힘을 빼고 소리를 살짝 출렁여요", fast: "천천히 해도 좋아요 · 힘을 빼요", slow: "힘을 빼고 자연스럽게 출렁여요", wide: "폭을 조금 줄여요", small: "좋아요 · 힘을 빼면 더 넓어져요", silent: "조금만 더 모아요 · 다시 소리 내요", form: "비브라토 만드는 중…", wait: "제시음을 내고 편안하게 흔들어요" })[st] }),
         report: () => Object.assign(H.report(), { shots: shots.slice(), formTime: form.length ? med(form) : null, vibTime: vt, vibRate: keep.length ? med(keep.map((x) => x.rate)) : null, vibAmp: keep.length ? med(keep.map((x) => x.amp)) : null, vibCenter: keep.length ? med(keep.map((x) => x.center)) : null, vibReg: keep.length ? med(keep.map((x) => x.reg)) : null })
       };
     }

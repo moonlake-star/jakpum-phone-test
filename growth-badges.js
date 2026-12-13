@@ -152,7 +152,7 @@
 
   function list(c) {
     const kept = ((LS.get(SEEN) || {}).ids) || {};   // 한 번 받은 배지는 자료가 바뀌어도 계속 남음(예: 성장 비교 곡이 바뀜)
-    return B.map((b) => { let v = 0; try { v = +b.val(c) || 0; } catch (e) { v = 0; } const got = v >= b.max || !!kept[b.id]; return { id: b.id, ic: b.ic, nm: b.nm, ds: b.ds, cat: b.cat, cur: got ? b.max : Math.min(v, b.max), max: b.max, got }; });
+    return B.map((b) => { let v = 0; try { v = +b.val(c) || 0; } catch (e) { v = 0; } const got = v >= b.max || !!kept[b.id]; return { id: b.id, ic: b.ic, nm: b.nm, ds: b.ds, cat: b.cat, cur: got ? b.max : Math.min(v, b.max), max: b.max, got }; }).filter((b) => b.got || !/^quiz/.test(b.id));   // (12/13) 귀 퀴즈를 없애서 새로 받을 수 없음 → 이미 받은 사람에게만 보임
   }
   function near(items) {   // 곧 받을 배지(진행이 절반 넘은 것 중 가장 가까운 것)
     return items.filter((b) => !b.got && b.max > 1 && b.cur / b.max >= .5).sort((a, b) => (b.cur / b.max) - (a.cur / a.max))[0] || null;

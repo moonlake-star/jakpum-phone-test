@@ -6,6 +6,7 @@
    여기 저장은 모두 이 폰의 localStorage(sn_play)만 · 게임 한 판의 시간·성적은 game-log.js가 따로 적어 서버로 보냄(12/13 — 게임 설계가 바뀌면 그 파일의 이름표·성적 글도 함께) */
 (function (G) {
   "use strict";
+  const ME = G.document && G.document.currentScript, ART = ME && ME.src ? new URL("games/", ME.src).href : "../games/";   // 게임 그림 자리(scripts/sonic-art/ 로 만듦)
   const KEY = "sn_play", PKEY = "vn_pitch_me", NEED = 3;
   const pad = (n) => String(n).padStart(2, "0");
   const dk = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -158,11 +159,8 @@
   function difOpen(so) { const c = (so && so.clear) || {}; let n = 1; while (n < FALL_DIFF.length && c[n - 1] === true) n++; return n; }   // 열린 단계 수(보통은 처음부터)
   function difPick(s) { const so = (s && s.sonic) || {}, d = +so.dif || 0; return Number.isInteger(d) && d > 0 && d < difOpen(so) ? d : 0; }   // (코덱스) 잘못 저장된 값은 보통
   const FALL_ME = 600, FALL_BALL = 100;   // 내 체력 · 공격 세기 기준(완벽 = 볼 에너지 −100)
-  // (12/12 사용자 '스페이스소닉은 처음엔 회색 잠금 · 위의 두 놀이를 어느 정도 이상 하면 해금')
-  //  ① 높낮이 맞히기: 4단계(숙련·반음 1개 차이) 이상 어느 단계든 5문제 중 4개 이상 ② 음 맞추기 슬라이더: 평균 오차 25센트(약 1/4반음) 이하 한 번 이상
-  const SONIC_LV = ["l4", "hard", "l6", "l7", "l8"], SONIC_LV_MIN = 4, SONIC_SLIDE_MAX = 25;
-  function sonicOpen(s) { const q = s && s.quiz, L = q && q.lv && typeof q.lv === "object" ? q.lv : {}, h = s && Array.isArray(s.earSlide) ? s.earSlide : [];
-    const lv = SONIC_LV.some((k) => +L[k] >= SONIC_LV_MIN), sl = h.some((x) => x && x.v != null && +x.v <= SONIC_SLIDE_MAX); return { lv, sl, ok: lv && sl }; }
+  // (12/13 사용자 '저 두 게임은 삭제') 높낮이 맞히기·음 맞추기 슬라이더를 목록에서 뺌 → 스페이스소닉은 처음부터 열림(해금 조건이던 두 놀이가 없어서). 예전 기록·받은 배지는 그대로 남음
+  function sonicOpen() { return { lv: true, sl: true, ok: true }; }
   // (12/12 사용자 '한 번 공격하고 나면 에너지볼에서 다른 음 · 같은 자리로 반복 공격하지 않게') 공격할 때마다 볼의 새 음(반음 정수 · 단계별 간격 · 7반음 넘게 멀어지면 되돌아옴)
   function fallShift(rnd, cum, iv) { const a = iv && iv.length ? iv : [2], r = rnd(), st = a[Math.floor(rnd() * a.length)]; let d = cum >= 7 ? -1 : cum <= -7 ? 1 : r < 0.5 ? -1 : 1; if (Math.abs(cum + d * st) > 7 && Math.abs(cum - d * st) <= Math.abs(cum + d * st)) d = -d; return cum + d * st; }
   // (12/12 사용자 'A로 하고 점수를 쌓으면 B·C 기체를 얻게 · B는 차지가 느린 대신 한 방이 센 기체 · 효과 색도 다르게')
@@ -437,7 +435,7 @@
     { id: "stairs", ic: "🪜", t: "도레미 계단 오르기", d: "발성 스케일 한 줄 따라 부르기", go: "scale" },
     { id: "course1", ic: "🎯", t: "코스 한 판", d: "기준음을 듣고 따라 불러 별 하나 따기", go: "course" },
     { id: "vib", ic: "🌊", t: "비브라토 물결 타기", d: "가이드 물결을 따라 15초", go: "vib" },
-    { id: "ear", ic: "👂", t: "귀 퀴즈 5문제", d: "두 소리 중 높은 쪽 맞히기", go: "quiz" },
+    { id: "swell", ic: "🔉", t: "작게 → 크게 3번", d: "편한 음 하나를 작게 시작해 점점 크게", go: "free" },
     { id: "hold10", ic: "🏔", t: "긴 음 10초 도전", d: "숨을 크게 마시고 한 음 10초", go: "free" },
   ];
   function missionOf(day) { let h = 2166136261; for (const c of "vnplay|" + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return MISSIONS[(h >>> 0) % MISSIONS.length]; }
@@ -484,7 +482,8 @@
 .plScore{font-size:1.1rem;margin-top:4px}.plScore b{font-size:2.6rem;color:var(--good);margin-right:4px}
 .plStars span{display:inline-block;font-size:1.7rem;color:#555;margin:0 2px;transform:scale(.6);animation:plStar .4s ease forwards}.plStars span.on{color:#ffcc33;text-shadow:0 0 10px #ffcc3388}
 @keyframes plStar{to{transform:scale(1)}}
-.plFall{position:relative;height:230px;border-radius:14px;background:radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
+.plFall{position:relative;height:230px;border-radius:14px;background:linear-gradient(#0a0d2455,#0a0d2433),url("${ART}sonic_bg.webp") center/cover,radial-gradient(ellipse at 50% 120%,#3a2a5e,#141a33 70%);overflow:hidden;margin:6px 0 4px}
+.plSonicCard{display:block!important;width:100%;min-height:148px;margin:8px 0 14px!important;padding:12px 14px!important;border-radius:18px!important;border:2px solid #b46bff!important;overflow:hidden;text-align:left!important;color:#fff!important;background:#140a30 url("${ART}sonic_card.webp") left center/cover no-repeat!important}.plSonicCard span{display:block;margin-left:47%;text-shadow:0 1px 4px #000,0 0 10px #000,0 0 3px #000}.plSonicCard b{display:block;font-size:20px;color:#9ff0ff}.plSonicCard small{display:block;font-size:14px;line-height:1.4;font-weight:500;opacity:1}.plSonicCard .plSonicR{color:#ffe08a;font-weight:700}
 .plFall .plGround{position:absolute;left:0;right:0;bottom:14px;border-top:0;opacity:0;pointer-events:none}
 .plShip{position:absolute;left:50%;bottom:14px;width:56px;height:56px;margin-left:-28px;z-index:2;pointer-events:none;filter:drop-shadow(0 0 10px #7fd1ff)}.plShip span{display:block;font-size:34px;line-height:46px;text-align:center;transform:rotate(-45deg);animation:plHover 1.6s ease-in-out infinite}
 .plShip::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:12px;margin-left:-7px;border-radius:50%;background:radial-gradient(#fff,#ffb21c 50%,transparent 70%);animation:plFlame .12s steps(2) infinite}
@@ -605,7 +604,7 @@
     const pm = pastMe(D, today);
     const past = pm.length ? `<div class="plSec"><b>🥊 과거의 나와 한 판</b>${pastRowHtml(pm[0], today)}${pm.length > 1 ? `<div class="plPast"><details><summary>다른 연습도 비교 (${pm.length - 1})</summary>${pm.slice(1).map((r) => pastRowHtml(r, today)).join("")}</details></div>` : ""}
       <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
-    const quiz = `<div class="plSec plEar"><b>🎵 음감 트레이닝 놀이</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고</div>${modeMenu(s, "data-pl")}</div>`;
+    const quiz = `<div class="plSec plEar"><b>🎮 게임</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고 · 목소리 게임은 연습 천재에 있어요</div>${modeMenu(s, "data-pl")}</div>`;
     return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${cheer}${past}${quiz}</div>`;
   }
   function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
@@ -627,23 +626,12 @@
     misBase = null; refresh();
   }
 
-  // (12/12 사용자 '각 게임의 특징을 알리는 멋진 아이콘') 높낮이 = 높은 막대에 금빛 화살표 · 슬라이더 = 어긋난 물결이 겹침 · 스페이스소닉 = 우주선 번개가 에너지볼을 맞힘(잠기면 회색+자물쇠)
-  const MODE_IC = {
-    lv: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2ec4b6"/><rect x="20" y="70" width="30" height="30" rx="8" fill="#ffffff55"/><rect x="62" y="38" width="30" height="62" rx="8" fill="#fff"/><path d="M77 12 L64 28 L90 28Z" fill="#ffd700"/></svg>`,
-    slide: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#e8622f"/><path d="M12 50 Q24 32 36 50 T60 50 T84 50" stroke="#ffffff77" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M12 64 Q24 46 36 64 T60 64 T84 64" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="96" y="16" width="8" height="88" rx="4" fill="#ffffff66"/><rect x="88" y="48" width="24" height="24" rx="12" fill="#fff"/></svg>`,
-    fall: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a1c71"/><circle cx="60" cy="32" r="18" fill="#ff4fd8"/><circle cx="60" cy="32" r="23" fill="none" stroke="#ffd700" stroke-width="4" stroke-dasharray="7 6"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#e8eef9"/><circle cx="60" cy="96" r="4" fill="#4fc3ff"/></svg>`,
-    lock: `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#3a3f4a"/><circle cx="60" cy="32" r="18" fill="#6b7280"/><polyline points="60,84 52,72 67,62 54,52 62,46" stroke="#8a8f99" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="M60 84 C67 90 68 98 67 108 L53 108 C52 98 53 90 60 84Z" fill="#7b808a"/><rect x="82" y="84" width="30" height="26" rx="6" fill="#d5d9e0"/><path d="M88 84 V77 A9 9 0 0 1 106 77 V84" stroke="#d5d9e0" stroke-width="5" fill="none"/></svg>`,
-  };
-  const modeCard = (k, ic, t, d, at) => `<button type="button" class="ghost full plMode m-${k}" ${at || "data-q"}="${at ? "qm" : "mode"}-${k}"><span class="plMi">${MODE_IC[k] || ic}</span><span class="plMt"><b>${t}</b><small>${d}</small></span></button>`;
   const lastHist = (s, key) => { const h = s[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
   // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
   function modeMenu(s, at) {
     let see = ""; try { if (G.GameLog && G.GameLog.on()) see = `<div class="muted" style="margin-top:8px;font-size:.82rem">게임 시간과 성적은 선생님도 볼 수 있어요</div>`; } catch (e) {}   // (12/13 안티그래비티) 기록이 공유되는 걸 알고 하게
-    const sl = lastHist(s, "earSlide"), fa = lastHist(s, "earFall3"), so = sonicOpen(s), qb = +(s.quiz && s.quiz.best) || 0, sc = (s.sonic && s.sonic.clear) || {}, top = [3, 2, 1, 0].find((i) => sc[i]);
-    return `${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전" + (qb ? ` · 최고 연속 ${qb}` : ""), at)}
-          ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""), at)}
-          ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "몬스터 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살 · 난이도 4단계" + (fa != null ? ` · 지난번 ${fa.toLocaleString()}점` : "") + (top != null ? ` · ${FALL_DIFF[top].name} 👑` : ""), at)
-            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}${see}`;
+    const fa = lastHist(s, "earFall3"), sc = (s.sonic && s.sonic.clear) || {}, top = [3, 2, 1, 0].find((i) => sc[i]);
+    return `<button type="button" class="ghost full plSonicCard" ${at || "data-q"}="${at ? "qm" : "mode"}-fall"><span><b>스페이스소닉</b><small>👂 어긋난 음을 듣고 맞춰 음파를 쏴요</small><small>몬스터 3마리 + 보스 · 난이도 4단계</small>${fa != null ? `<small class="plSonicR">지난번 ${fa.toLocaleString()}점${top != null ? ` · ${FALL_DIFF[top].name} 👑` : ""}</small>` : ""}</span></button>${see}`;
   }
 
   let qLy = null;
