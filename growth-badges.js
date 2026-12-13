@@ -76,6 +76,7 @@
       combo: Math.max(0, ...sess.map((x) => (x.st && +x.st.maxCombo) || 0)),
       star1: co.some((c) => c && c.stars >= 1), star3: co.filter((c) => c && c.stars === 3).length,
       vib: Math.max(0, ...Object.values(pb).map((d) => +d.vib || 0)),
+      starN: +(play.star && play.star.stars) || 0,
       quizN: +(play.quiz && play.quiz.n) || 0, quizBest: +(play.quiz && play.quiz.best) || 0,
       misN: Array.isArray(play.misDays) ? play.misDays.length : (play.mis && play.mis.done ? 1 : 0),
     };
@@ -142,6 +143,7 @@
   add("star3x5", "✨", "별 셋 다섯 번", "별 3개를 5번 받았어요", "skill", (c) => c.star3, 5);
   [[5, "🌊", "비브라토 입문"], [15, "🌈", "비브라토 15연속"], [30, "🐬", "비브라토 30연속"]].forEach(([n, ic, nm]) => add("vib" + n, ic, nm, `비브라토 물결을 ${n}번 이어 냈어요`, "skill", (c) => c.vib, n));
   // 놀거리
+  add("fly1", "🛸", "첫 비행", "목소리로 처음으로 별을 모았어요", "play", (c) => c.starN, 1);   // (12/13) 별을 부르는 목소리 — star-voice.js sn_play.star
   add("quiz1", "👂", "귀 퀴즈 첫 도전", "음감 트레이닝 놀이를 처음 해 봤어요", "play", (c) => c.quizN, 1);
   add("quiz10", "🦻", "귀 퀴즈 10판", "귀 퀴즈를 10번 했어요", "play", (c) => c.quizN, 10);
   add("quiz5", "🎼", "절대음감 꿈나무", "귀 퀴즈를 5문제 연속 맞혔어요", "play", (c) => c.quizBest, 5);

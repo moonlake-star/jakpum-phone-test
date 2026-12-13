@@ -13,12 +13,12 @@ const inline = (html, out) => { const s = fs.readFileSync(path.join(root, html),
 inline("teacher/index.html", "teacher_inline.js"); inline("student/index.html", "student_inline.js");
 // 수강생 앱도 songdeck.js를 불러 씀 → 수강생 인라인 + songdeck.js를 한 덩어리로 검사(곡 화면이 부르는 toast·readBlob·sgCur 등을 수강생 앱이 다 만들어 뒀는지)
 { const f = files[files.length - 1]; fs.writeFileSync(f, fs.readFileSync(f, "utf8") + "\n" + SD); }
-for (const f of ["tune.js", "adv.js", "brand.js", "pitch-embed.js", "lesson-replies.js", "theme.js", "play.js", "game-log.js", "growth-badges.js"]) { const d = path.join(tmp, f); fs.copyFileSync(path.join(root, f), d); files.push(d); }
+for (const f of ["tune.js", "adv.js", "brand.js", "pitch-embed.js", "lesson-replies.js", "theme.js", "play.js", "game-log.js", "star-voice.js", "growth-badges.js"]) { const d = path.join(tmp, f); fs.copyFileSync(path.join(root, f), d); files.push(d); }
 (async () => {
   const eslint = new ESLint({ cwd: tmp, overrideConfigFile: true, overrideConfig: [{ files: ["**/*.js"],
     languageOptions: { ecmaVersion: 2023, sourceType: "script", globals: { ...globals.browser, ...globals.es2021,
       // 따로 불러오는 스크립트가 만드는 전역(없으면 거짓 경고)
-      Brand: "readonly", Tune: "readonly", TuneAdv: "readonly", google: "readonly", PraatCore: "readonly", PraatModule: "readonly", ExportCore: "readonly", Pitch: "readonly", PitchEmbed: "readonly", GrowthBadges: "readonly", Loud: "readonly", LessonReplies: "readonly", Theme: "readonly", Play: "readonly", GameLog: "readonly" } },
+      Brand: "readonly", Tune: "readonly", TuneAdv: "readonly", google: "readonly", PraatCore: "readonly", PraatModule: "readonly", ExportCore: "readonly", Pitch: "readonly", PitchEmbed: "readonly", GrowthBadges: "readonly", Loud: "readonly", LessonReplies: "readonly", Theme: "readonly", Play: "readonly", GameLog: "readonly", StarVoice: "readonly" } },
     rules: { "no-undef": "error", "no-dupe-keys": "error", "no-dupe-args": "error", "no-const-assign": "error", "no-func-assign": "error", "no-dupe-else-if": "error", "no-duplicate-case": "error", "use-isnan": "error", "valid-typeof": "error", "no-unsafe-finally": "error", "getter-return": "error", "no-setter-return": "error" } }] });
   const res = await eslint.lintFiles(files);
   const skipped = res.filter(r => r.messages.some(m => /ignored/i.test(m.message)));

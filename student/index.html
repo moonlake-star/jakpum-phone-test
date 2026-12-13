@@ -196,10 +196,10 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=06e8532cbd"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
-<script src="../pitch-embed.js?v=2f0b0aaf05"></script>
-<script src="../game-log.js?v=de9069844f"></script>
+<script src="../pitch-embed.js?v=7877d0b933"></script>
+<script src="../game-log.js?v=af9aa76855"></script>
 <script src="../play.js?v=b9adb2cf62"></script>
-<script src="../growth-badges.js?v=29a0c5f723"></script>
+<script src="../growth-badges.js?v=87f21d5683"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
 const STUDENT_CLIENT_ID = "712936245254-2itl2rolhhcsq9cdqnhku4u43hpdv2mk.apps.googleusercontent.com";
@@ -439,6 +439,7 @@ function badgeCardHtml() {   // 첫 화면 한 줄: 모은 수 + 곧 받을 배�
 }
 let badgeT = 0;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { clearTimeout(badgeT); badgeT = setTimeout(() => badgeCheck(), 1200); } });   // 연습 천재·다른 앱에 갔다 오면
+document.addEventListener("pitch:badges", () => { if (!data) return; myLessons(); $("myBadges")?.scrollIntoView({ block: "start" }); });   // (12/13) 보컬 게임 결과 → 나의 배지
 function myLessons(ym) { snSub();   // '나의 레슨': 이번 달 달력 + 그 달 레슨 목록(누르면 노트) + 배지
   const s = data.status || {}, days = Array.isArray(s.days) ? s.days : [];
   ym = ym || calYm(new Date());
