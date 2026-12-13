@@ -42,13 +42,13 @@ assert.ok(B.cardHtml(p.cards[0]).includes("지금까지 배지") && B.gridHtml(i
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 assert.ok(S.includes('<script src="../growth-badges.js?v=') && S.includes("GrowthBadges.gridHtml(badgeInput())") && S.includes("${badgeCardHtml()}") && S.includes("badgeT = setTimeout(() => badgeCheck(), 900)") && S.includes('document.visibilityState === "visible") { clearTimeout(badgeT)'), "첫 화면·다시 볼 때 알림 + 배지 화면");
 assert.ok(P.includes("G.badgeCheck()") && P.includes("s.misDays"), "퀴즈 닫을 때·미션 완료 때도 확인, 미션 횟수 기록");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"); assert.ok(!T.includes("growth-badges.js"), "선생님 앱엔 없음");
+const T = require("./_teacher.js")(); assert.ok(!T.includes("growth-badges.js"), "선생님 앱엔 없음");
 console.log("growth-badges ok");
 
 { const c = B.context({ status: { perf: ["2025-12-20", "2026-06-01", "x"] }, today: "2026-12-06" }), L = B.list(c), g = (id) => L.find(b => b.id === id);
   assert.strictEqual(c.perf, 2); assert.ok(g("stage1").got && g("stage2").got && !g("stage3").got && g("stage_dec").got && g("stage_2y").got); }
 console.log("growth-badges stage ok");
-{ const T = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
+{ const T = require("./_teacher.js")();
   assert.ok(T.includes('id="perfBtn"') && T.includes("async function perfSheet(sid)") && T.includes("o.performances = fn("), "선생님 앱 🎤 공연 기록");
   assert.ok(/perf: \(s\.performances \|\| \[\]\)\.map\(x => x\.date\)/.test(T), "수강생에겐 날짜만"); }
 assert.ok(!B.CATS.special && !B.B.some(b => b.cat === "special"), "특별 분류 없음");

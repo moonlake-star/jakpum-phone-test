@@ -1,6 +1,6 @@
 // (11/22 사용자 '가사 마디 경계 좌우 이동' · 에이 검토) 한글·일본어 한 글자, 영어 등 한 낱말 · 띄어쓰기 보존 · 왕복 원문 일치
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("function songLyUnits("), T.indexOf("function songBarStarts("));
 const f = new Function(src + "; return { songLyUnits, songLyJoin, songLyShift };")();
 const U = (s) => f.songLyUnits(s).map((x) => x.u);

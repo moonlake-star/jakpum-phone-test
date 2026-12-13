@@ -1,6 +1,6 @@
 // 유튜브 링크 메이크업(11/06): 주소 정리·받은 파일 고르기·'받는 중→대기' 전환을 앱 코드 그대로 시험
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = html.indexOf("function ytParse"), b = html.indexOf("function paintYtWait");
+const html = require("./_teacher.js")(), a = html.indexOf("function ytParse"), b = html.indexOf("function paintYtWait");
 assert.ok(a > 0 && b > a, "함수를 찾음");
 const run = (env) => { new Function("env", `with (env) { ${html.slice(a, b)}\n env.ytParse = ytParse; env.ytPickAudio = ytPickAudio; env.ytPromote = ytPromote; }`)(env); return env; };
 

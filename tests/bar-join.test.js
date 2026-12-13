@@ -1,6 +1,6 @@
 // (11/27 사용자 '편지 77마디부터 느려지고 78마디가 사라져야') 느려진 곳에서 쪼개진 두 마디 합치기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks("));
 const f = new Function(src + "; return { songMeasures, songBarStarts, songBeatPos };")();
 const B = Array.from({ length: 40 }, (_, i) => i * 0.8), an = { beats: B, down: 0, chords: [[0, "C"], [8 * 0.8, "Dm"], [10 * 0.8, "G7"], [14 * 0.8, "Am"], [16 * 0.8, "F"]] };

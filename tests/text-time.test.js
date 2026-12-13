@@ -1,6 +1,6 @@
 // 글 속 시각(8:24) 근거 듣기(10/30 20:02 사용자 시안 승인)
 const fs = require("fs"), path = require("path"), assert = require("assert");
-const html = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const html = require("./_teacher.js")();
 const grab = (name) => { const i = html.indexOf("function " + name + "("); assert.ok(i >= 0, name); let d = 0, j = html.indexOf("{", i); for (let k = j; k < html.length; k++) { if (html[k] === "{") d++; else if (html[k] === "}" && --d === 0) return html.slice(i, k + 1); } };
 const reLine = html.match(/const TS_RE = (\/.*\/g);/)[1];
 const env = new Function(`const TS_RE = ${reLine}; ${grab("tsTimes")}; ${grab("tsLineTime")}; return { tsTimes, tsLineTime };`)();

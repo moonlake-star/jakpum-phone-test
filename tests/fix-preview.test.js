@@ -1,6 +1,6 @@
 // (11/02 17:09·17:39 사용자) 고친 정음 폰 미리듣기 — 완성본과 같은 원리(PSOLA), 보정본은 보정 전 보컬에서 한 번에
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.slice(src.indexOf("let mkPv = {"), src.indexOf("function mkStop() {"));
 const ctx = { mkTracks: {} };
 const f = new Function("ctx", "let mkTracks = ctx.mkTracks, mkPlaying = false; const mkNow = () => 0, mkPlay = () => {};\n" + code + "\nreturn { pvPsola, pvApply, pvRatio, pvClusters, get mkPv() { return mkPv; }, set mkPv(v) { mkPv = v; } };")(ctx);

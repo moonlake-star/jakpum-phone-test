@@ -1,6 +1,6 @@
 // 가입 신청: 기존 학생 연결·새 수강생 생성 경계 테스트 (실제 Google API 호출 없음)
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const html = require("./_teacher.js")();
 const s = html.indexOf("const JOIN_NEW ="), e = html.indexOf("// 카톡 안내 멘트:", s);
 assert(s > 0 && e > s, "가입 승인 함수가 필요합니다");
 const source = html.slice(s, e);

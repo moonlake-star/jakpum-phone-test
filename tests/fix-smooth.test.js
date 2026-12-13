@@ -1,5 +1,5 @@
 // (11/12 10:39 사용자 '쪼개기만 했는데 음이 튐') 고친 음 경계 보정량 = 서버 v3처럼 1차 지연 + 초당 900센트 제한 · 8센트 자르기 규칙 삭제
-const assert = require("assert"), H = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), H = require("./_teacher.js")();
 assert.ok(!H.includes("if (Math.abs(cor) < 8 && Number.isInteger(f.midi)) cor = 0;"), "8센트 자르기(0↔8 오락가락) 없음");
 assert.ok(H.includes("if (teach.size) pvSmoothTeach(m, teach, fps, cv, lvCol);"), "경계 부드럽게 잇기 연결");
 const src = H.slice(H.indexOf("function pvSmoothTeach("), H.indexOf("function pvShiftAt("));

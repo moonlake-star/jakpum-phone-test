@@ -1,6 +1,6 @@
 // (11/09 12:39 사용자) '🎤 원음' = 이 음 보정 안 함(부른 그대로): 정음 막대 없음·보정선 = 부른 음 · 지우면 원래대로 · 서버엔 {off:true}
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
+const H = require("./_teacher.js")(), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 const blk = H.match(/const offApply = \(\) => \{[\s\S]*?p\[kt\] = null; \}\); \};/)[0];
 let fixes = []; const cv = { levels: [3], pts: [[0, 6230, 6200, 6200], [0.04, 6235, 6200, 6200], [0.08, 6400, 6400, 6400]], _kShift: { 1: 50 } };
 const run = new Function("cv", "Tune", "dF", blk + "; return offApply;")(cv, { tgCol: (c) => 2 + c.levels.length }, () => fixes);

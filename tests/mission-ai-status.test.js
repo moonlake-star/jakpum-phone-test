@@ -1,6 +1,6 @@
 // 과제 AI 분석 상태/초안 미리보기(#74 앱 1단계): 서버 결과 없이는 ‘분석 완료’ 표시 금지(fail-closed). 합성 데이터만.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#ms-begin\n([\s\S]*?)\/\/#ms-end/)[1];
 const M = new Function(code + "return {MS_CAPS,msValid,msStatus,msMission,msDraftUse,msOnSent,msMock};")();
 const sid = "s1", rec = { id: "f1" };

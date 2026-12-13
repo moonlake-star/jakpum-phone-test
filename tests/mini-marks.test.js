@@ -1,6 +1,6 @@
 // 이어 듣기 때 아래 재생바에 하이라이트 자리를 노랗게(지금 것만 진하게)
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const fn = src.match(/function miniMarks[\s\S]*?\n}\n/)[0];
 const el = { innerHTML: "" };
 const miniMarks = new Function('$', 'lessonEnd', fn + 'return miniMarks;')(() => el, () => 1000);

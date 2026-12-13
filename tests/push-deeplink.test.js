@@ -1,6 +1,6 @@
 // (12/09 사용자 '알림 누르면 해당 페이지가 열려야지') 알림 주소별로 열리는 화면
 const assert = require("assert"), fs = require("fs"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("function hasDeepLink("), T.indexOf("function deepLink("));
 const calls = [];
 const c = { URL, location: { href: "https://x.test/teacher/" }, toast: (m) => calls.push(["toast", m]),

@@ -1,6 +1,6 @@
 // (11/27 사용자) 연습/합주 페이지에서 녹음 직접 올리기 — 서버(jam_best.is_jam)가 집는 이름으로
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const JAM_EXT ="), T.indexOf("async function jamUpload("));
 const f = new Function(src + "; return { jamUpName, JAM_EXT };")();
 assert.strictEqual(f.jamUpName("밴드 2026-11-27.m4a"), "합주 밴드 2026-11-27.m4a", "합주·연습이 없으면 앞에 '합주'");

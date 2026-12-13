@@ -1,6 +1,6 @@
 // (11/05) 🎯 목표곡 · 🌱 첫 4회 · 📊 수강 유지
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const G = new Function([/const normTitle = [^\n]*\n/, /const moDate = [^\n]*\n/, /const goalMatch = [^\n]*\n/, /function goalFacts\([\s\S]*?\n\}\n/].map(r => g(t, r)).join("") + "return goalFacts;")();
 const inp = { songs: [{ date: "2026-10-01", title: "사랑으로(해바라기)", acc: .4 }, { date: "2026-10-08", title: "사랑으로", acc: .5 }, { date: "2026-10-15", title: "봄날", acc: .7 }, { date: "2026-10-22", title: "사랑으로 1022", acc: .62 }],

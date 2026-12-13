@@ -1,6 +1,6 @@
 // (11/20) 바로 처리 → 집 노트북 깨우기: 가짜 Drive 로만 검증.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#kick-begin\n([\s\S]*?)\/\/#kick-end/)[1];
 const M = new Function(code + "return {wakeLaptop, WAKE_NAME, WSTAT_NAME, WORKER_FRESH_MS};")();
 const NOW = Date.parse("2026-11-20T12:00:00Z");

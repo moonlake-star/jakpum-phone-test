@@ -1,6 +1,6 @@
 // (11/16) 달력: 아래로 당기면 날짜 칸에 이름·시간 · 접기 줄 · 당기기 함수 — 실제 코드 실행
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const a = T.indexOf("let calDet = true;"), b = T.indexOf("function calNums");
 const ctx = { esc: (x) => String(x).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m])), CAL_S: { done: ["✅", "완료"], makeup_done: ["🔁", "보강"], scheduled: ["C", "예정"], cancelled: ["✖", "휴강"], moved: ["↪", "이동"], review: ["⏳", "확인"], past: ["☑", "지난"] }, IC_CAL: "C", isStaffApp: () => false, calNums: (xs) => `<b class="icnum">${xs.length}</b>`, Map, Date };
 vm.createContext(ctx); vm.runInContext(T.slice(a, b), ctx);

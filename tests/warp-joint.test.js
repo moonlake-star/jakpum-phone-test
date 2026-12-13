@@ -1,7 +1,7 @@
 // (11/09 21:10 사용자 '멀어져간사람아 여전히 지글') 타이밍 미리듣기: 보정 전(p0)에서 높이·길이 한 번에 + 울림 트랙은 타이밍 창 동안 뺌
 const fs = require("fs"), assert = require("assert"), path = require("path");
 const Core = require("../praat/praat-core.js"), factory = require("../praat/praat_web.js");
-const H = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8");
+const H = require("./_teacher.js")();
 assert.ok(H.includes("const wetT = /^(w[0-3]|x[0-3]|wet)$/.test(name)") && H.includes("if (wetT) {"), "울림 트랙은 PSOLA로 늘이지 않음");
 assert.ok(H.includes("pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz)") && H.includes("PraatCore.warp(x, sr, anc, pitch)"), "보정 전 소리에서 한 번에");
 (async () => {

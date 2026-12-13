@@ -1,6 +1,6 @@
 // (11/06 사용자 '수정한 사운드를 재생하면 바로 들어볼 수 있게') 디테일 보정 미리듣기: 폰 안 PSOLA로 높이·볼륨이 실제로 바뀌는지 합성 목소리로 잼
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const html = require("./_teacher.js")();
 const a = html.indexOf("let mkPv = {"), b = html.indexOf("// (11/03 11:13 사용자) 멜로다인처럼");
 assert.ok(a > 0 && b > a, "미리듣기 코드 위치");
 const code = html.slice(a, b);

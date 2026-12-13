@@ -1,6 +1,6 @@
 // 앱 열기 빠르게 — 출입증이 있어도 설정을 서버에서 받기 전에 지난 목록을 먼저 그린다(체험 보기·공유 열기 제외)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const i = src.indexOf("if (savedToken()) {\n  token = savedToken();");
 assert.ok(i > 0, "빠른 열기 블록이 없음");
 const blk = src.slice(i, src.indexOf("let goBack", i));

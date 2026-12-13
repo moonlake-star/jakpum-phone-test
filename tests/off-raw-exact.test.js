@@ -1,6 +1,6 @@
 // (11/09 16:29 사용자 '원음으로 돌렸는데 보정본에서 튐') 🎤 원음 구간 + 붙은 정음 없는 틈(≤0.3초)은 p0 그대로 붙여 넣음(다시 합성 안 함)
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 const a = H.indexOf("const PV_RAW_GAP"), b = H.indexOf("function pvClusters(fixes)");
 const mkPv = { orig: {} };
 const pvSrc = (bf, c, i0, i1) => bf.getChannelData(c).slice(i0, i1);

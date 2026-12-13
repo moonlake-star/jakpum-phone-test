@@ -1,6 +1,6 @@
 // (11/04 22:28 사용자) 🎂 기간 기념 · 🎤 완곡 기념
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const T = new Function("cur", g(t, /const MO_MILES = [^\n]*\n/) + [/const annLabel = [^\n]*\n/, /function annivDate\([\s\S]*?\n\}\n|function annivDate\([^\n]*\n[^\n]*\n/, /function annivNext\([\s\S]*?\n\}\n/, /function annivOfLesson\([\s\S]*?\n\}\n/, /function celebForNote\(\) \{[\s\S]*?\n\}\n/].map(r => g(t, r)).join("") + "return { annivDate, annivNext, annivOfLesson, celebForNote };");
 const A = T({ review: { celeb: { anniv: { on: true, m: 3, first: "2026-08-05" }, full: { on: true, title: " 봄날 ", t0: 120.4, len: 95 } } } });

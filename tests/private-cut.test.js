@@ -1,6 +1,6 @@
 // (11/29 사용자 '레슨과 관련없는 사적인 내용은 니가 알아서 잘라내 · 몸 컨디션은 두고 · 검수거리 늘리지 마') 수강생에게 가는 전체 기록에서 사적인 대화 구간을 뺌
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const fn = T.match(/function fullForNote\(\) \{[^]*?\n\}/)[0];
 const run = (cur) => new Function("cur", "FULL_MAX", "chipRanges", fn + "; return fullForNote();")(cur, 38000, undefined);
 const segs = [{ start: 10, text: "고음에서 턱을 내려요", speaker: "A" }, { start: 60, text: "우리 애가 요즘", speaker: "B" }, { start: 75, text: "남편이 어제", speaker: "B" }, { start: 130, text: "다시 불러 볼게요", speaker: "A" }];

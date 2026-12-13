@@ -1,6 +1,6 @@
 // (11/09 12:35 사용자) 메이크업 예상 시간 = 서버가 학습한 처리시간.json(종류별 a + b×곡 길이 + 대기 중앙값) · 표본 없으면 예전 공식
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const blk = T.slice(T.indexOf("let mkEta = {"), T.indexOf("let progTimer = null"));
 const mk = (model) => new Function("cfg", "list", "readJSON", blk + "; mkEta.model = arguments[3]; mkEta.at = Date.now(); return mkEstimate;")(null, null, null, model);
 const old = mk(null); assert.strictEqual(old({ mode: "two" }), 95, "표본 없으면 예전 공식");

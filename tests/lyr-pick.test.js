@@ -33,7 +33,7 @@ lyrMove(fresh, w2, 1, 0); const c = w2[2]; for (let i = 1; i < c.length; i++) as
 // 화면: 강사만 '가 글자' 버튼(저장 함수가 있을 때) · 끌기는 화면 이동보다 먼저 잡음
 assert.ok(/typeof o\.onLyrSave === "function" \? `<button type="button" class="tfLyrB"/.test(T), "저장 함수 있을 때만 버튼");
 assert.ok(T.includes('wrap.addEventListener("pointerdown", (e) => { if (ld && e.pointerId !== ld.id) { if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; return; }'), "두 번째 손가락 = 글자 옮기기 취소(확대가 저장되지 않음)");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 assert.ok(H.includes("onLyrSave: (u) => lyrSave(j, curveF, u)"), "강사 음표 고치기 화면에 저장 연결");
 assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MAN = "가사글자시각.json"'), "처음 한 번 원래 가사 보관 · 손 값 파일");
 // (코덱스 [51] P1) 저장: 손 값 파일 먼저 · 읽기 실패면 덮지 않음 · 음정선은 최신 파일에 고친 낱말 하나만 합침
@@ -65,7 +65,7 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
 })().catch(e => { console.error(e); process.exit(1); });
 
 // (12/11 사용자 '윤 12-03·박 11-26 이것에도 편집작업') 베스트 카드에서 여는 보컬 그래프에도 편집 연결
-{ const fs_ = require("fs"), path_ = require("path"), h_ = fs_.readFileSync(path_.join(__dirname, "..", "teacher", "index.html"), "utf8");
+{ const fs_ = require("fs"), path_ = require("path"), h_ = require("./_teacher.js")();
   const i_ = h_.indexOf('editFromBest(job, t); },'); if (i_ < 0) throw new Error("베스트 카드 onEdit 없음");
   const seg = h_.slice(i_, i_ + 400); for (const k of ["onLyrSave: (u) => lyrSave(job, cf, u)", "onLyrGt: (ev) => lyrGtSave(job, ev)", "lyrGtLoad: () => lyrGtLoad(job)"]) if (!seg.includes(k)) throw new Error("베스트 카드 편집 연결 빠짐: " + k);
   console.log("ok 베스트 카드 보컬 그래프 편집 연결"); }

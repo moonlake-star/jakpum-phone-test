@@ -1,6 +1,6 @@
 // (11/05 사용자) 전체화면 ↶ ↷ 되돌리기·다시하기 + 길게 누르면 작업 기록 창
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = require("./_teacher.js")();
 // mkHist 동작(고침 함수를 감싸 기록 · 되돌리기/다시하기 · 0.5초 안 이어지면 한 칸)
 const a = T.indexOf("  function mkHist("), b = T.indexOf("  function openFull(");
 assert.ok(a > 0 && b > a, "mkHist 위치");

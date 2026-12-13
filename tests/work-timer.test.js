@@ -1,6 +1,6 @@
 // (11/02 유료화 검토 H1) 피드백 작업 시간: 레슨 화면·화면 켜짐·최근 90초 안 조작일 때만 5초씩, 보낸 뒤는 따로
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/const WORK_STEP = [^\n]*\n/)[0] + src.match(/function workTick\([\s\S]*?\n\}\n/)[0];
 const state = { vis: "visible", hidden: false };
 const document = { get visibilityState() { return state.vis; } };

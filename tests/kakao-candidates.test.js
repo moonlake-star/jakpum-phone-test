@@ -1,7 +1,7 @@
 // 카톡 개인화 후보 검토(#83 2단계): 읽기·검증·선택 저장·충돌·깨진 JSON·중복 승인·재업로드 후 재승인 (합성 데이터, 가짜 Drive)
 // 재현: node tests/kakao-candidates.test.js
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#kc-begin\n([\s\S]*?)\/\/#kc-end/)[1];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const K = new Function("esc", code + "return {KC_NAME,kcValidate,kcApply,kcLoad,kcSave,kcStatusText,kcCardHtml};")(esc);

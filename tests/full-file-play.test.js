@@ -1,6 +1,6 @@
 // (12/01 사용자 '노래 도중 끊겼다 붙어서 박자가 어긋나') 전체 녹음을 받아 두면 2분 조각 없이 한 파일로 그 자리부터 재생 · 전사본은 늘 따라감
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const fn = src.match(/async function fetchChunk[\s\S]*?\nasync function playAt[\s\S]*?\n}\n/)[0];
 const helpers = src.match(/let playSeq[\s\S]*?\nconst usingFull[^\n]*\n/)[0];
 const calls = [];

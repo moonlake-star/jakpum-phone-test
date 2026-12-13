@@ -1,5 +1,5 @@
 // (12/03 사용자) 음정 판단 확인이 필요할 땐 피드백 검수 화면 맨 위에서 바로 듣고·고르고·확정
-const assert = require("assert"), T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), T = require("./_teacher.js")();
 const i1 = T.indexOf("${v3PjHTML(me)}"), i2 = T.indexOf('<span class="v3n">1</span> 💬 선생님 한마디');
 assert.ok(i1 > 0 && i1 < i2, "1 한마디보다 위");
 assert.ok(/function v3PjHTML\(me\) \{\s*const p = pjState\(\); if \(!p\) return "";/.test(T), "필요할 때만");

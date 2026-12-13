@@ -1,6 +1,6 @@
 // (11/03 13:39 사용자) '불러오는 중' 로고 창 팁 — 기능이 바뀌면 실패해서 문구도 같이 고치게 함 · 끊김 없이 한 번만 뜨기
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const a = src.indexOf("const APP_TIPS = ["), b = src.indexOf("const appTips = (kind) =>");
 assert.ok(a > 0 && b > a);
 const block = src.slice(a, b), code = src.slice(0, a) + src.slice(b);
@@ -32,7 +32,7 @@ console.log("app-tips ok", L.length);
   A.ok(b7.includes("if (now - (tipNudge.at || 0) < 1500) return;"), "연달아 불려도 한 번만");
   console.log("tip nudge ok"); }
 // (12/02 사용자 '하단 탭에 맞춰 팁 세분화') 메인 화면 팁은 탭마다 따로 · 탭을 바꾸면 팁 칸도 바로 그 탭 것으로
-{ const fs2 = require("fs"), as = require("assert"), s2 = fs2.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+{ const fs2 = require("fs"), as = require("assert"), s2 = require("./_teacher.js")();
   const a = s2.indexOf("const APP_TIPS = ["), b = s2.indexOf("const appTips = (kind) =>"), blk = s2.slice(a, b);
   const L2 = new Function("return " + blk.slice(blk.indexOf("["), blk.lastIndexOf("]") + 1))();
   for (const t of ["today", "stu", "prac", "more"]) as.ok(L2.filter(x => x.v?.includes("vList") && x.tab?.includes(t)).length >= 3, "탭마다 팁 3개 이상: " + t);

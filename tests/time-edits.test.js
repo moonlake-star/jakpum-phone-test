@@ -12,7 +12,7 @@ assert.deepStrictEqual(T.tmapOf([], 10), [[0, 0], [10, 10]]);
 // 오가는 변환
 { const tm = T.tmapOf([{ t0: 1, t1: 2, nt0: 1.2, nt1: 2.2 }], 10); for (const t of [0.3, 1, 1.5, 2, 5]) assert.ok(Math.abs(T.mapT(T.mapT(t, tm), tm, true) - t) < 1e-9); assert.strictEqual(T.mapT(3, null), 3); }
 
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.slice(src.indexOf("let mkPv = {"), src.indexOf("function mkStop() {"));
 const ctx = { mkTracks: {} };
 const f = new Function("ctx", "let mkTracks = ctx.mkTracks, mkPlaying = false, mkDurS = 0, mkCtx = null; const mkNow = () => 0, mkPlay = () => {};\n" + code + "\nreturn { pvWarp, pvMarks, pvPsola, pvApply, pvApplyAll, pvTimePlan, get mkPv() { return mkPv; }, set mkPv(v) { mkPv = v; }, setDur(d) { mkDurS = d; } };")(ctx);

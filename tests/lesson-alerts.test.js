@@ -1,7 +1,7 @@
 // 열린 화면 레슨 알림(#34) 시험: 30분 전 브리핑·시작·4회차 10분 전 결제 확인의 계획 규칙 (합성 데이터, 가짜 Drive)
 // 재현: node tests/lesson-alerts.test.js
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#la-begin\n([\s\S]*?)\/\/#la-end/)[1];
 // (11/29 사용자 '5분 전으로 하자') 기본값은 5분 전 · 아래 장면들은 30분 앞 기준으로 짜인 규칙 시험이라 그 값으로 돌림
 assert.ok(/LA_BRIEF_LEAD = 5 \* LA_MIN/.test(code), "브리핑은 5분 전");

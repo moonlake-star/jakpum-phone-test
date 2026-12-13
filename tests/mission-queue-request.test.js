@@ -1,6 +1,6 @@
 // 과제 AI 분석 요청 큐(#74 앱 2단계): 가짜 Drive 로만 검증. 실 Drive·토큰·유료 API 없음.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#mq-begin\n([\s\S]*?)\/\/#mq-end/)[1];
 const M = new Function(code + "return {mqGate,mqBuild,mqState,mqRequest,mqReqName,mqStatusName,mqBytes};")();
 const Q = "QUEUEFOLDER12345", NOW = new Date("2026-10-26T01:02:03.456Z");

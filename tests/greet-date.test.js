@@ -1,6 +1,6 @@
 // (11/01 00:00 사용자) 인사 첫 줄 '오늘 레슨' → 레슨 날짜
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const m = src.match(/function datedGreet\([\s\S]*?return L\.join\("\\n"\); }\n/); assert.ok(m);
 const f = new Function(m[0] + "return datedGreet;")();
 assert.strictEqual(f("홍길동님, 오늘 레슨 수고 많으셨어요!\n\n오늘은 덜했어요", "2026-10-29_회차확인필요"), "홍길동님, 10월 29일 레슨 수고 많으셨어요!\n\n오늘은 덜했어요");

@@ -1,6 +1,6 @@
 // 레슨 일정 점검 카드(#197): 제안만, 버튼 종류, 별칭 기억
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 const f = new Function(t.match(/function anoButtons\(c\) \{[^]*?\n\}\n/)[0] + "return anoButtons;")();
 const typo = f({ kind: "name_typo", suggested_name: "이하나", typed: "이하니" });
 assert.deepStrictEqual(typo.map(x => x[0]), ["alias", "wrong", "later"]);

@@ -1,6 +1,6 @@
 // (12/11 사용자 '학습 자료로 공부해서 나머지 베스트 곡들에 적용 → 내가 확인') 새 가사 자리 후보 보기·적용
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
+const H = require("./_teacher.js")(), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 assert.ok(T.includes('class="tfAltB"') && T.includes("새 가사 자리 보는 중") && T.includes("이걸로 적용") && T.includes("원래대로"), "보컬 그래프 후보 버튼·띠");
 assert.ok(H.includes("lyrAlt: () => lyrAltLoad(j), onLyrAltApply: (d) => lyrAltApply(j, curveF, d)"), "음표 고치기 화면 연결");
 assert.ok(H.includes("lyrAlt: () => lyrAltLoad(job), onLyrAltApply: (d) => lyrAltApply(job, cf, d)"), "베스트 카드 연결");
@@ -24,7 +24,7 @@ assert.ok(H.includes("lyrAlt: () => lyrAltLoad(job), onLyrAltApply: (d) => lyrAl
 
 // (12/12 사용자 '적용해') 후보 있는 곡 모두 적용: 이미 적용한 곡 건너뜀 · 낱말 다른 곡은 못 함으로 셈 · 나머지 적용
 (async () => {
-  const H2 = require("fs").readFileSync(require("path").join(__dirname, "..", "teacher", "index.html"), "utf8");
+  const H2 = require("./_teacher.js")();
   const fn = H2.slice(H2.indexOf("const LYR_MAN ="), H2.indexOf("async function tnSave(job, c) {"));
   const lines = [[0.3, 3, [[0.3, "가나"], [1.8, "다라"]]]], alt = { method: "hybrid", lines: [[0.35, 3, [[0.35, "가나", [0.35, 0.9]], [2.1, "다라", [2.1, 2.5]]]]] };
   const F = { c1: alt, c2: alt, c3: alt, p1: { pts: [[0, 1]], lyr: { lines } }, p2: { pts: [[0, 1]], lyr: { lines, alt: { at: "x" } } }, p3: { pts: [[0, 1]], lyr: { lines: [[0.3, 3, [[0.3, "마바"]]]] } } };

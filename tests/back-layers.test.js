@@ -1,7 +1,7 @@
 // (11/03 22:22 사용자) 뒤로 가기(뒤로 밀기)는 어느 화면에서나 '맨 위에 떠 있는 것 하나만' 닫는다 — 같은 규칙(Brand.layer)
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
 const br = fs.readFileSync(__dirname + "/../brand.js", "utf8"), tu = fs.readFileSync(__dirname + "/../tune.js", "utf8");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 // 작은 창들은 모두 같은 장치로 엶
 assert.ok(br.includes("const ly = layer(() => d.remove()), shut = () => ly.close();"), "팁 목록");
 assert.ok(tu.includes("G.Brand.layer(() => cf.remove())"), "원본 되돌리기 확인 창");

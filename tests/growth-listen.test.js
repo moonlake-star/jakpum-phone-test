@@ -1,6 +1,6 @@
 // (11/02) 성장 탭 ▶ 예시 듣기(레슨 음정분석 근거 시각) · 같은 곡 처음/지금(메이크업 원래 목소리, 노래 시작부터) · 수강생 페이지 버튼
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const src = require("./_teacher.js")(), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const seg = src.slice(src.indexOf('const SAME_FILE = "before_vocal.mp3";'), src.indexOf("async function pushGrowthAll() {"));
 (async () => {
   const files = { F1: [{ name: "음정분석.json", id: "P1" }], F2: [{ name: "음정분석.json", id: "P2" }], MK1: [{ name: "before_vocal.mp3", id: "V1" }], MK2: [] };

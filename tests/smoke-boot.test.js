@@ -12,7 +12,7 @@ function inlineAll(html) {
 const vc = new VirtualConsole(); vc.on("jsdomError", (e) => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message).split("\n").slice(0, 3).join(" | "))); vc.on("error", (...a) => errors.push("console.error: " + a.join(" ").slice(0, 300)));
 const students = { S1: { name: "가나다", status: "active", folder: "F1", sub: { "02_레슨": "L1" }, payments: [] }, S2: { name: "라마바", status: "active", folder: "F2", sub: { "02_레슨": "L2" }, payments: [] }, TCH_0001: { name: "작품(선생님)", status: "teacher", folder: "F0", sub: { "02_레슨": "L0" } } };
 const list = Object.keys(students).map((sid) => ({ sid, rows: [{ l: { id: "les-" + sid, name: "2026-11-1" + (sid === "S1" ? 3 : 1) + "_레슨" }, files: [], done: true, fb: false, ck: false, ai: sid === "S1", pub: false }], subs: [], jobs: [], hasRoot: true }));
-const dom = new JSDOM(inlineAll(fs.readFileSync(ROOT + "/teacher/index.html", "utf8")), { url: "http://localhost/jakpum-phone-test/teacher/", runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
+const dom = new JSDOM(inlineAll(fs.readFileSync(path.join(ROOT, "teacher/index.html"), "utf8")), { url: "http://localhost/jakpum-phone-test/teacher/", runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
   beforeParse(w) {
     w.localStorage.setItem("vn_tok", JSON.stringify({ t: "T", exp: Date.now() + 3e6 })); w.localStorage.setItem("vn_hint", JSON.stringify("t@x.com"));
     w.localStorage.setItem("vn_cfg", JSON.stringify({ role: "owner", name: "원장", students })); w.localStorage.setItem("vn_cfg_id", JSON.stringify("CFG"));

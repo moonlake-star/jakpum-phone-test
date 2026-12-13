@@ -1,6 +1,6 @@
 // (11/04 19:10) 🤝 챙기기: 오래 못 본 수강생·노트 안 여는 수강생·다음 레슨 기념 회차·이번 달 리포트, ✕ 7일 숨김
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 const g = (re) => { const m = t.match(re); assert.ok(m, String(re)); return m[0]; };
 const careTodos = new Function(g(/const MO_MILES = [^\n]*\n/) + g(/const packLeft = [^\n]*\n/) + g(/const annLabel = [^\n]*\n/) + g(/function annivDate\([^\n]*\n[^\n]*\n/) + g(/function annivNext\([\s\S]*?\n\}\n/) + g(/function careTodos\([\s\S]*?\n\}\n/) + "return careTodos;")();
 const now = Date.parse("2026-11-05T10:00:00+09:00"), row = (d) => ({ l: { name: d + "_회차" } });

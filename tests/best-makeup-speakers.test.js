@@ -1,5 +1,5 @@
 const fs = require('fs'), assert = require('assert');
-const html = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const html = require("./_teacher.js")();
 const body = html.match(/<script>([\s\S]*?)<\/script>/);
 assert(body);
 new Function(body[1]); // 전체 스크립트 문법 검증

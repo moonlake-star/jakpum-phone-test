@@ -1,6 +1,6 @@
 // (11/16) 입학 설문: 요약 문장 · 시트 연결 · 수강생 화면 카드 — 실제 코드 조각 실행
 const assert = require("assert"), fs = require("fs"), vm = require("vm"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8");
+const T = require("./_teacher.js")();
 const a = T.indexOf("const INTAKE = ["), b = T.indexOf("const intakeLine = "), e = T.indexOf("\n", b);
 const c = T.indexOf("function intakeCard"), d = T.indexOf("function paintLessonsTab");
 const ctx = { esc: (x) => String(x).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m])) }; vm.createContext(ctx);

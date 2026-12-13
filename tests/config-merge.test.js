@@ -1,6 +1,6 @@
 // config.json stale overwrite 방지 시험 — index.html의 saveSubFolder/adoptConfig를 가짜 Drive에 붙여 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const body = src.match(/async function saveSubFolder[\s\S]*?\nfunction adoptConfig[\s\S]*?\n}\n/)[0];
 
 function makeDrive(initial, hooks = {}) {

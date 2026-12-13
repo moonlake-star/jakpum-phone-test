@@ -1,6 +1,6 @@
 // (12/06 사용자) 일정 변경은 카톡 등으로 직접 → 앱은 '고치기'만 편하게: 빠른 바꾸기·휴강·수강생 화면에서 바로
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const grab = (name) => { const i = T.indexOf("function " + name + "("); assert.ok(i >= 0, name); let d = 0, j = T.indexOf("{", i); for (let k = j; k < T.length; k++) { if (T[k] === "{") d++; else if (T[k] === "}" && !--d) return T.slice(i, k + 1); } };
 const mvQuick = new Function(grab("mvQuick") + "; return mvQuick;")();
 assert.deepEqual(mvQuick("d1", "2026-12-31", "19:00"), ["2027-01-01", "19:00"], "하루 뒤(해 넘김)");

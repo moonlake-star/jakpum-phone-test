@@ -1,6 +1,6 @@
 // (11/27 사용자 '곡 끝 남은 구간을 늘임 마디로') 마지막 박 뒤 남은 소리 → 늘임 마디
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks("));
 const f = new Function(src + "; return { songMeasures, songSoundEnd, songBeatPos };")();
 const B = Array.from({ length: 16 }, (_, i) => i * 0.8);   // 박 16개 = 4마디, 마지막 박 12초

@@ -27,7 +27,7 @@ const wait = () => new Promise(r => setTimeout(r, 850));
   const w = new Function("URL", "Blob", "Uint8Array", "DataView", B.slice(a, b).replace("return { focusHold, silentWav };", "") + "; let cap; const O = URL.createObjectURL; URL.createObjectURL = (x) => { cap = x; return 'b'; }; silentWav(); return cap;")(URLm, Blobm, Uint8Array, DataView);
   const bytes = w.p[0]; assert.strictEqual(bytes.length, 44 + 80000); assert.strictEqual(String.fromCharCode(...bytes.slice(0, 4)), "RIFF"); assert.ok(bytes.slice(44).every(x => x === 128), "무음");
   // (6) 연결 확인
-  const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+  const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
   assert.ok(/focusHold,/.test(B) && T.includes('Brand.focusHold?.("mk", true') && T.includes('Brand.focusHold?.("mk", false)'));
   for (const src of [T, S]) { assert.ok(src.includes('Brand.focusHold?.("song", on, lost)')); assert.ok(src.includes("fh(true)") && src.includes("fh(false)")); }
   console.log("audio-focus ok");

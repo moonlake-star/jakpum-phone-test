@@ -1,6 +1,6 @@
 // (10/29 11:28) 전체 다시 편집: 예상 완료 시간 + 기준 편집본은 서버가 비교하는 오늘의베스트 편집본 ID
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const g = (n) => src.match(new RegExp("function " + n + "\\([\\s\\S]*?\\n}\\n"))[0];
 const consts = src.match(/const RG_ETA_MIN[^\n]*\n/)[0];
 const F = new Function("regenStateOf", consts + g("rgNextCron") + g("regenEta") + "return { rgNextCron, regenEta };")((it) => it.state?.state || "requested");

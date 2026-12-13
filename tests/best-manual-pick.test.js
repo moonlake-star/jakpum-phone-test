@@ -1,6 +1,6 @@
 // (12/09 사용자) 베스트 구간 직접 고르기 + 후보 칸 앞뒤 문장
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (re) => src.match(re)[0];
 const code = [grab(/function bestOptions\(\)[\s\S]*?\n}\n/), grab(/function bestSingles\(\)[\s\S]*?\n}\n(?=\/\/ ──)/), grab(/function manualBest\(\)[\s\S]*?\n}\n/),
   grab(/function mbLyricish[\s\S]*?\n}\n/), grab(/const CTX_BEFORE[\s\S]*?\nfunction candCtxHTML[\s\S]*?\n}\n/)].join("\n");

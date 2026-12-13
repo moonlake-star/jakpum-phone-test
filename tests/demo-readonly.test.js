@@ -1,6 +1,6 @@
 // (11/01 사용자) 강사 체험 보기: '_체험시스템' 설정(demo_readonly)이면 보기 전용 — 쓰기 막음·안내 띠·버튼 숨김. 진짜 '_시스템'이 먼저.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const lc = src.match(/async function loadConfig\(\) \{[\s\S]*?\n\}\n/)[0];
 assert.ok(lc.indexOf("name='_시스템'") < lc.indexOf("name='_체험시스템'"), "진짜 설정 먼저 찾고, 없을 때만 체험 설정");
 assert.ok(lc.includes("cfg.demo_readonly !== true) continue"), "보기 전용 표시가 없는 체험 설정은 안 씀");

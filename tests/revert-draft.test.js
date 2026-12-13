@@ -1,6 +1,6 @@
 // (11/21 사용자) 공개했던 노트를 다시 숨기고 '피드백 전'으로 돌리기 — 숨긴 노트는 목록에서 공개로 안 셈 · 버튼 연결
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const g = (re) => { const m = T.match(re); assert.ok(m, String(re)); return m[0]; };
 const F = new Function(g(/const noteHeld = [^\n]*\n/) + g(/const fbSentOrPub = [^\n]*\n/) + "return { noteHeld, fbSentOrPub };")();
 assert.equal(F.noteHeld({ held_at: "2026-11-21T13:00:00Z", published_at: null }), true, "숨김");

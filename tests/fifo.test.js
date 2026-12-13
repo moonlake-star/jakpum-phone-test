@@ -1,6 +1,6 @@
 // 추천 클립 보내기 최대 3개 FIFO 시험 — index.html 안의 MAX_GOOD·setDecision을 그대로 꺼내 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const body = src.match(/function setDecision[\s\S]*?\n}\n/)[0];
 const MAX = +src.match(/const MAX_GOOD = (\d+)/)[1];
 assert.strictEqual(MAX, 5);                                            // 2026-10-28 #79/#145 사용자 확정: 최대 5개(이전 3개)

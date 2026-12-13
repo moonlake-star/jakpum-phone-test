@@ -30,6 +30,6 @@ assert.deepStrictEqual(sent[0].events.map(e => e.k), ["play", "listen"]);
 // 연결: 노트 열기·포털 열기·음정선 화면
 assert.ok(src.includes('track("note", { lesson: id })') && src.includes('track("open", { lesson: "" })') && src.includes('n.id === "tuneFs"'));
 // 선생님 앱: 성장 탭에 사용 카드
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 assert.ok(t.includes('portal("t_usage")') && t.includes('<div id="grUse"></div>') && t.includes("일째 안 열어 봄"));
 console.log("usage-track ok");

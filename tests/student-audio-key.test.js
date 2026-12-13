@@ -7,6 +7,6 @@ const K = "AIzaSyA" + "x".repeat(32);
 assert.match(mk([{ id: "a" }, { id: "b", audio_key: K }])("F1"), /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/F1\?alt=media&key=AIza/);
 assert.match(mk([{ id: "a" }])("F1"), /googleapis\.com\/drive\/v3\/files\/F1\?alt=media&key=AIzaSyBG/);   // 노트에 없으면 기본 키
 assert.match(mk([{ audio_key: "bad key<script>" }])("F1"), /key=AIzaSyBG/);   // 이상한 값은 무시
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 assert.ok(/audio_key: cfg\.student_audio_key/.test(t), "선생님 게시 노트에 재생용 키가 실려야 함");
 console.log("student-audio-key ok");

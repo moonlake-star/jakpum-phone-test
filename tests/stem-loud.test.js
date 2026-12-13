@@ -1,7 +1,7 @@
 // (11/23 사용자 '유튜브 뮤직 원본보다 크고 찌그러짐 — 동일하게, 에이') 곡 재생 크기 = 유튜브 기준(BS.1770 · −14 LUFS · 원곡보다 크게 안 함)
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const L = require(path.join(__dirname, "..", "loudnorm.js"));
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"), S = fs.readFileSync(path.join(__dirname, "..", "student", "index.html"), "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(path.join(__dirname, "..", "student", "index.html"), "utf8");
 (async () => {
   // K 가중 계수 = BS.1770 표(48 kHz)
   const c = L.kCoefs(48000), near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-7);
@@ -32,17 +32,17 @@ const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "
   console.log("stem-loud ok");
 })().catch((e) => { console.error(e); process.exit(1); });
 // (11/23 사용자 '저음이 적고 날카로움') 음악 재생 장치는 일반 재생 경로(latencyHint: playback)로 엶 — 곡 서랍·레슨 재생·메이크업
-{ const fs2 = require("fs"), T2 = fs2.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S2 = fs2.readFileSync(__dirname + "/../student/index.html", "utf8");
+{ const fs2 = require("fs"), T2 = require("./_teacher.js")(), S2 = fs2.readFileSync(__dirname + "/../student/index.html", "utf8");
   for (const src of [T2, S2]) require("assert").ok(src.includes('function musicCtx(AC) {') && src.includes('latencyHint: "playback"') && src.includes("ctx ||= musicCtx(AC);"));
   require("assert").ok(T2.includes("mkCtx ??= musicCtx()") && T2.includes('loudCtx = new AC({ latencyHint: "playback" })') && !/mkCtx \?\?= new AudioContext\(\)/.test(T2)); }
 // (11/23 노트북 Codex P1) 오디오 태그 재생 경로도 같은 기준: 디코드해 크기만 재고 태그 볼륨(1 이하)으로 줄임
-{ const T3 = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), S3 = require("fs").readFileSync(__dirname + "/../student/index.html", "utf8");
+{ const T3 = require("./_teacher.js")(), S3 = require("fs").readFileSync(__dirname + "/../student/index.html", "utf8");
   for (const src of [T3, S3]) require("assert").ok(src.includes("const hv = () => { if (mode !== \"html\" || !au) return;") && src.includes("EN = { m: sm, v: sv }; hv();") && src.includes("setMrVol(v) { mrVol = clamp(v); if (au) { au.mr.volume = mrVol / 100; hv(); }")); }
 // (11/24 노트북 폰 재현: 앱이 원래 크기로 나옴 → '크게 듣기'(jk_stemBoost=0)가 크기 맞춤을 통째로 끄고 있었음) 꺼도 큰 곡은 항상 줄임
-{ const T4 = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+{ const T4 = require("./_teacher.js")();
   require("assert").ok(!T4.includes("return on && EN && G.Loud ? G.Loud.gain") && (T4.match(/return on \? x : Math\.min\(1, x\);/g) || []).length === 2); }
 // (11/24 Codex P1) 봉우리 계산은 보컬 배율별로 기억(슬라이더마다 곡 전체 다시 훑지 않음) · 메이크업 작업 바꾸면 앞 계산 버림
 { const L2 = require(require("path").join(__dirname, "..", "loudnorm.js")); const A = require("assert");
   const mk = (amp) => ({ e: new Float64Array(10).fill(1), p: new Float32Array(10).fill(amp), s: [new Float32Array(10).fill(amp)], step: 4410, fs: 44100 });
   const m = mk(0.5), v = mk(0.3); const a1 = L2.peak(m, v, 0.3); A.strictEqual(L2.peak(m, v, 0.3), a1); A.ok(Math.abs(L2.peak(m, v, 1) - 0.8) < 1e-6 || L2.peak(m, v, 1) <= 0.8 + 1e-6);
-  const T5 = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); A.ok(T5.includes("mkTracks = {}; mkAutoGain.seq = (mkAutoGain.seq || 0) + 1;")); }
+  const T5 = require("./_teacher.js")(); A.ok(T5.includes("mkTracks = {}; mkAutoGain.seq = (mkAutoGain.seq || 0) + 1;")); }

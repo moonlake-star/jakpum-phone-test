@@ -1,6 +1,6 @@
 // 10/28 승인 시안: 간단 미리보기 5칸 — 카드 구성, 카드별 저장이 노트 값과 카톡 문구를 같이 바꿈, 빈 값 처리, 이스케이프
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = n => src.match(new RegExp('function ' + n + '\\([^]*?\\n}\\n'))[0];
 const cst = n => src.match(new RegExp('const ' + n + ' = [^]*?\\n(?=const |function |//)'))[0];
 const esc = x => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -41,7 +41,7 @@ assert(/n\.cheer \|\| "", n\.song \|\| null, n\.makeup\?\.msg \|\| ""/.test(src)
 assert(/@media \(prefers-reduced-motion: reduce\) \{ \.pvEd \{ transition:none; \}/.test(src));
 console.log('preview-5cards ok');
 // 응원 문구: 종류마다 8개, 누를 때마다 지금과 다른 문구(무작위), 이름 채움, 버튼에 🎲
-{ const src2 = require('fs').readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+{ const src2 = require("./_teacher.js")();
   const sets = new Function(src2.match(/const CHEER_SETS = \[[^]*?\n\];\n/)[0] + src2.match(/function pickCheer\([^]*?\n}\n/)[0] + 'return {CHEER_SETS, pickCheer};')();
   require('assert')(sets.CHEER_SETS.length === 3 && sets.CHEER_SETS.every(x => x.length === 8 && new Set(x).size === 8));
   let prev = '', seen = new Set();

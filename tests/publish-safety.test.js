@@ -1,6 +1,6 @@
 // (11/21 코덱스 검토) ① 승인 서명에 포인트 소리·그때와 지금 포함(예전 승인은 v1로 비교) ② '지금 공개' 실패 시 열었던 녹음 링크를 다시 닫음
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (re) => { const m = src.match(re); assert.ok(m, "코드 조각 " + re); return m[0]; };
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const code = grab(/const SIG_V = 2;\nfunction contentSig[\s\S]*?\n}\nconst approvedSigOf = [^\n]*\n/);

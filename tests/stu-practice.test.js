@@ -1,6 +1,6 @@
 // (12/06 사용자) 수강생 카드 아래 연습 상황 한 줄('다이어트', '앱→접속', '미션 녹음은 빼자') — 실제 함수 실행
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const ctx = { Date, Math, Number, Array };
 vm.createContext(ctx); vm.runInContext(T.slice(T.indexOf("function stuPrChips("), T.indexOf("function paintStuPractice(")), ctx);
 let h = ctx.stuPrChips([{ day: "2026-12-06", sec: 300 }, { day: "2026-12-05", sec: 0 }, { day: "2026-12-04", sec: 90 }], null);

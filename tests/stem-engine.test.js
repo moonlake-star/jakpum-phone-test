@@ -1,7 +1,7 @@
 // (11/08 사용자 재현 버그) 보컬 볼륨 0%→켜면 끊기고 MR보다 느려짐 · '불러오는 중' 과다 → 하나의 시계(WebAudio)·곡당 한 번 로드 회귀 방지
 // 실제 음원·기기 청감은 검증하지 않음(합성 mock만): 실기기 시험은 PR 설명의 3줄 방법
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const block = (h) => { const a = h.indexOf("// <stem-engine>"), b = h.indexOf("// </stem-engine>"); assert.ok(a >= 0 && b > a, "엔진 블록"); return h.slice(a, b); };
 assert.strictEqual(block(T), block(S), "선생님·수강생 엔진 코드가 같아야 함");
 const code = block(T);

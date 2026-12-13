@@ -1,6 +1,6 @@
 // 듣기 연타 시험 — playAt/fetchChunk를 꺼내, 먼저 누른 조각이 늦게 도착해도 나중 것을 덮지 않는지 확인
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const fn = src.match(/async function fetchChunk[\s\S]*?\nasync function playAt[\s\S]*?\n}\n/)[0];
 const helpers = (src.match(/let playSeq[\s\S]*?\nconst usingFull[^\n]*\n/) || [""])[0];
 assert.ok(helpers, "재생 요청 번호(playSeq) 코드가 없음");

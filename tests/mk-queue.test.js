@@ -1,6 +1,6 @@
 // (11/15 사용자 시안 확정) 보컬 메이크업 여러 곡 담기: 파일 이름 짝 맞춤·카드·상태 목록을 앱 코드 그대로 시험
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const a = T.indexOf('const MK_SEP = '), b = T.indexOf("const mkReady");
 assert.ok(a > 0 && b > a, "짝 맞춤 함수");
 const cx = {}; vm.createContext(cx); vm.runInContext(T.slice(a, b) + "\nthis.mkPairFiles = mkPairFiles; this.mkRole = mkRole; this.mkBase = mkBase;", cx);

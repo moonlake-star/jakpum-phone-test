@@ -1,6 +1,6 @@
 // (11/21 사용자) 커버·메이크업 곡: 목록에서만 숨기기 / 모든 파일 삭제(휴지통) — 버튼 또는 왼쪽으로 밀기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const M = new Function(T.match(/\/\/#mkdel-begin\n([\s\S]*?)\/\/#mkdel-end/)[1] + "return { mkVisible, mkCanDelete };")();
 const jobs = [{ req: { status: "done" } }, { req: { status: "done", hidden_at: "x" } }, { req: { status: "working" } }];
 assert.deepEqual(M.mkVisible(jobs, false).map(x => x.i), [0, 2], "숨긴 곡은 기본 목록에서 빠짐(원래 순번 유지)");

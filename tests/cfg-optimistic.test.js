@@ -1,6 +1,6 @@
 // (12/01 사용자 '일반 앱처럼 foreground는 바로') 결제·수강 상태·목표곡·성장 공유·리포트 '맞아요'는 화면 먼저, 저장은 배경(실패하면 되돌림)
 const fs = require("fs"), assert = require("assert");
-const s = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const s = require("./_teacher.js")();
 assert(/function cfgOpt\(fn, onFail\)/.test(s), "cfgOpt 있음");
 const body = s.slice(s.indexOf("function cfgOpt("), s.indexOf("function cfgOpt(") + 600);
 assert(/fn\(cfg\)/.test(body) && /bgWrite\(\(\) => cfgUpdate\(fn\)\)/.test(body) && /되돌렸어요/.test(body), "먼저 반영·배경 저장·실패 시 되돌림");

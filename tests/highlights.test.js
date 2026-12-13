@@ -1,6 +1,6 @@
 // 오늘의 하이라이트(최대 3개): 실제 레슨 전사·후보 구조를 본떠 지어낸 자료로 검증(실제 대화·가사 아님)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/const HL_MAX[\s\S]*?\nfunction computeHighlights[\s\S]*?\n\}\n/)[0];
 const computeHighlights = new Function(code + "; return computeHighlights;")();
 const S = (start, end, speaker, text) => ({ start, end, speaker, text });

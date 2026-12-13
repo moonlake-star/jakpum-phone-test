@@ -1,6 +1,6 @@
 // 카톡 안내 멘트: 이름·오늘 내용·개인 노트 바로가기(같은 주소 + 레슨), 연달아 같은 틀 안 나옴
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (re) => src.match(re)[0];
 const code = [grab(/const KAKAO_TPL = \[[\s\S]*?\n\];\n/), grab(/function kakaoText[\s\S]*?\n}\n/), grab(/function nextTpl[^\n]*\n/)].join("\n");
 const store = {}; const LS = { get: (k) => store[k] ?? null, set: (k, v) => { store[k] = v; } };

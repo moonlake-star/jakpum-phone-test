@@ -1,6 +1,6 @@
 // (11/23 사용자 '피드백 않고 넘어갈 회차 처리 방법') 레슨 '⏭ 건너뜀' — 피드백 전·할 일·다음 검토에서 빠짐 · 되돌리기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 assert.ok(/fb: !!rv\.sent\?\.feedback, skip: !!rv\.skipped_at,/.test(T), "검수.json skipped_at → 목록 표시");
 assert.ok(/if \(!r\.err && !r\.fb && !r\.skip && daysAgo/.test(T), "오늘 할 일에서 빠짐");
 assert.ok(/d\.rows\.filter\(r => !r\.fb && !r\.skip && !r\.err\)/.test(T), "수강생 카드 '피드백 전 N'에서 빠짐");

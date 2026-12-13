@@ -1,6 +1,6 @@
 // (11/09 15:25 사용자 '리버브를 앱에서 실시간으로') 서버 울림 IR이 있으면: 보정본(p·q) → 울림 보내기(울림 %) → 합성곱 → 출력 · 울림 파일은 안 받음 · 폰 mp3에도 울림
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 assert.ok(H.includes("R.conv.normalize = false; R.send.connect(R.conv); R.conv.connect(mkBus());"), "합성곱 → 최종단");
 assert.ok(H.includes('if (/^[pq][0-3]$/.test(name) && mkRev && mkRev.ctx === mkCtx) g.connect(mkRev.send);'), "보정본 트랙만 울림으로");
 assert.ok(H.includes('const irF = hasP ? by("reverb_ir.wav") : null;') && H.includes('...(perW && !irF ? [["w" + k, `vocal_wet_p${k}.mp3`]] : [])'), "IR 있으면 울림 파일 안 받음");

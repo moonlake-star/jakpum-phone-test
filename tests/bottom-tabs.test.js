@@ -1,6 +1,6 @@
 // (11/16→12/06) 하단 탭: 홈·캘린더·수강생·곡서랍·연습·더보기(캘린더·곡서랍은 자기 화면) · 모든 기존 연결 id가 어느 한 칸에 있음 · 탭 전환 함수 · 로그아웃은 더보기에서만
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const i = T.indexOf('const tab0 = LS.get("vn_tab")'), j = T.indexOf("ensureBotNav(tabNow, bells);", i); const blk = T.slice(i, j);
 const panes = blk.split('<div class="pane" data-p="').slice(1).map((x) => ({ name: x.slice(0, x.indexOf('"')), html: x }));
 assert.deepStrictEqual(panes.map((p) => p.name), ["today", "stu", "prac", "more"], "목록 안 칸 순서");
@@ -35,13 +35,13 @@ console.log("bottom-tabs OK");
   console.log("cal icon OK"); }
 // (12/06 에이 공통) 탭을 오가도 스크롤·보던 달력 날짜 유지
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), assert = require("assert");
+  const T = require("./_teacher.js")(), assert = require("assert");
   assert.ok(T.includes("(setBotTab._y ||= {})[was] = window.scrollY") && T.includes("window.scrollTo(0, was === t ? 0 : (setBotTab._y?.[t] || 0))"), "탭별 스크롤 기억(같은 탭 다시 누르면 맨 위)");
   assert.ok(T.includes("openCal._last = { ym, sel, t: Date.now() }"), "달력 보던 날짜 기억");
   console.log("tab state ok");
 }
-{ const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`["prac", "📈", "연습천재"]`), "연습천재 = 성장 그래프 아이콘"); console.log("prac icon ok"); }
-{ const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"); require("assert").ok(T.includes(`<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>`), "(12/06 밤 사용자) 더보기: 강사 관리가 알림 시간·활동창 위"); console.log("more order ok"); }
+{ const T = require("./_teacher.js")(); require("assert").ok(T.includes(`["prac", "📈", "연습천재"]`), "연습천재 = 성장 그래프 아이콘"); console.log("prac icon ok"); }
+{ const T = require("./_teacher.js")(); require("assert").ok(T.includes(`<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>`), "(12/06 밤 사용자) 더보기: 강사 관리가 알림 시간·활동창 위"); console.log("more order ok"); }
 { // (12/07) show() 한 줄이 주석에 먹혀 하단 칸 표시·검수 화면 닫기가 통째로 꺼졌던 사고 재발 방지: 주석 앞에 실제 호출이 있어야 함
   const ln = T.split("\n").find((l) => l.startsWith("function show(view) {")); const code = ln.split("//")[0];
   for (const k of ["botNavMark(view)", 'getElementById("mkSelBar")?.remove()', "v3Close(true)"]) assert.ok(code.includes(k), "show()에서 실제로 실행: " + k);
@@ -50,6 +50,6 @@ console.log("bottom-tabs OK");
   assert.ok(T.includes("html.bootHide #vLogin{display:none}") && T.includes("function viewMemo(view) { document.documentElement.classList.remove(\"bootHide\")"), "(12/08) 새로고침 중 로그인 칸 깜빡임 없음 · 첫 화면 전환에서 풂"); }
 console.log("bottom-tabs show-line ok");
 // (12/09) 로그인 기록만 있고 저장본이 없으면 로그인 칸을 가리면 안 됨(빈 화면에서 멈춤)
-{ const h = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+{ const h = require("./_teacher.js")();
   require("assert").ok(/getItem\("vn_hint"\)&&localStorage\.getItem\("vn_list"\)&&localStorage\.getItem\("vn_cfg"\)\)document\.documentElement\.classList\.add\("bootHide"\)/.test(h));
   require("assert").ok(h.includes('else document.documentElement.classList.remove("bootHide");')); }

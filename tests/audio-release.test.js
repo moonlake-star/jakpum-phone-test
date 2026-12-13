@@ -1,6 +1,6 @@
 // (11/05 사용자 '에어팟: 재생하다 다른 앱을 재생하면 볼륨 조절이 한동안 안 먹다가 갑자기 먹음') 쓰고 난 소리 장치를 놓아 주기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), P = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8"), U = fs.readFileSync(__dirname + "/../tune.js", "utf8");
+const T = require("./_teacher.js")(), P = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8"), U = fs.readFileSync(__dirname + "/../tune.js", "utf8");
 
 // 선생님 앱: 멈추면 1.5초 뒤·화면을 벗어나면 바로 쉬게, 재생·미리듣기 중에는 안 쉬게, 다시 재생하면 깨움
 const a = T.indexOf("const audioIdleCtx ="), b = T.indexOf('if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden) audioIdle(true); });');

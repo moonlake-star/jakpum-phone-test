@@ -1,6 +1,6 @@
 // (11/07 01:51 사용자 '고고') 원곡 보컬 볼륨 플레이어: 선생님 앱(듣기·받기·수강생에게 싣기) + 수강생 '연습 곡'
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 assert.ok(T.includes('const SONG_F = { mr: "원곡_반주.mp3", voc: "원곡_보컬.mp3", orig: "원곡.mp3" }') && T.includes("songPaint(j, r, by);") && T.includes('<div id="mkSong"></div>'));
 assert.ok(T.includes('if (me !== "song" && typeof songStop === "function") songStop();'), "다른 소리를 틀면 원곡 멈춤");
 assert.ok(T.includes("job?.req?.song?.stu_stems && typeof songFiles") && T.includes("n.makeup?.stems?.mr, n.makeup?.stems?.voc, n.makeup?.stems?.orig].filter(Boolean)"), "켠 곡만 노트에 싣고 링크 열기");

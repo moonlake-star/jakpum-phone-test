@@ -1,6 +1,6 @@
 // 앱 미리듣기(pvApply)가 Praat(서버와 같은 엔진)으로 고친 음을 다시 만드는지: 서버 기준 자료(합성 목소리)로
 const fs = require("fs"), assert = require("assert"), path = require("path");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = html.indexOf("let mkPv = {"), b = html.indexOf("// (11/03 11:13 사용자) 멜로다인처럼");
+const html = require("./_teacher.js")(), a = html.indexOf("let mkPv = {"), b = html.indexOf("// (11/03 11:13 사용자) 멜로다인처럼");
 globalThis.window = globalThis; require("../adv.js");
 const Core = require("../praat/praat-core.js"), factory = require("../praat/praat_web.js"), F = path.join(__dirname, "fixtures/praat/");
 const rd = (f) => { const u = fs.readFileSync(F + f), v = new DataView(u.buffer, u.byteOffset, u.byteLength); let p = 12; while (String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]) !== "data") p += 8 + v.getUint32(p + 4, true); const n = v.getUint32(p + 4, true) >> 1, y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = v.getInt16(p + 8 + i * 2, true) / 32768; return y; };

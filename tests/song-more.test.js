@@ -1,6 +1,6 @@
 // (11/30 사용자 'AI 추천곡을 다른 곡으로 다시 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 바뀜 · 넘긴 곡은 다시 안 나옴 · 후보가 적으면 새 추천 요청
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const pick = (re) => T.match(re)[0];
 const code = pick(/const songKey = [^\n]*\n/) + pick(/function songCands\(me\) \{[^]*?\n\}/) + "\n" + pick(/function songSwitch\(me, x, save\) \{[^]*?\n\}/);
 let asked = 0;

@@ -1,6 +1,6 @@
 // 선생님 앱 '수강생 발성 연습' 한눈에 목록 시험 — index.html의 해당 블록을 가짜 서버(portal)와 함께 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const body = src.match(/let pitchAllMem = null;[\s\S]*?(?=function pitchCard\(days\))/)[0];
 const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const cfg = { students: { a: { name: "가나" }, b: { name: "다라" }, c: { name: "마바" }, d: { name: "사아" } } };

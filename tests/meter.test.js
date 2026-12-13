@@ -1,6 +1,6 @@
 // (11/28 사용자 '박자는 4/4·3/4·6/8뿐 · 산골 소년 3/4 · End of the Road 6/8') 마디 계산이 서버 analysis.meter를 따름
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks("));
 const f = new Function(src + "; return { songMeasures, songBeatPos, songBarStarts, songMeter, songSig, songChordBars };")();
 const B = Array.from({ length: 30 }, (_, i) => i * 0.6);

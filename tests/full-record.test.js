@@ -1,6 +1,6 @@
 // 레슨 전체 기록(2026-10-29 사용자 '항상 같이 보내기'): 노트 크기 제한, 녹음 링크 열기 대상, 수강생 화면(접힘·심플 숨김·이스케이프)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const src = require("./_teacher.js")(), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const grab = (s, re) => { const m = s.match(re); assert.ok(m, "없음 " + re); return m[0]; };
 const fnFull = grab(src, /const FULL_MAX[^\n]*\nfunction fullForNote\(\)[\s\S]*?\n}\n/);
 const mk = (cur) => new Function("cur", fnFull + "; return fullForNote();")(cur);

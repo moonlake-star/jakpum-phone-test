@@ -1,6 +1,6 @@
 // (11/29 사용자 '버튼을 누르면 UI는 바로 반영, 실제 처리는 백그라운드로') 화면 먼저 · 저장은 뒤에서 · 실패하면 되돌림
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const bg = T.match(/function bgWrite\(fn\) \{[^]*?\n\}/)[0];
 const f = new Function("globalThis", "let bgPending = 0;" + bg + "; return { bgWrite, n: () => bgPending };");
 const g = {}; const B = f(g);

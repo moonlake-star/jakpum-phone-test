@@ -1,6 +1,6 @@
 // 수강생 노트 v2(시트 방식) 선생님 앱 쪽 시험 — index.html의 portal/publishNote/closeWithdrawn을 가짜 환경에서 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const pick = (re) => { const m = src.match(re); assert.ok(m, "코드 조각 못 찾음: " + re); return m[0]; };
 const body = [
   pick(/async function portal\([\s\S]*?\n}\n/), pick(/async function loadAccounts\(\)[\s\S]*?\n}\n/),

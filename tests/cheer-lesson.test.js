@@ -1,6 +1,6 @@
 // (10/29 사용자: 응원이 너무 일반적) 응원 = 그날 레슨 사실(좋았던 구절·나아진 지도·포인트·미션)로. AI 초안 응원이 있으면 기본값. 포인트 소리 칸 옆 ▶ 듣기
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (n) => { const m = src.match(new RegExp("function " + n + "\\([\\s\\S]*?\\n}\\n")); assert.ok(m, n); return m[0]; };
 const F = new Function("sendList", grab("cheerFacts") + grab("lessonCheer") + "return { cheerFacts, lessonCheer };")(() => [{ id: "C1", start: 100, end: 112 }]);
 const me = { st: { name: "홍길동" }, review: { speakers: { A: "teacher", B: "student" }, points: ["잘 까지는 '오', '는'을 매끄럽게 잡기"], practice: ["두 마디만 천천히 매끄럽게"] },

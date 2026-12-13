@@ -1,6 +1,6 @@
 // 최근 4회 돌아보기: 기록된 사실만, 점수·단정 없음, 2회 미만이면 없음
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const growth4 = new Function(src.match(/function growth4[\s\S]*?\n}\n/)[0] + "return growth4;")();
 const L = (d, extra) => ({ id: d, date: d, ...extra });
 assert.strictEqual(growth4({ lessons: [L("2026-10-25")] }, "가"), null);

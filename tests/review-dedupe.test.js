@@ -1,5 +1,5 @@
 // (11/12 23:15) 검수.json 여러 개 → 최신 기준 합치기 · 열 때마다 새로 확인
-const assert = require("assert"), H = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), H = require("./_teacher.js")();
 const src = H.slice(H.indexOf("function revMerge(a, b) {"), H.indexOf("async function openLesson(...a) {"));
 const revMerge = new Function(src + "; return revMerge;")();
 const newer = { speakers: { A: "teacher" }, speakers_confirmed_at: "t2", feedback: "", decisions: {} };

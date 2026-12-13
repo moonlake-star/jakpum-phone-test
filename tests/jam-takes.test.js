@@ -1,6 +1,6 @@
 // (11/27 사용자 '짜깁기 폐기 · 합주 베스트 → 연습/합주 · 대화 빼고 Take01·Take02 · 같은 곡은 서브 리스트로')
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 assert.ok(T.includes("<b>🎸 연습/합주</b>") && T.includes('<h2 style="margin:4px 0 2px">🎸 연습/합주</h2>') && !T.includes("<b>🎸 합주 베스트</b>"), "메뉴 이름");
 assert.ok(!T.includes("data-jamopen") && !T.includes("가장 잘 부른 구절만 이어 붙인 편집본"), "짜깁기 화면 없음");
 assert.ok(T.includes('🎵 ${esc(g.title || "곡")}') && T.includes('"🎙 기타 테이크"'), "같은 곡 서브 리스트 · 기타");

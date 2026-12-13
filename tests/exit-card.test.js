@@ -1,7 +1,7 @@
 // (11/06 17:13 사용자) 전체화면 닫았다 다시 열어도 되돌리기 기록 유지 · 나올 때 고친 내용 카드
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 const a = T.indexOf("  function mkHist("), b = T.indexOf("  function openFull(");
 const store = {}; const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 const perf = { now: (() => { let t = 0; return () => (t += 1000); })() };

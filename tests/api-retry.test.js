@@ -1,6 +1,6 @@
 // 드라이브 호출 재시도 시험 — index.html의 api()/retryDelay/limiter를 꺼내 가짜 fetch에 붙여 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const m = src.match(/const API_TRIES[\s\S]*?\nfunction limiter[\s\S]*?\n}\n/);
 assert.ok(m, "api 재시도/limiter 코드를 찾지 못함(재시도 없음)");
 const body = m[0];

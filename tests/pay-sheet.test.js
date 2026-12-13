@@ -1,6 +1,6 @@
 // (11/21 사용자 '결제 회차 정보를 기입하는 부분') 결제 기록 넣기·지우기 — 입력 검사·정렬·새 결제 표시
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const code = T.match(/\/\/#pay-begin\n([\s\S]*?)\/\/#pay-end/)[1];
 const P = new Function(code + "return { payClean, paySort, payNewer, PAY_PRESETS };")();
 const today = "2026-11-21";

@@ -1,6 +1,6 @@
 // (12/06 사용자 '에이') 수강생 관리 필요도 1단계 — 규칙 판정(실제 함수 실행) · 선생님 전용 · 맞음/아님 기록
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const ctx = { Date, Math, Number, Array };
 vm.createContext(ctx); vm.runInContext(T.slice(T.indexOf("function careLevel("), T.indexOf("const CARE_L")) + T.slice(T.indexOf("function careMerge("), T.indexOf("async function careAiLoad(")), ctx);
 const L = (f) => ctx.careLevel(Object.assign({ days: undefined, acc: null, last: null, next: false, left: null, pend: 0 }, f));

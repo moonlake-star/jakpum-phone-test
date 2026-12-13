@@ -1,9 +1,9 @@
 // (11/19 사용자 '키는 서버 재생성 말고 앱에서 바로, 음질 최고 엔진으로') 곡 서랍 실시간 키·속도 엔진(Signalsmith Stretch) 연결 논리 시험
 // 합성 mock만: 실제 소리·기기 청감은 검증하지 않음(PR 설명의 실기기 시험 방법 참고)
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const cut = (a, b) => { const i = T.indexOf(a), j = T.indexOf(b); assert.ok(i >= 0 && j > i, a); return T.slice(i, j); };
-const code = cut("// <stem-engine>", "// </stem-engine>") + cut("// <stretch-engine>", "// </stretch-engine>");
+const code = "const SD_VENDOR = 'vendor/';" + cut("// <stem-engine>", "// </stem-engine>") + cut("// <stretch-engine>", "// </stretch-engine>");
 
 function world(opt = {}) {
   const w = { now: 0, nodes: [], timers: new Map(), tid: 0, ctxs: [], transfers: 0 };
@@ -63,6 +63,6 @@ const last = (n) => n.sched[n.sched.length - 1];
   assert.ok(T.includes("원곡 ${keyName(0)} · ${sgn(n)}반음"), "원곡 키·이동 칸수 표시");
   assert.ok(T.includes('dblTap(Q("dkKeyV").parentElement, () => setKey(0))') && T.includes('dblTap(Q("dkSpV").parentElement, () => setRate(1))'), "키·속도 더블탭 = 원래대로");
   assert.ok(fs.existsSync(__dirname + "/../teacher/vendor/signalsmith-stretch.js") && fs.existsSync(__dirname + "/../teacher/vendor/LICENSE-signalsmith-stretch.txt"), "엔진 파일·라이선스");
-  assert.ok(T.includes('"vendor/signalsmith-stretch.js?v=ss1"'));
+  assert.ok(T.includes('SD_VENDOR + "signalsmith-stretch.js?v=ss1"') && T.includes('new URL("teacher/vendor/", s)'), "엔진 파일 위치 = songdeck.js 자리 기준 teacher/vendor/(선생님·수강생 같은 파일)");
   console.log("stretch-engine: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

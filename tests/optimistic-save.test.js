@@ -1,7 +1,7 @@
 // (12/07 사용자 '수정하면 바로바로 화면에 반영 · 몇 초씩 걸리는 곳이 없게 전수조사', '캘린더에서도 그래')
 // 버튼을 누르면 화면(로컬 상태)을 먼저 바꾸고 저장은 뒤에서 — 실패하면 원래대로 되돌리고 알림
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const S = fs.readFileSync(path.join(__dirname, "..", "student", "index.html"), "utf8");
 const grab = (name, src = T) => { const i = src.indexOf("function " + name + "("); assert.ok(i >= 0, name); let d = 0; const j = src.indexOf("{", i); for (let k = j; k < src.length; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && !--d) return src.slice(i, k + 1); } };
 const region = (from, to, src = T) => { const i = src.indexOf(from); assert.ok(i >= 0, from); const j = src.indexOf(to, i + from.length); assert.ok(j > i, to); return src.slice(i, j); };

@@ -1,6 +1,6 @@
 // (11/02 사용자 시안 승인) 신규 수강생 등록·첫 레슨 배치: 배치 알림 파일 쓰기/읽기, 화면 연결
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const g = (re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 (async () => {
   const store = {}; let n = 0;

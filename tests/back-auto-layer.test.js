@@ -1,5 +1,5 @@
 // (12/03 사용자 '뒤로 스와이프 시 직전 페이지로 안 돌아가는 곳 전수조사') 자동 뒤로 가기 한 칸 · 자세히 보기 → 뒤로 = 검수 화면
-const assert = require("assert"), T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), T = require("./_teacher.js")();
 assert.ok(/const AUTO_LY = "\.v3sheet, #v2Ai, #mkSh, \.attSheet";/.test(T), "고치기 창·AI 원문·곡 설정·시트");
 assert.ok(/n\.matches\?\.\(AUTO_LY\) && !n\.dataset\?\.ly && !n\._ly/.test(T) && /n\._ly\.close\(\);/.test(T), "스스로 관리하는 창은 빼고, 버튼으로 닫으면 기록 정리");
 // 스스로 Brand.layer를 쓰는 attSheet는 모두 data-ly 표시(이중 등록 방지)

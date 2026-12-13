@@ -1,6 +1,6 @@
 // (11/05) 💳 수강권 돌아보기: 남은 1회 이하 알림 + 이번 수강권에서 달라진 것
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const P = new Function([/const normTitle = [^\n]*\n/, /const moDate = [^\n]*\n/, /const packLeft = [^\n]*\n/, /function packFacts\([\s\S]*?\n\}\n/].map(r => g(t, r)).join("") + "return { packFacts, packLeft };")();
 const pk = { plan: "count", need: 8, done: 7, start: "2026-09-20" };

@@ -2,7 +2,7 @@
 // 쓰기 실패·동시 수정 충돌 시 기존 값 보존 (합성 데이터, 가짜 Drive — 실제 Drive·운영 설정은 건드리지 않음)
 // 재현: node tests/teacher-prefs.test.js
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#tp-begin\n([\s\S]*?)\/\/#tp-end/)[1];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const T = new Function("esc", code + "return {tpDocName,tpValidate,tpParse,tpLoad:tpPrefsLoad,tpPatch,tpSave,tpWindowText,tpSnoozeText,tpHtml,tpKst,TP_DEFAULT};")(esc);

@@ -1,6 +1,6 @@
 // (11/16) 속도: 선생님 앱 오디오 보관(readBlob) · 수강생 앱 지난 노트 먼저 보이기(portal 캐시) — 실제 코드 조각을 꺼내 가짜 저장소로 실행
 const assert = require("assert"), fs = require("fs"), vm = require("vm"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8"), S = fs.readFileSync(path.join(__dirname, "../student/index.html"), "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(path.join(__dirname, "../student/index.html"), "utf8");
 const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, "조각을 찾지 못함: " + a.slice(0, 40)); return src.slice(i, j); };
 
 // ── 선생님: 오디오 보관 ──

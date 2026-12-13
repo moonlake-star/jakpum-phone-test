@@ -1,6 +1,6 @@
 // 교사 재생기 비동기 경합 시험(DOM·오디오 모의): A/B 느림·빠름, 닫은 카드 늦은 응답, metadata timeout, seek 연타, 재생 교대, 이어 듣기 큐
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const a = src.indexOf("const player = new Audio()"), b = src.indexOf("function speakerName(");
 assert.ok(a > 0 && b > a);
 const body = src.slice(a, b);
