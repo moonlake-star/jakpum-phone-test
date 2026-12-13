@@ -516,7 +516,7 @@
 .plDifN{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:.9rem;background:var(--dc);color:#0b0d1f}.plDifB.lock .plDifN{background:#3a3f4a;color:#9aa0aa}.plDifB .plMt b{font-size:.95rem}.plDifB .plMt small{font-size:.72rem;line-height:1.4}.plDifB em{font-style:normal;color:var(--dc)}
 .plFall.dif1{outline:2px solid #ffd166aa;outline-offset:-2px}.plFall.dif2{outline:2px solid #ff5d5dcc;outline-offset:-2px}.plFall.dif3{outline:3px solid #ff3b6b;outline-offset:-3px;box-shadow:0 0 0 2px #b46bff,0 0 18px #b46bff88}
 .plProg .plPn{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.78rem}.plIntroC{max-height:100%;overflow-y:auto}
-.plIntro{position:absolute;inset:0;z-index:20;background:#03050ccc;display:flex;align-items:center;justify-content:center;padding:24px}.plIntroC{width:100%;max-width:360px;border-radius:22px;background:#121733;box-shadow:0 0 0 1px #3b5bdb88,0 20px 60px #000c;padding:24px 20px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;word-break:keep-all}.plIntroS{font-size:.8rem;color:#9ec1ff;letter-spacing:3px;font-weight:700}.plIntroC>b{font-size:1.3rem}.plIntroC p{margin:0;font-size:1.05rem;line-height:1.6}.plIntroC p b{color:#ffd700}#plSheet .plGo{width:100%;min-height:56px;font-size:1.15rem;font-weight:900;margin:4px 0 0}#plSheet .plBack{width:100%;min-height:44px;margin:0}#plSheet .plLock{opacity:1;filter:grayscale(1);color:#9aa0aa;border-color:#4a505c;cursor:not-allowed}#plSheet .plLock small{line-height:1.6;color:#aab0ba;opacity:1}
+.plIntro{position:absolute;inset:0;z-index:20;background:#03050ccc;display:flex;align-items:center;justify-content:center;padding:24px}.plIntroC{width:100%;max-width:360px;border-radius:22px;background:#121733;box-shadow:0 0 0 1px #3b5bdb88,0 20px 60px #000c;padding:20px 20px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;word-break:keep-all}.plIntroS{font-size:.8rem;color:#9ec1ff;letter-spacing:3px;font-weight:700}.plIntroC>b{font-size:1.3rem}.plIntroC p{margin:0;font-size:1.05rem;line-height:1.6}.plIntroC p b{color:#ffd700}#plSheet .plGo{width:100%;min-height:56px;font-size:1.15rem;font-weight:900;margin:4px 0 0}#plSheet .plBack{width:100%;min-height:44px;margin:0}.plHow{list-style:none;margin:0;padding:12px 14px;width:100%;box-sizing:border-box;border-radius:14px;background:#ffffff0d;text-align:left;display:grid;gap:9px}.plHow li{display:flex;gap:10px;align-items:flex-start;font-size:.95rem;line-height:1.35}.plHow i{font-style:normal;flex:none;width:24px;text-align:center}.plHow b{color:#ffd700}.plHow small{display:block;font-size:.76rem;color:#aab0ba}.plFoot{position:sticky;bottom:-20px;margin-bottom:-20px;padding:10px 0 20px;width:100%;background:#121733;display:grid;grid-template-columns:1fr 1fr;gap:8px}.plFoot .plGo{grid-column:1/-1}#plSheet .plLock{opacity:1;filter:grayscale(1);color:#9aa0aa;border-color:#4a505c;cursor:not-allowed}#plSheet .plLock small{line-height:1.6;color:#aab0ba;opacity:1}
 .plNote .plOrb{position:absolute;left:-30px;right:-30px;top:34%;bottom:34%;border-radius:50%;border:2px solid #9cd8ff88;animation:plSpin 1.8s linear infinite;pointer-events:none}.plNote .plSpk{position:absolute;inset:-17px;border-radius:50%;background:repeating-conic-gradient(#ffd700 0 7deg,transparent 7deg 72deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));mask:radial-gradient(farthest-side,transparent calc(100% - 8px),#000 calc(100% - 7px));animation:plSpin 6s linear infinite reverse;pointer-events:none}
 .plNote.bossBall.rage{background:radial-gradient(circle at 35% 30%,#ffd1d1,#ff3b3b 55%,#7a0000);box-shadow:0 0 34px #ff3b3b,0 0 6px #fff inset;animation:plZp .5s ease-out}
 .plNote.crack{background:radial-gradient(circle,#fff,#fff1a8 60%,#ffb21c);box-shadow:0 0 44px 16px #fff6c2;filter:brightness(1.3)}.plNote.crack span{opacity:.35}.plNote.rush{box-shadow:0 0 60px 22px #ffd700,0 50px 40px -14px #ffd700aa}
@@ -624,15 +624,8 @@
 
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
-  // (12/12 사용자 '위아래가 너무 타이트하니 전체화면을 쓰고') 떨어지는 음 받기는 브라우저 주소창·아래 막대까지 가리는 전체화면(안 되는 폰은 창만 화면 가득)
-  //  (12/12 코덱스) 진입이 끝나기 전에 닫아도 성공 직후 해제(fsWant) · 갤럭시 뒤로 가기로 브라우저가 먼저 풀면 fullscreenchange로 상태만 맞춤(판은 창 가득으로 계속)
-  //  (12/13 사용자 화면 사진: 브라우저의 '전체 화면을 종료하려면…' 안내가 게임 중 공격 단추를 가림) 전체화면은 시작 전 안내 팝업이 뜰 때만 들어가고, 그 안내가 떠 있는 동안(약 4초)은 [시작]을 눌러도 사라진 뒤 출발
-  let fsMine = false, fsWant = false, fsAt = 0;
-  const FS_MSG = 4000, fsWait = () => fsAt ? Math.max(0, FS_MSG - (Date.now() - fsAt)) : 0;
-  function fsEnter() { fsWant = true; try { const d = G.document, de = d && d.documentElement; if (de && de.requestFullscreen && !d.fullscreenElement) { fsAt = Date.now(); de.requestFullscreen({ navigationUI: "hide" }).then(() => { fsAt = Date.now(); fsMine = true; if (!fsWant) fsExit(); }, () => { fsAt = 0; }); } } catch (e) { fsAt = 0; } }
-  function fsExit() { fsWant = false; fsAt = 0; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
-  try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) { fsMine = false; fsAt = 0; } }); } catch (e) {}
-  function rmSheet() { gl("quit"); holdStop(); sfxCut(); notesCut(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
+  // (12/13 사용자 '이거 안뜨게') 브라우저 전체화면(requestFullscreen)은 쓰지 않음 — 켤 때마다 크롬이 '전체 화면을 종료하려면…' 안내를 공격 단추 위에 띄우고 웹에서는 끌 수 없음. 창(#plSheet.plFull)이 화면을 가득 채우는 것으로 충분(앱으로 설치하면 주소창도 없음)
+  function rmSheet() { gl("quit"); holdStop(); sfxCut(); notesCut(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission, go) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
@@ -762,7 +755,7 @@
       const c = ic.querySelector(".plShipC.cur") || ic.querySelector(".plGo"); if (c) c.focus();
     };
     const hangBack = () => { const ic = box.querySelector(".plIntroC"); if (!ic || !F.introHtml || !ic.querySelector(".plHang")) return; ic.innerHTML = introInner(); const hb = ic.querySelector("[data-q=hangar]"); if (hb) hb.focus(); };   // 난이도 고르기도 다시 그림
-    const introDrop = () => { goStop(); const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const hl = F.hly; F.hly = null; if (hl) hl.close(); const l = F.ly; F.ly = null; if (l) l.close(); };
+    const introDrop = () => { const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const hl = F.hly; F.hly = null; if (hl) hl.close(); const l = F.ly; F.ly = null; if (l) l.close(); };
     const SHIP_SVG = {
       a: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M80 172 Q86 214 92 172Z M108 172 Q114 214 120 172Z" fill="#7fe3ff"/><path d="M100 14 L118 90 L176 144 L176 158 L122 146 L116 170 L84 170 L78 146 L24 158 L24 144 L82 90Z" fill="#e8eef9" stroke="#2b3a66" stroke-width="5" stroke-linejoin="round"/><path d="M24 144 L82 112 L82 126 L24 158Z M176 144 L118 112 L118 126 L176 158Z" fill="#3a7bff"/><path d="M100 34 L110 86 L90 86Z" fill="#1b2450"/><circle class="shC" cx="100" cy="122" r="20" fill="#4fe3ff"/><circle cx="100" cy="122" r="8" fill="#fff"/><path d="M30 150 L22 166 M170 150 L178 166" stroke="#ff4fd8" stroke-width="7" stroke-linecap="round"/></svg>`,
       b: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M86 182 Q100 222 114 182Z" fill="#ffb21c"/><path d="M70 18 L82 18 L88 94 L112 94 L118 18 L130 18 L126 98 L148 134 L150 166 L126 154 L118 182 L82 182 L74 154 L50 166 L52 134 L74 98Z" fill="#d9ccff" stroke="#2b1a55" stroke-width="5" stroke-linejoin="round"/><polyline class="shC" points="92,28 106,42 94,54 108,68 100,82" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round"/><ellipse cx="100" cy="124" rx="12" ry="17" fill="#1b2450"/><ellipse cx="100" cy="120" rx="6" ry="9" fill="#9cd8ff"/><path d="M52 134 L36 158 L50 166Z M148 134 L164 158 L150 166Z" fill="#ff4fd8"/></svg>`,
@@ -780,17 +773,16 @@
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3"); if (F.dif) fa.classList.add("dif" + F.dif); } };
-    const goStop = () => { clearTimeout(F.goT); F.goT = 0; F.goF = false; };
-    const goNow = () => { const fs = F.goF; goStop(); const it = box.querySelector(".plIntro"), g = it && it.querySelector(".plGo"); if (!g || !box.isConnected) return; if (fs && !fsMine) { it.querySelector(".plIntroC").innerHTML = introInner(); return; }   // (12/13 코덱스) 기다리는 중 뒤로 가기로 전체화면을 풀면 출발 취소
-      const w = fsWait();   // [시작]: 브라우저 전체화면 안내가 사라진 뒤 출발
-      if (w > 0) { g.textContent = `🚀 곧 출발해요 ${Math.ceil(w / 1000)}`; F.goF = fsMine; F.goT = setTimeout(goNow, Math.min(w, 200)); return; } introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
+    const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
     const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
-          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼 터치 = 다시 듣기(볼이 가까워져요)${G.document.documentElement.requestFullscreen ? `<br>📱 전체 화면 끝내기 = 오른쪽 위 ✕` : ""}</div>
+          <ol class="plHow" aria-label="게임 방법"><li><i>👂</i><span>볼이 들려주는 <b>음을 잘 들어요</b><small>볼 터치 = 다시 듣기(볼이 가까워져요)</small></span></li>
+            <li><i>🎚</i><span>막대를 밀어 <b>같은 높이</b>를 찾아요</span></li><li><i>⚡</i><span><b>음파공격</b>을 눌러요<small>정확할수록 볼 에너지가 많이 깎여요</small></span></li>
+            <li><i>💥</i><span>볼 에너지가 0이면 <b>몬스터 격파!</b><small>볼이 나에게 닿으면 내 HP가 줄어요</small></span></li></ol>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
             return `<button type="button" class="ghost plDifB${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="dif-${i}" role="radio" aria-checked="${cur}"${on ? "" : ' disabled aria-disabled="true"'} style="--dc:${X.col}"><span class="plDifN">${on ? i + 1 : "🔒"}</span><span class="plMt"><b>${X.name}${clr[i] ? " 👑" : ""}${cur ? " <em>✓</em>" : ""}</b><small>${on ? X.tag + (X.mul > 1 ? ` · 깨면 점수 ×${X.mul}` : "") + (best[i] ? ` · 최고 ${(+best[i]).toLocaleString()}점` : "") : `${FALL_DIFF[i - 1].name}을 끝까지 깨면 열려요 · 깨면 점수 ×${X.mul}`}</small></span></button>`; }).join("")}</div>
-          <button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 기체 · ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button>`; };
+          <div class="plFoot"><button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목</button></div>`; };
     const hpCol = (r) => r > 0.6 ? "#5fe08a" : r > 0.3 ? "#ffd166" : "#ff5d5d";
     const fallHud = () => { const o = foeNow(); if (!o) return;
       const bar = (sel, name, v, max) => { const e = box.querySelector(sel); if (!e) return; const r = Math.max(0, Math.min(1, v / max)), w = (r * 100) + "%";
@@ -835,7 +827,7 @@
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud(); difSync();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
       [...box.children].forEach((c) => { if (!c.classList.contains("plIntro")) c.inert = true; });   // (12/12 코덱스) 안내 중엔 뒤 화면을 못 누름
-      F.ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { F.ly = null; if (box.querySelector(".plIntro")) { fallStop(); fsExit(); M.mode = null; S.lv = null; paint(); } }) : null;   // 뒤로 가기 = 안내만 닫고 종목 목록으로
+      F.ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { F.ly = null; if (box.querySelector(".plIntro")) { fallStop(); M.mode = null; S.lv = null; paint(); } }) : null;   // 뒤로 가기 = 안내만 닫고 종목 목록으로
     };
     const fallFront = () => (F.balls || []).filter((b) => !b.done).sort((x, y) => y.p - x.p)[0];   // 땅에 가장 가까운 볼 = 공격 대상
     // (12/12 사용자 '각 몬스터가 등장할 땐 등장 이펙트와 효과음 · 보스는 더 웅장') 잔챙이 = 소환진(빨려드는 고리)+휘익 · 보스 = 화면 어둠 → 천둥 번개 세 번 → 포효 → 쿵 착지(충격파·크게 흔들림)
@@ -1098,16 +1090,15 @@
       if (k === "auto") { Object.assign(A, { sv: stairNew(200), r }); gl("begin", "auto", () => ({ i: A.sv.n })); }
       if (k === "drone") { Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r }); gl("begin", "drone", () => ({ v: D.score, i: D.i, n: 10, b: D.best })); }
       if (k === "slide") { Object.assign(L, { i: 0, errs: [], sg: 0, r }); gl("begin", "slide", () => { const e = L.errs; return e.length ? { v: Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10, b: Math.min(...e), m: Math.round(L.sg / e.length), i: e.length, n: 5 } : { i: 0, n: 5 }; }); }
-      if (k === "fall") fsEnter();
       if (k === "fall") { const dif = difPick(st()); Object.assign(F, { dif, lastE: null, ship: shipPick(st()), foes: fallFoes(dif), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false }); }
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close" && M.mode === "fall" && !go) { fallStop(); fsExit(); M.mode = null; S.lv = null; return paint(); }
+      if (a === "close" && M.mode === "fall" && !go) { fallStop(); M.mode = null; S.lv = null; return paint(); }
       if (a === "close") { fallStop(); return quizClose(); }
-      if (a === "home") { fallStop(); fsExit(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
+      if (a === "home") { fallStop(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
-      if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); return goNow(); }   // 한 번 더: 전체화면이 그대로면 바로 · 풀려서 다시 켰으면 브라우저 안내가 사라진 뒤
+      if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); return goNow(); }   // 한 번 더 = 안내 없이 바로
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
       if (a.startsWith("aa") && A.q) { const ok = +a.slice(2) === A.q.ans; const prevC = A.sv.c; stairStep(A.sv, ok); if (ok) { fxOk(b, 1); b.classList.add("pop"); } else buzz(60);
@@ -1123,9 +1114,9 @@
       if (a === "fref") return;   // 볼 터치는 pointerdown에서 이미 처리 — 뒤따르는 click은 길게 눌렀다 떼도 무시
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") return goNow();
-      if (a === "hangar") { goStop(); return hangar(); }
+      if (a === "hangar") return hangar();
       if (a.startsWith("dif-")) { const i = +a.slice(4), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), ic = box.querySelector(".plIntroC");   // 난이도 고르기(시작 전 안내 팝업에서만)
-        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; goStop(); so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
+        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
         ic.innerHTML = introInner(); const c = ic.querySelector(".plDifB.cur"); if (c) c.focus(); difSync(); fallHud(); return; }
       if (a.startsWith("ship-")) { const k = a.slice(5), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic); if (!shipsOpen(so.pts).includes(k)) return; so.ship = k; save(sv); F.ship = k;
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
