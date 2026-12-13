@@ -54,3 +54,8 @@ assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<s
   assert.ok(require("fs").readFileSync(__dirname + "/../songdeck.js", "utf8").includes("(o.readBlob || readBlob)(ids[k], false, true)"), "곡 화면이 받은 곡은 서버로 받기");
   assert.ok(T.includes(">🎵 곡서랍 기능 사용 허용 <span"), "버튼 이름(사용자)");
   console.log("song-share ok"); }
+
+// (12/13) 수강생이 보낸 곡 = 레슨 전 브리핑 '하고 싶은 곡'(접힌 한 줄 안 · 목록 위 높이 안 바뀜)
+{ const T = require("./_teacher.js")(), assert = require("assert");
+  assert.ok(T.includes('<div id="stuBrief"></div><div id="stuWish"></div></details>') && T.includes("async function paintWish(sid)") && T.includes("paintWish(sid).catch(() => {});"), "브리핑 안 하고 싶은 곡");
+  console.log("brief-wish ok"); }
