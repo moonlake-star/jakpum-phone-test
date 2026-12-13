@@ -78,7 +78,9 @@
   }
   /* 편한 음 재기: 유효 소리의 가운데값. 많이 흔들리거나 짧으면 다시 */
   function calibrate(midis, dt, C) { const t = midis.length * dt; if (t < C.needVoicedSeconds) return { ok: false, why: "short", t }; const m = med(midis), near = midis.filter((x) => Math.abs(x - m) <= C.maxSpreadSemitones); if (near.length < midis.length * .7) return { ok: false, why: "spread", t }; return { ok: true, midi: med(near), note: Math.round(med(near)), t }; }
-  Object.assign(VD, { createTracker, vibrato, vibScore, timbre, reference, similarity, calibrate, FEATS });
+  /* 제시음: 잰 편한 음에서 노래하기 좋은 높이로 조금 올림. 성별은 묻지도 추측하지도 않고 잰 높이만 봄 */
+  const suggest = (base, R) => { const x = R.lift.find((l) => base <= l[0]); return base + (x ? x[1] : 0); };
+  Object.assign(VD, { suggest, createTracker, vibrato, vibScore, timbre, reference, similarity, calibrate, FEATS });
 
   /* ── 마이크: AudioWorklet로 PCM을 받아 화면 끊김과 따로 감(안 되면 AnalyserNode로) ── */
   const WK = "registerProcessor('vd-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(960);this.n=0}process(i){const x=i[0]&&i[0][0];if(x){for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===960){this.port.postMessage(this.b);this.b=new Float32Array(960);this.n=0}}}return true}})";

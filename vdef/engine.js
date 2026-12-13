@@ -22,7 +22,7 @@
     const api = {
       cfg, D, diff, context: context || {}, get E() { return S.E; }, get phase() { return S.phase; }, get enemies() { return S.enemies.filter((e) => e.hp > 0); },
       setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { S.E = cl(S.E + v, 0, C.maxEnergyPct); }, emit,
-      recover(sec) { S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
+      recover(sec) { S.why = null; S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
       /* 관통 공격: 사거리 안의 모든 적이 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
       attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind }) {
         const k = ++atk, list = api.enemies.filter((e) => e.x <= range + 1e-9).sort((a, b) => a.x - b.x); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length };
@@ -48,12 +48,13 @@
       startWave(n) { S.wave = n; const W = cfg.waves[n - 1]; S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.spawnIntervalSeconds; S.enemies = []; hits = []; S.phase = "active"; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },
       pause(v) { S.paused = !!v; if (v && M.pause) M.pause(); },
       feed(f) { if (S.paused) return; M.frame(f, S.phase === "active"); },   // 소리 한 장면(20ms). 충전·감소는 오디오 시간 기준이라 화면이 느려도 같음
-      touch() { return !S.paused && S.phase === "active" ? M.touch() : null; },
+      /* 여의주 누르기 = 제시음 다시 듣기. 듣는 동안 판정·몬스터가 멈추고 모은 빛은 그대로(스피커 소리가 내 소리로 세어지지 않게) */
+      touch(sec) { if (S.paused || (M.busy && M.busy()) || (S.phase !== "active" && S.phase !== "recovery")) return null; if (S.phase === "active") { S.phase = "recovery"; S.rec = 0; S.why = "listen"; } S.rec = Math.max(S.rec, sec); emit("listen", { sec }); return { listen: true }; },
       step(dt) {
         if (S.paused || !(dt > 0)) return; dt = Math.min(dt, .1);
         if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); }
         S.enemies.forEach((e) => { if (e.hurt > 0) e.hurt -= dt; });
-        if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; if (M.resume) M.resume(); emit("resume", {}); } }
+        if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
           while (S.queue.length && S.waveT >= S.next) { const kind = S.queue.shift(), c = cfg.enemies[kind], e = { id: ++id, kind, hp: c.hp, max: c.hp, x: 1, lane: R() * 2 - 1, hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; S.next += S.gap; emit("spawn", { e }); }

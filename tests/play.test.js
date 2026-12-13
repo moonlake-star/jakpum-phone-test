@@ -68,7 +68,7 @@ assert.ok(J(P.actDays(D, { days: ["2026-12-02"] })).includes("2026-12-02") && J(
 // 카드 화면
 store.vn_pitch_me = JSON.stringify(D); delete store.sn_play;
 let h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-05", cheer: "숨이 길어졌어요" }], status: null }, today);
-assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="qm-lv"') && h.includes('data-pl="qm-slide"') && h.includes("음감 트레이닝 놀이") && !h.includes("귀로 푸는"), "미션·음감 트레이닝 놀이(종목이 카드에 펼쳐짐)");
+assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="qm-fall"') && !/qm-lv|qm-slide|높낮이 맞히기|음 맞추기 슬라이더/.test(h) && !h.includes("귀로 푸는"), "미션·게임(12/13 사용자 '저 두 게임은 삭제' — 스페이스소닉만)");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8");
   assert.ok(P.includes('else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));') && P.includes('if (go === "lv") { M.mode = "lv"; paint(); }') && P.includes('if (go) return quizClose();'), "카드 종목 → 바로 그 종목, 종목 고르기 = 창 닫기"); }
 assert.ok(h.includes("선생님 응원 1/3") && h.includes("plPips") && !h.includes("숨이 길어졌어요"), "잠긴 응원은 글이 안 보임(오늘 연습 1일)");
@@ -150,7 +150,7 @@ assert.strictEqual(P.fallDmg(P.FALL_COUNTER), P.FALL_BALL, "반격 = 한 방에 
 assert.strictEqual(P.fallKnock(0), 0.5); assert.strictEqual(P.fallKnock(50), 0.12); assert.strictEqual(P.fallKnock(51), 0); assert.ok(P.fallKnock(5) > P.fallKnock(30), "정확할수록 더 밀림");
 assert.ok(P.FALL_ME > P.FALL_BALL * 3 && P.FALL_ME > Math.max(...P.FALL_STAGES.map((S) => S.boss.ball)), "볼 한 방에 죽지 않음(보스 볼도)");
 assert.strictEqual(P.fallFoeHit, undefined, "몬스터 체력 피해 계산 없앰(압살)");
-assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /const MODE_IC = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 종목 아이콘 · 새 음 듣는 동안 멈춤");
+assert.ok(/class="plPlay"><div class="plFall">/.test(src) && /class="plTh"/.test(src) && /const vsSync = /.test(src) && /else if \(!\(b\.hold > Date\.now\(\)\)\) b\.p/.test(src), "게임판 아래까지 · 꾸민 세로 막대 · 새 음 듣는 동안 멈춤");
 assert.ok(/<div class="plCtlR"><div class="plEg" role="img"/.test(src) && /const egSync = /.test(src) && /egSync\(b\); \};/.test(src) && /\.plEg\.boss \.plEgT u\{display:block\}/.test(src), "오른쪽 줄 위 = 볼 에너지 막대(보스 절반 빨간 줄)");
 assert.ok(/wv\.addEventListener\("pointerdown"/.test(src) && /e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt \|\| 0\) < 1000/.test(src) && /const reduceFx = false;/.test(src), "막대를 잡은 채 음파공격(pointerdown) · 애니메이션 줄이기 폰에서도 번개 효과");
 assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) && /fallFloat\(area, add \? "\+" \+ add : "", "pts"/.test(src) && !/if \(title\) fallFloat/.test(src), "판정 글씨는 화면에서 빼고(읽어 주기만) 맞힐 때 점수 + (12/12) 높음·낮음만 튀어나옴");
@@ -159,11 +159,8 @@ assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) &&
   assert.strictEqual(P.shipPick({}), "a"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "b" } }), "b"); assert.strictEqual(P.shipPick({ sonic: { pts: 12000, ship: "c" } }), "a", "잠긴 기체는 못 고름"); }
 assert.ok(/Math\.round\(fallDmg\(err\) \* SH\.mul\)/.test(src) && /if \(SH\.miss && !dmg\)/.test(src) && /if \(SH\.heal && k === "perfect"/.test(src) && /so\.pts = \(\+so\.pts \|\| 0\) \+ F\.total/.test(src) && /data-q="hangar"/.test(src) && /🛸 새 기체 획득!/.test(src) && /SHIP_BOLT\[shp\]/.test(src), "기체: 세기·빗나감·회복·누적 점수·격납고·획득 알림·기체별 번개 색");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
-assert.deepStrictEqual({ ...P.sonicOpen({}) }, { lv: false, sl: false, ok: false }); assert.strictEqual(P.sonicOpen(null).ok, false);
-assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { easy: 5, mid: 5, l4: 3 } }, earSlide: [{ v: 30 }] }) }, { lv: false, sl: false, ok: false }, "쉬운 단계·3/5·30센트는 아직");
-assert.deepStrictEqual({ ...P.sonicOpen({ quiz: { lv: { l4: 4 } }, earSlide: [{ v: 40 }, { v: 25 }] }) }, { lv: true, sl: true, ok: true }, "4단계 4/5 + 한 번이라도 25센트 이하 = 해금");
-assert.strictEqual(P.sonicOpen({ quiz: { lv: { l8: 5 } } }).ok, false, "둘 다 해야 열림");
-assert.ok(/plLock" disabled/.test(src) && /k === "fall" && !sonicOpen\(st\(\)\)\.ok\) return/.test(src) && /🚀 스페이스소닉/.test(src) && !/🌠 떨어지는 음 받기/.test(src), "처음엔 회색 잠금 · 이름 스페이스소닉");
+assert.ok(P.sonicOpen({}).ok && P.sonicOpen(null).ok, "(12/13) 해금 놀이가 없어져 처음부터 열림");
+assert.ok(!/plLock" disabled/.test(src) && /plSonicCard/.test(src) && P.MISSIONS.every((m) => m.go !== "quiz") && !/🌠 떨어지는 음 받기/.test(src), "잠금 없음 · 없앤 퀴즈를 미션으로 내지 않음");
 assert.ok(/G\.Brand\.layer\(\(\) => \{ F\.ly = null; if \(box\.querySelector\("\.plIntro"\)\)/.test(src) && /c\.inert = true/.test(src) && /introDrop\(\); \};/.test(src), "시작 안내: 뒤로 가기 층 · 뒤 화면 잠금");
 assert.ok(/class="plShip s-\$\{F\.ship/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음");
@@ -180,8 +177,8 @@ assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src)
 assert.ok(/const fallShoot = /.test(src) && /notesCut\(\); playSeq\(\[midi\], 0\.9, 0\);/.test(src) && !/SHOT_AT/.test(src) && !/playPair\(midi/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ gl\("quit"\); holdStop\(\); sfxCut\(\); notesCut\(\);/.test(src) && /src\.onended/.test(src) && /F\.shootTill > nw\)/.test(src));
 assert.ok(/min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
-assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
-assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/modeCard\("auto"/.test(src) && !/modeCard\("drone"/.test(src) && /modeCard\("lv"/.test(src) && /modeCard\("slide"/.test(src), "종목 고르기 화면");
+assert.ok(/"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
+assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-fall"') && !/modeCard/.test(src) && require("fs").existsSync(require("path").join(__dirname, "../games/sonic_card.webp")) && require("fs").existsSync(require("path").join(__dirname, "../games/sonic_bg.webp")), "게임 카드는 스페이스소닉 하나 · 그림 있음");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "../play.js"), "utf8"), a = require("assert");
   a.ok(P.includes('["⬇ 내려가요", "⬆ 올라가요"]'), "내려가요 왼쪽·올라가요 오른쪽");
   a.ok(!/setTimeout\(\(\) => \{ if \(!S\.answered\) x\.disabled = false; \}, ms\)/.test(P) && !/\(ms \|\| 0\) \* 0\.55/.test(P), "소리 중에도 답 받음");
