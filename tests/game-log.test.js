@@ -44,7 +44,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   // 리포트 글
   const L = a.L, T = Math.floor(new Date("2026-12-13T20:10:00").getTime() / 1000), F = { t: T, g: "fall", s: 260, e: 1, d: 3, v: 10200, r: 3400, w: 1, sg: 5, k: 20, n: 20, a: 14, h: 41, p: 12, c: 9 };
   assert.strictEqual(L.line(F), "스페이스소닉 ‘전설’ — 🏆 전체 클리어 · 10,200점(배율 전 3,400) · 처치 20/20 · 평균 오차 14센트 · 공격 41번 중 완벽 12 · 최고 연속 9 · 4분 20초"); assert.ok(L.line({ ...F, m: -14 }).includes("(14센트 낮은 쪽으로 치우침)")); assert.strictEqual(L.dur(7199), "1시간 59분");
-  assert.strictEqual(L.line({ t: T, g: "fall", s: 45, e: 0, d: 0, v: 300, r: 300, sg: 1, k: 1, n: 18 }), "스페이스소닉 ‘보통’ — 1스테이지까지 · 300점 · 처치 1/18 · 45초 · 도중에 그만둠");
+  assert.strictEqual(L.line({ t: T, g: "fall", s: 45, e: 0, d: 0, v: 300, r: 300, sg: 1, k: 1, n: 18 }), "스페이스소닉 ‘쉬움’ — 1스테이지까지 · 300점 · 처치 1/18 · 45초 · 도중에 그만둠");
   assert.strictEqual(L.line({ t: T, g: "quiz", l: "hard", v: 4, i: 5, n: 5, e: 1, s: 70 }), "높낮이 맞히기 5 어려움 — 4/5 맞힘 · 1분 10초");
   const days = [{ day: "2026-12-13", sec: 0, g: [F, { t: T + 900, g: "auto", s: 60, e: 1, v: 22 }] }, { day: "2026-12-12", sec: 90, g: [{ t: T - 86400, g: "auto", s: 60, e: 1, v: 40 }] }, { day: "2026-11-30", g: [{ t: T - 13 * 86400, g: "quiz", s: 50, e: 0 }] }];
   const h = L.card(days); assert.ok(h.includes("최근 14일 중 3일 · 4판 · 합계 7분 10초") && h.includes("최고 22센트 · 처음 40 → 최근 22센트") && h.includes("클리어 1번") && h.includes("끝까지 한 판 없음") && h.includes("20:10 스페이스소닉"), h);
@@ -54,7 +54,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   assert.strictEqual(L.line({ t: T, g: "star", s: 40, e: 1, v: 21, n: 30, sh: 12, sm: 5, sl: 4, i: 18, c: 8, r: 64, h: 2, w: 1 }), "별을 부르는 소리 — 별 21/30(소리 내며 18 · 쉬면서 3) · 높은 12 · 가운데 5 · 낮은 4 · 최고 8연속 · 끝까지 비행 · HP 64 · 부딪힘 2번 · 40초");
   assert.strictEqual(L.line({ t: T, g: "star", s: 30, e: 1, v: 7, n: 9, sh: 2, sm: 4, sl: 1, i: 5 }), "별을 부르는 소리 — 별 7/9(소리 내며 5 · 쉬면서 2) · 높은 2/3 · 가운데 4/4 · 낮은 1/2 · 30초");
   assert.strictEqual(L.line({ t: T, g: "vdef", l: "blue", s: 200, e: 1, d: 1, w: 1, sg: 5, v: 98, k: 98, n: 101, r: 62, c: 11, b: 34, a: 88, p: 56, h: 81 }), "보컬 드래곤 청룡·보통 — 수호 성공 · 정화 98/101 · 최장 유지 3.4초 · 음정 정확도 88% · 비브라토 5.6Hz 규칙성 81% · 최고 연쇄 11 · 남은 체력 62% · 3분 20초");
-  assert.strictEqual(L.line({ t: T, g: "vdef", l: "red", s: 40, e: 0, d: 0, w: 0, sg: 2, v: 9, n: 101, i: 3 }), "보컬 드래곤 적룡·쉬움 — 2웨이브까지 · 정화 9/101 · 길게 이음 3번 · 40초 · 도중에 그만둠");
+  assert.strictEqual(L.line({ t: T, g: "vdef", l: "red", s: 40, e: 0, d: 0, w: 0, sg: 2, v: 9, n: 101, i: 3 }), "보컬 드래곤 적룡·쉬움 — 2웨이브까지 · 정화 9/101 · 길게 이음 3번 · 40초 · 도중에 그만둠"); assert.ok(L.line({ t: T, g: "vdef", l: "red", s: 40, e: 1, d: 1, v: 9, n: 101, i: 3, h: 72 }).includes("길게 이음 3번 · 단단함 72%")); assert.ok(L.line({ t: T, g: "fall", s: 45, e: 1, d: 5, v: 1 }).includes("‘초월’"));
   { const z = world(); let sv = 0; z.L.init({ who: () => "u1", send: async () => ({ saved: sv }) }); z.L.begin("star", () => ({ v: 3, n: 9 })); z.run(30); z.L.end({ v: 7, n: 9, sh: 2, sm: 4, sl: 1 }); await later(); assert.strictEqual(z.db().q.length, 1, "새 게임을 모르는 옛 서버면 폰에 남겨 둠"); sv = 1; await z.L.flush(); assert.strictEqual(z.db().q.length, 0); }
   // play.js와 이름이 어긋나지 않게(게임 설계가 바뀌면 여기서 걸림)
   ["quiz", "auto", "drone", "slide", "fall"].forEach((g) => assert.ok(play.includes(`gl("begin", "${g}"`), g));

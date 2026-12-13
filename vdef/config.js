@@ -148,7 +148,8 @@
     blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.5, 10], rateRef: 5, rateMul: [.3, 2], fitMul: [.4, 1.3], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
       slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.5, 12] },
     red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .5, failsBeforeRest: 3, waitHintSeconds: 4,
-      spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65 },
+      spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
+      firmHnr: [9, 18], firmBand: [5, 18], firmPass: { easy: .3, normal: .4, hard: .5 }, firmWarn: .5, firmWeight: .7 },
     attack: { windup: .05, startDelay: .1, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5 },
     release: { auto: true, quietSeconds: .08, maxSeconds: .25, drop: .2, peakFade: .5 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림

@@ -69,8 +69,17 @@
     const q = (k) => 20 * Math.log10(Math.hypot(cr[k], ci[k]) / N + 1e-9), k0 = Math.floor(sr / 600), k1 = Math.min(H - 1, Math.ceil(sr / 60)), kp = sr / f0; let pkv = -1e9, pkk = 0; for (let k = Math.max(2, Math.floor(kp * .9)); k <= kp * 1.1; k++) if (q(k) > pkv) { pkv = q(k); pkk = k; }
     let sx = 0, sy = 0, sxx = 0, sxy = 0, c = 0; for (let k = k0; k <= k1; k++) { const y = q(k); sx += k; sy += y; sxx += k * k; sxy += k * y; c++; } const b = (c * sxy - sx * sy) / (c * sxx - sx * sx || 1), cpp = pkv - (sy / c + b * (pkk - sx / c));
     const L = Math.round(kp); let bestR = 0; for (let l = Math.floor(L * .95); l <= Math.ceil(L * 1.05); l++) { let s = 0, p = 0, r = 0; for (let i = 0; i + l < x.length; i++) { s += x[i] * x[i + l]; p += x[i] * x[i]; r += x[i + l] * x[i + l]; } bestR = Math.max(bestR, s / Math.sqrt(p * r || 1)); }
-    const R = cl(bestR, .001, .9995); return { cpp, hnr: 10 * Math.log10(R / (1 - R)), tilt, h1h2 };
+    const R = cl(bestR, .001, .9995); return { cpp, hnr: 10 * Math.log10(R / (1 - R)), tilt, h1h2, ...bandHnr(x, sr, f0) };
   }
+  /* (12/14 사용자 '공기 새는 톤이 아니라 단단한 톤인지 면밀하게') 높은 띠(900~3500Hz — 숨소리가 드러나는 곳)만 남겨 한 주기 뒤와 얼마나 같은지(dB). 방의 낮은 웅웅거림에 안 흔들림 */
+  function bandHnr(x, sr, f0) {
+    const n = x.length, y = Float64Array.from(x), L = sr / f0, w = Math.round(Math.max(L * 1.5, sr * .012));
+    const bq = (hi, fc) => { const a = 2 * Math.PI * fc / sr, c = Math.cos(a), al = Math.sin(a) / 1.414, a0 = 1 + al, b0 = hi ? (1 + c) / 2 : (1 - c) / 2, b1 = hi ? -(1 + c) : 1 - c; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const v = y[i], u = (b0 * (v + x2) + b1 * x1 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = v; y2 = y1; y1 = u; y[i] = u; } };
+    const r = () => { const out = []; for (let s = Math.round(sr * .005); s + w + L * 1.06 < n; s += Math.round(sr * .02)) { let best = 0; for (let l = Math.floor(L * .94); l <= L * 1.06; l++) { let a = 0, p = 0, q = 0; for (let i = s; i < s + w; i++) { a += y[i] * y[i + l]; p += y[i] * y[i]; q += y[i + l] * y[i + l]; } best = Math.max(best, a / Math.sqrt(p * q || 1)); } out.push(best); } if (!out.length) return null; const z = cl(med(out), .001, .999); return 10 * Math.log10(z / (1 - z)); };
+    const full = r(); bq(1, 900); bq(1, 900); bq(0, 3500); bq(0, 3500); return { full, band: r() };   // (코덱스) 전체도 짧은 구간마다 음높이를 따라가며 재서 비브라토를 새는 소리로 오해하지 않게
+  }
+  /* 단단함 0~1(추정): 숨이 섞이면 전체·높은 띠의 또렷함이 같이 떨어짐. 못 재면 null(벌점 없음) */
+  const firmness = (f, T) => !f || f.band == null ? null : (cl((f.full - T.firmHnr[0]) / (T.firmHnr[1] - T.firmHnr[0]), 0, 1) + cl((f.band - T.firmBand[0]) / (T.firmBand[1] - T.firmBand[0]), 0, 1)) / 2;
   const FEATS = ["cpp", "hnr", "tilt", "h1h2"];
   function reference(list, T) {   // 특징 여러 개의 가운데값과 평소 흔들림 폭
     const v = list.filter(Boolean); if (v.length < T.minReliable) return null; const r = { n: v.length, mid: {}, spread: {} };
@@ -84,7 +93,7 @@
   function calibrate(midis, dt, C) { const t = midis.length * dt; if (t < C.needVoicedSeconds) return { ok: false, why: "short", t }; const m = med(midis), near = midis.filter((x) => Math.abs(x - m) <= C.maxSpreadSemitones); if (near.length < midis.length * .7) return { ok: false, why: "spread", t }; return { ok: true, midi: med(near), note: Math.round(med(near)), t }; }
   /* 제시음: 잰 편한 음에서 노래하기 좋은 높이로 조금 올림. 성별은 묻지도 추측하지도 않고 잰 높이만 봄 */
   const suggest = (base, R) => { const x = R.lift.find((l) => base <= l[0]); return base + (x ? x[1] : 0); };
-  Object.assign(VD, { suggest, createTracker, vibrato, vibScore, timbre, reference, similarity, calibrate, FEATS });
+  Object.assign(VD, { suggest, createTracker, vibrato, vibScore, timbre, firmness, reference, similarity, calibrate, FEATS });
 
   /* ── 마이크: AudioWorklet로 PCM을 받아 화면 끊김과 따로 감(안 되면 AnalyserNode로) ── */
   const WK = "registerProcessor('vd-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(960);this.n=0}process(i){const x=i[0]&&i[0][0];if(x){for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===960){this.port.postMessage(this.b);this.b=new Float32Array(960);this.n=0}}}return true}})";
