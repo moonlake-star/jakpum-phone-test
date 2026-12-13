@@ -171,7 +171,7 @@ assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.tes
 assert.ok(/class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격<\/button><\/div>/.test(src) && !/plRe\b/.test(src) && /el\.addEventListener\("pointerdown"[^\n]*tap\(\);/.test(src) && /if \(a === "fref"\) return;/.test(src) && /nw < \(b\.newAt \|\| 0\) \|\| nw - \(b\.tapAt \|\| 0\) < 500\) return; b\.tapAt = nw; holdStop\(\); fallReplay\(\);[^\n]*0\.95 - \(b\.p \+ b\.pull - b\.kick\)[^\n]*b\.pull \+= pl;/.test(src) && /PULL = 0\.12;/.test(src) && /if \(b\.pull > 0\) \{[^\n]*b\.p \+= d; b\.pull -= d;/.test(src) && (src.match(/<i class="plHit"><\/i>`/g) || []).length === 2 && /\.plVS\{flex:none;height:50%/.test(src) && /class="plCtlR"/.test(src), "아래 음파공격 · (12/13) 다시 듣기 단추 없이 볼 터치(누르면 볼이 12% 다가옴) · 절반 높이 세로 막대");
 assert.ok(/a === "close" && M\.mode === "fall" && !go\) \{ fallStop\(\); M\.mode = null/.test(src), "게임에서 닫기 = 종목 목록으로");
 assert.ok(/function sfx\(name, lvl\)/.test(src) && /sfx\("zap", lvl\)/.test(src) && /tick\(F, F\.v\)/.test(src) && /tick\(L, L\.v\)/.test(src));
-assert.ok(/const fallShoot = /.test(src) && /buzz\(\[110, SHOT_AT\[1\] - SHOT_AT\[0\] - 110, 110\]\)/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
+assert.ok(/const fallShoot = /.test(src) && /notesCut\(\); playSeq\(\[midi\], 0\.9, 0\);/.test(src) && !/SHOT_AT/.test(src) && !/playPair\(midi/.test(src) && /\.plNote\.chg\{/.test(src) && /playSeq\(W\.cums\.map/.test(src));
 assert.ok(/const fallStop = \(\) => \{ F\.tok\+\+; F\.live = false; fallClr\(\); holdStop\(\); sfxCut\(\); notesCut\(\)/ .test(src) && /classList\.remove\("chg", "zp"\)/.test(src) && /room \* 0\.3/.test(src) && /function rmSheet\(\) \{ gl\("quit"\); holdStop\(\); sfxCut\(\); notesCut\(\);/.test(src) && /src\.onended/.test(src) && /F\.shootTill > nw\)/.test(src));
 assert.ok(/min-height:230px/.test(src) && /classList\.toggle\("plFull", M\.mode === "fall"\)/.test(src));
 assert.ok(/modeCard\("fall"/.test(src) && /"again-fall"/.test(src) && /keepHist\("earFall3"/.test(src) && /a === "home"\) \{ fallStop\(\)/.test(src) && /a === "fctr"\) \{ if \(e\.detail !== 0 && Date\.now\(\) - \(F\.pdAt/.test(src));
@@ -205,10 +205,10 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
   a.ok(/const devTag = \(diff\) =>/.test(src) && /good \? "GREAT" : "", diff\);/.test(src) && /if \(add \|\| dv\) setTimeout/.test(src), "공격 점수 옆 ▲높음/▼낮음(빗나가도 표시)");
   console.log("dev tag ok");
 { // (12/13) 보스 등장·클리어 음악: 악보 길이와 나오는 자리
-  const a = require("assert"), m = src.match(/const BOSS_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");
-  const { BOSS_MU, WIN_MU, ALL_MU } = require("vm").runInNewContext(m[0] + "; ({ BOSS_MU, WIN_MU, ALL_MU })", {});
-  for (const M of [BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me, M.cr || [])) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
-  a.ok(BOSS_MU.len <= 4.4 && /o\.boss \? 4400 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
+  const a = require("assert"), m = src.match(/const GOB_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");
+  const { GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU } = require("vm").runInNewContext(m[0] + "\n; ({ GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU })", {});
+  for (const M of [GOB_MU, DRA_MU, BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me, M.cr || [])) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
+  a.ok(GOB_MU.len < DRA_MU.len && DRA_MU.len < BOSS_MU.len && [GOB_MU, DRA_MU, BOSS_MU].every((M) => M.ch.some((c) => c[0] === 1.58)), '보스마다 다른 음악 · 앞 두 보스는 더 짧게'); a.ok(BOSS_MU.len <= 4.4 && /bossMu\(o\.boss\)\[0\]\.len \* 1000\) \+ 100 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
   a.ok(WIN_MU.len + 0.4 + 0.52 <= 3.4, "다음 몬스터 전에 끝남");
   a.ok(/sfx\("bossKill", F\.fi \+ 1 >= F\.foes\.length \? 1 : 0\)/.test(src) && /music\(B, lvl \? ALL_MU : WIN_MU, t \+ 0\.4, 0, true\)/.test(src) && /F\.res\.length\), won\)/.test(src) && /holdStop\(\); sfxCut\(\); F\.tok\+\+;/.test(src), "클리어 음악 이어짐 · 다시 시작하면 끊김");
   console.log("boss/win music ok"); }
