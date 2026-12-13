@@ -1,0 +1,69 @@
+/* 지속음 수호전 — 전투 엔진(순수 계산: 화면·소리·마이크를 모름). 용의 발성 규칙은 dragons.js 모듈이 api로만 손댐
+   좌표 x: 1 = 나타나는 곳, 0 = 방어선(여의주 표시 크기와 무관하게 고정). 시계는 active에서만 감 — recovery(숨 쉬기)·일시정지에서는 이동·스폰·충전 모두 멈춤
+   phase: ready → active ⇄ recovery → clear → (다음 wave) … → won | lost */
+(function (G) {
+  "use strict";
+  const VD = G.VDef = G.VDef || {}, cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  const lerpKnots = (K, x) => { if (x <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (x <= K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return K[K.length - 1][1]; };
+  const tierOf = (cfg, E) => { let t = -1; cfg.attack.tiers.forEach((x, i) => { if (E >= x.minEnergy - 1e-9) t = i; }); return t; };
+  function spawnList(W, rnd) {   // 작은 것과 중간 것을 섞고, 보스는 맨 끝
+    const a = []; Object.keys(W.counts).forEach((k) => { if (k !== "boss") for (let i = 0; i < W.counts[k]; i++) a.push(k); });
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    for (let i = 0; i < Math.min(2, a.length); i++) if (a[i] !== "wisp") { const j = a.findIndex((k, n) => n > i && k === "wisp"); if (j > 0) [a[i], a[j]] = [a[j], a[i]]; }   // 처음 둘은 가벼운 적
+    for (let i = 0; i < W.counts.boss; i++) a.push("boss"); return a;
+  }
+  VD.lerpKnots = lerpKnots; VD.tierOf = tierOf; VD.spawnList = spawnList;
+
+  VD.createEngine = function ({ cfg, diff, dragon, rnd, context }) {
+    const C = cfg.common, D = cfg.difficulty[diff], T = cfg.tune, out = [], R = rnd || Math.random, emit = (type, o) => { out.push(Object.assign({ type }, o)); };
+    const S = { phase: "ready", wave: 0, waves: cfg.waves.length, hp: D.dragonHp, maxHp: D.dragonHp, E: 0, clock: 0, waveT: 0, rec: 0, recFull: C.recoverySeconds, enemies: [], queue: [], next: 0, spawned: 0, total: 0, paused: false,
+      stats: { kills: 0, seen: 0, all: cfg.waves.reduce((a, w) => a + Object.values(w.counts).reduce((x, y) => x + y, 0), 0), bestChain: 0, shots: [], contacts: 0, dealt: 0 } };
+    let id = 0, hits = [], atk = 0; const atks = {};
+    const api = {
+      cfg, D, diff, context: context || {}, get E() { return S.E; }, get phase() { return S.phase; }, get enemies() { return S.enemies.filter((e) => e.hp > 0); },
+      setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { S.E = cl(S.E + v, 0, C.maxEnergyPct); }, emit,
+      recover(sec) { S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
+      /* 관통 공격: 사거리 안의 모든 적이 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
+      attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind }) {
+        const k = ++atk, list = api.enemies.filter((e) => e.x <= range + 1e-9).sort((a, b) => a.x - b.x); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length };
+        list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, sum: d, k, last: i === pieces - 1 }); });
+        if (!list.length) delete atks[k]; return list.length; },
+      tick(damage, range = 1) { const k = ++atk, list = api.enemies.filter((e) => e.x <= range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
+    };
+    const M = dragon.create(api);
+    const alive = () => S.enemies.some((e) => e.hp > 0);
+    function strike(h) {
+      const e = h.e, a = atks[h.k]; if (a) a.left--;
+      if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; } emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+      if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
+    }
+    function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦
+      const d = cfg.enemies[e.kind].contactDamage; S.hp = Math.max(0, S.hp - d); S.stats.contacts++; emit("contact", { e, dmg: d });
+      if (e.kind === "boss") { e.x = T.boss.knockbackTo; e.hold = C.bossReapproachDelaySeconds; } else { e.hp = 0; e.gone = true; }
+      if (S.hp <= 0) finish("lost");
+    }
+    function finish(p) { S.phase = p; hits = []; if (M.stop) M.stop(); emit(p, {}); }
+    const E = {
+      S, api, module: M, events() { return out.splice(0); },
+      startWave(n) { S.wave = n; const W = cfg.waves[n - 1]; S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.spawnIntervalSeconds; S.enemies = []; hits = []; S.phase = "active"; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },
+      pause(v) { S.paused = !!v; if (v && M.pause) M.pause(); },
+      feed(f) { if (S.paused) return; M.frame(f, S.phase === "active"); },   // 소리 한 장면(20ms). 충전·감소는 오디오 시간 기준이라 화면이 느려도 같음
+      touch() { return !S.paused && S.phase === "active" ? M.touch() : null; },
+      step(dt) {
+        if (S.paused || !(dt > 0)) return; dt = Math.min(dt, .1);
+        if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); }
+        S.enemies.forEach((e) => { if (e.hurt > 0) e.hurt -= dt; });
+        if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; if (M.resume) M.resume(); emit("resume", {}); } }
+        else if (S.phase === "active") {
+          S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
+          while (S.queue.length && S.waveT >= S.next) { const kind = S.queue.shift(), c = cfg.enemies[kind], e = { id: ++id, kind, hp: c.hp, max: c.hp, x: 1, lane: R() * 2 - 1, hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; S.next += S.gap; emit("spawn", { e }); }
+          for (const e of S.enemies) { if (e.hp <= 0) continue; if (e.hold > 0) { e.hold -= dt; continue; } const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * D.enemySpeedMultiplier; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
+        }
+        if (S.enemies.length > 80 || (S.enemies.length && !alive())) S.enemies = S.enemies.filter((e) => e.hp > 0);
+        if ((S.phase === "active" || S.phase === "recovery") && !S.queue.length && !alive() && !hits.length) { if (S.phase === "recovery" && S.rec > 0) return;   // 마지막 폭발이 끝난 뒤에
+          if (M.stop) M.stop(); if (S.wave >= S.waves) finish("won"); else { S.phase = "clear"; emit("clear", { n: S.wave }); } }
+      }
+    };
+    return E;
+  };
+})(typeof window !== "undefined" ? window : this);

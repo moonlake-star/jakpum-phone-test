@@ -1,0 +1,131 @@
+/* 지속음 수호전 — 용 모듈. 새 용은 VDef.dragon({...}) 하나만 더 쓰면 선택 화면·그래프·기록에 나타남(엔진·화면 코드는 안 고침)
+   { id, name, skill, how, hint, graph: "pitch"|"red", window, range, colors, voiceFire(터치 발사면 false), create(api) → { frame(f, live), step?(dt), touch(), reset?(), resume?(), pause?(), stop?(), view(), report() } }
+   f = { t, dt, cents|null(기준음과의 차이), clip, lv, feat?(t0,t1,f0) }. live = 전투 중일 때만 충전·감소 */
+(function (G) {
+  "use strict";
+  const VD = G.VDef = G.VDef || {}, { cl, med, mean } = VD.math, list = [];
+  VD.dragon = (d) => { const i = list.findIndex((x) => x.id === d.id); if (i < 0) list.push(d); else list[i] = d; return d; };
+  VD.dragons = () => list.slice(); VD.getDragon = (id) => list.find((d) => d.id === id) || null;
+
+  /* 소리 이어짐 판정: 무음은 계속 세고, 다시 낸 소리가 confirm만큼 이어져야 0으로 되돌림 */
+  function voiceGate(confirm) { const g = { on: false, run: 0, sil: 9, fresh: true };
+    g.up = (v, dt) => { const was = g.sil; if (v) { g.run += dt; if (g.on) g.sil = 0; else { g.sil += dt; if (g.run >= confirm - 1e-9) { g.on = true; g.sil = 0; g.fresh = false; } } } else { g.run = 0; g.on = false; g.sil += dt; } return was; };
+    g.reset = () => { g.on = false; g.run = 0; g.sil = 0; g.fresh = true; }; g.reset(); return g; }
+  const silenceLoss = (D, was, now) => D.silenceLossPctPointsPerSecond * (Math.max(0, now - D.silenceGraceSeconds) - Math.max(0, was - D.silenceGraceSeconds));
+  VD.voiceGate = voiceGate;
+
+  /* 유지 시간·정확도 집계(금룡·청룡 공통) */
+  function holdStat() { const h = { now: 0, segs: [], voiced: 0, good: 0 }; h.add = (dt) => { h.now += dt; }; h.end = () => { if (h.now >= .2) h.segs.push(h.now); h.now = 0; };
+    h.report = () => { const a = h.segs.concat(h.now >= .2 ? [h.now] : []); return { bestHold: a.length ? Math.max(...a) : null, avgHold: a.length ? mean(a) : null, goodTime: h.good, voicedTime: h.voiced, accuracy: h.voiced > .5 ? h.good / h.voiced * 100 : null }; }; return h; }
+  function shoot(api, kind, o) {   // 터치 발사: 누른 순간의 충전량으로 위력이 정해지고 바로 0
+    const { cfg } = api, E = api.E; if (E < cfg.common.minFireEnergyPct) { api.emit("weak", { E }); return { weak: true }; }
+    const tier = VD.tierOf(cfg, E), t = cfg.attack.tiers[tier], A = cfg.tune.attack, base = VD.lerpKnots(cfg.attack.goldDamageKnots, E); api.setE(0);
+    const n = api.attack(Object.assign({ range: t.range, delay: A.startDelay, travel: A.travel, kind }, o(base, t))); api.emit("fire", { kind, E, tier, targets: n }); api.recover(); return { E, tier, targets: n }; }
+
+  /* ═══ 금룡: 지속음 ═══ */
+  VD.dragon({
+    id: "gold", name: "금룡", skill: "지속음", how: "제시음을 편안하게 이어 가면 여의주가 커져요", verb: "여의주를 누르면 발사!", graph: "pitch", window: (c) => c.analysis.goldGraphWindowSeconds, range: (c) => c.analysis.goldGraphRangeCents,
+    tiers: ["황금 화염탄", "황룡파", "홍염폭", "천룡강림"], colors: { main: "#ffcf63", line: "#7dff5a", glow: "#ffb347" }, tol: (D) => D.goldToleranceCents,
+    create(api) {
+      const { D, cfg } = api, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), shots = api.context.shots || []; let win = [], st = "wait", c = null, shown = false;
+      return {
+        frame(f, live) {
+          const was = g.up(f.cents != null, f.dt);
+          if (f.cents != null) { win.push([f.t, f.cents]); win = win.filter((x) => f.t - x[0] < cfg.tune.voice.goldSmoothMs / 1000); c = med(win.map((x) => x[1])); } else if (!g.on) { win = []; }
+          if (!live) return;
+          if (g.on) { const ok = Math.abs(c) <= D.goldToleranceCents; H.voiced += f.dt; st = ok ? "ok" : c > 0 ? "high" : "low";
+            if (ok) { H.good += f.dt; H.add(f.dt); api.addE(100 * f.dt / D.goldChargeSeconds); } else api.addE(-D.pitchLossPctPointsPerSecond * f.dt); }
+          else { if (g.fresh && api.E <= 0) { st = "wait"; return; } api.addE(-silenceLoss(D, was, g.sil)); if (g.sil > D.silenceGraceSeconds) { H.end(); st = api.E > 0 ? "silent" : "wait"; } }
+          if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
+        },
+        touch() { const r = shoot(api, "gold", (b) => ({ damage: () => b })); if (!r.weak) { H.end(); shots.push(r.E); } return r; },
+        reset() { g.reset(); win = []; st = "wait"; }, resume() { g.reset(); win = []; st = "wait"; }, stop() { H.end(); },
+        view: () => ({ state: st, cents: g.on ? c : null, hold: H.now, full: api.E >= 100, line: api.E >= 100 ? "가득 찼어요 · 지금 여의주를 눌러요!" : st === "ok" ? "좋아요 · 그대로 편안하게" : st === "high" ? "조금 높아요 · 살짝 내려요" : st === "low" ? "조금 낮아요 · 살짝 올려요" : st === "silent" ? "빛이 줄어요 · 누르거나 다시 소리 내요" : "편안하게 “아—” 소리 내요" }),
+        report: () => Object.assign(H.report(), { shots: shots.slice() })
+      };
+    }
+  });
+
+  /* ═══ 청룡: 비브라토 ═══ 빠르기 자체는 점수가 아님 */
+  VD.dragon({
+    id: "blue", name: "청룡", skill: "비브라토", how: "제시음을 낸 뒤 고르게 흔들면 빠르게 충전돼요", verb: "여의주를 누르면 연발!", graph: "pitch", window: (c) => c.analysis.blueGraphWindowSeconds, range: (c) => c.analysis.blueGraphRangeCents,
+    tiers: ["청파탄 3연사", "나선파 5연사", "뇌룡진 7연사", "창해회오리"], colors: { main: "#6fe6ff", line: "#5ff0ff", glow: "#38a8ff" }, tol: (D) => D.blueCenterToleranceCents,
+    create(api) {
+      const { D, cfg } = api, B = cfg.tune.blue, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), shots = []; let buf = [], st = "wait", m = null, q = null, k = 0, rate = 5.5, on0 = null, valid = false, form = [], keep = [], vt = 0, shown = false;
+      function look(t) {
+        const [w0, w1] = cfg.vibrato.analysisWindowSeconds, w = cl((D.blueMinCycles + 1.2) / rate, w0, w1), s = buf.filter((p) => p.t > t - w), span = s.length > 1 ? t - s[0].t : 0;
+        m = span > .45 ? VD.vibrato(s, B) : null; if (m && m.rate) rate += (cl(m.rate, 3, 9) - rate) * .2; q = m ? VD.vibScore(m, D, cfg.vibrato) : null;
+        const near = buf.filter((p) => p.t > t - B.centerSeconds && p.c != null).map((p) => p.c), ctr = m && m.ok ? m.center : near.length > 12 ? mean(near) : null, [a0, a1] = D.blueAmplitudeCentsHalfPeakToPeak, [r0, r1] = D.blueRateHz;
+        valid = !!(m && m.ok && Math.abs(m.center) <= D.blueCenterToleranceCents && m.rate >= r0 && m.rate <= r1 && m.amp >= a0 && m.amp <= a1 && m.cycles >= D.blueMinCycles && q.total >= D.blueMinQuality);
+        st = valid ? "ok" : ctr != null && Math.abs(ctr) > D.blueCenterToleranceCents ? (ctr > 0 ? "high" : "low") : !m || m.spread == null ? "form" : m.spread < B.straightMaxCents ? "straight" : m.ok && m.rate > r1 ? "fast" : m.ok && m.rate < r0 ? "slow" : m.ok && m.amp > a1 ? "wide" : m.ok && m.amp < a0 ? "small" : "form";
+        return ctr;
+      }
+      return {
+        frame(f, live) {
+          const was = g.up(f.cents != null, f.dt); buf.push({ t: f.t, c: f.cents }); while (buf.length && buf[0].t < f.t - cfg.vibrato.analysisWindowSeconds[1] - .1) buf.shift();
+          if (g.on) { if (on0 == null) on0 = f.t; if (++k % 2 === 0) look(f.t); } else if (g.sil > .15) { buf = []; m = q = null; valid = false; on0 = null; }
+          if (!live) return;
+          if (g.on) { H.voiced += f.dt; if (st === "high" || st === "low") api.addE(-D.pitchLossPctPointsPerSecond * f.dt); else H.good += f.dt;
+            if (valid) { if (on0 !== -1) { form.push(f.t - on0); on0 = -1; } H.add(f.dt); vt += f.dt; if (k % 5 === 0) keep.push({ rate: m.rate, amp: m.amp, center: m.center, reg: q.regularity, q: q.total });
+              const mul = cl(B.slowdownFloor + (1 - B.slowdownFloor) * (q.total - D.blueMinQuality) / Math.max(1, (100 - D.blueMinQuality) * .5), B.slowdownFloor, 1); api.addE(100 * f.dt / D.blueChargeSecondsAfterDetection * mul); } else if (H.now && st !== "form") H.end(); }
+          else { if (g.fresh && api.E <= 0) { st = "wait"; return; } api.addE(-silenceLoss(D, was, g.sil)); if (g.sil > D.silenceGraceSeconds) { H.end(); st = api.E > 0 ? "silent" : "wait"; } }
+          if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
+        },
+        touch() { const A = cfg.attack, r = shoot(api, "blue", (b, t) => ({ damage: (e) => Math.max(b * A.blueDamageMultiplier, e.max <= 25 ? A.blueSmallEnemyMinDamage : 0), pieces: t.blueHits, gap: cfg.tune.attack.blueGap, travel: cfg.tune.attack.travel * .8 })); if (!r.weak) { H.end(); shots.push(r.E); } return r; },
+        reset() { g.reset(); buf = []; st = "wait"; valid = false; on0 = null; m = q = null; }, resume() { this.reset(); }, stop() { H.end(); },
+        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: api.E >= 100 ? "가득 찼어요 · 지금 여의주를 눌러요!" : ({ ok: "좋아요 · 고르게 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "편안하게 살짝 흔들어 보세요", fast: "조금 천천히 흔들어도 좋아요", slow: "조금만 더 자주 흔들어요", wide: "폭을 조금 줄여요", small: "조금 더 넓게 흔들어요", silent: "빛이 줄어요 · 누르거나 다시 소리 내요", form: "비브라토 만드는 중…", wait: "제시음을 내고 편안하게 흔들어요" })[st] }),
+        report: () => Object.assign(H.report(), { shots: shots.slice(), formTime: form.length ? med(form) : null, vibTime: vt, vibRate: keep.length ? med(keep.map((x) => x.rate)) : null, vibAmp: keep.length ? med(keep.map((x) => x.amp)) : null, vibCenter: keep.length ? med(keep.map((x) => x.center)) : null, vibReg: keep.length ? med(keep.map((x) => x.reg)) : null })
+      };
+    }
+  });
+
+  /* ═══ 적룡: 짧게 세 번 → 길게 ═══ 짧은 소리 사이의 무음은 규칙의 일부라 공통 무음 감소를 쓰지 않음. 자동 발사 */
+  VD.dragon({
+    id: "red", name: "적룡", skill: "스타카토 → 지속음", how: "짧고 편안하게 “아! 아! 아!” 다음 같은 소리로 “아—”", verb: "소리로 자동 발사 · 여의주를 누르면 쉬기", auto: true, graph: "red", window: () => 5, range: () => 100,
+    tiers: ["화염탄", "강화 화염탄", "화염 브레스", "화염 브레스"], colors: { main: "#ff8a5c", line: "#ffb25a", glow: "#ff4b2e" }, tol: (D, c, d) => c.red.difficulty[d].pitchToleranceCents,
+    create(api) {
+      const { cfg } = api, R = cfg.red, T = cfg.tune.red, X = R.difficulty[api.diff], G0 = cfg.difficulty[api.diff].silenceGraceSeconds, [pMin, pMax] = R.pulseSeconds, [sMin, sMax] = T.pulseSlackSeconds;
+      let n = 0, seg = null, sil = 9, wait = 0, beam = null, feats = [], ref = null, fails = 0, msg = null, q = null, qT = 0, log = { ok: 0, bad: 0, links: 0, beams: [], gaps: [], q: [], qNull: 0, qAll: 0, short: 0 }, pulses = [], voiced = 0, good = 0;
+      const saved = () => { const r = api.context.reference; return r && api.context.note != null && Math.abs(r.note - api.context.note) <= T.refSemitones && r.mic === api.context.mic ? r : null; };
+      const say = (id, text) => { msg = { id, text }; api.emit("say", msg); }, lights = () => { if (!beam) api.setE(n * 100 / 3); };
+      function restart(id, text) { n = 0; feats = []; lights(); if (id) { fails++; log.bad++; say(id, fails >= T.failsBeforeRest ? "괜찮아요 · 편하게 쉬었다가 다시 해 봐요" : text); if (fails >= T.failsBeforeRest) { fails = 0; api.recover(); } } }
+      function closePulse() {
+        const s = seg, d = s.t1 - s.t0, c = med(s.c); seg = null; const gap = s.gap;
+        if (beam || s.long) return; if (d < pMin - sMin) return;   // 클릭·받침처럼 아주 짧은 소리는 세지 않음
+        if (d > pMax + sMax) { restart("long", "조금 더 짧게 끊어요 · “아! 아! 아!”"); return; }
+        if (Math.abs(c) > X.pitchToleranceCents) { restart("pitch", c > 0 ? "음이 조금 높아요 · 처음부터 편하게" : "음이 조금 낮아요 · 처음부터 편하게"); return; }
+        if (n === 3) { restart("four", "세 번 다음엔 길게 이어요"); return; }
+        if (n > 0) log.gaps.push(gap); if (d < R.minUsableVowelSeconds) log.short++;
+        const trim = R.trimBoundaryMsProposal / 1000, fe = s.clip > T.clipRatio || s.lv < T.minSnr || d < T.minFeatureSeconds + trim * 2 ? null : s.feat && s.feat(s.t0 + trim, s.t1 - trim, s.f0()); feats.push(fe); n++; log.ok++; pulses.push({ t: s.t1, n }); sil = Math.max(sil, 0); wait = 0; msg = d < R.minUsableVowelSeconds ? { id: "short", text: "좋아요 · 조금만 더 길게 내도 돼요" } : null; lights(); api.emit("pulse", { n, usable: !!fe });
+        const dmg = R.pulseDamage[n - 1]; if (dmg) { api.attack({ range: R.pulseRange, damage: () => dmg, delay: cfg.tune.attack.pulseDelay, travel: cfg.tune.attack.pulseTravel, kind: "pulse" + n }); api.emit("fire", { kind: "pulse", n, tier: n - 1 }); }
+        if (n === 3) { const a = saved(); ref = a ? a.ref : VD.reference(feats, T); }
+      }
+      function startBeam(f) { beam = { t: 0, tick: 0, off: 0, hits: 0 }; seg.long = true; log.links++; fails = 0; msg = null; q = null; qT = 0; api.setE(100); api.emit("beam", { on: true }); }
+      function endBeam(why) { if (!beam) return; log.beams.push(beam.t); const t = beam.t; beam = null; n = 0; feats = []; api.setE(0); api.emit("beam", { on: false, why, t }); api.recover(); }
+      return {
+        frame(f, live) {
+          if (!live) return; const v = f.cents != null;
+          if (v) { voiced += f.dt; const ok = Math.abs(f.cents) <= X.pitchToleranceCents; if (ok) good += f.dt;
+            if (!seg) { const gap = sil; if (n > 0 && n < 3 && gap > X.pulseGapSeconds[1]) restart("gap", "조금만 더 이어서 · 처음부터 “아! 아! 아!”"); else if (n === 3 && gap > X.connectGapSeconds[1]) restart("gap", "세 번 다음 바로 길게 · 처음부터"); if (api.phase !== "active") return; seg = { t0: f.t - f.dt, t1: f.t, c: [], m: [], clip: 0, lv: 99, gap, feat: f.feat, f0: () => med(seg0.m) }; const seg0 = seg; }
+            seg.t1 = f.t; seg.c.push(f.cents); seg.m.push(f.f0 || 0); seg.clip = Math.max(seg.clip, f.clip || 0); seg.lv = seg.lv === 99 ? f.lv : Math.max(seg.lv, f.lv); sil = 0;
+            const d = seg.t1 - seg.t0; if (n === 3 && !beam && d >= T.connectConfirmSeconds) { if (Math.abs(med(seg.c)) <= X.pitchToleranceCents) startBeam(f); }
+            if (!beam && n < 3 && d > pMax + sMax && !seg.warn) { seg.warn = true; say("long", "조금 더 짧게 끊어요 · “아! 아! 아!”"); }
+          } else { sil += f.dt; if (seg && sil >= T.segmentCloseSeconds - 1e-9) closePulse(); }
+          if (beam && api.phase === "active") {
+            if (v) { beam.t += f.dt; beam.off = 0; } else { beam.off += f.dt; if (beam.off >= Math.max(G0, T.segmentCloseSeconds)) { endBeam("voice"); return; } }
+            qT += f.dt; if (v && qT >= R.hopMs / 1000 - 1e-9 && beam.t >= R.analysisWindowSeconds[0]) { qT = 0; log.qAll++; const fe = f.clip > T.clipRatio || f.lv < T.minSnr || !f.feat ? null : f.feat(f.t - R.analysisWindowSeconds[0] - .05, f.t, f.f0), x = VD.similarity(fe, ref, R.qualityWeights, med(seg.c.slice(-8)), X.pitchToleranceCents, T); if (x == null) { q = null; log.qNull++; } else { q = q == null ? x : q + (x - q) * .35; log.q.push(q); } }
+            beam.tick += f.dt; while (beam.tick >= R.beamDamageTickSeconds - 1e-9) { beam.tick -= R.beamDamageTickSeconds; const pitchOk = v && Math.abs(med(seg.c.slice(-5))) <= X.pitchToleranceCents, [d0, d1] = R.beamDamagePerSecondRange, k = q == null ? 1 : cl(q / 100, 0, 1); if (v) api.tick((d0 + (d1 - d0) * k) * R.beamDamageTickSeconds * (pitchOk ? 1 : T.beamPitchOffMultiplier), R.beamRange); }   // 측정이 안 되면(null) 품질로 깎지 않음
+            if (beam.t >= X.beamMaxSeconds) endBeam("max");
+          } else if (!v && n > 0 && !seg && sil > (n === 3 ? X.connectGapSeconds[1] : X.pulseGapSeconds[1])) restart("gap", n === 3 ? "세 번 다음 바로 길게 · 처음부터" : "조금만 더 이어서 · 처음부터 “아! 아! 아!”");
+        },
+        touch() { if (beam) { endBeam("touch"); return { rest: true }; } n = 0; feats = []; seg = null; api.setE(0); api.recover(); api.emit("rest", {}); return { rest: true }; },
+        reset() { n = 0; seg = null; beam = null; feats = []; sil = 9; msg = null; q = null; lights(); }, resume() { n = 0; seg = null; sil = 9; q = null; lights(); }, pause() { if (beam) { log.beams.push(beam.t); beam = null; api.emit("beam", { on: false, why: "pause" }); } n = 0; seg = null; api.setE(0); },
+        stop() { if (beam) { log.beams.push(beam.t); beam = null; api.emit("beam", { on: false, why: "stop" }); } },
+        view: () => ({ state: beam ? "beam" : n === 3 ? "connect" : n ? "pulse" : "wait", n, beam: beam ? beam.t : 0, beamMax: X.beamMaxSeconds, quality: beam ? q : null, refKind: saved() ? "saved" : ref ? "temp" : null, hold: beam ? beam.t : 0, cents: seg ? seg.c[seg.c.length - 1] : null, pulses: pulses.slice(-12), line: beam ? (q != null && q < T.warnBelow ? "처음 소리와 달라졌어요 · 편하게" : "좋아요 · 같은 소리로 이어 가요") : msg ? msg.text : n === 3 ? "지금! 같은 소리로 길게 “아—”" : n ? `좋아요 ${n}/3 · 같은 소리로 한 번 더` : "짧고 편안하게 “아! 아! 아!”" }),
+        feats: () => feats.slice(), currentRef: () => ref,
+        report: () => ({ bestHold: log.beams.length ? Math.max(...log.beams) : null, avgHold: log.beams.length ? mean(log.beams) : null, goodTime: good, voicedTime: voiced, accuracy: voiced > .5 ? good / voiced * 100 : null, shots: [], pulsesOk: log.ok, pulsesBad: log.bad, links: log.links, gap: log.gaps.length ? med(log.gaps) : null, timbre: log.q.length ? med(log.q) : null, timbreRef: saved() ? "saved" : ref ? "temp" : null, timbreNull: log.qAll ? log.qNull / log.qAll * 100 : null })
+      };
+    }
+  });
+  /* 백룡(음정 도약)은 WHITE_DRAGON_DRAFT.md 검토용 — 만들지 않음 */
+})(typeof window !== "undefined" ? window : this);

@@ -1,0 +1,235 @@
+/* 지속음 수호전 — 화면 흐름과 연결: 용 선택 → 편한 음 → 제시음 → 5개 웨이브 → 결과
+   맡은 일이 나뉨: config(숫자) · voice(소리 분석) · engine(전투) · dragons(용별 발성 규칙) · render(그림) · sound(소리) · graph(그래프) · 여기(화면·마이크·저장)
+   마이크: 시작할 때만 켜고 일시정지·화면 벗어남·끝·닫기마다 완전히 끔. 녹음·전송 없음. 저장은 폰 sn_vdef(숫자만), 배지용 sn_play.vdef, 선생님 리포트용 game-log 'vdef'
+   세로로 든 폰에서는 화면을 90도 돌려 그림(전체화면 요청은 쓰지 않음 — 크롬 안내가 게임을 가림) */
+(function (G) {
+  "use strict";
+  const VD = G.VDef = G.VDef || {}, C = VD.config, { cl, med } = VD.math, KEY = "sn_vdef", NOTE = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  const pad = (n) => String(n).padStart(2, "0"), dk = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, nn = (m) => NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const read = () => { try { const s = JSON.parse(G.localStorage.getItem(KEY)); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } };
+  const write = (f) => { try { const s = read(); f(s); G.localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } };
+  const gl = (f, ...a) => { try { if (G.GameLog) G.GameLog[f](...a); } catch (e) {} }, f1 = (v) => v == null ? "—" : (Math.round(v * 10) / 10).toFixed(1), f0 = (v) => v == null ? "—" : String(Math.round(v));
+  const DN = (d) => (VD.DIFFS.find((x) => x[0] === d) || VD.DIFFS[0])[1];
+
+  /* 기록 한 판. 못 잰 값은 0이 아니라 null */
+  function summary({ eng, dragon, diff, note, base, notes, won, t0 }) {
+    const S = eng.S, r = eng.module.report(), n = (v, d = 1) => v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d; return Object.assign({ id: t0.toString(36) + Math.random().toString(36).slice(2, 6), v: VD.VERSION, at: t0, day: dk(new Date(t0)), dragon, diff, base, note, notes, won: !!won, wave: S.wave, hp: n(S.hp / S.maxHp * 100, 0), kills: S.stats.kills, all: S.stats.all, chain: S.stats.bestChain, contacts: S.stats.contacts, bestHold: n(r.bestHold), avgHold: n(r.avgHold), goodTime: n(r.goodTime), voicedTime: n(r.voicedTime), acc: n(r.accuracy, 0), shots: r.shots.map((x) => Math.round(x)), maxE: r.shots.length ? Math.round(Math.max(...r.shots)) : null },
+      dragon === "blue" ? { form: n(r.formTime, 2), vibTime: n(r.vibTime), rate: n(r.vibRate), amp: n(r.vibAmp, 0), center: n(r.vibCenter, 0), reg: n(r.vibReg, 0) } : {}, dragon === "red" ? { pulses: r.pulsesOk, miss: r.pulsesBad, links: r.links, gap: n(r.gap, 2), timbre: n(r.timbre, 0), ref: r.timbreRef, noQ: n(r.timbreNull, 0) } : {});
+  }
+  const logOf = (x) => { const o = { l: x.dragon, d: VD.DIFFS.findIndex((d) => d[0] === x.diff), w: x.won ? 1 : 0, sg: x.wave, v: x.kills, k: x.kills, n: x.all, r: x.hp, c: x.chain }; if (x.acc != null) o.a = x.acc; if (x.bestHold != null) o.b = Math.round(x.bestHold * 10); if (x.rate != null) { o.p = Math.round(x.rate * 10); o.h = x.reg; } if (x.links != null) o.i = x.links; return o; };   // game-log.js 칸(숫자만)
+  const stars = (x) => x.won ? 1 + (x.hp >= 50 ? 1 : 0) + (x.acc != null && x.acc >= 70 ? 1 : 0) : 0;
+  Object.assign(VD, { summary, logOf, stars, noteName: nn });
+
+  const CSS = `
+#vdBox{position:fixed;inset:0;z-index:70;background:#0a0b1e;overflow:hidden;color:#f5edff;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;-webkit-user-select:none;user-select:none;touch-action:manipulation;--gold:#f5d596;--line:#b98f55;--dim:#cbbfe6}
+#vdBox *{box-sizing:border-box;min-width:0}#vdBox [hidden]{display:none!important}#vdBox .vdR{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-size:16px;line-height:1.35}#vdBox canvas{display:block}#vdBox .vdC{position:absolute;inset:0;width:100%;height:100%}
+#vdBox button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}#vdBox button:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+#vdBox .se{font-family:"Song Myung","Nanum Myeongjo","Apple Myungjo",serif}
+#vdBox .fr{position:relative;background:linear-gradient(180deg,rgba(30,22,62,.9),rgba(12,10,32,.93));border:1.5px solid var(--line);border-radius:1em;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 3px rgba(12,10,32,.75),inset 0 0 0 4px rgba(245,213,150,.28),0 .4em 1.4em rgba(0,0,0,.4)}
+#vdBox .fr.dia::before,#vdBox .fr.dia::after{content:"";position:absolute;top:50%;width:.72em;height:.72em;background:linear-gradient(135deg,#fff0c4,#b07a34);transform:translateY(-50%) rotate(45deg);border-radius:.1em;box-shadow:0 0 .6em rgba(255,200,110,.7)}#vdBox .fr.dia::before{left:-.4em}#vdBox .fr.dia::after{right:-.4em}
+#vdBox .vdTop{position:absolute;left:calc(.7em + var(--sl));right:calc(.7em + var(--sr));top:calc(.55em + var(--st));display:flex;align-items:center;gap:.8em;pointer-events:none}#vdBox .vdTop>*{pointer-events:auto}
+#vdBox .vIc{width:3em;height:3em;min-width:48px;min-height:48px;border-radius:50%!important;display:grid;place-items:center;flex:none}#vdBox .vIc svg{width:46%;height:46%}
+#vdBox .vNm{text-shadow:0 2px 8px #000,0 0 2px #000;font-size:1.28em;line-height:1.15;white-space:nowrap}#vdBox .vNm small{display:block;font-size:.62em;color:var(--dim);font-family:"Noto Sans KR",sans-serif}
+#vdBox .wv{margin-left:auto;display:flex;align-items:center;gap:.7em;padding:.35em 1.1em;font-size:1.08em;white-space:nowrap}#vdBox .wv i{width:.62em;height:.62em;border-radius:50%;background:#33284f;border:1.5px solid #8e7bb8}#vdBox .wv i.on{background:#ffb45c;border-color:#ffe3a8;box-shadow:0 0 .6em #ff9a3c}#vdBox .wv i.cur{background:#ff7ad1;border-color:#fff;box-shadow:0 0 .8em #ff5fc4}#vdBox .dots{display:flex;align-items:center}#vdBox .dots i+i{margin-left:1em;position:relative}#vdBox .dots i+i::before{content:"";position:absolute;right:calc(100% + 2px);top:50%;width:.9em;height:2px;margin-top:-1px;background:#8e7bb8}
+#vdBox .hp{display:flex;align-items:center;gap:.6em;padding:.4em .9em;font-size:1em;white-space:nowrap}#vdBox .hp .br{width:8.4em;height:.86em;border-radius:1em;background:#2b1230;overflow:hidden;box-shadow:inset 0 0 0 1.5px #5d3556}#vdBox .hp .br b{display:block;height:100%;border-radius:1em;background:linear-gradient(180deg,#ffb0c0,#f2416e 55%,#b81d4c);transition:width .25s}#vdBox .hp em{font-style:normal;font-weight:700;min-width:2.7em;text-align:right}#vdBox .hp.low{animation:vdHp .7s infinite alternate}@keyframes vdHp{to{border-color:#ff5a78;box-shadow:0 0 1em #ff3a5e}}
+#vdBox .say{position:absolute;left:64%;top:calc(4.1em + var(--st));transform:translateX(-50%);text-align:center;padding:.42em 1.5em;font-size:1.1em;white-space:nowrap;pointer-events:none;transition:opacity .25s}#vdBox .say b{font-size:1.3em;color:#ffe7b8;margin-right:.5em}#vdBox .say.bad{border-color:#ff9a5a}#vdBox .say.vOk{border-color:#8dff8a}
+#vdBox .vdOrb{position:absolute;border-radius:50%;transform:translate(-50%,-50%);z-index:3}#vdBox .vdOrb span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:800;font-size:1.5em;text-shadow:0 0 6px #000,0 2px 4px #000,0 0 12px #000;pointer-events:none}#vdBox .vdOrb.rdy::after{content:"";position:absolute;inset:-5%;border-radius:50%;border:3px solid #fff3c8;animation:vdRdy 1.1s infinite;pointer-events:none}#vdBox .vdOrb.vFull::after{animation-duration:.55s;border-width:4px}@keyframes vdRdy{0%{transform:scale(.86);opacity:0}40%{opacity:.95}100%{transform:scale(1.2);opacity:0}}
+#vdBox .tag{position:absolute;transform:translateX(-50%);padding:.3em 1em;font-size:1.02em;font-weight:700;color:#ffe9c0;white-space:nowrap;pointer-events:none;z-index:3}
+#vdBox .dk{position:absolute;left:calc(35% + var(--sl) * .3);right:calc(.7em + var(--sr));bottom:calc(.5em + var(--sb));height:21.5%;min-height:78px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.8em;padding:.5em 1em;pointer-events:none}#vdBox .dk .q{text-align:center;white-space:nowrap}#vdBox .dk .q b{display:block;font-size:1.55em;line-height:1.1;color:#ffe7b8;font-variant-numeric:tabular-nums}#vdBox .dk .q small{font-size:.86em;color:var(--dim)}#vdBox .dk .q+.q{margin-top:.15em}#vdBox .gw{position:relative;height:100%}#vdBox .gw canvas{position:absolute;inset:0;width:100%;height:100%}#vdBox .gw span{position:absolute;left:.1em;font-size:.8em;color:#d9cff0;text-shadow:0 1px 3px #000}
+#vdBox .combo{position:absolute;left:67%;top:42%;transform:translate(-50%,-50%) rotate(-7deg) skewX(-8deg);text-align:center;pointer-events:none;z-index:4;white-space:nowrap;font-weight:900;line-height:1;animation:vdCombo 1.5s both}#vdBox .combo i{display:block;font-style:normal;font-size:1.7em;background:linear-gradient(180deg,#fff,#ffe07a 50%,#ff9d2e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #7a2a08) drop-shadow(0 0 10px #ff8a2a)}#vdBox .combo b{font-size:3.1em;background:linear-gradient(180deg,#fff,#ffd45a 45%,#ff5f2e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #7a1a08) drop-shadow(0 0 14px #ff6a3a)}#vdBox .combo.blue i,#vdBox .combo.blue b{background-image:linear-gradient(180deg,#fff,#a6f2ff 45%,#3a8dff)}#vdBox .combo.blue i,#vdBox .combo.blue b{filter:drop-shadow(0 3px 0 #0a2a7a) drop-shadow(0 0 14px #3a9dff)}@keyframes vdCombo{0%{opacity:0;scale:2.4}12%{opacity:1;scale:.92}20%{scale:1.06}30%,70%{opacity:1;scale:1}100%{opacity:0;scale:1.1;translate:0 -.8em}}
+#vdBox .skill{position:absolute;left:66%;top:44%;transform:translate(-50%,-50%);font-size:2.5em;color:#fff;text-shadow:0 0 .4em var(--c1),0 0 1em var(--c1),0 3px 0 rgba(0,0,0,.5);pointer-events:none;z-index:4;white-space:nowrap;animation:vdSkill 1s both}@keyframes vdSkill{0%{opacity:0;letter-spacing:1em}25%{opacity:1;letter-spacing:.12em}70%{opacity:1}100%{opacity:0;letter-spacing:.2em}}
+#vdBox .vBig{position:absolute;left:66%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:4;white-space:nowrap;text-shadow:0 2px 12px #000,0 0 3px #000}#vdBox .vBig b{display:block;font-size:4.6em;line-height:1.05;color:#ffe9b8;text-shadow:0 0 .3em #ff9a3c,0 3px 6px #000}#vdBox .vBig span{font-size:1.3em}
+#vdBox .br2{position:absolute;left:66%;top:66%;transform:translate(-50%,-50%);padding:.45em 1.4em;font-size:1.2em;white-space:nowrap;color:#bff7e6;border-color:#58d8b4;pointer-events:none;z-index:4}
+#vdBox .pn{position:absolute;z-index:6;left:50%;right:calc(1em + var(--sr));top:calc(.5em + var(--st));bottom:calc(.5em + var(--sb));display:flex;flex-direction:column;justify-content:space-between;gap:.35em;padding:.6em 1.1em;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#vdBox .pn::-webkit-scrollbar{display:none}#vdBox .pn.vMid{justify-content:center;left:22%;right:22%;top:50%;bottom:auto;transform:translateY(-50%);max-height:94%;text-align:center;padding:1.2em 1.6em;gap:.7em}#vdBox .pn>*{flex:none}#vdBox .pn p{margin:0}
+#vdBox .tt{font-size:2.3em;line-height:1.05;margin:0;font-weight:400;background:linear-gradient(180deg,#fff6dc,#f3c777 60%,#c07f35);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}#vdBox .hd{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+#vdBox .dg{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em}#vdBox .dg button{border:2px solid #5a4a7e;border-radius:.8em;padding:.3em .3em;background:rgba(20,14,44,.8);min-height:3.7em;text-align:center}#vdBox .dg b{display:block;font-size:1.35em;color:var(--k)}#vdBox .dg span{font-size:.88em;line-height:1.2;display:block}#vdBox .dg .on{border-color:var(--k);background:linear-gradient(180deg,color-mix(in srgb,var(--k) 34%,#140e2c),#140e2c);box-shadow:0 0 1em color-mix(in srgb,var(--k) 55%,transparent)}
+#vdBox .sg{display:flex;border:1.5px solid #5a4a7e;border-radius:.8em;overflow:hidden}#vdBox .sg button{flex:1;min-height:2.7em;font-weight:700}#vdBox .sg .on{background:linear-gradient(180deg,#ffdf9c,#e09a3e);color:#2a1600}
+#vdBox .op{display:flex;gap:.5em;flex-wrap:wrap}#vdBox .op button{flex:1;min-height:2.6em;border:1.5px solid #5a4a7e;border-radius:.8em;padding:.2em .6em;font-size:.93em;line-height:1.2;background:rgba(20,14,44,.6)}#vdBox .op .on{border-color:#8fe6c8;color:#d4fff0;background:rgba(30,90,80,.5)}#vdBox .op small{display:block;color:var(--dim);font-size:.88em}
+#vdBox .go{min-height:2.6em;border-radius:2em;font-size:1.32em;font-weight:800;color:#3a1c00;background:linear-gradient(180deg,#fff0c0,#ffc45e 45%,#ee8d24);box-shadow:0 .16em 0 #8a4308,0 0 1.2em rgba(255,170,60,.5);padding:0 1.2em}#vdBox .go:active{transform:translateY(.1em)}#vdBox .go[disabled]{filter:grayscale(.7);opacity:.7}#vdBox .ln{min-height:3em;border:1.5px solid #8a73b4;border-radius:2em;padding:0 1.1em;font-weight:700;background:rgba(20,14,44,.7)}#vdBox .rw{display:flex;gap:.6em;justify-content:center;flex-wrap:wrap}#vdBox .rw .go{flex:1.4}#vdBox .rw .ln{flex:1}
+#vdBox .sub{font-size:.95em;color:var(--dim)}#vdBox .er{color:#ffd0c4;border:1.5px solid #ff8d78;border-radius:.8em;padding:.5em .8em;background:rgba(90,20,30,.5)}#vdBox .mt{height:1em;border-radius:1em;background:#1b1436;overflow:hidden;border:1.5px solid #5a4a7e}#vdBox .mt i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6fe6ff,#ffd56d,#ff7ad1)}#vdBox .nt{font-size:3.2em;line-height:1;color:#ffe7b8}#vdBox .st2{display:flex;align-items:center;justify-content:center;gap:1em}#vdBox .st2 button{width:3em;height:3em;border-radius:50%;border:1.5px solid #8a73b4;font-size:1.2em;font-weight:800}
+#vdBox .rs{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em}#vdBox .rs div{background:rgba(10,8,28,.65);border:1px solid #4b3d6e;border-radius:.6em;padding:.3em .2em;text-align:center}#vdBox .rs b{display:block;font-size:1.3em;color:#ffe7b8}#vdBox .rs small{font-size:.86em;color:var(--dim)}#vdBox .sr{font-size:2em;letter-spacing:.1em;line-height:1;color:#4a3d66}#vdBox .sr i{font-style:normal;color:#ffd45a;text-shadow:0 0 .5em #ff9d2e}#vdBox .vl{display:flex;align-items:center;gap:.6em;font-size:.95em}#vdBox .vl input{flex:1;accent-color:#ffc45e;height:1.5em}
+@media(prefers-reduced-motion:reduce){#vdBox .combo,#vdBox .skill{animation-duration:1.2s}}`;
+  const SVG = { pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg>', back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12l8 8"/></svg>' };
+
+  let cur = null;
+  /* host: { actx, yin, oct, octReset, gate, tone(midi, sec), micMsg(e) → [제목, 안내], onClose, badges|null, teacher } */
+  VD.open = function (host, env) {
+    if (cur || !G.document) return; const d = G.document;
+    if (!d.getElementById("vdCss")) { const s = d.createElement("style"); s.id = "vdCss"; s.textContent = CSS; d.head.appendChild(s); const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&family=Song+Myung&display=swap"; d.head.appendChild(l); }
+    const box = d.createElement("div"); box.id = "vdBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "지속음 수호전"); box.innerHTML = `<div class="vdR"><canvas class="vdC" aria-hidden="true"></canvas><div class="vdH"></div><div class="vdP"></div></div>`; d.body.appendChild(box);
+    const $ = (q) => box.querySelector(q), root = $(".vdR"), hud = $(".vdH"), pan = $(".vdP"), sv = read(), set = Object.assign({ dragon: "gold", diff: "easy", vol: .8, ear: false, calm: !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches), vary: false }, sv.set); if (!VD.getDragon(set.dragon)) set.dragon = "gold"; if (!C.difficulty[set.diff]) set.diff = "easy";
+    const scene = VD.createScene($(".vdC"), { base: env.base, ver: env.art, still: set.calm }), ctx = host.actx(), snd = VD.createSound(ctx, { vol: set.vol, ear: set.ear }), keepSet = () => write((s) => { s.set = Object.assign({}, set); });
+    let W = 0, H = 0, raf = 0, last = 0, mode = "select", gen = 0, mic = null, trk = null, lastPcm = 0, lock = null, eng = null, dg = VD.getDragon(set.dragon), seq = [], paused = false, ignore = 0, graph = null, cal = null, note = null, base = null, notes = [], sub = null, memo = {}, t0 = 0, logged = false, learn = false, lastView = null, resumeT = null, tester = null, err = "";
+    const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
+
+    /* ── 크기·방향 ── */
+    function size() {
+      const w = box.clientWidth, h = box.clientHeight, rot = h > w; W = rot ? h : w; H = rot ? w : h; root.style.width = W + "px"; root.style.height = H + "px"; root.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ""; root.style.fontSize = cl(Math.min(H / 412, W / 780) * 15.5, 12.5, 26) + "px";
+      const e = (s) => `env(safe-area-inset-${s},0px)`; [["--sl", rot ? "top" : "left"], ["--sr", rot ? "bottom" : "right"], ["--st", rot ? "right" : "top"], ["--sb", rot ? "left" : "bottom"]].forEach(([k, v]) => root.style.setProperty(k, e(v))); scene.resize(W, H, Math.min(G.devicePixelRatio || 1, 2)); place();
+    }
+    function place() { const o = hud.querySelector(".vdOrb"), g = scene.geo(); if (o) { const r = Math.max(64, g.or * 2.15); o.style.left = g.ox + "px"; o.style.top = g.oy + "px"; o.style.width = o.style.height = r + "px"; const t = hud.querySelector(".tag"); t.style.left = g.ox + "px"; t.style.top = g.oy + g.or * 1.2 + "px"; } const c = hud.querySelector(".gw canvas"); if (c && graph) graph.size(c.parentNode.clientWidth, c.parentNode.clientHeight, Math.min(G.devicePixelRatio || 1, 2)); }
+    const put = (q, k, v) => { const id = q + k; if (memo[id] === v) return; memo[id] = v; const e = hud.querySelector(q); if (!e) return; if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v; else if (k === "class") e.className = v; else e.style[k] = v; };
+    const panel = (html, cls) => { pan.innerHTML = html ? `<div class="pn fr ${cls || ""}">${html}</div>` : ""; };
+    const pop = (cls, html, ms) => { const e = d.createElement("div"); e.className = cls; e.innerHTML = html; hud.appendChild(e); G.setTimeout(() => e.remove(), ms); return e; };
+
+    /* ── 마이크 ── octFix는 연습 화면과 같은 것을 나눠 쓰므로 시계도 같은 performance.now()로(다른 시계를 주면 매 장면 처음부터 다시 판단) */
+    function micOff() { gen++; if (mic) { mic.close(); mic = null; } trk = null; if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
+    async function micOn() {
+      const my = ++gen; try {
+        const m = await VD.openMic(ctx, (x) => { if (my === gen) pcm(x); }, () => { if (my === gen) fault("마이크 연결이 끊겼어요"); }, () => my === gen && !!cur); if (!m) return false; if (my !== gen || !cur) { m.close(); return false; }
+        mic = m; trk = VD.createTracker({ sr: m.sr, yin: host.yin, oct: (m) => host.oct(m, G.performance.now()), gate: host.gate, cfg: C, learn: () => learn }); host.octReset(); lastPcm = G.performance.now();
+        try { if (G.navigator.wakeLock) G.navigator.wakeLock.request("screen").then((l) => { if (my === gen && mic) lock = l; else l.release().catch(() => {}); }, () => {}); } catch (e) {} return true;
+      } catch (e) { if (my === gen && cur) { const m = host.micMsg(e); fault(`${m[0]} · ${m[1]}`); } return false; }
+    }
+    function fault(msg) {   // 장치 문제는 벌점 없이 멈춤
+      if (mode === "play") { err = msg; pause(); } else { err = msg; micOff(); if (sub) sub.close(); else select(); }
+    }
+    function pcm(x) {
+      if (!trk) return; lastPcm = G.performance.now(); for (const f of trk.push(x)) {
+        if (mode === "calib") { calStep(f); continue; } if (mode !== "play" || !eng || paused) continue;
+        const live = eng.S.phase === "active" && f.t >= ignore; f.cents = live && f.midi != null ? (f.midi - note) * 100 : null; f.f0 = f.midi != null ? C.referenceA4Hz * Math.pow(2, (f.midi - 69) / 12) : 0; f.feat = feat; eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(f, eng.module.view());
+      }
+    }
+    const feat = (a, b, hz) => trk ? VD.timbre(trk.slice(a, b), trk.sr, hz) : null;
+
+    /* ── 화면 1: 용·난이도 ── */
+    const leaveToSelect = () => { seq = []; resumeT = null; if (mode === "play" && !logged) { gl("quit"); } micOff(); eng = null; paused = false; scene.clear(); snd.sing(false); select(); };
+    const inSub = () => { if (!sub) sub = layer(() => { sub = null; if (cur) leaveToSelect(); }); };
+    function select() {
+      mode = "select"; hud.innerHTML = ""; memo = {}; graph = null; snd.bgm("calm"); const K = VD.config.difficulty[set.diff], last = (read().runs || []).filter((r) => r.dragon === set.dragon && r.diff === set.diff).slice(-1)[0];
+      panel(`<div class="hd"><button type="button" class="fr vIc" data-v="back" aria-label="뒤로">${SVG.back}</button><h2 class="tt se" style="flex:1;text-align:center">지속음 수호전</h2><span style="width:3em"></span></div>
+        ${err ? `<p class="er" role="alert">${esc(err)}</p>` : ""}<div class="dg">${VD.dragons().map((x) => `<button type="button" data-dr="${x.id}" class="${x.id === set.dragon ? "on" : ""}" aria-pressed="${x.id === set.dragon}" style="--k:${x.colors.main}"><b class="se">${x.name}</b><span>${x.skill}</span></button>`).join("")}</div>
+        <p style="font-size:1.04em;text-align:center">${dg.how}<br><span class="sub">${dg.verb}</span></p>
+        <div class="sg" role="group" aria-label="난이도">${VD.DIFFS.map(([k, n]) => `<button type="button" data-df="${k}" class="${k === set.diff ? "on" : ""}" aria-pressed="${k === set.diff}">${n}</button>`).join("")}</div>
+        <button type="button" class="go" data-v="start">수호 시작</button>
+        ${last ? `<p class="sub" style="text-align:center">지난번 ${last.won ? "승리" : last.wave + "웨이브까지"} · 최장 ${f1(last.bestHold)}초${last.acc != null ? ` · 정확도 ${last.acc}%` : ""}</p>` : ""}
+        <div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}" aria-pressed="${set.ear}">이어폰 ${set.ear ? "켬" : "끔"}<small>${set.ear ? "음악·충전음이 계속 나요" : "소리 낼 땐 조용해요"}</small></button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}" aria-pressed="${set.calm}">번쩍임·흔들림<small>${set.calm ? "줄임" : "그대로"}</small></button></div>
+        <label class="vl">소리 크기<input type="range" min="0" max="1" step="0.05" value="${set.vol}" data-vol aria-label="소리 크기"></label><p class="sub" style="text-align:center">녹음은 저장하지 않아요 · 불편하면 언제든 쉬어요</p>`); void K; err = "";
+    }
+    let loadTok = 0; function pick(id) { set.dragon = id; dg = VD.getDragon(id); keepSet(); const k = ++loadTok; select(); scene.load(id).then(() => { if (k === loadTok && cur) scene.setDragon(id); }, (e) => { if (k === loadTok && cur) { err = e.message + " · 인터넷 연결을 확인해 주세요"; select(); } }); }
+
+    /* ── 화면 2: 편한 음 ── */
+    async function begin() {
+      inSub(); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
+      const my = loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load") fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; scene.setDragon(set.dragon);
+      const s = read(); if (s.note && s.note.day === dk() && Number.isFinite(s.note.base)) { base = s.note.base; note = s.note.note || base; confirm(); } else calibrate();
+    }
+    async function calibrate(msg) {
+      mode = "calwait"; snd.bgm(null); cal = null; panel(`<p class="se" style="font-size:1.5em">편안한 소리로 “아—”</p><p>3초쯤 내 주세요. 힘주지 않은 제일 편한 높이면 돼요.</p><div class="mt"><i></i></div><p class="sub" data-h>${esc(msg || "마이크를 켜는 중이에요")}</p><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button></div>`, "vMid");
+      micOff(); if (!(await micOn()) || mode !== "calwait") return; mode = "calib"; learn = true; cal = { m: [], start: null, t0: trk.time, dt: C.tune.analysis.hopMs / 1000 }; const h = pan.querySelector("[data-h]"); if (h && !msg) h.textContent = "듣고 있어요 · 작은 소리도 괜찮아요";
+    }
+    function calStep(f) {
+      if (!cal) return; if (f.midi != null) { if (cal.start == null) { cal.start = f.t; learn = false; } cal.m.push(f.midi); } const b = pan.querySelector(".mt i"), el = cal.start == null ? 0 : f.t - cal.start; if (b) b.style.width = cl(cal.m.length * cal.dt / (C.calibration.seconds * .8) * 100, 0, 100) + "%";
+      if (cal.start != null && el >= C.calibration.seconds) { const r = VD.calibrate(cal.m, cal.dt, C.tune.calib); cal = null; if (r.ok) { base = note = r.note; write((s) => { s.note = { day: dk(), base, note }; }); micOff(); confirm(); } else { mode = "calwait"; cal = { m: [], start: null, t0: f.t, dt: C.tune.analysis.hopMs / 1000 }; mode = "calib"; learn = true; const h = pan.querySelector("[data-h]"); if (h) h.textContent = r.why === "short" ? "조금만 더 길게 이어 주세요" : "한 높이로 편하게 이어 주세요"; } }
+      else if (cal.start == null && f.t - cal.t0 > C.tune.calib.timeoutSeconds) fault("소리가 들리지 않아서 마이크를 껐어요 · 폰을 조금 가까이 대고 다시 시작해 주세요");
+    }
+    function confirm() {
+      mode = "confirm"; const lo = base - C.calibration.maxSemitoneOffset, hi = base + C.calibration.maxSemitoneOffset; note = cl(note, lo, hi);
+      panel(`<p>오늘의 제시음</p><div class="st2"><button type="button" data-n="-1" aria-label="반음 낮게" ${note <= lo ? "disabled style='opacity:.3'" : ""}>−</button><span class="nt se">${nn(note)}</span><button type="button" data-n="1" aria-label="반음 높게" ${note >= hi ? "disabled style='opacity:.3'" : ""}>＋</button></div><p class="sub">내 편한 음 ${nn(base)}에서 두 반음 안에서만 바꿔요</p>
+        <div class="op"><button type="button" data-v="hear">제시음 듣기</button><button type="button" data-o="vary" class="${set.vary ? "on" : ""}" aria-pressed="${set.vary}">${set.vary ? "웨이브마다 조금씩 바꿈" : "같은 음으로 계속"}</button><button type="button" data-v="recal">다시 재기</button></div><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button><button type="button" class="go" data-v="play">전투 시작</button></div>`, "vMid");
+    }
+
+    /* ── 화면 3: 전투 ── */
+    const D = () => C.difficulty[set.diff], tolNow = () => dg.tol(D(), C, set.diff);
+    function buildHud() {
+      memo = {}; hud.innerHTML = `<div class="vdTop"><button type="button" class="fr vIc" data-v="pause" aria-label="일시정지">${SVG.pause}</button><div class="vNm se">지속음 수호전<small>${dg.name} · ${dg.skill} · ${DN(set.diff)}</small></div><div class="fr wv se"><span class="wt">WAVE 1 / 5</span><span class="dots">${C.waves.map(() => "<i></i>").join("")}</span></div><div class="fr hp"><span>용의 체력</span><span class="br"><b style="width:100%"></b></span><em>100%</em></div></div>
+        <div class="fr dia say"><b class="se"></b><span></span></div><button type="button" class="vdOrb" data-orb aria-label="${dg.auto ? "여의주 — 누르면 쉬기" : "여의주 — 누르면 발사"}"><span></span></button><div class="fr tag" hidden></div>
+        <div class="fr dk"><div><div class="q"><b class="hd1">0.0초</b><small>${dg.id === "red" ? "이어 간 시간" : dg.id === "blue" ? "비브라토 유지" : "지속 유지 시간"}</small></div></div><div class="gw"><canvas></canvas><span style="top:0">${dg.id === "red" ? "음정" : "음정 일치도"}</span>${dg.graph === "red" ? '<span style="top:62%">기준음색 유지도(추정)</span>' : ""}</div><div><div class="q"><b class="ac">—</b><small class="al">정확도</small></div></div></div>`;
+      graph = VD.createGraph($(".gw canvas"), { kind: dg.graph, window: dg.window(C), range: dg.range(C), tol: tolNow(), color: dg.colors.line }); root.style.setProperty("--c1", dg.colors.glow); place();
+    }
+    async function play() {
+      inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; t0 = Date.now(); notes = []; base = base == null ? note : base; write((s) => { s.note = { day: dk(), base, note }; });
+      const s = read(), ref = s.ref && s.ref[set.dragon]; eng = VD.createEngine({ cfg: C, diff: set.diff, dragon: dg, context: { note, mic: mic.label, reference: ref || null } }); start0 = note; scene.clear(); buildHud(); snd.bgm("battle"); prompt(1);
+    }
+    let start0 = 0, waveNo = 1;
+    const later = (t, f) => { seq.push({ t, f }); };
+    function prompt(n) {   // 제시음 → 숨 → 3·2·1. 이 동안 소리는 판정하지 않음
+      waveNo = n; seq = []; if (set.vary && n > 1) { const o = [0, 1, -1, 2, -2][n - 1]; note = cl(start0 + o, base - C.calibration.maxSemitoneOffset, base + C.calibration.maxSemitoneOffset); } else note = start0; eng.api.context.note = note; notes.push(note); snd.sing(false); learn = false; graph.reset(); const P = C.tune.prompt;
+      const b = (h) => { const o = hud.querySelector(".vBig"); if (o) o.remove(); if (h) { const e = d.createElement("div"); e.className = "vBig se"; e.innerHTML = h; hud.appendChild(e); } }; snd.wave();
+      b(`<span>${n === 5 ? "마지막 웨이브 · 암흑룡이 온다" : `웨이브 ${n}`}</span><b>♪ ${nn(note)}</b><span>제시음을 잘 들어 보세요</span>`);
+      later(n === 1 ? 1 : .9, () => { host.tone(note, P.toneSeconds); scene.roar(0); }); const t = (n === 1 ? 1 : .9) + P.toneSeconds + C.calibration.postPromptIgnoreMs / 1000; later(t, () => { learn = true; b(`<span>숨을 편안하게 들이쉬고</span><b>3</b>`); snd.count(1); }); later(t + .7, () => { b(`<span>숨을 편안하게 들이쉬고</span><b>2</b>`); snd.count(1); }); later(t + 1.4, () => { b(`<span>${dg.id === "red" ? "아! 아! 아! 아—" : dg.id === "blue" ? "제시음을 내고 편안하게 흔들어요" : "제시음을 편안하게 “아—”"}</span><b>1</b>`); snd.count(1); });
+      later(t + 1.75, () => snd.sing(true)); later(t + 2.1, () => { b(""); learn = false; go(n); });   // 배경음 꼬리가 첫 판정에 섞이지 않게 조금 먼저 줄임
+    }
+    function go(n) { ignore = (trk ? trk.time : 0) + C.tune.analysis.resumeIgnoreMs / 1000; host.octReset(); eng.startWave(n); if (n === 1) gl("begin", "vdef", () => eng && !logged ? logOf(sum(false)) : {}); snd.sing(true); lastPcm = G.performance.now(); }
+    const sum = (won) => summary({ eng, dragon: dg.id, diff: set.diff, note: start0, base, notes: notes.slice(), won, t0 });
+    function fireTouch() { if (mode !== "play" || !eng || paused || eng.S.phase !== "active") return; eng.touch(); drain(); }
+    function drain() {
+      for (const ev of eng.events()) {
+        scene.on(ev); const T = ev.type;
+        if (T === "fire") { if (ev.kind === "pulse") snd.pulse(ev.n); else { snd.sing(false); snd.fire(ev.tier, dg.id); pop("skill se", dg.tiers[ev.tier], 1000); try { G.navigator.vibrate && G.navigator.vibrate(ev.tier > 1 ? [20, 40, 60] : 25); } catch (e) {} } }
+        else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) snd.kill(ev.e.kind); else if (ev.last) snd.hit(); } }
+        else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
+        else if (T === "contact") { snd.contact(); try { G.navigator.vibrate && G.navigator.vibrate(60); } catch (e) {} }
+        else if (T === "pulse") { if (ev.n === 3) snd.pulse(3); } else if (T === "beam") { if (ev.on) snd.beam(); } else if (T === "weak") { snd.weak(); pop("br2 fr", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
+        else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2 fr", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); snd.sing(true); }
+        else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
+        else if (T === "won" || T === "lost") end(T === "won");
+      }
+    }
+    let hushed = false;
+    function end(won) { const x = sum(won); logged = true; gl("end", logOf(x)); micOff(); snd.bgm(null); snd.sing(false); won ? snd.won() : snd.lost(); seq = []; later(won ? 2.2 : 1.1, () => result(x)); mode = "ending"; }
+
+    /* ── 일시정지 ── */
+    function pause() {
+      if (mode !== "play" || paused) return; paused = true; resumeT = null; eng.pause(true); drain(); micOff(); snd.bgm("calm"); snd.sing(false); const e = hud.querySelector(".cd"); if (e) e.remove();
+      panel(`<p class="se" style="font-size:1.6em">잠깐 쉬는 중</p>${err ? `<p class="er" role="alert">${esc(err)}</p>` : `<p class="sub">몬스터도 여의주도 그대로 멈춰 있어요</p>`}<label class="vl">소리 크기<input type="range" min="0" max="1" step="0.05" value="${set.vol}" data-vol aria-label="소리 크기"></label><div class="op"><button type="button" data-o="ear" class="${set.ear ? "on" : ""}">이어폰 ${set.ear ? "켬" : "끔"}</button><button type="button" data-o="calm" class="${set.calm ? "on" : ""}">번쩍임·흔들림 ${set.calm ? "줄임" : "그대로"}</button></div><div class="rw"><button type="button" class="ln" data-v="sub">그만하기</button><button type="button" class="ln" data-v="again">처음부터</button><button type="button" class="go" data-v="resume">이어서 하기</button></div>`, "vMid"); err = "";
+    }
+    async function resume() {
+      if (!paused || mode !== "play") return; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await micOn())) return; if (!paused || mode !== "play") { micOff(); return; } panel(""); snd.bgm("battle"); if (eng.S.phase !== "active" && eng.S.phase !== "recovery") { paused = false; eng.pause(false); prompt(eng.S.phase === "clear" ? eng.S.wave + 1 : waveNo); return; }
+      const e = d.createElement("div"); e.className = "vBig se cd"; hud.appendChild(e); resumeT = { t: 2.1, n: 0, e }; learn = true;
+    }
+    function resumeTick(dt) { const r = resumeT; r.t -= dt; const n = Math.ceil(r.t / .7); if (n !== r.n && n > 0) { r.n = n; r.e.innerHTML = `<span>♪ ${nn(note)}</span><b>${n}</b>`; snd.count(1); } if (r.t <= 0) { r.e.remove(); resumeT = null; learn = false; paused = false; ignore = trk ? trk.time + .12 : 0; host.octReset(); eng.pause(false); if (eng.module.resume) eng.module.resume(); snd.sing(eng.S.phase === "active"); lastPcm = G.performance.now(); } }
+
+    /* ── 화면 4: 결과 ── */
+    function result(x) {
+      mode = "result"; eng = null; hud.innerHTML = ""; memo = {}; graph = null; const prev = (read().runs || []).filter((r) => r.dragon === x.dragon && r.diff === x.diff).slice(-1)[0], ok = write((s) => { s.runs = (s.runs || []).concat(x).slice(-C.tune.records.keep); });
+      let ok2 = true; try { const p = JSON.parse(G.localStorage.getItem("sn_play")) || {}, q = p.vdef || {}; p.vdef = { n: (+q.n || 0) + 1, win: (+q.win || 0) + (x.won ? 1 : 0), kills: (+q.kills || 0) + x.kills }; G.localStorage.setItem("sn_play", JSON.stringify(p)); } catch (e) { ok2 = false; }
+      const c = (b, s) => `<div><b>${b}</b><small>${s}</small></div>`, up = (a, b, u, dg1) => a == null || b == null || !(a > b) ? "" : ` · 지난번보다 +${(a - b).toFixed(dg1)}${u}`, grow = prev ? (up(x.bestHold, prev.bestHold, "초", 1) ? `최장 유지${up(x.bestHold, prev.bestHold, "초", 1)}` : up(x.acc, prev.acc, "%p", 0) ? `정확도${up(x.acc, prev.acc, "%p", 0)}` : up(x.hp, prev.hp, "%p", 0) ? `남은 체력${up(x.hp, prev.hp, "%p", 0)}` : "") : "", n = stars(x);
+      const own = x.dragon === "blue" ? c(f1(x.form) + "초", "비브라토 시작까지") + c(x.rate == null ? "—" : `${f1(x.rate)}Hz`, "속도") + c(x.amp == null ? "—" : `±${x.amp}센트`, "폭") + c(x.reg == null ? "—" : x.reg + "%", "규칙성") + c(x.center == null ? "—" : `${x.center > 0 ? "+" : ""}${x.center}센트`, "가운데 음 차이") + c(f1(x.vibTime) + "초", "비브라토 합계") : x.dragon === "red" ? c(`${x.links}번`, "길게 이은 횟수") + c(`${x.pulses}번`, "짧은 소리 성공") + c(x.gap == null ? "—" : x.gap.toFixed(2) + "초", "짧은 소리 사이") + c(x.timbre == null ? "못 쟀어요" : x.timbre + "%", "기준음색 유지도(추정)") : c(f1(x.avgHold) + "초", "평균 유지") + c(f1(x.goodTime) + "초", "맞게 낸 시간") + c(x.maxE == null ? "—" : x.maxE + "%", "가장 크게 모은 빛");
+      const canRef = x.dragon === "red" && lastRef;
+      panel(`<div class="hd"><div><div class="tt se" style="font-size:1.9em">${x.won ? "수호 성공!" : `웨이브 ${x.wave}까지 지켰어요`}</div><p class="sub">${dg.name} · ${DN(x.diff)} · 제시음 ${nn(x.note)}</p></div><div class="sr" aria-label="별 ${n}개">${[0, 1, 2].map((i) => i < n ? "<i>★</i>" : "★").join("")}</div></div>
+        <div class="rs">${c(f1(x.bestHold) + "초", "최장 유지")}${c(x.acc == null ? "—" : x.acc + "%", "음정 정확도")}${c(x.hp + "%", "남은 체력")}${c(`${x.kills}/${x.all}`, "정화한 요괴")}${c("×" + x.chain, "최고 연쇄")}${c(`${x.wave}/5`, "웨이브")}${own}</div>
+        ${grow ? `<p style="text-align:center;color:#c8ffe4;font-weight:700">${grow}</p>` : ""}<p class="sub" style="text-align:center">${ok && ok2 ? "기록을 저장했어요" : "⚠ 폰 저장 공간 문제로 기록을 저장하지 못했어요"}${x.dragon === "red" ? " · 유지도는 처음 소리와 얼마나 같은지만 봐요(건강 판단 아님)" : ""}</p>
+        ${canRef ? `<button type="button" class="ln" data-v="ref">🎓 선생님이 듣고 괜찮다고 한 소리면 → 내 기준음색으로 저장</button>` : ""}<div class="rw"><button type="button" class="ln" data-v="sub">용 바꾸기</button>${x.won && host.badges ? `<button type="button" class="ln" data-v="badges">배지</button>` : ""}<button type="button" class="go" data-v="again">한 판 더</button></div>`); snd.bgm("calm");
+    }
+    let lastRef = null, hudT = 0;
+
+    /* ── 한 장면 ── */
+    function loop(now) {
+      raf = G.requestAnimationFrame(loop); const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now; if (!(dt > 0)) return; let v = null;
+      if (!paused && seq.length) { seq.forEach((s) => { s.t -= dt; }); const due = seq.filter((s) => s.t <= 0); seq = seq.filter((s) => s.t > 0); due.forEach((s) => s.f()); }
+      if (resumeT) resumeTick(dt);
+      if (eng && mode === "play" && !paused) {
+        if (G.performance.now() - lastPcm > C.tune.analysis.staleMs && eng.S.phase === "active") { fault("마이크 소리가 들어오지 않아요 · 다른 앱이 쓰고 있는지 확인해 주세요"); }
+        else { eng.step(dt); if (eng.S.phase === "recovery" && eng.S.rec < .26 && !hushed) { hushed = true; snd.hush(); } drain(); }
+      }
+      if (eng) { v = lastView = eng.module.view(); if (dg.id === "red" && eng.module.currentRef()) lastRef = v.refKind === "temp" ? { ref: eng.module.currentRef(), note, mic: mic ? mic.label : "" } : null; if (now - hudT > 33) { hudT = now; paint(v); } }
+      const un = v && eng.S.phase === "active" && eng.S.E > 0 ? ({ silent: 1, high: .55, low: .55 })[v.state] || 0 : 0; scene.frame(dt, { eng, E: eng ? eng.S.E : tester ? tester.E : mode === "select" ? 62 : 30, beam: !!(v && v.state === "beam"), quality: v ? v.quality : null, unstable: un, charging: !!(v && (v.state === "ok" || v.state === "beam")) }); if (v) snd.charge(eng.S.E, un > 0);
+    }
+    function paint(v) {
+      const S = eng.S, E = Math.round(S.E), act = S.phase === "active", rd = !dg.auto && E >= C.common.minFireEnergyPct; put(".wt", "text", `WAVE ${Math.max(1, S.wave || waveNo)} / ${S.waves}`); const w = S.wave || waveNo; if (memo.w !== w) { memo.w = w; hud.querySelectorAll(".dots i").forEach((e, i) => { e.className = i + 1 < w ? "on" : i + 1 === w ? "cur" : ""; }); }
+      const hp = Math.round(S.hp / S.maxHp * 100); put(".hp b", "width", hp + "%"); put(".hp em", "text", hp + "%"); put(".hp", "class", "fr hp" + (hp <= 30 ? " low" : "")); put(".say b", "text", "♪ " + nn(note)); put(".say span", "text", act ? v.line : S.phase === "recovery" ? "호흡 회복 · 몬스터도 멈췄어요" : "준비"); put(".say", "class", "fr dia say" + (act ? v.state === "ok" || v.state === "beam" ? " vOk" : /high|low|silent/.test(v.state) ? " bad" : "" : "")); put(".say", "opacity", S.phase === "ready" || S.phase === "clear" ? "0" : "1");
+      put(".vdOrb span", "text", dg.auto ? (v.state === "beam" ? `${f1(Math.max(0, v.beamMax - v.beam))}초` : `${v.n}/3`) : E + "%"); put(".vdOrb", "class", "vdOrb" + (act && rd ? E >= 100 ? " rdy vFull" : " rdy" : "")); const tg = !act ? "" : dg.auto ? "누르면 쉬기" : E >= 100 ? "지금 발사!" : rd ? "여의주 터치 발사" : ""; put(".tag", "text", tg); const t = hud.querySelector(".tag"); if (t && t.hidden !== !tg) t.hidden = !tg;
+      put(".hd1", "text", f1(v.hold) + "초"); const r = eng.module.report(); if (dg.id === "blue") { put(".ac", "text", v.rate ? f1(v.rate) + "Hz" : "—"); put(".al", "text", v.reg != null ? `규칙성 ${Math.round(v.reg)}%` : "속도"); } else if (dg.id === "red") { put(".ac", "text", v.quality != null ? Math.round(v.quality) + "%" : "—"); put(".al", "text", v.state !== "beam" ? "기준음색" : v.quality == null ? "측정 중" : v.refKind === "saved" ? "승인한 기준" : "방금 낸 소리 기준"); } else put(".ac", "text", r.accuracy == null ? "—" : f0(r.accuracy) + "%");
+      if (graph) graph.draw(v);
+    }
+
+    /* ── 누르기 ── */
+    box.addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest("[data-orb]")) { e.preventDefault(); fireTouch(); } });
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("button"); if (!b || b.disabled) return; const a = b.dataset; if (a.orb != null) { if (e.detail === 0) fireTouch(); return; } snd.click();
+      if (a.dr) { if (a.dr !== set.dragon) pick(a.dr); } else if (a.df) { set.diff = a.df; keepSet(); select(); }
+      else if (a.o) { set[a.o] = !set[a.o]; keepSet(); if (a.o === "ear") snd.set("ear", set.ear); if (a.o === "calm") scene.setCalm(set.calm); if (mode === "select") select(); else if (mode === "confirm") confirm(); else if (paused) { paused = false; pause(); } }
+      else if (a.n) { note += +a.n; confirm(); host.tone(note, 1); }
+      else if (a.v === "back") top.close(); else if (a.v === "start") begin(); else if (a.v === "sub") { if (sub) sub.close(); else leaveToSelect(); } else if (a.v === "recal") calibrate(); else if (a.v === "hear") host.tone(note, C.tune.prompt.toneSeconds); else if (a.v === "play") play(); else if (a.v === "pause") pause(); else if (a.v === "resume") resume();
+      else if (a.v === "again") { if (mode === "play" && !logged) gl("quit"); micOff(); seq = []; paused = false; eng = null; confirm(); } else if (a.v === "badges" && host.badges) host.badges();
+      else if (a.v === "ref" && lastRef) { const r = lastRef, ok = write((s) => { s.ref = Object.assign({}, s.ref, { red: { ref: r.ref, note: r.note, mic: r.mic, day: dk(), by: host.teacher ? "teacher" : "lesson" } }); }); b.textContent = ok ? `저장했어요 · ${nn(r.note)} 근처, 같은 마이크일 때 기준으로 써요` : "저장하지 못했어요"; b.disabled = true; }
+    });
+    box.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.vol != null) { set.vol = +e.target.value; snd.set("vol", set.vol); keepSet(); } });
+    const hid = () => { if (d.visibilityState !== "hidden") { last = G.performance.now(); return; } snd.bgm(null); if (mode === "play") { err = "화면을 벗어나서 멈췄어요"; pause(); snd.bgm(null); } else if (/cal/.test(mode)) fault("화면을 벗어나서 마이크를 껐어요"); }, bye = () => micOff(), rs = () => size();
+    const shut = () => { if (!cur) return; cur = null; if (mode === "play" && !logged) gl("quit"); micOff(); G.cancelAnimationFrame(raf); snd.close(); d.removeEventListener("visibilitychange", hid); G.removeEventListener("pagehide", bye); G.removeEventListener("resize", rs); box.remove(); host.onClose(); };
+    const top = layer(shut); cur = { mode: () => mode, eng: () => eng, mic: () => mic, trk: () => trk, scene, snd, view: () => lastView, set, note: () => note, test: (o) => { tester = o; }, fire: fireTouch, hud };
+    d.addEventListener("visibilitychange", hid); G.addEventListener("pagehide", bye); G.addEventListener("resize", rs); size(); pick(set.dragon); last = G.performance.now(); raf = G.requestAnimationFrame(loop); void med;
+  };
+  VD.isOpen = () => !!cur; VD._cur = () => cur;
+})(typeof window !== "undefined" ? window : this);

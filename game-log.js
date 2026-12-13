@@ -6,13 +6,14 @@
    한 판: t 시작(초) · g 종목 · s 시간(초) · e 끝까지 1/그만둠 0 · v 성적 · n 문제 수 · i 푼 문제 · l 난이도(높낮이) · b 가장 좋은 값
           스페이스소닉: d 난이도 0~3 · r 배율 전 점수 · w 클리어 · sg 스테이지 · k 처치 · n 전체 몬스터 · a 평균 오차(센트) · h 공격 수 · p 완벽 · c 최고 연속
           별을 부르는 목소리(보컬): v 모은 별 · n 전체 별 · sh·sm·sl 높은·가운데·낮은 자리에서 모은 별(모두 3·4·2개 나옴) · i 소리 내며 얻은 별
+          지속음 수호전(보컬): l 용(gold·blue·red) · d 난이도 0~2 · w 승리 · sg 웨이브 · v=k 정화한 요괴 · n 전체 · r 남은 체력% · c 최고 연쇄 · b 최장 유지(0.1초) · a 음정 정확도% · 청룡 p 비브라토 속도(0.1Hz)·h 규칙성% · 적룡 i 길게 이은 횟수. 못 잰 값은 칸이 없음
    m = 평균 치우침(센트, + 높게 · − 낮게) — 스페이스소닉·슬라이더 */
 (function (G) {
   "use strict";
   const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
-  const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "별을 부르는 목소리" };
+  const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "별을 부르는 목소리", vdef: "지속음 수호전" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
-  const DIF = ["보통", "어려움", "매우 어려움", "전설"];
+  const DIF = ["보통", "어려움", "매우 어려움", "전설"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움"];
   const pad = (n) => String(n).padStart(2, "0"), dk = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const read = () => { let s = null; try { s = JSON.parse(G.localStorage.getItem(KEY)); } catch (e) {} s = s && typeof s === "object" ? s : {}; s.days = s.days && typeof s.days === "object" ? s.days : {}; s.q = Array.isArray(s.q) ? s.q : []; return s; };
   const write = (s) => { try { G.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
@@ -56,21 +57,22 @@
   const num = (v) => Math.round(N(v)).toLocaleString("ko-KR");
   const plays = (days) => (Array.isArray(days) ? days : []).flatMap((d) => (Array.isArray(d && d.g) ? d.g : []).filter((p) => p && NAME[p.g]).map((p) => Object.assign({ day: d.day }, p)));
   const secs = (days) => plays(days).reduce((a, p) => a + N(p.s), 0);
-  const label = (p) => p.g === "fall" ? `${NAME.fall} ‘${DIF[N(p.d)] || DIF[0]}’` : p.g === "quiz" && LV[p.l] ? `${NAME.quiz} ${LV[p.l]}` : NAME[p.g];
+  const label = (p) => p.g === "vdef" ? `${NAME.vdef} ${DRG[p.l] || ""}·${VDIF[N(p.d)] || VDIF[0]}` : p.g === "fall" ? `${NAME.fall} ‘${DIF[N(p.d)] || DIF[0]}’` : p.g === "quiz" && LV[p.l] ? `${NAME.quiz} ${LV[p.l]}` : NAME[p.g];
   const lean = (p) => Math.abs(N(p.m)) >= 5 ? ` (${num(Math.abs(N(p.m)))}센트 ${N(p.m) > 0 ? "높은" : "낮은"} 쪽으로 치우침)` : "";
   function score(p) {   // 성적 한 토막
     if (p.g === "fall") return `${p.w ? "🏆 전체 클리어" : `${N(p.sg) || 1}스테이지까지`} · ${num(p.v)}점${p.w && N(p.r) && N(p.r) !== N(p.v) ? `(배율 전 ${num(p.r)})` : ""} · 처치 ${N(p.k)}/${N(p.n)}${N(p.h) ? ` · 평균 오차 ${num(p.a)}센트${lean(p)} · 공격 ${N(p.h)}번 중 완벽 ${N(p.p)} · 최고 연속 ${N(p.c)}` : ""}`;
     if (p.g === "quiz") return `${N(p.v)}/${p.e ? N(p.n) : N(p.i)} 맞힘`;
     if (p.g === "drone") return `${N(p.v)}/${p.e ? 10 : N(p.i)} 맞힘${N(p.b) ? ` · 가장 작게 ${N(p.b)}센트` : ""}`;
     if (p.g === "auto") return p.e ? `${N(p.v)}센트까지 구분` : `${N(p.i)}문제`;
+    if (p.g === "vdef") return `${p.w ? "수호 성공" : `${N(p.sg) || 1}웨이브까지`} · 정화 ${N(p.v)}/${N(p.n)}${p.b != null ? ` · 최장 유지 ${(N(p.b) / 10).toFixed(1)}초` : ""}${p.a != null ? ` · 음정 정확도 ${N(p.a)}%` : ""}${p.l === "blue" && p.p != null ? ` · 비브라토 ${(N(p.p) / 10).toFixed(1)}Hz 규칙성 ${N(p.h)}%` : ""}${p.l === "red" && p.i != null ? ` · 길게 이음 ${N(p.i)}번` : ""}${N(p.c) >= 3 ? ` · 최고 연쇄 ${N(p.c)}` : ""}${p.r != null ? ` · 남은 체력 ${N(p.r)}%` : ""}`;
     if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9}${N(p.v) ? `(소리 내며 ${N(p.i)} · 쉬면서 ${Math.max(0, N(p.v) - N(p.i))})` : ""} · 높은 ${N(p.sh)}/3 · 가운데 ${N(p.sm)}/4 · 낮은 ${N(p.sl)}/2`;
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
   const line = (p) => `${label(p)} — ${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
-  const key = (p) => p.g + (p.g === "fall" ? N(p.d) : p.g === "quiz" ? p.l || "" : "");
+  const key = (p) => p.g + (p.g === "fall" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
   function groups(days) {   // 종목·난이도별: 판 수·시간·처음→최근·최고(끝까지 한 판만)
     const m = new Map(); plays(days).sort((a, b) => a.t - b.t).forEach((p) => { const k = key(p); if (!m.has(k)) m.set(k, { p, n: 0, s: 0, done: [] }); const o = m.get(k); o.n++; o.s += N(p.s); if (p.e) o.done.push(p); });
-    return [...m.values()].map((o) => { const low = o.p.g === "auto" || o.p.g === "slide", v = o.done.map((p) => N(p.v)), u = low ? "센트" : o.p.g === "fall" ? "점" : "개";
+    return [...m.values()].map((o) => { const low = o.p.g === "auto" || o.p.g === "slide", v = o.done.map((p) => N(p.v)), u = low ? "센트" : o.p.g === "fall" ? "점" : o.p.g === "vdef" ? "마리" : "개";
       const er = o.done.filter((p) => N(p.h));   // 스페이스소닉은 배율·클리어에 따라 점수가 크게 달라 '평균 오차'로 변화를 봄
       return { name: label(o.p), e0: er.length ? N(er[0].a) : null, e1: er.length ? N(er[er.length - 1].a) : null, en: er.length, n: o.n, s: o.s, u, low, done: v.length, wins: o.done.filter((p) => p.w).length, first: v[0], last: v[v.length - 1], best: v.length ? (low ? Math.min(...v) : Math.max(...v)) : null, g: o.p.g }; }).sort((a, b) => b.s - a.s);
   }
@@ -78,7 +80,7 @@
     const all = plays(days), hm = (t) => { const d = new Date(N(t) * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, md = (d) => `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}`;
     if (!all.length) return `<div class="card gameCard"><b>🎮 게임</b><p class="muted" style="margin:4px 0 0">아직 기록이 없어요 · 수강생이 게임을 하면 시간과 성적이 판마다 쌓여요(12/13부터)</p></div>`;
     const by = {}; all.forEach((p) => { (by[p.day] = by[p.day] || []).push(p); }); const ds = Object.keys(by).sort().reverse();
-    const row = (o) => `<p style="margin:6px 0 0"><b>${o.name}</b> · ${o.n}판 · ${dur(o.s)}${o.done ? ` · 최고 ${num1(o.best)}${o.u}${o.g === "fall" ? (o.en ? ` · 평균 오차 ${o.en > 1 ? `처음 ${num(o.e0)} → 최근 ` : ""}${num(o.e1)}센트` : "") : o.done > 1 ? ` · 처음 ${num1(o.first)} → 최근 ${num1(o.last)}${o.u}` : ""}` : " · 끝까지 한 판 없음"}${o.g === "fall" && o.wins ? ` · 🏆 클리어 ${o.wins}번` : ""}</p>`;
+    const row = (o) => `<p style="margin:6px 0 0"><b>${o.name}</b> · ${o.n}판 · ${dur(o.s)}${o.done ? ` · 최고 ${num1(o.best)}${o.u}${o.g === "fall" ? (o.en ? ` · 평균 오차 ${o.en > 1 ? `처음 ${num(o.e0)} → 최근 ` : ""}${num(o.e1)}센트` : "") : o.done > 1 ? ` · 처음 ${num1(o.first)} → 최근 ${num1(o.last)}${o.u}` : ""}` : " · 끝까지 한 판 없음"}${o.g === "fall" && o.wins ? ` · 🏆 클리어 ${o.wins}번` : o.g === "vdef" && o.wins ? ` · 수호 성공 ${o.wins}번` : ""}</p>`;
     return `<div class="card gameCard"><b>🎮 게임</b> <span class="muted" style="font-size:.85rem">최근 14일 중 ${ds.length}일 · ${all.length}판 · 합계 ${dur(secs(days))}</span>${groups(days).map(row).join("")}
       <details style="margin-top:8px"><summary class="muted">날짜별 자세히</summary>${ds.map((d) => `<p style="margin:8px 0 0"><b>${md(d)}</b> · ${by[d].length}판 · ${dur(by[d].reduce((a, p) => a + N(p.s), 0))}</p>${by[d].sort((a, b) => b.t - a.t).map((p) => `<p class="muted" style="margin:2px 0 0 10px;font-size:.85rem">${hm(p.t)} ${line(p)}</p>`).join("")}`).join("")}</details>
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">시간은 화면을 켜고 실제로 하는 동안만 · 최고·처음 → 최근은 끝까지 한 판만 · 센트는 작을수록 정확(반음 = 100센트)</p></div>`;

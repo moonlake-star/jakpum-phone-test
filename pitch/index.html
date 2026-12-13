@@ -418,9 +418,10 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../game-log.js?v=af9aa76855"></script>
+<script src="../game-log.js?v=156cf6ecb1"></script>
 <script src="../play.js?v=b9adb2cf62"></script>
 <script src="../star-voice.js?v=bc98c6aedd"></script>
+<script src="../vocal-defense.js?v=346dffc83a"></script>
 <script>
 (() => {
 'use strict';
@@ -1199,7 +1200,7 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
 function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false; b.innerHTML = '<div class="gmHd">🎵 음감 트레이닝 놀이<small>🤫 조용한 곳에서 소리를 켜고 · 귀로만 하는 놀이라 마이크는 쉬어요</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
-  if (window.StarVoice) b.insertAdjacentHTML('afterbegin', '<div class="gmHd">🎤 목소리 놀이<small>시작할 때만 마이크를 켜고, 끝나면 바로 꺼요</small></div>' + StarVoice.cardHtml()); }
+  if (window.StarVoice) b.insertAdjacentHTML('afterbegin', '<div class="gmHd">🎤 목소리 놀이<small>시작할 때만 마이크를 켜고, 끝나면 바로 꺼요</small></div>' + (window.VocalDefense ? VocalDefense.cardHtml() : '') + StarVoice.cardHtml()); }
 /* (12/13 사용자 '구현해') 🌟 별을 부르는 목소리 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });
@@ -1207,6 +1208,14 @@ function starOpen() {
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-star]')) starOpen(); });
+/* (12/13 사용자 '보컬 디펜스 게임 구현해 줘') 🐉 지속음 수호전 — 별을 부르는 목소리와 같은 약속(자기 마이크만 켰다 끔). 본체는 카드를 누를 때 내려받음 */
+let vdBusy = false;
+function vdefOpen() {
+  if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);
+  VocalDefense.open({ actx, yin, oct: octFix, octReset, gate: () => Math.max(P.sens, P.gate || 0), tone: (m, sec) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03, { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint, live: () => GAME, teacher: !FROM_STUDENT,
+    badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600)).finally(() => { vdBusy = false; });
+}
+document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-vdef]')) vdefOpen(); });
 document.addEventListener('play:closed', () => gamePaint());
 document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('#gameBox [data-pl^="qm-"]'); if (b) setLast({ ...lastNow(), v: 'game', g: b.dataset.pl.slice(3) }); }, true);   // 게임 종목까지 기억   // 놀이를 닫으면 '지난번 점수'·잠금 상태를 새로
 window.toastMsg = (t) => toast(t, 2600);
@@ -2678,7 +2687,7 @@ function afterVoice(fn) {   // (12/13 코덱스 P2) 목소리 고르는 창이 �
 }
 function resumeLast() {   // (12/13) 들어오자마자 직전에 하던 연습·게임으로 — 미션 바로가기(vn_pitch_go)가 있으면 그게 먼저
   const L = LAST0; if (!L || typeof L !== 'object') return;
-  if (L.v === 'game') { gameOpen(); const g = String(L.g || ''); if (GAME && g === 'star') { starOpen(); return; } if (GAME && /^[a-z]+$/.test(g)) { const b = document.querySelector('#gameBox [data-pl="qm-' + g + '"]:not([disabled])'); if (b) b.click(); } return; }
+  if (L.v === 'game') { gameOpen(); const g = String(L.g || ''); if (GAME && g === 'star') { starOpen(); return; } if (GAME && g === 'vdef') return; if (GAME && /^[a-z]+$/.test(g)) { const b = document.querySelector('#gameBox [data-pl="qm-' + g + '"]:not([disabled])'); if (b) b.click(); } return; }
   if (L.v === 'scale') { setMode('scale'); return; }
   if (L.v === 'course') { if (C.mode !== 'course') setMode('course'); const st = +L.st; if (st >= 0 && st < 3 && st !== C.stage) { loadStage(st); renderCourseUI(); } return; }
   if (L.v === 'vib' || L.v === 'free') { if (C.mode !== L.v) setMode(L.v); }
