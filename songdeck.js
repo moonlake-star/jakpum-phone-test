@@ -1012,7 +1012,7 @@ function songDeck(el, ids, o) {
     <div class="sgDl">${[["mr", "MR", "반주만"], ["voc", "보컬", "목소리만"], ["orig", "받기", "그대로"]].map(([k, a, b]) => `<button type="button" data-sgd="${k}">⬇ ${a}<small>${b}</small></button>`).join("")}</div>
     <p class="muted" style="margin:6px 0 0;font-size:.78rem">파형을 좌우로 밀면 위치가 옮겨져요 · 슬라이더를 움직이면 재생 중에도 바로 바뀌어요</p></div>`;
   const me = sgCur = { eng: null, el, folder: o.folder || null, vol: v0, blob: {}, svT: 0, mrT: 0 }, alive = () => sgCur === me && !me.eng.isDead();
-  const blob = (k) => (me.blob[k] ||= readBlob(ids[k], false, true).catch((e) => { delete me.blob[k]; throw e; }));
+  const blob = (k) => (me.blob[k] ||= (o.readBlob || readBlob)(ids[k], false, true).catch((e) => { delete me.blob[k]; throw e; }));   // (12/13 곡 공유) 받은 곡은 서버를 거쳐 받음(o.readBlob)
   const AN = songWebApply(o.analysis && o.analysis.key ? o.analysis : null, o), CHORDS = AN && Array.isArray(AN.chords) && AN.chords.length ? AN.chords : null; let keyN = 0, keyWant = 0, keyBusy = false, kd = o.keys || {}, kReq = Array.isArray(o.keyReq) ? o.keyReq.slice() : [];
   if (CHORDS) Q("dkWv").style.height = "152px";
   let ED = JSON.parse(JSON.stringify(o.edits && typeof o.edits === "object" ? o.edits : {}));

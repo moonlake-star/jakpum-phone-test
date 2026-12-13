@@ -736,7 +736,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=06e8532cbd"></script>
-<script src="../songdeck.js?v=dbf04f2a97"></script>
+<script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=de9069844f"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
@@ -5296,7 +5296,7 @@ function stuMenu(sid) {
     <button type="button" class="full" id="smEnroll">수강 상태 바꾸기 <span style="font-weight:400">(지금: ${esc(enrollLabel(st))})</span></button>
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">다니는 중 · 쉬는 중 · 그만둠 — 그만둠·쉬는 중이면 챙기기·수강권 알림에서 빠지고 목록 아래로 가요(기록은 그대로)</p>
     <button type="button" class="full" id="smShare" disabled>🔗 베스트 링크 공유 허용 <span style="font-weight:400" id="smShareS">(확인 중…)</span></button>
-    <button type="button" class="full" id="smSongs" disabled>🎵 곡서랍 사용 허용 <span style="font-weight:400" id="smSongsS">(확인 중…)</span></button>
+    <button type="button" class="full" id="smSongs" disabled>🎵 곡서랍 기능 사용 허용 <span style="font-weight:400" id="smSongsS">(확인 중…)</span></button>
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">켜면 수강생이 공개된 오늘의 베스트를 ‘링크로 자랑하기’로 보낼 수 있어요(링크 7일, 이름·날짜 안 나옴) · 기본은 꺼짐 · 미성년자는 보호자 동의를 확인한 뒤 켜 주세요 · 끄면 이미 보낸 링크도 모두 끊겨요</p>
     <button type="button" class="full" id="smDel" style="background:#5a2323;color:#ffd6d6;border:1.5px solid #ff8a7a">수강생 삭제</button>
     <p class="muted" style="margin:4px 0 0;font-size:.85rem">목록에서 빼고 폴더(녹음·노트)는 드라이브 휴지통으로 · 30일 안엔 더보기 → 🗑 휴지통에서 되살릴 수 있어요${st.status === "test" ? "" : " · 실제 수강생은 이름을 한 번 더 입력해야 지워져요"}</p>`}
@@ -7436,6 +7436,45 @@ async function songUnshare(folder, tid, scIds) {
   for (const p_ of await mine()) await api(`${DRIVE}/files/${folder}/permissions/${p_.id}`, { method: "DELETE" }).catch(() => {});
   if ((await mine()).length) throw new Error("보기 권한을 못 뺐어요 · 드라이브에서 그 곡 폴더 공유를 확인해 주세요");   // (검토) 실패를 숨기지 않음
 }
+// ── (12/13 사용자 '강사·원장 ↔ 수강생 곡 공유 · 모두 구현 · 취소 기능은 필요 없음') ──
+//  🎓 수강생에게 보내기: 곡 하나를 고른 수강생에게(곡서랍 허용과 상관없이 그 곡만 · 강사는 담당 수강생만) — 파일은 공개하지 않고 수강생노트 서버가 매번 확인 뒤 전달
+//  📥 수강생이 보낸 곡: 담당 수강생이 '선생님께 보내기'로 보낸 곡 — 복사하지 않고 서버를 거쳐 듣기(코덱스·안티그라비티: 복사본은 회수가 안 됨)
+async function songSendSheet(x) {
+  const st = x.d.stems || {}, sids = Object.keys(cfg.students || {}).filter(sid => { const s_ = cfg.students[sid]; return s_ && !isTeacher(s_) && enrollOf(s_) === "active" && s_.status !== "test"; });
+  if (!sids.length) return toast("보낼 수 있는 수강생이 없어요");
+  const sh = document.createElement("div"); sh.className = "attSheet"; sh.dataset.ly = "1"; sh.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
+  sh.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:16px 16px 0 0;padding:14px 14px 18px;max-height:80vh;overflow:auto"><b>🎓 ‘${esc(x.d.title || "이 곡")}’ 수강생에게 보내기</b>
+    <p class="muted" style="font-size:.8rem;margin:4px 0 8px">받은 수강생 앱 곡서랍의 ‘선생님이 보낸 곡’에 떠요(곡서랍 허용이 없어도 이 곡만) · 키·속도·가사·코드 악보 그대로</p>
+    <div id="ssS">${sids.map(sid => `<label class="row" style="gap:8px;align-items:center;margin:5px 0"><input type="checkbox" value="${esc(sid)}"> ${esc(cfg.students[sid].name || sid)}</label>`).join("")}</div>
+    <input id="ssN" maxlength="200" placeholder="한마디(선택) · 예: 다음 레슨까지 후렴만" style="width:100%;margin-top:8px">
+    <div class="row" style="gap:8px;margin-top:10px"><button type="button" id="ssGo" style="flex:1">보내기</button><button type="button" class="ghost" id="ssX">닫기</button></div></div>`;
+  document.body.appendChild(sh); const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => sh.remove()) : { close: () => sh.remove() };
+  sh.onclick = (e) => { if (e.target === sh) ly.close(); }; sh.querySelector("#ssX").onclick = () => ly.close();
+  sh.querySelector("#ssGo").onclick = async () => { const pick = [...sh.querySelectorAll("#ssS input:checked")].map(i => i.value); if (!pick.length) return toast("받을 수강생을 골라 주세요");
+    const b = sh.querySelector("#ssGo"); b.disabled = true; b.textContent = "보내는 중…";
+    try { const j = await portal("t_song_send", { sids: pick, note: sh.querySelector("#ssN").value.trim(), by: isStaffApp() ? (cfg.name || "선생님") : "원장님",
+        item: { t: x.d.title || "", a: x.d.artist || "", dur: +x.d.dur || 0, sj: x.fileId, mr: st.mr, voc: st.voc, orig: st.orig, mrb: st.mr_bv, vl: st.voc_lead } });
+      toast(`🎓 ${j.n}명에게 보냈어요${j.dup ? ` · ${j.dup}명은 이미 받은 곡` : ""}`); ly.close(); }
+    catch (e) { toast("보내지 못했어요: " + errMsg(e)); b.disabled = false; b.textContent = "보내기"; } };
+}
+async function songInbox() {
+  const box = $("slIn"); if (!box || songLib.who || !portalUrl()) return;
+  let L = []; try { L = (await portal("t_song_inbox")).items || []; } catch { return; } if (!$("slIn") || !L.length) { if ($("slIn")) $("slIn").innerHTML = ""; return; }
+  box.innerHTML = `<details class="card" open style="padding:10px 12px;margin:10px 0 0"><summary><b>📥 수강생이 보낸 곡</b> <span class="muted">${L.length}곡</span></summary>${L.map((x, i) => `<div class="slInRow" data-i="${i}" style="border-top:1px solid var(--line);padding:8px 0;margin-top:6px">
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><div style="flex:1;min-width:0"><b>${esc(x.t || "(제목 없음)")}</b>${x.a ? ` <span class="muted">— ${esc(x.a)}</span>` : ""}
+        <div class="muted" style="font-size:.8rem">${esc(cfg.students?.[x.sid]?.name || x.by || x.sid)} · ${esc(String(x.at || "").slice(5, 10).replace("-", "/"))}${x.note ? ` · “${esc(x.note)}”` : ""}</div></div>
+        <button type="button" class="small" data-inp>▶ 듣기</button><button type="button" class="ghost small" data-inh aria-label="목록에서 빼기">🗑</button></div><div data-inpl></div></div>`).join("")}</details>`;
+  box.querySelectorAll(".slInRow").forEach(row => { const x = L[+row.dataset.i];
+    row.querySelector("[data-inh]").onclick = async () => { if (!confirm("목록에서 뺄까요? (수강생 곡은 그대로)")) return; row.remove(); try { await portal("t_song_hide", { share: x.share }); } catch (e) { toast("실패: " + errMsg(e)); } };
+    row.querySelector("[data-inp]").onclick = async () => { const pl = row.querySelector("[data-inpl]"); if (pl.childElementCount) { songDestroy(); pl.innerHTML = ""; return; }
+      box.querySelectorAll("[data-inpl]").forEach(p => { p.innerHTML = ""; }); songDestroy(); pl.innerHTML = `<p class="muted">곡 정보를 불러오는 중…</p>`;
+      let d = {}, it = {}; try { const j = await portal("t_song_inget", { share: x.share }); d = j.d || {}; it = j.item || {}; } catch (e) { pl.innerHTML = `<p class="muted">못 열었어요: ${esc(errMsg(e))}</p>`; return; }
+      pl.innerHTML = ""; const el = document.createElement("div"); pl.appendChild(el);
+      const rb = async (id) => { const j = await portal("t_song_infile", { share: x.share, id }); const bin = atob(j.b64 || ""), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k); return new Blob([u8], { type: j.mime || "audio/mpeg" }); };
+      songDeck(el, { mr: it.mr, voc: it.voc, orig: it.orig }, { folder: "in_" + x.share, readBlob: rb, dur: +d.dur || +x.dur || 0, bpm: +d.bpm || 0, wave: d.wave, lyrics: d.lyrics, artist: d.artist || x.a, analysis: d.analysis, keys: {}, keyReq: [],
+        edits: d.edits, sections: d.sections, lyrics_words: d.lyrics_words, web_chart: d.web_chart, bars: d.bars, name: d.title || x.t, lyricsTry: new Date().toISOString(), vol: 100, mrVol: 100, head: `<div class="muted" style="font-size:.85rem">수강생이 보낸 곡 · 복사하지 않고 그대로 들어요</div>` });
+      el.querySelector(".sgC")?.classList.remove("card"); }; });
+}
 async function songShareSheet(x) {   // 원장: 이 곡을 강사에게 보내기·끊기
   const S = staffOf(), ids = Object.keys(S); if (!ids.length) return toast("등록된 강사가 없어요");
   const sh = document.createElement("div"); sh.className = "attSheet"; sh.dataset.ly = "1"; sh.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
@@ -7714,8 +7753,8 @@ async function openSongs(focus) {
       <label class="row" style="gap:8px;align-items:center;margin-top:6px;font-size:.88rem;cursor:pointer"><span class="ghost small" style="display:inline-block;padding:6px 12px;border-radius:14px;border:1px solid var(--line,#3a3f49)">📁 파일로 넣기</span><span id="slFn" class="muted" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">음원·영상 파일(mp3·m4a·wav·mp4…)</span><input id="slF" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.flac,.aac,.ogg,.mp4,.mov" style="display:none"></label>
       <button type="button" id="slAdd" style="width:100%;margin-top:8px">＋ 곡 넣기</button></div>
     <div id="slHome" class="muted" style="font-size:.82rem;margin:8px 2px 0"></div>${!isStaffApp() && Object.keys(staffOf()).length ? `<div id="slWho" class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><button type="button" class="small${songLib.who ? " ghost" : ""}" data-who="">내 곡서랍</button>${Object.entries(staffOf()).map(([t, st]) => `<button type="button" class="small${songLib.who === t ? "" : " ghost"}" data-who="${esc(t)}">${esc(st.name || t)} 곡서랍</button>`).join("")}</div>` : ""}
-    <input id="slQ" placeholder="🔍 곡 찾기" value="${esc(songLib.q)}" style="width:100%;margin:10px 0 4px"><div id="slList"><p class="muted">불러오는 중…</p></div>`;
-  $("slAdd").onclick = songAdd;
+    <div id="slIn"></div><input id="slQ" placeholder="🔍 곡 찾기" value="${esc(songLib.q)}" style="width:100%;margin:10px 0 4px"><div id="slList"><p class="muted">불러오는 중…</p></div>`;
+  $("slAdd").onclick = songAdd; songInbox();
   $("slF").onchange = () => { const f = $("slF").files[0]; $("slFn").textContent = f ? `${f.name} · ${(f.size / 1048576).toFixed(1)}MB` : "음원·영상 파일(mp3·m4a·wav·mp4…)"; if (f && !$("slT").value.trim()) $("slT").value = f.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").slice(0, 60); };   // (12/12 사용자 '곡 넣기에 파일 업로드로도') 파일 이름으로 곡 이름 미리 채움(고칠 수 있음)
   v.querySelectorAll("[data-who]").forEach(b => b.onclick = () => { if (songLib.who === b.dataset.who) return; songDestroy(); clearTimeout(songLib.poll); songLib.gen++; songLib.who = b.dataset.who; songLib.root = null; songLib.open = null; songLib.list = songCacheGet() || []; openSongs(); });   // (11/24 사용자) 원장: 강사 곡서랍 보기(복사 없이 그 자리에서)
   $("slY").oninput = () => { clearTimeout(songLib.ytT); songLib.ytT = setTimeout(async () => { const p_ = ytParse($("slY").value.trim()); if (!p_ || songLib.ytFor === p_.url) return; songLib.ytFor = p_.url;
@@ -7795,12 +7834,13 @@ function songPaintList0() {
       <div class="row" style="gap:8px;flex-wrap:nowrap;align-items:center"><div style="flex:1;min-width:0${d.status === "done" ? ";cursor:pointer" : ""}" data-slt><b>${esc(d.title || (d.youtube ? "유튜브 곡 · 제목은 받은 뒤 채워져요" : "(이름 없음)"))}</b>${d.artist ? ` <span class="muted">— ${esc(d.artist)}</span>` : ""}
         <div class="muted" style="font-size:.8rem">${ic} ${esc(lab)}${songSrcNote(x)}${d.status === "done" && d.dur ? ` · ${mm(d.dur)}` : ""}${d.by === "makeup" ? " · 메이크업에서" : ""}${x.ref ? " · 👥 원장 곡 공유" : ""}${d.status === "error" && d.error ? ` · ${esc(String(d.error).slice(0, 80))}` : ""}</div></div>
         ${d.status === "done" ? `<button type="button" class="small" data-slp>${op ? "접기" : "▶ 듣기"}</button>` : d.status === "error" && !x.ref ? `<button type="button" class="small" data-slr>다시</button>` : ["queued", "home_wait", "working"].includes(d.status) ? `<div class="sgSp" style="width:16px;height:16px;border:2px solid #444;border-top-color:#ffb86b;border-radius:50%;animation:sgSpin 1s linear infinite"></div>` : ""}
-        ${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button><button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button></div>
+        ${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}${!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId ? `<button type="button" class="ghost small" data-slst aria-label="수강생에게 보내기" style="flex:none">🎓</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button><button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button></div>
       ${op ? `<div class="slPl" style="margin-top:8px"></div>` : ""}</div>`; }).join("");
   box.querySelectorAll("[data-sl]").forEach(row => { const x = songLib.list.find(y => y.folder === row.dataset.sl); if (!x) return;
     const pb = row.querySelector("[data-slp]"); if (pb) pb.onclick = () => { const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = opening ? x.folder : null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };
     const tt = row.querySelector("[data-slt]"); if (tt && x.d.status === "done") tt.onclick = () => { const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };   // 제목을 누르면 재생은 시작 없이 그 곡 페이지만 열림/접힘(11/19)
     const sb = row.querySelector("[data-sls]"); if (sb) sb.onclick = () => songShareSheet(x);
+    const st_ = row.querySelector("[data-slst]"); if (st_) st_.onclick = (e) => { e.stopPropagation(); songSendSheet(x); };
     const ob = row.querySelector("[data-slo]"); if (ob) ob.onclick = async (e) => { e.preventDefault(); e.stopPropagation();
       if (!confirm(`‘${x.d.title || "이 곡"}’을 유튜브 뮤직 공식 음원으로 다시 받을까요?\n\n· 지금 음원은 ${String(x.d.src?.title || "").slice(0, 60)}\n· 보컬·반주를 다시 나누고 코드·가사도 새 소리에 맞춰 다시 찾아요(몇 분)\n· 직접 고친 코드·가사는 지우지 않고 보관해 둬요`)) return;
       const old = x.d; x.d = { ...x.d, src_swap_req: new Date().toISOString(), updated: new Date().toISOString() }; songPaintList(); toast("공식 음원으로 바꿀게요 · 서버가 몇 분 안에");   // (12/07 사용자 '수정하면 바로 화면에') 화면 먼저, 저장은 뒤에서

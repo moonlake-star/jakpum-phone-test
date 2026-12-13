@@ -3,11 +3,11 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const T = require("./_teacher.js")(), S = fs.readFileSync(path.join(__dirname, "../student/index.html"), "utf8");
 assert.ok(T.includes('id="smSongs"') && T.includes('portal("t_songs_ok", { sid, on: want })') && T.includes("on = j.songs_ok[sid] === true;"), "원장 스위치(기본 꺼짐)");
 assert.ok(T.includes('portal("t_song_cat", { items })') && !T.slice(T.indexOf("async function songCatPush("), T.indexOf("async function songCatPush(") + 3000).includes("openLink(") && T.includes("if (isStaffApp() || songLib.who) return null;"), "원장 곡서랍만 올리고 파일 열기");
-assert.ok(S.includes("${data.songs_ok ? `<button class=\"card\" id=\"goSongs\"") && S.includes('call("songs")') && S.includes('call("song_add", { youtube: y, title: t, artist: a })'), "수강생 화면");
+assert.ok(S.includes("${data.songs_ok || data.songs_sent ? `<button class=\"card\" id=\"goSongs\"") && S.includes('call("songs")') && S.includes('call("song_add", { youtube: y, title: t, artist: a })'), "수강생 화면");
 // (12/13 코덱스 P1) 허용한 수강생이 모두 꺼지면 열어 둔 링크를 거둠 · 못 연 파일이 있으면 다음에 다시
 assert.ok(T.includes("async function songCatUnpublish()") && T.includes("permissions/anyoneWithLink") && T.includes('if ((LS.get("vn_songcat_pub") || []).length) await songCatUnpublish()'), "(12/13 사용자 \'링크 공개 수정해\') 공개 안 함 · 예전에 연 링크는 닫음 · 모두 꺼지면 링크 닫기");
-assert.ok(S.includes('call("song_file", { id, ...(src.folder ? { folder: src.folder } : { f: src.f }) })') && !/fetch\(driveUrl\(x\.sj\)/.test(S), "음원·곡 정보는 서버(권한 확인)를 거쳐서만");
-assert.ok(S.includes('call("song_get", mine ? { folder: x.folder } : { f: x.f })'), "(코덱스 P1) 내 곡 song.json은 공개 안 하고 서버가 읽어 줌");
+assert.ok(S.includes('call("song_file", { id, ...(src.share ? { share: src.share } : src.folder ? { folder: src.folder } : { f: src.f }) })') && !/fetch\(driveUrl\(x\.sj\)/.test(S), "음원·곡 정보는 서버(권한 확인)를 거쳐서만");
+assert.ok(S.includes('call("song_get", SG.src)'), "(코덱스 P1) 내 곡 song.json은 공개 안 하고 서버가 읽어 줌");
 // (12/13 사용자 '선생님 앱의 곡서랍 기능을 그대로, 권한만 온/오프') 곡 화면 = 선생님 앱과 같은 songdeck.js
 assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8")), "두 앱 모두 같은 songdeck.js");
 { const a = S.indexOf("const toast = (m) => snToast(m);"), b = S.indexOf("function timeline() {"); assert.ok(a > 0 && b > a);
@@ -19,7 +19,7 @@ assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<s
     localStorage: { getItem: (k) => ls[k] ?? null, setItem: (k, v) => { ls[k] = String(v); } },
     document: { getElementById: (id) => els[id] || null, querySelectorAll: () => [], addEventListener() {}, createElement: () => mkEl("x"), documentElement: { getAttribute: () => null }, head: { appendChild() {} }, body: { appendChild() {} } },
     fetch: async (u) => { throw new Error("공개 링크로 받으면 안 됨: " + u); },
-    call: async (a, x) => { fetched.push([a, x]); if (a === "song_get") return x.f ? { d: { title: "봄날", stems: { mr: "M1", voc: "V1", orig: "O1" }, lyrics: [{ t: 1, s: "가사" }], analysis: { chords: [] }, bpm: 90, dur: 200 } } : { d: {} };
+    call: async (a, x) => { fetched.push([a, x]); if (a === "song_get") return x.f || x.share ? { d: { title: "봄날", stems: { mr: "M1", voc: "V1", orig: "O1" }, lyrics: [{ t: 1, s: "가사" }], analysis: { chords: [] }, bpm: 90, dur: 200 } } : { d: {} };
       if (a === "song_file") return { b64: Buffer.from("abc").toString("base64"), mime: "audio/mpeg" }; return {}; },
     atob: (b) => Buffer.from(b, "base64").toString("binary"), Uint8Array, Blob: class { constructor(p, o) { this.p = p; this.type = o.type; } },
     caches: { open: async () => ({ match: async () => null, put: async () => {} }), delete: async () => true }, Response: class { constructor(b) { this.b = b; } },
@@ -38,6 +38,19 @@ assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<s
     await ctx.songsPlay({ f: "F2", t: "x", mr: "M2", voc: "V2" }, true); c = calls.pop(); assert.ok(c.ids.mr === "M2" && !c.o.bv && !/sgBvC/.test(c.o.head), "song.json·코러스 파일이 없으면 기본 재생만");
     ctx.SG.src = { f: "F1" }; const bl = await ctx.readBlob("X9"); const fc = fetched.pop();
     assert.ok(fc[0] === "song_file" && fc[1].id === "X9" && fc[1].f === "F1" && bl.type === "audio/mpeg" && bl.p[0].length === 3, "음원은 서버가 권한 확인 뒤 넘겨 줌");
+    // (12/13 곡 공유) 선생님이 보낸 곡: 보낸 기록(share)으로만 곡 정보·파일을 받음
+    await ctx.songsPlay({ share: "h1", t: "보낸 곡", by: "원장님" }, "share"); c = calls.pop(); const g2 = fetched.filter(z => z[0] === "song_get").pop();
+    assert.ok(g2[1].share === "h1" && c.ids.mr === "M1", "보낸 곡 열기");
+    const bl2 = await ctx.readBlob("Y1"), fc2 = fetched.pop(); assert.ok(fc2[0] === "song_file" && fc2[1].share === "h1", "보낸 곡 파일도 share로");
     console.log("student-songs ok");
   })().catch((e) => { console.error(e); process.exit(1); });
 }
+
+// (12/13 사용자 '역할 간 곡 공유 — 모두 구현 · 취소 기능은 필요 없음')
+{ const T = require("./_teacher.js")(), S = require("fs").readFileSync(__dirname + "/../student/index.html", "utf8"), assert = require("assert");
+  assert.ok(T.includes('portal("t_song_send", { sids: pick') && T.includes("data-slst") && T.includes('portal("t_song_inbox")') && T.includes("readBlob: rb"), "선생님: 수강생에게 보내기 · 수강생이 보낸 곡(서버 경유 듣기)");
+  assert.ok(!/t_song_unsend|보낸 것 취소/.test(T), "보낸 걸 취소하는 기능 없음(사용자)");
+  assert.ok(S.includes('call("song_send", { folder: b.dataset.sgs') && S.includes('call("song_hide", { share: b.dataset.sgh })') && S.includes("🎓 선생님이 보낸 곡"), "수강생: 선생님께 보내기 · 보낸 곡 목록·빼기");
+  assert.ok(require("fs").readFileSync(__dirname + "/../songdeck.js", "utf8").includes("(o.readBlob || readBlob)(ids[k], false, true)"), "곡 화면이 받은 곡은 서버로 받기");
+  assert.ok(T.includes(">🎵 곡서랍 기능 사용 허용 <span"), "버튼 이름(사용자)");
+  console.log("song-share ok"); }
