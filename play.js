@@ -238,17 +238,18 @@
     const t0 = AC.currentTime + 0.03;
     for (const [m, at, len, v] of seq) {
       const o = AC.createOscillator(), g = AC.createGain(), t = t0 + at; o.type = type || "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((v || 0.18) * SFX_G, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len + 0.05);
     }
   }
   // (12/12 사용자 '효과음도 너무 단순') 게임 효과음 — 여러 겹 합성(충격·잡음·종소리·화음) + 잔향(리버브) + 압축기
   let SFX = null;
+  const SFX_G = Math.pow(10, -4 / 20);   // (12/13 사용자 '효과음이 제시음이나 슬라이드 음에 비해 너무 크다 · 4dB씩 줄여') 효과음·음악·팡파르 모두 −4dB(제시음·막대 음은 그대로)
   function sfxBus() {
     const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return null;
     try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return null; }
     if (SFX && SFX.ac === AC) return SFX;
-    try { const out = AC.createGain(); out.connect(AC.destination); const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.connect(out);
+    try { const out = AC.createGain(); out.gain.value = SFX_G; out.connect(AC.destination); const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.connect(out);
       const dry = AC.createGain(); dry.gain.value = 0.9; dry.connect(comp);
       const rev = AC.createConvolver(), len = Math.floor(AC.sampleRate * 0.9), ir = AC.createBuffer(2, len, AC.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
@@ -623,10 +624,12 @@
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
   // (12/12 사용자 '위아래가 너무 타이트하니 전체화면을 쓰고') 떨어지는 음 받기는 브라우저 주소창·아래 막대까지 가리는 전체화면(안 되는 폰은 창만 화면 가득)
   //  (12/12 코덱스) 진입이 끝나기 전에 닫아도 성공 직후 해제(fsWant) · 갤럭시 뒤로 가기로 브라우저가 먼저 풀면 fullscreenchange로 상태만 맞춤(판은 창 가득으로 계속)
-  let fsMine = false, fsWant = false;
-  function fsEnter() { fsWant = true; try { const d = G.document, de = d && d.documentElement; if (de && de.requestFullscreen && !d.fullscreenElement) de.requestFullscreen({ navigationUI: "hide" }).then(() => { fsMine = true; if (!fsWant) fsExit(); }, () => {}); } catch (e) {} }
-  function fsExit() { fsWant = false; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
-  try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) fsMine = false; }); } catch (e) {}
+  //  (12/13 사용자 화면 사진: 브라우저의 '전체 화면을 종료하려면…' 안내가 게임 중 공격 단추를 가림) 전체화면은 시작 전 안내 팝업이 뜰 때만 들어가고, 그 안내가 떠 있는 동안(약 4초)은 [시작]을 눌러도 사라진 뒤 출발
+  let fsMine = false, fsWant = false, fsAt = 0;
+  const FS_MSG = 4000, fsWait = () => fsAt ? Math.max(0, FS_MSG - (Date.now() - fsAt)) : 0;
+  function fsEnter() { fsWant = true; try { const d = G.document, de = d && d.documentElement; if (de && de.requestFullscreen && !d.fullscreenElement) { fsAt = Date.now(); de.requestFullscreen({ navigationUI: "hide" }).then(() => { fsAt = Date.now(); fsMine = true; if (!fsWant) fsExit(); }, () => { fsAt = 0; }); } } catch (e) { fsAt = 0; } }
+  function fsExit() { fsWant = false; fsAt = 0; try { const d = G.document; if (fsMine && d && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {}); } catch (e) {} fsMine = false; }
+  try { if (G.document && G.document.addEventListener) G.document.addEventListener("fullscreenchange", () => { if (!G.document.fullscreenElement) { fsMine = false; fsAt = 0; } }); } catch (e) {}
   function rmSheet() { holdStop(); sfxCut(); notesCut(); fsExit(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission, go) {
     const d = G.document; css(); quizClose();
@@ -757,7 +760,7 @@
       const c = ic.querySelector(".plShipC.cur") || ic.querySelector(".plGo"); if (c) c.focus();
     };
     const hangBack = () => { const ic = box.querySelector(".plIntroC"); if (!ic || !F.introHtml || !ic.querySelector(".plHang")) return; ic.innerHTML = introInner(); const hb = ic.querySelector("[data-q=hangar]"); if (hb) hb.focus(); };   // 난이도 고르기도 다시 그림
-    const introDrop = () => { const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const hl = F.hly; F.hly = null; if (hl) hl.close(); const l = F.ly; F.ly = null; if (l) l.close(); };
+    const introDrop = () => { goStop(); const it = box.querySelector(".plIntro"); if (it) it.remove(); [...box.children].forEach((c) => { c.inert = false; }); const hl = F.hly; F.hly = null; if (hl) hl.close(); const l = F.ly; F.ly = null; if (l) l.close(); };
     const SHIP_SVG = {
       a: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M80 172 Q86 214 92 172Z M108 172 Q114 214 120 172Z" fill="#7fe3ff"/><path d="M100 14 L118 90 L176 144 L176 158 L122 146 L116 170 L84 170 L78 146 L24 158 L24 144 L82 90Z" fill="#e8eef9" stroke="#2b3a66" stroke-width="5" stroke-linejoin="round"/><path d="M24 144 L82 112 L82 126 L24 158Z M176 144 L118 112 L118 126 L176 158Z" fill="#3a7bff"/><path d="M100 34 L110 86 L90 86Z" fill="#1b2450"/><circle class="shC" cx="100" cy="122" r="20" fill="#4fe3ff"/><circle cx="100" cy="122" r="8" fill="#fff"/><path d="M30 150 L22 166 M170 150 L178 166" stroke="#ff4fd8" stroke-width="7" stroke-linecap="round"/></svg>`,
       b: `<svg viewBox="0 0 200 220" aria-hidden="true"><path class="shF" d="M86 182 Q100 222 114 182Z" fill="#ffb21c"/><path d="M70 18 L82 18 L88 94 L112 94 L118 18 L130 18 L126 98 L148 134 L150 166 L126 154 L118 182 L82 182 L74 154 L50 166 L52 134 L74 98Z" fill="#d9ccff" stroke="#2b1a55" stroke-width="5" stroke-linejoin="round"/><polyline class="shC" points="92,28 106,42 94,54 108,68 100,82" stroke="#ffd700" stroke-width="7" fill="none" stroke-linejoin="round"/><ellipse cx="100" cy="124" rx="12" ry="17" fill="#1b2450"/><ellipse cx="100" cy="120" rx="6" ry="9" fill="#9cd8ff"/><path d="M52 134 L36 158 L50 166Z M148 134 L164 158 L150 166Z" fill="#ff4fd8"/></svg>`,
@@ -775,9 +778,13 @@
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3"); if (F.dif) fa.classList.add("dif" + F.dif); } };
+    const goStop = () => { clearTimeout(F.goT); F.goT = 0; F.goF = false; };
+    const goNow = () => { const fs = F.goF; goStop(); const it = box.querySelector(".plIntro"), g = it && it.querySelector(".plGo"); if (!g || !box.isConnected) return; if (fs && !fsMine) { it.querySelector(".plIntroC").innerHTML = introInner(); return; }   // (12/13 코덱스) 기다리는 중 뒤로 가기로 전체화면을 풀면 출발 취소
+      const w = fsWait();   // [시작]: 브라우저 전체화면 안내가 사라진 뒤 출발
+      if (w > 0) { g.textContent = `🚀 곧 출발해요 ${Math.ceil(w / 1000)}`; F.goF = fsMine; F.goT = setTimeout(goNow, Math.min(w, 200)); return; } introDrop(); fallFoeIn(); };
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
-          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼 터치 = 다시 듣기(볼이 가까워져요)</div>
+          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼 터치 = 다시 듣기(볼이 가까워져요)${G.document.documentElement.requestFullscreen ? `<br>📱 전체 화면 끝내기 = 오른쪽 위 ✕` : ""}</div>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
             return `<button type="button" class="ghost plDifB${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="dif-${i}" role="radio" aria-checked="${cur}"${on ? "" : ' disabled aria-disabled="true"'} style="--dc:${X.col}"><span class="plDifN">${on ? i + 1 : "🔒"}</span><span class="plMt"><b>${X.name}${clr[i] ? " 👑" : ""}${cur ? " <em>✓</em>" : ""}</b><small>${on ? X.tag + (X.mul > 1 ? ` · 깨면 점수 ×${X.mul}` : "") + (best[i] ? ` · 최고 ${(+best[i]).toLocaleString()}점` : "") : `${FALL_DIFF[i - 1].name}을 끝까지 깨면 열려요 · 깨면 점수 ×${X.mul}`}</small></span></button>`; }).join("")}</div>
           <button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 기체 · ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button>`; };
@@ -1097,7 +1104,7 @@
       if (a === "close") { fallStop(); return quizClose(); }
       if (a === "home") { fallStop(); fsExit(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
-      if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
+      if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); return goNow(); }   // 한 번 더: 전체화면이 그대로면 바로 · 풀려서 다시 켰으면 브라우저 안내가 사라진 뒤
       if (a.startsWith("again-")) return startMode(a.slice(6));
       if (a === "aplay") return autoPlay();
       if (a.startsWith("aa") && A.q) { const ok = +a.slice(2) === A.q.ans; const prevC = A.sv.c; stairStep(A.sv, ok); if (ok) { fxOk(b, 1); b.classList.add("pop"); } else buzz(60);
@@ -1112,10 +1119,10 @@
       if (a === "dnext") return paint();
       if (a === "fref") return;   // 볼 터치는 pointerdown에서 이미 처리 — 뒤따르는 click은 길게 눌렀다 떼도 무시
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
-      if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
-      if (a === "hangar") return hangar();
+      if (a === "fgo") return goNow();
+      if (a === "hangar") { goStop(); return hangar(); }
       if (a.startsWith("dif-")) { const i = +a.slice(4), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), ic = box.querySelector(".plIntroC");   // 난이도 고르기(시작 전 안내 팝업에서만)
-        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
+        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; goStop(); so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
         ic.innerHTML = introInner(); const c = ic.querySelector(".plDifB.cur"); if (c) c.focus(); difSync(); fallHud(); return; }
       if (a.startsWith("ship-")) { const k = a.slice(5), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic); if (!shipsOpen(so.pts).includes(k)) return; so.ship = k; save(sv); F.ship = k;
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
