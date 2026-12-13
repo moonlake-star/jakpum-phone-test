@@ -738,7 +738,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <script src="../tune.js?v=06e8532cbd"></script>
 <script src="../songdeck.js?v=dbf04f2a97"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
-<script src="../game-log.js?v=771357b8ec"></script>
+<script src="../game-log.js?v=de9069844f"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 
 <script>
@@ -5790,7 +5790,7 @@ function stuPrChips(days, u, o = {}) {   // o: {last: 마지막 레슨 날짜}
   if (last) { const n = Math.round((Date.parse(today) - Date.parse(last)) / 864e5); out.push(seg(`레슨 ${n <= 0 ? "오늘" : n + "일 전"}`, n >= 14 ? "w" : "")); }
   if (Array.isArray(days)) { const pd = days.filter(d => d.sec >= 1), tot = pd.reduce((a, d) => a + d.sec, 0);
     out.push(pd.length ? seg(`연습 ${pd.length}/7일 ${mm(tot)}`, "g") : seg("연습 없음(7일)"));
-    const gs = typeof GameLog !== "undefined" ? GameLog.secs(days) : 0; if (gs >= 1) out.push(seg(`게임 ${mm(gs)}`, "g")); }   // (12/13) 음감 게임 시간
+    const gs = typeof GameLog !== "undefined" ? GameLog.secs(days) : 0; if (gs >= 1) out.push(seg(`게임 ${mm(gs)}(7일)`, "g")); }   // (12/13) 음감 게임 시간
   if (u && u.last_at && Number.isFinite(Date.parse(u.last_at))) { const ago = Math.floor((Date.now() - Date.parse(u.last_at)) / 864e5);
     out.push(seg(`접속 ${ago <= 0 ? "오늘" : ago + "일 전"}`, ago >= 7 ? "w" : "")); }   // (12/06 사용자 '앱 → 접속', '미션 녹음은 빼자')
   return out.join('<i aria-hidden="true"> · </i>');

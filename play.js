@@ -614,11 +614,12 @@
   const lastHist = (s, key) => { const h = s[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
   // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
   function modeMenu(s, at) {
+    let see = ""; try { if (G.GameLog && G.GameLog.on()) see = `<div class="muted" style="margin-top:8px;font-size:.82rem">게임 시간과 성적은 선생님도 볼 수 있어요</div>`; } catch (e) {}   // (12/13 안티그래비티) 기록이 공유되는 걸 알고 하게
     const sl = lastHist(s, "earSlide"), fa = lastHist(s, "earFall3"), so = sonicOpen(s), qb = +(s.quiz && s.quiz.best) || 0, sc = (s.sonic && s.sonic.clear) || {}, top = [3, 2, 1, 0].find((i) => sc[i]);
     return `${modeCard("lv", "🎯", "높낮이 맞히기 (8단계)", "두 음 중 높은 쪽 · 단계를 골라 도전" + (qb ? ` · 최고 연속 ${qb}` : ""), at)}
           ${modeCard("slide", "🎚", "음 맞추기 슬라이더", "어긋난 음을 손가락으로 밀어 기준음과 똑같이" + (sl != null ? ` · 지난번 평균 ${semi(sl)}` : ""), at)}
           ${so.ok ? modeCard("fall", "🚀", "스페이스소닉 (게임)", "몬스터 3마리 + 보스 · 정확할수록 강한 음파공격 · 볼 에너지를 다 깎으면 몬스터 압살 · 난이도 4단계" + (fa != null ? ` · 지난번 ${fa.toLocaleString()}점` : "") + (top != null ? ` · ${FALL_DIFF[top].name} 👑` : ""), at)
-            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}`;
+            : `<button type="button" class="ghost full plMode plLock" disabled aria-disabled="true"><span class="plMi">${MODE_IC.lock}</span><span class="plMt"><b>🔒 스페이스소닉 (게임)</b><small>위의 두 놀이를 해내면 열려요<br>${so.lv ? "✅" : "⬜"} 높낮이 맞히기 4단계 이상에서 4/5 이상<br>${so.sl ? "✅" : "⬜"} 음 맞추기 슬라이더 평균 1/4반음(25센트) 이하</small></span></button>`}${see}`;
   }
 
   let qLy = null;
@@ -783,7 +784,7 @@
     const goNow = () => { const fs = F.goF; goStop(); const it = box.querySelector(".plIntro"), g = it && it.querySelector(".plGo"); if (!g || !box.isConnected) return; if (fs && !fsMine) { it.querySelector(".plIntroC").innerHTML = introInner(); return; }   // (12/13 코덱스) 기다리는 중 뒤로 가기로 전체화면을 풀면 출발 취소
       const w = fsWait();   // [시작]: 브라우저 전체화면 안내가 사라진 뒤 출발
       if (w > 0) { g.textContent = `🚀 곧 출발해요 ${Math.ceil(w / 1000)}`; F.goF = fsMine; F.goT = setTimeout(goNow, Math.min(w, 200)); return; } introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
-    const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
+    const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
           <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼 터치 = 다시 듣기(볼이 가까워져요)${G.document.documentElement.requestFullscreen ? `<br>📱 전체 화면 끝내기 = 오른쪽 위 ✕` : ""}</div>
@@ -1027,7 +1028,7 @@
       F.lastE = { err, diff };
       const dmg = cut ? 0 : Math.round(fallDmg(err) * SH.mul), knock = cut ? 0 : fallKnock(err), area = box.querySelector(".plFall"), el = b.el;
       F.combo = good ? F.combo + 1 : 0; F.best = Math.max(F.best, F.combo);
-      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk });
+      const add = fallPoints(err, F.combo); F.total += add; F.res.push({ err, k, c: cOk, d: diff });
       const lvl = cOk ? 4 : k === "perfect" ? 3 : good ? 2 : k === "good" ? 1 : 0;
       b.hp = Math.max(0, b.hp - dmg); const broke = dmg > 0 && b.hp <= 0;
       fallBolt(area, b, lvl);
@@ -1096,7 +1097,7 @@
     const startMode = (k) => { gl("quit"); M.mode = k; const r = rng(Date.now());
       if (k === "auto") { Object.assign(A, { sv: stairNew(200), r }); gl("begin", "auto", () => ({ i: A.sv.n })); }
       if (k === "drone") { Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r }); gl("begin", "drone", () => ({ v: D.score, i: D.i, n: 10, b: D.best })); }
-      if (k === "slide") { Object.assign(L, { i: 0, errs: [], r }); gl("begin", "slide", () => { const e = L.errs; return e.length ? { v: Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10, b: Math.min(...e), i: e.length, n: 5 } : { i: 0, n: 5 }; }); }
+      if (k === "slide") { Object.assign(L, { i: 0, errs: [], sg: 0, r }); gl("begin", "slide", () => { const e = L.errs; return e.length ? { v: Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10, b: Math.min(...e), m: Math.round(L.sg / e.length), i: e.length, n: 5 } : { i: 0, n: 5 }; }); }
       if (k === "fall") fsEnter();
       if (k === "fall") { const dif = difPick(st()); Object.assign(F, { dif, lastE: null, ship: shipPick(st()), foes: fallFoes(dif), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false }); }
       paint(); };
@@ -1130,7 +1131,7 @@
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
       if (a === "hangback") { const l = F.hly; F.hly = null; if (l) l.close(); return hangBack(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
-      if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.i++; const ok = err <= 15;
+      if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.sg += L.q.off + L.v; L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
         if (ok) fxOk(b, err <= 5 ? 3 : 1); else buzz(60); b.disabled = true; setTimeout(paint, 1300); return; }
       const start = (lv) => { gl("quit"); qs.splice(0, qs.length, ...quizQs(rng(Date.now()), lv)); Object.assign(S, { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv }); const s_ = st(); s_.quizLv = lv; save(s_); gl("begin", "quiz", () => ({ l: S.lv, v: S.score, i: Math.min(qs.length, S.i + (S.answered ? 1 : 0)), n: qs.length, c: S.bestRun })); paint(); const pb = box.querySelector("[data-q=play]"); if (pb) pb.click(); };

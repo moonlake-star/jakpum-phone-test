@@ -5,7 +5,7 @@ function world(store = {}) {
   let t = new Date("2026-12-13T20:00:00").getTime(), tick = null; const on = {}, doc = { visibilityState: "visible", addEventListener: (k, f) => { on["d" + k] = f; } };
   class D extends Date { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }
   const w = { Date: D, JSON, Math, String, Number, Array, Object, Map, document: doc, addEventListener: (k, f) => { on[k] = f; }, atob: (x) => Buffer.from(x, "base64").toString("latin1"),
-    setInterval: (f) => { tick = f; return 1; }, clearInterval: () => { tick = null; }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
+    setTimeout, setInterval: (f) => { tick = f; return 1; }, clearInterval: () => { tick = null; }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
   w.window = w; vm.createContext(w); vm.runInContext(src, w);
   return { w, store, on, doc, L: w.GameLog, run: (s, touch = true) => { for (let i = 0; i < s; i++) { t += 1000; if (touch) on.pointerdown(); if (tick) tick(); } }, jump: (s) => { t += s * 1000; }, db: () => JSON.parse(store.sn_games || "{}") };
 }
@@ -30,13 +30,20 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   assert.deepStrictEqual([got[0][0].g, got[0][0].e, got[0][0].s], ["slide", 0, 30]);
   // 옛 서버(saved 없음)·실패면 폰에 남겨 두고 다음에 다시
   assert.strictEqual(c.db().q.length, 1); ok = { ok: true, state: "approved", lessons: [] }; await c.L.flush(); assert.strictEqual(c.db().q.length, 1); ok = { ok: true, saved: 1 }; await c.L.flush(); assert.strictEqual(c.db().q.length, 0);
+  // 갑자기 꺼진 뒤 바로(15초 안) 새 판을 시작해도 앞 판이 안 사라짐
+  const f1 = world(); f1.L.init({ who: () => "u1", send: async () => null }); f1.L.begin("slide", () => ({ i: 1 })); f1.run(60);
+  const f2 = world(f1.store); f2.L.init({ who: () => "u1", send: async () => null }); f2.jump(62); f2.L.begin("drone", () => ({ i: 1 })); assert.deepStrictEqual(f2.db().days["u1|2026-12-13"].map((x) => [x.g, x.s]), [["slide", 60]]);
+  // 보내는 동안 끝난 판도 이어서 보냄 · 보내는 사이 계정이 바뀌면 멈춤
+  const g1 = world(), out = []; let free = null, acc = "u1"; g1.L.init({ who: () => acc, send: (x, q) => new Promise((r) => { out.push(j(q)); free = () => r({ saved: 1 }); }) });
+  g1.L.begin("drone", () => ({})); g1.run(5); g1.L.end(); g1.L.begin("drone", () => ({})); g1.run(5); g1.L.end(); free(); await later(); assert.deepStrictEqual(out.map((x) => x.length), [1, 2]); free(); await later(); assert.deepStrictEqual(g1.db().q, []);
+  const h1 = world({ sn_games: JSON.stringify({ q: ["u1|2026-12-12", "u1|2026-12-13"], days: { "u1|2026-12-12": [{ t: 1, g: "quiz" }], "u1|2026-12-13": [{ t: 2, g: "quiz" }] } }) }), o2 = []; acc = "u1"; h1.L.init({ who: () => acc, send: async (x) => { o2.push(x); acc = "u2"; return { saved: 1 }; } }); await later(); assert.deepStrictEqual(o2, ["2026-12-12"], "u1 기록이 u2로 안 감");
   // 한 폰 두 사람: 남의 기록은 안 보냄 · 로그인 없으면 기록 안 함
   const d = world(); let me = "u1", log = []; d.L.init({ who: () => me, send: async () => { throw new Error("오프라인"); } }); d.L.begin("quiz", () => ({ l: "mid", v: 1, i: 2, n: 5 })); d.run(9); d.L.quit(); await later();
   d.L.init({ who: () => "u2", send: async (x, q) => { log.push(q); return { saved: 1 }; } }); await later(); assert.strictEqual(log.length, 0); assert.strictEqual(d.db().q.length, 1);
   const e = world(); e.L.begin("quiz", () => ({})); e.run(9); e.L.quit(); assert.ok(!e.store.sn_games, "선생님·비로그인은 기록 없음");
   // 리포트 글
   const L = a.L, T = Math.floor(new Date("2026-12-13T20:10:00").getTime() / 1000), F = { t: T, g: "fall", s: 260, e: 1, d: 3, v: 10200, r: 3400, w: 1, sg: 5, k: 20, n: 20, a: 14, h: 41, p: 12, c: 9 };
-  assert.strictEqual(L.line(F), "스페이스소닉 ‘전설’ — 🏆 전체 클리어 · 10,200점(배율 전 3,400) · 처치 20/20 · 평균 오차 14센트 · 완벽 12/41 · 최고 연속 9 · 4분 20초");
+  assert.strictEqual(L.line(F), "스페이스소닉 ‘전설’ — 🏆 전체 클리어 · 10,200점(배율 전 3,400) · 처치 20/20 · 평균 오차 14센트 · 공격 41번 중 완벽 12 · 최고 연속 9 · 4분 20초"); assert.ok(L.line({ ...F, m: -14 }).includes("(14센트 낮은 쪽으로 치우침)")); assert.strictEqual(L.dur(7199), "1시간 59분");
   assert.strictEqual(L.line({ t: T, g: "fall", s: 45, e: 0, d: 0, v: 300, r: 300, sg: 1, k: 1, n: 18 }), "스페이스소닉 ‘보통’ — 1스테이지까지 · 300점 · 처치 1/18 · 45초 · 도중에 그만둠");
   assert.strictEqual(L.line({ t: T, g: "quiz", l: "hard", v: 4, i: 5, n: 5, e: 1, s: 70 }), "높낮이 맞히기 5 어려움 — 4/5 맞힘 · 1분 10초");
   const days = [{ day: "2026-12-13", sec: 0, g: [F, { t: T + 900, g: "auto", s: 60, e: 1, v: 22 }] }, { day: "2026-12-12", sec: 90, g: [{ t: T - 86400, g: "auto", s: 60, e: 1, v: 40 }] }, { day: "2026-11-30", g: [{ t: T - 13 * 86400, g: "quiz", s: 50, e: 0 }] }];
