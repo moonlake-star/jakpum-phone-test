@@ -1,4 +1,4 @@
-# 지속음 수호전 그림 소재 만들기
+# 보컬 드래곤 그림 소재 만들기
 개발 패키지 시안(art/01~03.png)에서 용·발톱·요괴·불꽃용·배경을 **각각 따로 떼어** `vdef/art/*.webp`로 만든다. 시안을 통째로 배경에 쓰지 않는다.
 `python bg.py <패키지폴더> <출력폴더>` → `dragon.py` → `fx.py` → 출력 webp를 `vdef/art/`로 복사 → `node scripts/bump-versions.js`
 필요: numpy · opencv · torch(GPU 권장, 가려진 곳 질감 채우기). 앱 실행에는 쓰이지 않는다.

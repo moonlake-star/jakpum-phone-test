@@ -1,4 +1,4 @@
-// (12/13 사용자 '구현해') 별을 부르는 목소리 — 필수 규칙 '무음 = 현재 높이 유지 + 전진 계속'과 마이크 분리
+// (12/13 사용자 '구현해') 별을 부르는 소리 — 필수 규칙 '무음 = 현재 높이 유지 + 전진 계속'과 마이크 분리
 const fs = require("fs"), vm = require("vm"), path = require("path"), A = require("assert");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n"), src = R("star-voice.js"), pitch = R("pitch/index.html");
 const store = {}, w = { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, JSON, Math, Date, Number, Object, String }; w.window = w; vm.createContext(w); vm.runInContext(src, w);

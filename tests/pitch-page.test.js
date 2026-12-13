@@ -409,4 +409,4 @@ assert.ok(js.includes("if (!d && !fr && !vis) return null;"), "접속만 한 날
   A.ok(SC(1650, -1.8) && !SC(1650, -4) && !SC(1750, -1), "0.7초 안·3반음 안만 봐줌");
   console.log("scoop grace ok");
 }
-{ const f = src.slice(src.indexOf("function gamePaint()"), src.indexOf("별을 부르는 목소리 — 게임 탭은")); assert.ok(f.indexOf("StarVoice.cardHtml()") < f.indexOf("Play.menuHtml()") && f.includes("'.plSonicCard').insertAdjacentHTML('afterend', VocalDefense.cardHtml())"), "(12/13 사용자) 게임 순서: 별 → 스페이스소닉 → 지속음 수호전"); console.log("pitch-page: 게임 순서 ok"); }
+{ const f = src.slice(src.indexOf("function gamePaint()"), src.indexOf("function starOpen()")); assert.ok(f.includes("음감을 키워주는 게임") && f.indexOf("Play.menuHtml()") < f.indexOf("StarVoice.cardHtml()") && f.indexOf("StarVoice.cardHtml()") < f.indexOf("VocalDefense.cardHtml()"), "(12/14 사용자 시안) 게임 순서: 스페이스 소닉 → 별을 부르는 소리 → 보컬 드래곤"); console.log("pitch-page: 게임 순서 ok"); }

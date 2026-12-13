@@ -160,7 +160,7 @@ assert.ok(/\.plFall \.plFb\{position:absolute;width:1px;height:1px/.test(src) &&
 assert.ok(/Math\.round\(fallDmg\(err\) \* SH\.mul\)/.test(src) && /if \(SH\.miss && !dmg\)/.test(src) && /if \(SH\.heal && k === "perfect"/.test(src) && /so\.pts = \(\+so\.pts \|\| 0\) \+ F\.total/.test(src) && /data-q="hangar"/.test(src) && /🛸 새 기체 획득!/.test(src) && /SHIP_BOLT\[shp\]/.test(src), "기체: 세기·빗나감·회복·누적 점수·격납고·획득 알림·기체별 번개 색");
 // 스페이스소닉 잠금(사용자 12/12): 높낮이 4단계↑ 4/5↑ + 슬라이더 평균 25센트↓
 assert.ok(P.sonicOpen({}).ok && P.sonicOpen(null).ok, "(12/13) 해금 놀이가 없어져 처음부터 열림");
-assert.ok(!/plLock" disabled/.test(src) && /plSonicCard/.test(src) && P.MISSIONS.every((m) => m.go !== "quiz") && !/🌠 떨어지는 음 받기/.test(src), "잠금 없음 · 없앤 퀴즈를 미션으로 내지 않음");
+assert.ok(!/plLock" disabled/.test(src) && /gCard gSo/.test(src) && P.MISSIONS.every((m) => m.go !== "quiz") && !/🌠 떨어지는 음 받기/.test(src), "잠금 없음 · 없앤 퀴즈를 미션으로 내지 않음");
 assert.ok(/G\.Brand\.layer\(\(\) => \{ F\.ly = null; if \(box\.querySelector\("\.plIntro"\)\)/.test(src) && /c\.inert = true/.test(src) && /introDrop\(\); \};/.test(src), "시작 안내: 뒤로 가기 층 · 뒤 화면 잠금");
 assert.ok(/class="plShip s-\$\{F\.ship/.test(src) && /shipFx\("fire"\)/.test(src) && /shipFx\("hurt"\)/.test(src) && /H - G0 - SHIP - b\.sz - b\.top/.test(src), "내 우주선: 번개 발사·맞으면 흔들림·볼은 우주선에서 판정");
 assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), "약 1/2반음"); assert.strictEqual(P.semi(2), "거의 딱"); assert.strictEqual(P.semi(150), "약 1.5반음");

@@ -1,4 +1,4 @@
-/* 지속음 수호전 — 그림(Canvas 2D). 엔진 상태와 사건만 받아 그림. 판정·점수에는 영향 없음
+/* 보컬 드래곤 — 그림(Canvas 2D). 엔진 상태와 사건만 받아 그림. 판정·점수에는 영향 없음
    그림 소재: vdef/art/*.webp — 개발 패키지 시안에서 용·요괴·배경을 따로 떼어 다시 만든 레이어(만드는 법 scripts/vdef-art/). 여의주·광선·고리·파편·번개는 코드로 그림 */
 (function (G) {
   "use strict";
@@ -24,7 +24,7 @@
   VD.createScene = function (canvas, { base, ver, still }) {
     const X = canvas.getContext("2d", { alpha: false }), art = {}, P = [], shots = [], arcs = [], nums = [], later = [];
     let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], fpsT = 0, T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [];
-    let shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null;
+    let shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, howl = 0, howlT = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null;
 
     /* ── 소재 ── */
     function img(n) { if (art[n]) return art[n].p; const im = new G.Image(), a = art[n] = { im, ok: false }; return a.p = new Promise((ok, no) => { im.onload = () => { a.ok = true; ok(im); }; im.onerror = () => { delete art[n]; no(new Error("그림을 못 받았어요: " + n)); }; im.src = `${base}art/${n}.webp?v=${ver}`; }); }
@@ -80,12 +80,13 @@
     function fire(ev) {   // 폭·길이·겹·흔들림이 충전 단계에 비례
       const L = LOOK[id], C = VD.config, K = C.tune.attack;
       if (ev.kind === "pulse") { shots.push({ t: 0, wind: 0, start: K.pulseDelay, travel: K.pulseTravel, end: C.red.pulseRange, h: H * (ev.n === 1 ? .2 : .27), y: 0, rib: 2, tier: 0 }); roar = Math.max(roar, .22); return; }
-      const t = ev.tier, end = C.attack.tiers[t].range, N = Math.round((16 + t * 12) * q); wind = 1; dim = .45 + t * .12; eyeUp = 1.4; zoom = calm ? 0 : .012 + t * .009; roar = 1.15;
+      const t = ev.tier, end = C.attack.tiers[t].range, N = Math.round((16 + t * 12) * q); wind = 1; dim = .45 + t * .12; eyeUp = 1.6; zoom = calm ? 0 : .03 + t * .014; roar = 1.25; howl = 1; howlT = 0;   // 포효: 머리를 내밀고, 입에서 소리 물결이 퍼지고, 화면이 떨림
+     
       for (let i = 0; i < N; i++) { const a = rnd(TAU), r = H * rnd(.2, .5); add({ k: "suck", x: g.ox + Math.cos(a) * r, y: g.oy + Math.sin(a) * r, life: rnd(.08, .15), s: H * rnd(.008, .02), c: i % 3 ? L.c1 : L.c3 }); }
-      after(K.windup, () => { light(L.c3, .24 + t * .05, .2 + t * .04); bump(.016 + t * .012); ring(g.ox, g.oy, H * (.6 + t * .3), L.c1, .5); ring(g.ox, g.oy, H * (.4 + t * .22), "#ffffff", .34, 1, .03); if (t > 0) ring(g.mx, g.oy, H * (.7 + t * .25), L.c2, .5, .32, .05); boom(g.ox, g.oy, H * (.5 + t * .12), L.pal); sparks(g.ox, g.oy, 24 + t * 14, L.c1, H * 1.5); add({ k: "flare", x: g.ox, y: g.oy, s: H * (.9 + t * .35), c: L.c1, life: .34 }); });
+      after(K.windup, () => { light(L.c3, .24 + t * .05, .2 + t * .04); bump(.028 + t * .012); for (let i = 0; i < (18 + t * 8) * q; i++) add({ k: "smoke", x: rnd(g.ox, W), y: g.ground + rnd(-.02, .03) * H, vx: rnd(.1, .6) * H, vy: -rnd(.05, .3) * H, dr: 1.4, life: rnd(.6, 1.2), s: H * rnd(.1, .2), f: rnd(4) | 0, r: rnd(TAU), vr: rnd(-1, 1) }); ring(g.ox, g.oy, H * (.6 + t * .3), L.c1, .5); ring(g.ox, g.oy, H * (.4 + t * .22), "#ffffff", .34, 1, .03); if (t > 0) ring(g.mx, g.oy, H * (.7 + t * .25), L.c2, .5, .32, .05); boom(g.ox, g.oy, H * (.5 + t * .12), L.pal); sparks(g.ox, g.oy, 24 + t * 14, L.c1, H * 1.5); add({ k: "flare", x: g.ox, y: g.oy, s: H * (.9 + t * .35), c: L.c1, life: .34 }); });
       if (ev.kind === "blue") { const M = C.attack.tiers[t].blueHits; for (let i = 0; i < M; i++) shots.push({ helix: i / M * TAU, t: 0, wind: K.windup, start: K.startDelay + i * K.blueGap, travel: K.travel * .8, end, h: H * (.15 + t * .035), y: 0, rib: 1, tier: t }); if (t === 3) vortex = { t: 0, life: 1.35 }; }
       else { const z = [.3, .44, .6, .86][t], b = { t: 0, wind: K.windup, travel: K.travel, end, tier: t }; shots.push(Object.assign({ start: K.startDelay, h: H * z, y: 0, rib: 3 + t, main: true }, b)); if (t >= 2) [-1, 1].forEach((d) => shots.push(Object.assign({ start: K.startDelay + .05, h: H * z * .5, y: d * H * .2, rib: 2 }, b))); }
-      if (t >= 2) for (let i = 0; i < (t === 3 ? 9 : 4); i++) after(K.startDelay + i * .07, () => sky(rnd(g.defX + H * .1, W * .98)));
+      for (let i = 0; i < [2, 4, 7, 12][t]; i++) after(K.startDelay + i * .07, () => sky(rnd(g.defX + H * .1, W * .98)));
     }
     function on(ev) {
       const L = LOOK[id];
@@ -133,7 +134,7 @@
       if (E >= 100) rays(x, y, r * (4.2 + Math.sin(T * 7) * .3), L.c3);
       X.globalAlpha = 1; X.globalCompositeOperation = "source-over";
     }
-    function dragon(im, al) { const s = g.s, amp = H * .011, N = 22, sh = im.height / N, hx = hurt * Math.sin(T * 60) * H * .008 - wind * H * .012 + (roar > 0 ? H * .012 : 0); X.globalAlpha = al; for (let i = 0; i < N; i++) { const y = i * sh, k = cl(1 - y / 811, 0, 1), dx = Math.sin(T * 1.25 + k * 2.2) * amp * k + hx * k, dy = Math.sin(T * 1.25 + .6) * amp * .45 * k, hh = Math.min(sh + 1.5, im.height - y); X.drawImage(im, 0, y, im.width, hh, g.x0 + dx, g.y0 + y * s + dy, im.width * s, hh * s + .6); } X.globalAlpha = 1; }   // 갈기·뿔 쪽일수록 크게 흔들려 숨 쉬는 느낌
+    function dragon(im, al) { const s = g.s, amp = H * .011, N = 22, sh = im.height / N, hw = calm ? howl * .3 : howl, hx = hurt * Math.sin(T * 60) * H * .008 - wind * H * .03 + hw * H * .045 + hw * Math.sin(T * 95) * H * .006; X.globalAlpha = al; for (let i = 0; i < N; i++) { const y = i * sh, k = cl(1 - y / 811, 0, 1), dx = Math.sin(T * 1.25 + k * 2.2) * amp * k + hx * k, dy = Math.sin(T * 1.25 + .6) * amp * .45 * k, hh = Math.min(sh + 1.5, im.height - y); X.drawImage(im, 0, y, im.width, hh, g.x0 + dx, g.y0 + y * s + dy, im.width * s, hh * s + .6); } X.globalAlpha = 1; }   // 갈기·뿔 쪽일수록 크게 흔들려 숨 쉬는 느낌
     function enemy(e) {
       const im = A("e_" + e.kind); if (!im) return; const p = ePos(e), kn = e.knock > 0 ? e.knock * H * .12 : 0, b = 1 + Math.sin(T * 5 + e.seed) * .025, h = p.s * b, w = p.s * im.width / im.height / b, x = p.x + kn, y = p.y, a = sm(1.06 - e.x, 0, .08), [fx, fy] = FACE[e.kind], cool = e.kind === "armored";
       if (rnd() < (e.kind === "boss" ? .5 : e.kind === "swift" ? .3 : .1) * q) add({ k: "smoke", x: x + w * rnd(.1, .45), y: y + h * rnd(-.2, .35), vx: H * rnd(.04, .16), vy: -H * rnd(0, .05), dr: 1, life: rnd(.6, 1.1), s: p.s * rnd(.3, .55), f: rnd(4) | 0, r: rnd(TAU), vr: rnd(-.6, .6), back: true });
@@ -202,6 +203,11 @@
       if (un > .3 && e > .1 && rnd() < .5) add({ k: "mote", x: g.ox + rnd(-1, 1) * R, y: g.oy + rnd(-1, 1) * R, vx: rnd(-.25, .25) * H, vy: rnd(-.3, .05) * H, life: .5, s: H * .012, c: L.c1 });
       for (const [n, a] of [["_ac", rk < 1 ? 1 : 0], ["_bc", rk]]) { const im = A(id + n); if (im && a > 0) { X.globalAlpha = a; X.drawImage(im, g.x0, g.y0, im.width * g.s, im.height * g.s); } }
       X.globalCompositeOperation = "lighter"; spr(soft(L.c1), g.ox, g.oy, R * 3.2, R * 3.2, e * .32); if (beamOn > 0) drawBeam();
+      if (howl > 0) {   // 포효 물결: 입 앞으로 퍼지는 부채꼴 겹
+        howlT += dt; howl = howlT < .12 ? 1 : Math.max(0, 1 - (howlT - .12) / .95); if (!calm) shake = Math.max(shake, H * .011 * howl); X.globalCompositeOperation = "lighter"; X.lineCap = "round"; const mx = g.mx + H * .05, my = g.my + H * .01;
+        for (let i = 0; i < 9; i++) { const u = (howlT * 1.9 + i / 9) % 1, rr = H * (.06 + u * 1.5), a = howl * (1 - u) * .75; if (howlT < u * .45) continue; for (const [c, w, o] of [[L.c1, .03, .45], ["#ffffff", .007, .9]]) { X.strokeStyle = c; X.globalAlpha = cl(a * o, 0, 1); X.lineWidth = H * w * (1 - u * .5); X.beginPath(); X.ellipse(mx, my, rr, rr * .82, .2, -.62, .72); X.stroke(); } }
+        spr(soft("#ffffff"), mx - H * .03, my, H * .5 * howl, H * .4 * howl, howl * .7); for (let i = 0; i < 3 * q; i++) { const an = rnd(-.5, .65), v = H * rnd(.7, 1.9); add({ k: "spark", x: mx, y: my, vx: Math.cos(an) * v, vy: Math.sin(an) * v, dr: 1.6, g: H * .2, life: rnd(.4, .9), s: H * rnd(.008, .018), c: rnd() < .5 ? L.c1 : L.c3 }); }
+      }
       particles(vd, false); shots.forEach((s) => { s.t += dt; shot(s); }); prune(shots, (s) => s.t > 1.5);   // 빛의 용은 폭발보다 앞에
       X.globalCompositeOperation = "lighter"; X.lineJoin = "round"; arcs.forEach((a) => { a.t += vd; if (a.t < a.life) zap(a); }); prune(arcs, (a) => a.t >= a.life); X.globalCompositeOperation = "source-over";
       X.fillStyle = "#ff9fd2"; petals.forEach((p) => { p.x = wrap(p.x - p.v * 1.5 * vd, W + 40); p.y = wrap(p.y + p.v * vd, H + 20); p.a += p.w * vd; X.save(); X.translate(p.x - 20, p.y - 10); X.rotate(p.a); X.scale(1, .45 + .4 * Math.sin(p.a * 1.7)); X.globalAlpha = .75; X.beginPath(); X.ellipse(0, 0, p.s, p.s * .6, 0, 0, TAU); X.fill(); X.restore(); });
@@ -216,7 +222,7 @@
       loadPlay: (d) => Promise.all([d + "_b", d + "_bc", "boom", "bolt", ...Object.keys(SIZE).map((k) => "e_" + k)].map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); Object.keys(SIZE).forEach((k) => white("e_" + k)); const c = LOOK[d]; [c.c1, c.c2, c.c3, "#ffffff", "#d56bff", "#ffd98a", "#e07bff", "#ffe9a8"].forEach((k) => { glow(k); soft(k); hoop(k); });
         X.globalAlpha = .01; [...Object.keys(art).map(A), ...Object.values(sheets), ...Object.values(bolts), ...Object.values(whites)].forEach((m) => { if (m) X.drawImage(m, 0, 0, 2, 2); }); X.globalAlpha = 1; }),   // 첫 발사 때 그림 풀기·올리기로 멈칫하지 않게 미리 한 번씩
       setDragon(d) { id = d; ring(g.ox, g.oy, H * .9, LOOK[d].c1, .6); eyeUp = 1; }, setCalm(v) { calm = !!v; }, roar(s) { roar = s; eyeUp = 1; },
-      clear() { P.length = shots.length = arcs.length = nums.length = later.length = 0; vortex = flash = null; roar = beamOn = dim = shake = slow = 0; }
+      clear() { P.length = shots.length = arcs.length = nums.length = later.length = 0; vortex = flash = null; roar = howl = beamOn = dim = shake = slow = 0; }
     };
   };
 })(typeof window !== "undefined" ? window : this);

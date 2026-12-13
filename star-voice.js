@@ -1,4 +1,4 @@
-/* 🌟 별을 부르는 목소리(2026-12-13 사용자 시안 승인 '구현해') — 연습 천재 게임 탭의 보컬 게임. 목소리 높이로 우주선을 움직여 별을 모음
+/* 🌟 별을 부르는 소리(2026-12-13 사용자 시안 승인 '구현해') — 연습 천재 게임 탭의 보컬 게임. 목소리 높이로 우주선을 움직여 별을 모음
    필수 규칙: 무음 = 지금 높이 유지 + 앞으로는 계속 감(추락 없음). 쉬는 중에도 별을 만나면 똑같이 1개
    (12/13 사용자 '장애물을 못 피하면 HP가 줄고, 별을 먹으면 어느 정도 회복') 바위 = HP 감소, 별 = 회복, HP가 다하면 거기서 착륙(모은 별은 그대로 남음)
    음정 엔진은 연습 천재 것(yin·octFix·소음 기준)을 host로 받아 그대로 씀. 높이 규칙 step()만 게임 전용(onsetGate·calm은 늦어져서 안 씀)
@@ -106,8 +106,8 @@
 #svBox .scr{padding:calc(50px + var(--st)) calc(22px + var(--sr)) calc(10px + var(--sb)) calc(22px + var(--sl));justify-content:center;scrollbar-width:none}#svBox .scr::-webkit-scrollbar{display:none}#svBox .scr>svg.bg{height:100%;left:0;top:0}
 #svBox .svTwo{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;align-items:center;min-height:100%;flex:1 0 auto!important}#svBox .svTwo>div{display:flex;flex-direction:column;gap:9px}#svBox .svTwo .box{padding:9px 15px}#svBox .ttl{margin-top:0}#svBox .sv-big{min-height:58px;font-size:24px}
 #svBox .svTop{position:absolute;left:calc(58px + var(--sl));right:calc(76px + var(--sr));top:calc(7px + var(--st));height:38px;display:flex;align-items:center;gap:16px;z-index:3;font-size:17px;font-weight:700;text-shadow:0 1px 4px #000,0 0 3px #000;white-space:nowrap}#svBox .svTop b.j{font-size:23px;color:var(--star)}#svBox .svTop .st{display:flex;align-items:center;gap:5px}
-#svBox #svSay{position:absolute;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);z-index:3;padding:5px 22px;border-radius:22px;background:#0f1a30d9;border:1.5px solid var(--line);font-size:17px;white-space:nowrap}#svBox #svSay b{font-size:22px}#svBox #svSay.on{background:#0f4a4ce0;border-color:var(--sea);color:#dffffa}#svBox .sv-row{font-size:16px}
-#gameBox .svCard{display:flex;width:100%;align-items:center;gap:12px;text-align:left;margin:8px 0 14px;padding:10px 14px;min-height:92px;border-radius:18px;border:2px solid #ffcb37;background:linear-gradient(120deg,#0b1230,#24508c);color:#fff}#gameBox .svCard svg{width:78px;flex:none}#gameBox .svCard b{display:block;font-size:18px;color:#ffcb37}#gameBox .svCard span span{display:block;font-size:14px;font-weight:500;line-height:1.4}`;
+#svBox #svSay{position:absolute;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);z-index:3;padding:5px 22px;border-radius:22px;background:#0f1a30d9;border:1.5px solid var(--line);font-size:17px;white-space:nowrap}#svBox #svSay b{font-size:22px}#svBox #svSay.on{background:#0f4a4ce0;border-color:var(--sea);color:#dffffa}#svBox .sv-row{font-size:16px}#svBox .svLow #svSay{bottom:calc(2px + var(--sb));padding:1px 16px;font-size:14px}#svBox .svLow #svSay b{font-size:16px}#svBox .svLow .box{font-size:14px}#svBox .svLow .sv-big{min-height:48px;font-size:21px}#svBox .svLow .wide{min-height:44px}
+`;
   const use = (id, x, y, w, h, t) => `<use href="#${id}" x="${x}" y="${y}" width="${w}" height="${h || w}"${t ? ` transform="${t}"` : ""}/>`;
   const dots = (j, two) => { let h = ""; for (let i = 0; i < 34 * (two === true ? 2 : two || 1); i++) { const k = i % 34; h += `<circle cx="${(k * 97 + j * 31) % 412 + (i / 34 | 0) * 412}" cy="${(k * k * 23 + j * 40) % 350}" r="${k % 5 ? 1.2 : 2.2}" fill="${k % 7 ? "#fff" : "#9fe8ff"}" opacity="${.35 + k % 4 * .15}"/>`; } return h; };
   const NC = { "-3": "#4fd6a0", "-1": "#5bdcc4", 0: "#5cc4ff", 2: "#6ba4ff", 4: "#8f8cff", 5: "#b184ff", 7: "#e07bff" };
@@ -117,18 +117,19 @@
     const w = d.createElement("div"); w.id = "svDefs"; w.innerHTML = DEFS; d.body.appendChild(w);
     const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap"; d.head.appendChild(l);   // 늦거나 막혀도 기본 글씨로 바로 보임
   }
-  const cardHtml = () => { css(); const s = mine(); return `<button type="button" class="svCard" data-star="1"><svg viewBox="-70 -62 140 124" aria-hidden="true">${use("svShip", -70, -62, 140, 124)}</svg><span><b>별을 부르는 목소리</b><span>🎤 목소리 높이로 우주선을 움직여요 · ${DUR}초${s.day === dk() && +s.best > 0 ? `<br>오늘 최고 별 ${+s.best}개` : ""}</span></span></button>`; };
+  const ME = G.document && G.document.currentScript, ART = ME && ME.src ? new URL("games/", ME.src).href : "../games/";
+  const cardHtml = () => { const s = mine(); return `<button type="button" class="gCard gSt" data-star="1" style="--gc:#ffd22e;--gt:#ffd84a;background-image:url('${ART}star_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>별을 부르는 소리</b><small>목소리 높이로<br>우주선을 움직여요</small><small>${DUR}초 도전</small>${s.day === dk() && +s.best > 0 ? `<small class="gBest">오늘 최고 별 ${+s.best}개</small>` : ""}</span></button>`; };   // 카드 모양은 play.js .gCard
 
   /* ── 화면과 마이크 ──
      host: { actx, yin, oct(m, now), octReset, gate() 소리 기준 크기, micMsg(e) → [제목, 안내], onClose, badges(선택) } */
   let cur = null;
   function open(host) {
     if (cur || !G.document) return; css();
-    const d = G.document, box = d.createElement("div"); box.id = "svBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "별을 부르는 목소리");
-    box.innerHTML = `<div class="svRot"><div class="svIn"><header><button type="button" data-sv="back" aria-label="뒤로">←</button><span>별을 부르는 목소리</span><button type="button" class="re" data-sv="go" hidden>다시</button></header><div class="scr"></div></div></div>`; d.body.appendChild(box);
+    const d = G.document, box = d.createElement("div"); box.id = "svBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "별을 부르는 소리");
+    box.innerHTML = `<div class="svRot"><div class="svIn"><header><button type="button" data-sv="back" aria-label="뒤로">←</button><span>별을 부르는 소리</span><button type="button" class="re" data-sv="go" hidden>다시</button></header><div class="scr"></div></div></div>`; d.body.appendChild(box);
     const scr = box.querySelector(".scr"), $ = (q) => box.querySelector(q), rt = $(".svRot"); let VW = 900, rot = false;
     function size() {
-      const w = box.clientWidth, h = box.clientHeight; rot = h > w; const W = rot ? h : w, H = rot ? w : h; rt.style.width = W + "px"; rt.style.height = H + "px"; rt.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ""; VW = Math.max(560, VH * W / H);
+      const w = box.clientWidth, h = box.clientHeight; rot = h > w; const W = rot ? h : w, H = rot ? w : h; rt.style.width = W + "px"; rt.style.height = H + "px"; rt.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ""; VW = Math.max(560, VH * W / H); rt.classList.toggle("svLow", H < 350);
       const e = (x) => `env(safe-area-inset-${x},0px)`; [["--sl", rot ? "top" : "left"], ["--sr", rot ? "bottom" : "right"], ["--st", rot ? "right" : "top"], ["--sb", rot ? "left" : "bottom"]].forEach(([k, v]) => rt.style.setProperty(k, e(v)));
       const f = $("#svField"); if (f) { f.setAttribute("viewBox", `0 0 ${VW} ${VH}`); f.querySelector("rect").setAttribute("width", VW); f.querySelectorAll(".svRail path").forEach((q) => q.setAttribute("d", q.getAttribute("d").replace(/H.*/, "H" + VW))); }
     }
@@ -172,7 +173,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
     function paintStart() {
       const s = mine(), today = s.cd === dk() && Number.isFinite(s.c);
       show("start", `<svg class="bg" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="900" height="430" fill="url(#svNight)"/>${dots(0, 3)}<path d="M0 392q70-34 150-8t170-6 180-8 180-6 220 10v70H0Z" fill="#3b3a86"/><circle cx="60" cy="600" r="240" fill="#2b87b4"/><path d="M-160 520a240 240 0 0 1 430-10" fill="none" stroke="#7fe4ea" stroke-width="6"/><path d="M40 400 190 300 222 346Z" fill="url(#svFlame)"/>${use("svShip", 138, 186, 196, 174, "rotate(-14 236 273)")}${use("svStar", 372, 84, 46)}${use("svStar", 40, 150, 32)}${use("svStar", 356, 236, 28)}</svg>
-        <div class="svTwo"><div><div class="ttl j" style="font-size:42px">별을 부르는<br>목소리</div><div style="height:150px"></div></div><div>
+        <div class="svTwo"><div><div class="ttl j" style="font-size:42px">별을 부르는<br>소리</div><div style="height:150px"></div></div><div>
         ${note ? `<div class="box err" role="alert"></div>` : ""}
         <div class="box" style="font-weight:500">편하게 “우ー” 하면 투앙! 출발해요. ${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 도레미처럼 조금씩 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">바위에 부딪히면 ❤가 줄고, 별을 먹으면 다시 차요. 숨은 언제든 쉬어도 돼요.</span></div>
         <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
@@ -233,7 +234,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
         if (T < 6) partyRaf = G.requestAnimationFrame(lp); }; partyRaf = G.requestAnimationFrame(lp);
     }
     function fxDraw(dt) {
-      const cv = $("#svCv"); if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(G.devicePixelRatio || 1, 2), k = Math.min(w / VW, h / VH); if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+      const cv = $("#svCv"); if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(G.devicePixelRatio || 1, 2), k = Math.min(w / VW, h / VH); if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
       const X = cv.getContext("2d"); X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, cv.width, cv.height); X.setTransform(d * k, 0, 0, d * k, d * (w - VW * k) / 2, d * (h - VH * k) / 2); X.globalCompositeOperation = "lighter";
       if (boost > .05 && !still) { X.strokeStyle = "#bfe6ff"; for (let i = 0; i < 34; i++) { const y = (i * 137 + 31) % VH, l = 60 + (i * 53) % 130, x = VW - ((g.t * 1500 + i * 211) % (VW + 200)); X.globalAlpha = boost * .5; X.lineWidth = 1 + i % 3; X.beginPath(); X.moveTo(x, y); X.lineTo(x + l * boost, y); X.stroke(); } }
       const sx = SX + kick(), sy = yOf(g.S.y); if (mode === "fly") { const f = (g.S.rest ? 8 : 17) + boost * 46 + R() * 5, q = X.createLinearGradient(sx - 16, 0, sx - 16 - f, 0); q.addColorStop(0, "#fff"); q.addColorStop(.3, "#ffd75a"); q.addColorStop(1, "rgba(255,90,20,0)"); X.globalAlpha = .9; X.fillStyle = q; X.beginPath(); X.moveTo(sx - 15, sy + 1 - boost * 3); X.lineTo(sx - 16 - f, sy + 5); X.lineTo(sx - 15, sy + 10 + boost * 3); X.fill(); if (!g.S.rest && R() < .6) puff({ k: "fire", x: sx - 20, y: sy + 5, vx: -60 - R() * 60, vy: (R() - .5) * 26, life: .4, s: 2 + R() * 3 }); }
