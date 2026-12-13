@@ -434,7 +434,7 @@
 .plBar i{position:relative;display:block;height:10px;border-radius:6px;background:#ffffff1a;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff26}.plBar.foe i{height:13px}.plBar.me i{height:13px}.plBar.me{font-size:.9rem}.plBar i b,.plBar i s{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:6px}
 .plBar i s{background:#ffffffaa;transition:width .7s .3s}.plBar i b{transition:width .2s,background .3s}.plBar.foe.boss i{box-shadow:inset 0 0 0 1px #ff3b3b,0 0 10px #ff3b3b88}.plBar .plBv{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}.plBar.hit{animation:plShk .3s}
 .plCtl{display:grid;grid-template-columns:1fr 64px;gap:10px;align-items:end;margin-top:6px}.plCtlL{display:flex;flex-direction:column;gap:6px;min-width:0}.plHint{font-size:.82rem}#plSheet .plCtl .plFb{margin-top:0;min-height:2.6em;font-size:.95rem}
-.plBtns{display:grid;grid-template-columns:1fr 84px;gap:8px}.plBtns .plWave{margin:0;min-height:72px}.plBtns .plRe{margin:0;min-height:72px;line-height:1.25;font-size:.95rem;padding:0 4px;white-space:nowrap}
+.plBtns{display:grid;grid-template-columns:1fr 84px;gap:8px}.plBtns .plWave{margin:0;min-height:72px}
 .plCtlR{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.78rem}.plVS{position:relative;height:190px;width:48px;display:flex;justify-content:center}
 #plFallS{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:slider-vertical;width:44px;height:100%;margin:0;touch-action:none}
 .plVS .plTgt{top:0;left:-20px;transform:translateY(-50%)}
@@ -460,7 +460,7 @@
 #plSheet.plFull>.plPlay{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;min-height:320px;margin:6px 0 0}#plSheet.plFull .plPlay .plFall{margin:0;height:auto;min-height:320px}
 .plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;min-height:0}
 #plSheet.plFull>.plBtns{margin-top:8px;display:block}
-#plSheet .plFall .plRe{position:absolute;left:8px;bottom:10px;z-index:5;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:#070914cc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:1.15rem;line-height:1}#plSheet .plFall .plRe small{font-size:.62rem;font-weight:700}
+
 #plSheet .plPlay .plCtlR{justify-content:flex-end;min-height:0}#plSheet .plPlay .plVS{flex:none;height:50%;min-height:160px}
 .plEg{flex:1 1 auto;min-height:110px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #ffffff1a}.plEgI{font-style:normal;font-size:1.25rem;line-height:1;min-height:1.25rem}.plEg small{font-size:.66rem;font-weight:900;color:#ffd166;white-space:nowrap}.plEgT{flex:1;width:28px;min-height:40px;position:relative;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff22;overflow:hidden}.plEgT b{position:absolute;left:4px;right:4px;bottom:4px;height:calc((100% - 8px) * var(--e,0));border-radius:10px;background:linear-gradient(#ffe066,#ff4fd8 60%,#8a2be2);box-shadow:0 0 12px #ff4fd8;transition:height .35s ease}.plEgT u{display:none;position:absolute;left:0;right:0;top:50%;height:2px;background:#ff3b3b}.plEg.boss .plEgT u{display:block}.plEg.boss.low .plEgT b{background:linear-gradient(#ff8a8a,#ff3b3b)}.plEg em{font-style:normal;font-size:.82rem;font-weight:900;line-height:1}.plEg em span{font-size:.62rem;color:#aab3d6}
 .plPlay .plCtlR{gap:4px;font-size:.72rem;font-weight:700}.plPlay .plHi{color:#ff9cf4}.plPlay .plLo{color:#9ec1ff}.plPlay .plVS{flex:1;width:56px;height:auto;min-height:200px}
@@ -492,6 +492,7 @@
 .plFoe.hit{animation:plKnock .5s ease-out}@keyframes plKnock{0%{filter:drop-shadow(0 0 14px #ff3b3b) brightness(2)}30%{translate:0 -14px;rotate:-18deg}60%{rotate:12deg}100%{translate:0 0;rotate:0deg}}
 .plFloat.push{top:16%;font-size:1.15rem;color:#ffb3f5}
 .plNote{position:absolute;left:50%;top:44px;width:56px;height:56px;margin-left:-28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb21c 60%,#ff7a00);font-size:28px;line-height:56px;text-align:center;box-shadow:0 0 22px #ffcf4d,0 0 6px #fff inset;cursor:pointer;will-change:transform;z-index:2}
+.plNote{touch-action:none;-webkit-tap-highlight-color:transparent}.plNote .plHit{position:absolute;inset:-24px;border-radius:50%}.plNote.bossBall .plHit{inset:-18px}.plNote.tap span{display:inline-block;animation:plTapB .3s ease-out}@keyframes plTapB{50%{scale:1.35}}
 .plNote.hitP{background:radial-gradient(circle,#fffbe0,#ffd700);box-shadow:0 0 40px 12px #ffd700;animation:plPopN .5s ease}.plNote.hitC{background:radial-gradient(circle,#fff,#ff4fd8 55%,#7a3cff);box-shadow:0 0 50px 18px #ff4fd8;animation:plPopN .55s ease}
 .plNote.hitG{background:radial-gradient(circle,#d9ffe6,#2ecc71);box-shadow:0 0 30px 8px #2ecc71;animation:plPopN .45s ease}.plNote.hitO{background:radial-gradient(circle,#fff3b0,#f1c40f)}.plNote.hitM{background:radial-gradient(circle,#ddd,#7f8c8d);box-shadow:none;opacity:.6}
 @keyframes plPopN{0%{scale:1}40%{scale:1.6}100%{scale:1.15}}
@@ -506,7 +507,7 @@
 .plTgt{display:none;position:absolute;top:-4px;font-size:22px;transform:translateX(-50%);pointer-events:none;animation:plPop .45s ease}
 #plSheet.plFull{top:0;max-width:none;border-radius:0;border-top:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
 #plSheet.plFull{overflow-y:auto}#plSheet.plFull.plEnd{justify-content:center}#plSheet.plFull.plEnd h3{text-align:center}#plSheet.plFull>*{flex:none}#plSheet.plFull .plFall{flex:1 1 auto;height:auto;min-height:230px}#plSheet.plFull h3{padding:0 50px}#plSheet .plX{position:absolute;right:10px;top:calc(6px + env(safe-area-inset-top));width:44px;min-height:40px;padding:0;margin:0;font-size:1.1rem}
-#plSheet .plRe{min-height:38px;padding:0 14px;font-size:.95rem;margin:0}
+
 #plSheet .plWave{display:block;width:100%;min-height:64px;margin-top:8px;font-size:1.35rem;font-weight:900;letter-spacing:2px;color:#fff;border:0;border-radius:16px;background:linear-gradient(90deg,#3a7bff,#b44bff,#ff4fd8,#3a7bff);background-size:300% 100%;animation:plWaveBg 3s linear infinite;box-shadow:0 0 16px #b44bff88}
 #plSheet .plWave:active{transform:scale(.97)}#plSheet .plWave:disabled{opacity:.55;animation:none}@keyframes plWaveBg{to{background-position:300% 0}}
 .plNote.chg{animation:plJit .07s steps(2) infinite;box-shadow:0 0 26px #ffcf4d,0 0 52px 12px #ff7a00aa,0 0 8px #fff inset}
@@ -740,7 +741,7 @@
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3"); if (F.dif) fa.classList.add("dif" + F.dif); } };
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
-          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요</div>
+          <p>오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격</b></p><div class="muted">볼 에너지를 0으로 만들면 볼이 몬스터를 압살해요<br>🔊 볼을 터치하면 음을 다시 들려줘요</div>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
             return `<button type="button" class="ghost plDifB${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="dif-${i}" role="radio" aria-checked="${cur}"${on ? "" : ' disabled aria-disabled="true"'} style="--dc:${X.col}"><span class="plDifN">${on ? i + 1 : "🔒"}</span><span class="plMt"><b>${X.name}${clr[i] ? " 👑" : ""}${cur ? " <em>✓</em>" : ""}</b><small>${on ? X.tag + (X.mul > 1 ? ` · 깨면 점수 ×${X.mul}` : "") + (best[i] ? ` · 최고 ${(+best[i]).toLocaleString()}점` : "") : `${FALL_DIFF[i - 1].name}을 끝까지 깨면 열려요 · 깨면 점수 ×${X.mul}`}</small></span></button>`; }).join("")}</div>
           <button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 기체 · ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목 고르기</button>`; };
@@ -776,7 +777,7 @@
       holdStop(); F.tok++;
       box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🚀 스페이스소닉 <span class="plDifT"></span> <span class="muted plHud" style="font-size:.9rem"></span></h3>
         <div class="plProg" role="img"></div>
-        <div class="plPlay"><div class="plFall"><div class="plFlash"></div><div class="plFb" aria-live="polite"></div><div class="plFoe" aria-hidden="true"></div><div class="plGround"></div><div class="plShip s-${F.ship || "a"}" aria-hidden="true"><span>${SHIP_SVG[F.ship] || SHIP_SVG.a}</span></div><button type="button" class="ghost plRe" data-q="fref" aria-label="다시 듣기">🔊<small>다시</small></button></div>
+        <div class="plPlay"><div class="plFall"><div class="plFlash"></div><div class="plFb" aria-live="polite"></div><div class="plFoe" aria-hidden="true"></div><div class="plGround"></div><div class="plShip s-${F.ship || "a"}" aria-hidden="true"><span>${SHIP_SVG[F.ship] || SHIP_SVG.a}</span></div></div>
           <div class="plCtlR"><div class="plEg" role="img" aria-label="볼 에너지"><i class="plEgI" aria-hidden="true"></i><small>볼 에너지</small><div class="plEgT" aria-hidden="true"><b></b><u></u></div><em>—</em></div><span class="plHi">높게</span><div class="plVS"><i class="plTk" aria-hidden="true"><b></b></i><i class="plTh" aria-hidden="true"><s></s><s></s><s></s></i><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" aria-orientation="vertical"><div class="plTgt" aria-hidden="true">🎯</div></div><span class="plLo">낮게</span></div></div>
         <div class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격</button></div>
         <div class="plBar me" title="내 체력"><span class="plBn"></span><i><s></s><b></b></i><span class="plBv"></span></div>
@@ -845,9 +846,13 @@
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"); if (!area) return;
       if (fo) { fo.classList.remove("wind", "fire"); void fo.offsetWidth; fo.classList.add("fire"); }
       const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", "떨어지는 음 다시 듣기");
-      el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span>` : `<i class="plHp"></i><span>🎵</span>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
+      el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span><i class="plHit"></i>` : `<i class="plHp"></i><span>🎵</span><i class="plHit"></i>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, fb0 = fo ? fo.offsetTop + fo.offsetHeight + 2 : 44, top = Math.max(2, Math.min(fb0, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
       const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
+      // (12/13 사용자 '다시듣기 버튼 삭제하고 볼을 터치하면 다시듣기') 볼이 움직이고 다른 손가락이 막대를 잡고 있어도 되게 닿는 순간(pointerdown) 바로 · 손가락 크기만큼 넓은 투명 테두리(.plHit)
+      const tap = () => { if (b.done || !F.live) return; fallReplay(); buzz(20); el.classList.remove("tap"); void el.offsetWidth; el.classList.add("tap"); };
+      el.tabIndex = 0; el.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.preventDefault(); F.rpAt = Date.now(); tap(); });
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } });
       if (!reduceFx) { const cx = (FX.w || 300) / 2; FX.rings.push({ x: cx, y: top + sz / 2, r: 10, vr: 160, w: 4, life: 0.35, max: 0.35, col: W.boss ? "#d36bff" : "#ffb21c" }); }
       fallShoot(W.base + W.cums[j], b, !!W.boss);
     };
@@ -1066,7 +1071,7 @@
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = ok ? "정답이에요! 🎉" : `정답은 ‘${["낮아요(플랫)", "딱 맞아요", "높아요(샵)"][D.q.ans]}’`;
         const nx = G.document.createElement("button"); nx.type = "button"; nx.className = "full"; nx.dataset.q = "dnext"; nx.textContent = D.i < 10 ? "다음 문제 ▶" : "결과 보기 ▶"; box.appendChild(nx); autoNext(nx, ok); return; }
       if (a === "dnext") return paint();
-      if (a === "fref") return fallReplay();
+      if (a === "fref") { if (!F.live || (e.detail !== 0 && Date.now() - (F.rpAt || 0) < 1000)) return; return fallReplay(); }   // 볼 터치는 pointerdown에서 이미 처리(뒤따르는 click 무시)
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") { if (!box.querySelector(".plIntro")) return; introDrop(); return fallFoeIn(); }
       if (a === "hangar") return hangar();
