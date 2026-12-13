@@ -207,8 +207,8 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
 { // (12/13) 보스 등장·클리어 음악: 악보 길이와 나오는 자리
   const a = require("assert"), m = src.match(/const BOSS_MU = [\s\S]*?(?=\n  function music\()/); a.ok(m, "악보");
   const { BOSS_MU, WIN_MU, ALL_MU } = require("vm").runInNewContext(m[0] + "; ({ BOSS_MU, WIN_MU, ALL_MU })", {});
-  for (const M of [BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me)) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
-  a.ok(BOSS_MU.len <= 3.5 && /o\.boss \? 3500 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
+  for (const M of [BOSS_MU, WIN_MU, ALL_MU]) for (const [at, len] of M.ch.concat(M.me, M.cr || [])) a.ok(at >= 0 && len > 0 && at + len <= M.len + 1e-9, "길이 안");
+  a.ok(BOSS_MU.len <= 4.4 && /o\.boss \? 4400 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
   a.ok(WIN_MU.len + 0.4 + 0.52 <= 3.4, "다음 몬스터 전에 끝남");
   a.ok(/sfx\("bossKill", F\.fi \+ 1 >= F\.foes\.length \? 1 : 0\)/.test(src) && /music\(B, lvl \? ALL_MU : WIN_MU, t \+ 0\.4, 0, true\)/.test(src) && /F\.res\.length\), won\)/.test(src) && /holdStop\(\); sfxCut\(\); F\.tok\+\+;/.test(src), "클리어 음악 이어짐 · 다시 시작하면 끊김");
   console.log("boss/win music ok"); } }

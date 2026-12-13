@@ -284,10 +284,17 @@
     f.connect(g); g.connect(B.dry); g.connect(B.rev); os[os.length - 1].onended = () => { try { os.forEach((o) => o.disconnect()); f.disconnect(); g.disconnect(); } catch (e) {} };
   }
   const sTimp = (B, m, t, v) => { const f = 440 * Math.pow(2, (m - 69) / 12); sOsc(B, "sine", f * 1.5, f, t, 0.55, v, true); sNoise(B, t, 0.07, v * 0.5, "lowpass", 1400, 300, true); };
-  const BOSS_MU = {   // 다단조: 한 걸음씩 조여 오는 화음 세 번 → 착지(1.58초)에 크게 → 풀리지 않은 채(딸림화음) 끝
-    ch: [[0.3, 0.34, [48, 55, 60, 63]], [0.7, 0.28, [48, 56, 61, 65]], [1.1, 0.42, [47, 56, 62, 65]], [1.58, 0.85, [36, 48, 55, 60, 63]], [2.5, 0.32, [44, 51, 56, 60]], [2.88, 0.62, [43, 50, 55, 59]]],
-    me: [[0.3, 0.34, 67], [0.7, 0.28, 68], [1.1, 0.42, 71], [1.58, 0.28, 72], [1.88, 0.28, 75], [2.18, 0.3, 74], [2.5, 0.34, 75], [2.88, 0.62, 74]],
-    ti: [[0.3, 36], [0.7, 36], [1.1, 35], [1.58, 36], [1.88, 36], [2.18, 36], [2.34, 36], [2.5, 32], [2.88, 31]], len: 3.5 };
+  function sChoir(B, ms, t, len, v) {   // 낮은 합창 '아—': 톱니파를 입 모양(포먼트) 필터 두 개에 통과 · 천천히 부풀었다 사라짐
+    const g = AC.createGain(), bs = [[620, 5], [1050, 7]].map(([f, q]) => { const b = AC.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; b.connect(g); return b; }), os = [], end = t + len;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.22); g.gain.setValueAtTime(v, end - 0.35); g.gain.linearRampToValueAtTime(0.0001, end);
+    for (const m of ms) for (const c of [-9, 8]) { const o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.detune.value = c; bs.forEach((b) => o.connect(b)); o.start(t); o.stop(end + 0.03); os.push(o); }
+    g.connect(B.dry); g.connect(B.rev); os[os.length - 1].onended = () => { try { os.forEach((o) => o.disconnect()); bs.forEach((b) => b.disconnect()); g.disconnect(); } catch (e) {} };
+  }
+  const BOSS_MU = {   // (12/13 사용자 '더 어둡고 웅장하길') 낮은 다단조: 같은 화음을 무겁게 두 번 → 세온음(파#)으로 뒤틀림 → 착지(1.58초) 총주 → 내림가단조(먼 단조)로 꺼짐 → 다단조로 짓누르며 끝
+    ch: [[0.3, 0.32, [36, 43, 48, 51]], [0.7, 0.32, [36, 43, 48, 51]], [1.1, 0.44, [36, 42, 48, 51]], [1.58, 0.88, [36, 43, 48, 51, 55]], [2.5, 0.76, [32, 44, 47, 51]], [3.3, 1, [36, 43, 48, 51, 55]]],
+    me: [[0.3, 0.32, 60], [0.7, 0.32, 60], [1.1, 0.44, 66], [1.58, 0.56, 67], [2.18, 0.28, 63], [2.5, 0.46, 71], [3, 0.28, 68], [3.3, 1, 67]],
+    cr: [[1.58, 1, [48, 55, 60, 63]], [2.5, 0.86, [51, 56, 59, 63]], [3.3, 1, [48, 55, 60, 63]]], be: [[0, 48, 1.5], [1.58, 48, 1.5], [3.3, 48, 1.05]],
+    ti: [[0.3, 36], [0.7, 36], [1.1, 36], [1.34, 36], [1.46, 36], [1.58, 36], [2.5, 32], [3.06, 36], [3.18, 36], [3.3, 36]], len: 4.3 };
   const WIN_MU = {   // 다장조: 버금딸림 → 딸림 → 으뜸으로 탁 풀리는 팡파르(스테이지 클리어)
     ch: [[0, 0.4, [48, 55, 60, 64]], [0.45, 0.36, [53, 57, 60, 65]], [0.85, 0.36, [55, 59, 62, 67]], [1.25, 1, [48, 55, 60, 64, 67]]],
     me: [[0, 0.12, 67], [0.15, 0.12, 72], [0.3, 0.12, 76], [0.45, 0.2, 81], [0.7, 0.12, 79], [0.85, 0.18, 83], [1.08, 0.13, 86], [1.25, 1, 84]],
@@ -296,11 +303,12 @@
     ch: WIN_MU.ch.slice(0, 3).concat([[1.25, 0.72, [48, 55, 60, 64, 67]], [2.05, 0.34, [45, 52, 60, 64]], [2.45, 0.34, [50, 57, 60, 65]], [2.85, 0.34, [55, 59, 62, 65]], [3.25, 0.36, [55, 59, 62, 67]], [3.65, 1.6, [36, 48, 55, 60, 64, 67]]]),
     me: WIN_MU.me.slice(0, 7).concat([[1.25, 0.72, 84], [2.05, 0.16, 76], [2.25, 0.16, 81], [2.45, 0.26, 84], [2.75, 0.1, 81], [2.85, 0.16, 83], [3.05, 0.16, 84], [3.25, 0.16, 86], [3.45, 0.16, 83], [3.65, 1.6, 88]]),
     ti: WIN_MU.ti.concat([[2.05, 45], [2.85, 43], [3.25, 43], [3.45, 43], [3.65, 36]]), cy: [3.65], len: 5.25 };
-  function music(B, M, t, up, win) {   // up = 반음 올림(보스 2·3은 더 높게) · win = 종소리 겹침·심벌
+  function music(B, M, t, up, win) {   // up = 반음 옮김(보스 2·3은 한 반음씩 더 낮게) · win = 종소리 겹침·심벌
     const hz = (m) => 440 * Math.pow(2, (m + up - 69) / 12);
-    M.ch.forEach(([at, len, ms]) => sBrass(B, ms.map((m) => m + up), t + at, len, win ? 0.055 : 0.075, win ? 1.1 : 0.8));
-    M.me.forEach(([at, len, m]) => { sBrass(B, win ? [m + up] : [m + up, m + up - 12], t + at, len, win ? 0.12 : 0.11, win ? 1.5 : 1.15); if (win) sBell(B, hz(m), t + at, 0.035, Math.max(0.3, Math.min(0.9, len))); });
-    M.ti.forEach(([at, m]) => sTimp(B, m + up, t + at, win ? 0.22 : 0.32)); (M.cy || []).forEach((at) => sNoise(B, t + at, 1, 0.09, "highpass", 6000, 9000, true));
+    M.ch.forEach(([at, len, ms]) => sBrass(B, ms.map((m) => m + up), t + at, len, win ? 0.055 : 0.08, win ? 1.1 : 0.6));
+    M.me.forEach(([at, len, m]) => { sBrass(B, win ? [m + up] : [m + up, m + up - 12], t + at, len, win ? 0.12 : 0.14, win ? 1.5 : 1); if (win) sBell(B, hz(m), t + at, 0.035, Math.max(0.3, Math.min(0.9, len))); });
+    M.ti.forEach(([at, m]) => { sTimp(B, m + up, t + at + (win ? 0 : 0.012), win ? 0.22 : 0.26); if (!win) { sOsc(B, "triangle", 260, 95, t + at + 0.012, 0.24, 0.2, true); sNoise(B, t + at + 0.012, 0.12, 0.16, "bandpass", 700, 260, true); } });   // 보스 큰북: 폰 스피커에서도 들리게 중간 울림
+     (M.cr || []).forEach(([at, len, ms]) => sChoir(B, ms.map((m) => m + up), t + at, len, 0.3)); (M.be || []).forEach(([at, m, len]) => sBell(B, hz(m), t + at, 0.12, len)); (M.cy || []).forEach((at) => sNoise(B, t + at, 1, 0.09, "highpass", 6000, 9000, true));
   }
   function sfx(name, lvl) {
     const B = sfxBus(); if (!B) return; lvl = lvl || 0;
@@ -318,7 +326,7 @@
       } else if (name === "good") { sOsc(B, "triangle", 660, 660, t, 0.22, 0.14, true); sOsc(B, "triangle", 880, 880, t + 0.08, 0.26, 0.12, true);
       } else if (name === "miss") { sOsc(B, "sine", 130, 55, t, 0.3, 0.3); sNoise(B, t, 0.35, 0.14, "lowpass", 900, 180); sOsc(B, "square", 300, 140, t + 0.03, 0.28, 0.04);
       } else if (name === "bossShot") { sOsc(B, "sine", 85, 42, t, 0.2, 0.3); sNoise(B, t, 0.12, 0.05, "lowpass", 400, 120);   // 음 높이 아래쪽 '쿵'만(음을 가리지 않게)
-      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(BOSS_MU, 보스마다 두 반음씩 높게)
+      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(BOSS_MU, 보스마다 한 반음씩 낮게)
         const roar = (t0, f, v) => { const o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), bp = AC.createBiquadFilter(), g = AC.createGain(); o.type = "sawtooth";
           o.frequency.setValueAtTime(f, t0); o.frequency.linearRampToValueAtTime(f * 0.7, t0 + 1.2); l.frequency.value = 9; lg.gain.value = f * 0.08; l.connect(lg); lg.connect(o.frequency);
           bp.type = "bandpass"; bp.Q.value = 2; bp.frequency.setValueAtTime(450, t0); bp.frequency.linearRampToValueAtTime(950, t0 + 0.4); bp.frequency.linearRampToValueAtTime(320, t0 + 1.2);
@@ -327,8 +335,8 @@
         sNoise(B, t, 2.4, 0.35 + 0.05 * lvl, "lowpass", 90, 260, true); sOsc(B, "sine", 45, 30, t, 2.2, 0.3);
         [0.3, 0.7, 1.1].forEach((at) => { sNoise(B, t + at, 0.5, 0.22, "lowpass", 6000, 300, true); sOsc(B, "sine", 90, 40, t + at, 0.4, 0.25); });
         roar(t + 0.9, 75 + 10 * lvl, 0.18); roar(t + 0.95, 112 + 15 * lvl, 0.1);
-        sOsc(B, "sine", 130, 24, t + 1.58, 1.0, 0.5); sNoise(B, t + 1.58, 1.0, 0.4, "lowpass", 5000, 120, true);
-        music(B, BOSS_MU, t, 2 * Math.max(0, lvl - 1), false);
+        sOsc(B, "sine", 130, 24, t + 1.58, 1.0, 0.36); sNoise(B, t + 1.58, 1.0, 0.4, "lowpass", 5000, 120, true);
+        music(B, BOSS_MU, t, -Math.max(0, lvl - 1), false);
       } else if (name === "spawn") {   // 잔챙이 소환진: 휘익 + 올라가는 소리 + 반짝
         sNoise(B, t, 0.5, 0.16, "bandpass", 300, 4000, true, 3); sOsc(B, "sine", 260 + 60 * lvl, 1100 + 120 * lvl, t, 0.45, 0.1, true); sOsc(B, "square", 1300, 1300, t + 0.42, 0.08, 0.04);
         [1568, 2093].forEach((f, i) => sBell(B, f, t + 0.45 + i * 0.06, 0.06, 0.5));
@@ -844,7 +852,7 @@
           fallLater(() => fxBurst(cx, cy, 2, 0.6, ["#b46bff", "#4fc3ff", "#ffffff"]), 450); }
         if (fb && o.n === 1) { fb.className = "plFb"; fb.textContent = `${o.stage}스테이지 — 몬스터 3마리를 잡으면 보스가 나와요`; }
       }
-      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? 3500 : 1200);   // 보스 음악(3.5초)이 끝난 뒤 쏨 — 볼 음을 가리지 않게
+      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? 4400 : 1200);   // 보스 음악(4.3초)이 끝난 뒤 쏨 — 볼 음을 가리지 않게
     };
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
