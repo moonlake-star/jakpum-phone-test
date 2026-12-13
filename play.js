@@ -274,6 +274,34 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + len); c.connect(g); g.connect(B.dry); g.connect(B.rev);
     c.onended = () => { try { c.disconnect(); m.disconnect(); mg.disconnect(); g.disconnect(); } catch (e) {} }; c.start(t); m.start(t); c.stop(t + len + 0.05); m.stop(t + len + 0.05);
   }
+  // (12/13 사용자 '보스 등장 시 브라스 코드와 멜로디 웅장하고 긴장감 있는 음악 짧게 · 클리어 때 경쾌하고 해방감 있는 음악') 음원 파일 없이 합성 · [시작초, 길이초, 미디 음들]
+  //  금관 = 살짝 어긋난 톱니파 두 겹 + 불 때 밝아졌다 어두워지는 저역 필터 · 화음은 음 여럿이 필터 하나를 같이 씀(폰 부담 줄임)
+  function sBrass(B, ms, t, len, v, br) {
+    const f = AC.createBiquadFilter(), g = AC.createGain(), os = [], end = t + len; f.type = "lowpass"; f.Q.value = 0.9; br = br || 1;
+    f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(3400 * br, t + 0.06); f.frequency.exponentialRampToValueAtTime(1500 * br, end);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.035); g.gain.linearRampToValueAtTime(v * 0.75, t + Math.max(0.05, len * 0.75)); g.gain.linearRampToValueAtTime(0.0001, end);
+    for (const m of ms) for (const c of [-6, 6]) { const o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.detune.value = c; o.connect(f); o.start(t); o.stop(end + 0.03); os.push(o); }
+    f.connect(g); g.connect(B.dry); g.connect(B.rev); os[os.length - 1].onended = () => { try { os.forEach((o) => o.disconnect()); f.disconnect(); g.disconnect(); } catch (e) {} };
+  }
+  const sTimp = (B, m, t, v) => { const f = 440 * Math.pow(2, (m - 69) / 12); sOsc(B, "sine", f * 1.5, f, t, 0.55, v, true); sNoise(B, t, 0.07, v * 0.5, "lowpass", 1400, 300, true); };
+  const BOSS_MU = {   // 다단조: 한 걸음씩 조여 오는 화음 세 번 → 착지(1.58초)에 크게 → 풀리지 않은 채(딸림화음) 끝
+    ch: [[0.3, 0.34, [48, 55, 60, 63]], [0.7, 0.28, [48, 56, 61, 65]], [1.1, 0.42, [47, 56, 62, 65]], [1.58, 0.85, [36, 48, 55, 60, 63]], [2.5, 0.32, [44, 51, 56, 60]], [2.88, 0.62, [43, 50, 55, 59]]],
+    me: [[0.3, 0.34, 67], [0.7, 0.28, 68], [1.1, 0.42, 71], [1.58, 0.28, 72], [1.88, 0.28, 75], [2.18, 0.3, 74], [2.5, 0.34, 75], [2.88, 0.62, 74]],
+    ti: [[0.3, 36], [0.7, 36], [1.1, 35], [1.58, 36], [1.88, 36], [2.18, 36], [2.34, 36], [2.5, 32], [2.88, 31]], len: 3.5 };
+  const WIN_MU = {   // 다장조: 버금딸림 → 딸림 → 으뜸으로 탁 풀리는 팡파르(스테이지 클리어)
+    ch: [[0, 0.4, [48, 55, 60, 64]], [0.45, 0.36, [53, 57, 60, 65]], [0.85, 0.36, [55, 59, 62, 67]], [1.25, 1, [48, 55, 60, 64, 67]]],
+    me: [[0, 0.12, 67], [0.15, 0.12, 72], [0.3, 0.12, 76], [0.45, 0.2, 81], [0.7, 0.12, 79], [0.85, 0.18, 83], [1.08, 0.13, 86], [1.25, 1, 84]],
+    ti: [[0, 36], [1.25, 36]], cy: [1.25], len: 2.25 };
+  const ALL_MU = {   // 모든 스테이지 클리어: 위 팡파르에서 쉬지 않고 이어져 더 높이 올라가 끝(결과 화면까지)
+    ch: WIN_MU.ch.slice(0, 3).concat([[1.25, 0.72, [48, 55, 60, 64, 67]], [2.05, 0.34, [45, 52, 60, 64]], [2.45, 0.34, [50, 57, 60, 65]], [2.85, 0.34, [55, 59, 62, 65]], [3.25, 0.36, [55, 59, 62, 67]], [3.65, 1.6, [36, 48, 55, 60, 64, 67]]]),
+    me: WIN_MU.me.slice(0, 7).concat([[1.25, 0.72, 84], [2.05, 0.16, 76], [2.25, 0.16, 81], [2.45, 0.26, 84], [2.75, 0.1, 81], [2.85, 0.16, 83], [3.05, 0.16, 84], [3.25, 0.16, 86], [3.45, 0.16, 83], [3.65, 1.6, 88]]),
+    ti: WIN_MU.ti.concat([[2.05, 45], [2.85, 43], [3.25, 43], [3.45, 43], [3.65, 36]]), cy: [3.65], len: 5.25 };
+  function music(B, M, t, up, win) {   // up = 반음 올림(보스 2·3은 더 높게) · win = 종소리 겹침·심벌
+    const hz = (m) => 440 * Math.pow(2, (m + up - 69) / 12);
+    M.ch.forEach(([at, len, ms]) => sBrass(B, ms.map((m) => m + up), t + at, len, win ? 0.055 : 0.075, win ? 1.1 : 0.8));
+    M.me.forEach(([at, len, m]) => { sBrass(B, win ? [m + up] : [m + up, m + up - 12], t + at, len, win ? 0.12 : 0.11, win ? 1.5 : 1.15); if (win) sBell(B, hz(m), t + at, 0.035, Math.max(0.3, Math.min(0.9, len))); });
+    M.ti.forEach(([at, m]) => sTimp(B, m + up, t + at, win ? 0.22 : 0.32)); (M.cy || []).forEach((at) => sNoise(B, t + at, 1, 0.09, "highpass", 6000, 9000, true));
+  }
   function sfx(name, lvl) {
     const B = sfxBus(); if (!B) return; lvl = lvl || 0;
     try { const t = AC.currentTime + 0.01, r = Math.random;
@@ -290,17 +318,17 @@
       } else if (name === "good") { sOsc(B, "triangle", 660, 660, t, 0.22, 0.14, true); sOsc(B, "triangle", 880, 880, t + 0.08, 0.26, 0.12, true);
       } else if (name === "miss") { sOsc(B, "sine", 130, 55, t, 0.3, 0.3); sNoise(B, t, 0.35, 0.14, "lowpass", 900, 180); sOsc(B, "square", 300, 140, t + 0.03, 0.28, 0.04);
       } else if (name === "bossShot") { sOsc(B, "sine", 85, 42, t, 0.2, 0.3); sNoise(B, t, 0.12, 0.05, "lowpass", 400, 120);   // 음 높이 아래쪽 '쿵'만(음을 가리지 않게)
-      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) → 낮은 금관 화음
+      } else if (name === "bossIn") {   // (12/12 사용자 '보스는 더 웅장') 땅울림 → 천둥 세 번 → 포효 → 착지 충격(1.58초, 화면과 맞춤) · (12/13) 그 위에 금관 화음+멜로디(BOSS_MU, 보스마다 두 반음씩 높게)
         const roar = (t0, f, v) => { const o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), bp = AC.createBiquadFilter(), g = AC.createGain(); o.type = "sawtooth";
           o.frequency.setValueAtTime(f, t0); o.frequency.linearRampToValueAtTime(f * 0.7, t0 + 1.2); l.frequency.value = 9; lg.gain.value = f * 0.08; l.connect(lg); lg.connect(o.frequency);
           bp.type = "bandpass"; bp.Q.value = 2; bp.frequency.setValueAtTime(450, t0); bp.frequency.linearRampToValueAtTime(950, t0 + 0.4); bp.frequency.linearRampToValueAtTime(320, t0 + 1.2);
           g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3); o.connect(bp); bp.connect(g); g.connect(B.dry); g.connect(B.rev);
           o.onended = () => { try { o.disconnect(); l.disconnect(); lg.disconnect(); bp.disconnect(); g.disconnect(); } catch (e) {} }; o.start(t0); l.start(t0); o.stop(t0 + 1.35); l.stop(t0 + 1.35); };
-        sNoise(B, t, 2.4, 0.35 + 0.05 * lvl, "lowpass", 90, 260, true); sOsc(B, "sine", 45, 30, t, 2.2, 0.4);
-        [0.3, 0.7, 1.1].forEach((at) => { sNoise(B, t + at, 0.5, 0.35, "lowpass", 6000, 300, true); sOsc(B, "sine", 90, 40, t + at, 0.4, 0.3); });
-        roar(t + 0.9, 75 + 10 * lvl, 0.3); roar(t + 0.95, 112 + 15 * lvl, 0.18);
-        sOsc(B, "sine", 130, 24, t + 1.58, 1.0, 0.7); sNoise(B, t + 1.58, 1.0, 0.5, "lowpass", 5000, 120, true);
-        [98, 147, 196, 294].forEach((f) => sOsc(B, "sawtooth", f, f, t + 1.62, 1.3, 0.06, true));
+        sNoise(B, t, 2.4, 0.35 + 0.05 * lvl, "lowpass", 90, 260, true); sOsc(B, "sine", 45, 30, t, 2.2, 0.3);
+        [0.3, 0.7, 1.1].forEach((at) => { sNoise(B, t + at, 0.5, 0.22, "lowpass", 6000, 300, true); sOsc(B, "sine", 90, 40, t + at, 0.4, 0.25); });
+        roar(t + 0.9, 75 + 10 * lvl, 0.18); roar(t + 0.95, 112 + 15 * lvl, 0.1);
+        sOsc(B, "sine", 130, 24, t + 1.58, 1.0, 0.5); sNoise(B, t + 1.58, 1.0, 0.4, "lowpass", 5000, 120, true);
+        music(B, BOSS_MU, t, 2 * Math.max(0, lvl - 1), false);
       } else if (name === "spawn") {   // 잔챙이 소환진: 휘익 + 올라가는 소리 + 반짝
         sNoise(B, t, 0.5, 0.16, "bandpass", 300, 4000, true, 3); sOsc(B, "sine", 260 + 60 * lvl, 1100 + 120 * lvl, t, 0.45, 0.1, true); sOsc(B, "square", 1300, 1300, t + 0.42, 0.08, 0.04);
         [1568, 2093].forEach((f, i) => sBell(B, f, t + 0.45 + i * 0.06, 0.06, 0.5));
@@ -312,10 +340,9 @@
       } else if (name === "hurt") { sOsc(B, "sine", 95, 28, t, 0.45, 0.6); sNoise(B, t, 0.5, 0.4, "lowpass", 2500, 100); sOsc(B, "sawtooth", 180, 70, t, 0.35, 0.06);
       } else if (name === "heal") { [523, 659, 784, 1047, 1319].forEach((f, i) => sBell(B, f, t + i * 0.08, 0.08, 0.7));
       } else if (name === "down") { [392, 330, 262, 196].forEach((f, i) => sOsc(B, "triangle", f, f * 0.97, t + i * 0.22, 0.35, 0.14, true)); sOsc(B, "sine", 80, 30, t + 0.9, 0.8, 0.4);
-      } else if (name === "bossKill") {   // 큰 폭발 두 번 + 팡파르
+      } else if (name === "bossKill") {   // 큰 폭발 두 번 + (12/13) 클리어 음악 · lvl 1 = 마지막 보스(모든 스테이지 클리어, 결과 화면까지 이어짐)
         sOsc(B, "sine", 150, 30, t, 0.9, 0.6); sNoise(B, t, 1.3, 0.45, "lowpass", 5000, 120, true); sNoise(B, t + 0.25, 0.9, 0.3, "lowpass", 3000, 150, true); sOsc(B, "sine", 120, 30, t + 0.25, 0.7, 0.45);
-        [[523, 0.45], [659, 0.55], [784, 0.65], [1047, 0.8]].forEach(([f, at]) => { sOsc(B, "sawtooth", f, f, t + at, 0.5, 0.06, true); sBell(B, f * 2, t + at, 0.08, 1); });
-        [523, 659, 784, 1047].forEach((f) => sOsc(B, "square", f, f, t + 1.0, 0.9, 0.035, true));
+        music(B, lvl ? ALL_MU : WIN_MU, t + 0.4, 0, true);
       } else if (name === "bossFlee") { sOsc(B, "sine", 1400, 280, t, 0.7, 0.12, true); sOsc(B, "triangle", 300, 150, t + 0.5, 0.4, 0.1); }
     } catch (e) {}
   }
@@ -340,9 +367,10 @@
     tone([[84, 0, 0.12], [88, 0.08, 0.12], [91, 0.16, run >= 3 ? 0.14 : 0.28]].concat(run >= 3 ? [[96, 0.26, 0.32, 0.2]] : []));
     buzz([25, 40, 25]); burst(host, run >= 3 ? 16 : 10, run >= 3 ? ["🔥", "✨", "⭐"] : ["✨", "⭐", "🎵"]);
   }
-  function fxEnd(host, score, total) {   // 마침: 점수에 맞는 팡파르 · 진동 · 색종이
+  function fxEnd(host, score, total, mute) {   // 마침: 점수에 맞는 팡파르 · 진동 · 색종이
     const good = score / total;
-    if (good >= 0.6) tone([[72, 0, 0.18], [76, 0.14, 0.18], [79, 0.28, 0.18], [84, 0.42, 0.6, 0.22], [88, 0.42, 0.6, 0.12]], "square");
+    if (mute) {}   // 클리어 음악이 이어지는 중
+    else if (good >= 0.6) tone([[72, 0, 0.18], [76, 0.14, 0.18], [79, 0.28, 0.18], [84, 0.42, 0.6, 0.22], [88, 0.42, 0.6, 0.12]], "square");
     else tone([[72, 0, 0.2], [76, 0.16, 0.2], [79, 0.32, 0.5]]);
     buzz(good >= 0.6 ? [40, 60, 40, 60, 120] : [40, 60, 60]);
     burst(host, good === 1 ? 40 : good >= 0.6 ? 26 : 14, good === 1 ? ["🎉", "🏆", "⭐", "✨", "🎊"] : ["🎉", "⭐", "✨", "🎵"], true);
@@ -768,13 +796,13 @@
       const dn = F.dif ? D.name + " · " : "", stTxt = won ? `🏆 ${dn}모든 스테이지 클리어!${D.mul > 1 ? ` (점수 ${raw.toLocaleString()} × ${D.mul})` : ""}` : `💫 ${dn}${foeNow().stage}스테이지에서 쓰러졌어요`;
       const lastTxt = !D.tgt && F.lastE ? ` · 마지막 공격 ${semi(F.lastE.err)}${F.lastE.err >= 5 ? (F.lastE.diff > 0 ? " 높았어요" : " 낮았어요") : ""}` : "";   // 전설은 판 중 🎯가 없어 결과에서 알려 줌   // (12/12) st() 저장 함수와 이름 겹치지 않게
       box.innerHTML = endHtml(g[0], F.total, " 점", `${stTxt} · 처치 <b>${F.kills}/${F.foes.length}</b>${errs.length ? ` · 평균 오차 ${semi(avg)}` : ""}`, (F.dif ? (pb ? (F.total > pb ? `${D.name} 최고 ${pb.toLocaleString()}점을 넘었어요 👏 · ` : `${D.name} 최고 ${pb.toLocaleString()}점 · `) : "") : was != null ? (F.total > was ? `지난번 ${was}점보다 올랐어요 👏 · ` : `지난번 ${was}점 · `) : "") + `완벽 ${perf}개 · 반격 성공 ${ctr}개 · 최고 연속 ${F.best}${won ? ` · 남은 체력 ${F.me}` : ""}${lastTxt} · 누적 ${so.pts.toLocaleString()}점`, "again-fall", ["fall-go", `▶ ${D.name}${D.ro} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"]);   // (12/12 사용자 '클리어 후 종목 고르기 대신 시작 화면(난이도 고르기)으로 가는 버튼') 한 번 더 = 팝업 없이 바로 출발
-      let noted = false; const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); if (!noted) { noted = true; setTimeout(() => { if (box.isConnected) { sfx("perfect"); buzz([40, 50, 40, 50, 160]); } }, 1100); } };   // (12/12 코덱스) 배너가 둘이어도 한 번 · 결과 팡파르 진동 뒤에
+      const endTok = F.tok; let noted = false; const note = (html) => { const n = G.document.createElement("div"); n.className = "plGot"; n.innerHTML = html; const md = box.querySelector(".plMedal"), at = md && md.parentNode === box ? md : box.firstChild; if (at) box.insertBefore(n, at.nextSibling); if (!noted) { noted = true; setTimeout(() => { if (box.isConnected && endTok === F.tok) { sfx("perfect"); buzz([40, 50, 40, 50, 160]); } }, won ? 2900 : 1100); } };   // (12/12 코덱스) 배너가 둘이어도 한 번 · 결과 팡파르 진동 뒤에
       if (got.length) note(`🛸 새 기체 획득! <b>${got.map((k) => SHIPS[k].name).join(", ")}</b><small>다음 판 시작 팝업의 [🛸 기체]에서 고를 수 있어요</small>`);
       if (newDif) note(`🔓 ${newDif} 열림! <small>다음 판 시작 팝업에서 난이도를 고를 수 있어요</small>`);
-      fxEnd(box.querySelector(".plMedal"), hits, Math.max(1, F.res.length)); box.classList.add("plEnd");   // (12/12 사용자 '결과 화면이 가운데쯤') 전체화면 결과는 세로 가운데
+      fxEnd(box.querySelector(".plMedal"), hits, Math.max(1, F.res.length), won); box.classList.add("plEnd");   // (12/12 사용자 '결과 화면이 가운데쯤') 전체화면 결과는 세로 가운데
     };
     const paintFall = () => {   // 판 그리기(한 판에 한 번)
-      holdStop(); F.tok++;
+      holdStop(); sfxCut(); F.tok++;
       box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🚀 스페이스소닉 <span class="plDifT"></span> <span class="muted plHud" style="font-size:.9rem"></span></h3>
         <div class="plProg" role="img"></div>
         <div class="plPlay"><div class="plFall"><div class="plFlash"></div><div class="plFb" aria-live="polite"></div><div class="plFoe" aria-hidden="true"></div><div class="plGround"></div><div class="plShip s-${F.ship || "a"}" aria-hidden="true"><span>${SHIP_SVG[F.ship] || SHIP_SVG.a}</span></div></div>
@@ -816,7 +844,7 @@
           fallLater(() => fxBurst(cx, cy, 2, 0.6, ["#b46bff", "#4fc3ff", "#ffffff"]), 450); }
         if (fb && o.n === 1) { fb.className = "plFb"; fb.textContent = `${o.stage}스테이지 — 몬스터 3마리를 잡으면 보스가 나와요`; }
       }
-      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? 2600 : 1200);
+      fallLater(() => { if (tok !== F.tok || !box.isConnected) return; area.classList.remove("plDark"); fallWave(); }, o.boss ? 3500 : 1200);   // 보스 음악(3.5초)이 끝난 뒤 쏨 — 볼 음을 가리지 않게
     };
     const fallWave = () => {   // 몬스터가 한 번 쏨(잔챙이 볼 1개 · 보스 2~3개를 간격 두고) — 쏘기 전 기 모으는 시늉(WIND초)
       const tok = ++F.tok, o = foeNow(); fallClr();
@@ -1020,11 +1048,11 @@
         const cx = (FX.w || 300) / 2, cy = F.foeY || 30, fl = area.querySelector(".plFlash"); if (fl) { fl.className = "plFlash on4"; void fl.offsetWidth; }
         area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake2");
         fallFloat(area, `+${bonus}`, o.boss ? "t4" : "t3", cy + 40);
-        if (o.boss) { sfx("bossKill"); buzz([60, 50, 60, 50, 400]);
+        if (o.boss) { sfx("bossKill", F.fi + 1 >= F.foes.length ? 1 : 0); buzz([60, 50, 60, 50, 400]);
           if (!reduceFx) { fxBurst(cx, cy, 4, 2.2); setTimeout(() => fxBurst(cx + 40, cy + 30, 3, 1.2), 250); setTimeout(() => fxBurst(cx - 40, cy + 20, 4, 1.2), 450); for (let i = 0; i < 5; i++) FX.rings.push({ x: cx, y: cy, r: 10, vr: 200 + 90 * i, w: 7 - i, life: 1, max: 1, col: FX_COL[4][i] }); }
           const fb = box.querySelector(".plFb"); if (fb) { fb.className = "plFb ok"; fb.textContent = `${o.stage}스테이지 클리어!`; }
           const hv = Math.round(STAGE_HEAL * difD().heal);   // 매우 어려움 절반 · 전설 없음
-          if (F.fi + 1 < F.foes.length && hv) setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.me = Math.min(FALL_ME, F.me + hv); fallHud(); barHit(".plBar.me"); fallFloat(area, `💚 체력 +${hv}`, "heal"); sfx("heal"); buzz([30, 60, 30]); }, 1300);
+          if (F.fi + 1 < F.foes.length && hv) setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.me = Math.min(FALL_ME, F.me + hv); fallHud(); barHit(".plBar.me"); fallFloat(area, `💚 체력 +${hv}`, "heal"); sfx("heal"); buzz([30, 60, 30]); }, 1650);   // (12/13 코덱스) 클리어 음악의 마지막 으뜸화음에 맞춤
         } else { sfx("kill"); buzz([30, 30, 260]); if (!reduceFx) { fxBurst(cx, cy, 3, 1.3); FX.rings.push({ x: cx, y: cy, r: 10, vr: 260, w: 5, life: 0.6, max: 0.6, col: "#ffd700" }); } }
       }, Math.round((0.1 + rush) * 1000) + 20);
       setTimeout(() => { if (tok !== F.tok || !box.isConnected) return; F.fi++; if (F.fi >= F.foes.length) fallEnd(true); else fallFoeIn(); }, o.boss ? 3400 : 1700);
