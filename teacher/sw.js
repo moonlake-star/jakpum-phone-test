@@ -46,10 +46,14 @@ async function handleShare(request) {
 // (12/03) 폰 알림(웹 푸시): 노트북 서버가 보낸 알림을 띄우고, 누르면 앱을 엶. 내용 = {title, body, url, tag}
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || '보컬노트', { body: d.body || '', tag: d.tag || undefined, icon: '../brand/app-192.png?v=20261209V', badge: '../brand/badge-96.png?v=20261210B', data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || '보컬노트', { body: d.body || '', tag: d.tag || undefined, icon: '../brand/app-192.png?v=20261209V', badge: '../brand/badge-96.png?v=20261210B', data: { url: d.url || './?go=home' } }));
 });
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close(); const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.notification.close(); const url = new URL((e.notification.data && e.notification.data.url) || './?go=home', self.registration.scope).href;
   // (12/09 사용자) 알림 = 그 화면 열기. 앱이 열려 있으면 새로고침 없이 주소만 보내고(postMessage), 닫혀 있으면 그 주소로 새로 엶
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ type: 'vn-open', url }); return c.focus(); } return self.clients.openWindow(url); }));
+  // (12/14 점검) focus()가 거부돼도(아이폰 등) 새 창으로 이어서 열고, 앱 범위가 아닌 창은 건드리지 않음
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
+    for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ type: 'vn-open', url }); try { return await c.focus(); } catch (err) { break; } }
+    return self.clients.openWindow(url);
+  }));
 });
