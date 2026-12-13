@@ -30,7 +30,7 @@ const r2 = lyrMove(fresh, w2, 2, 2.5); lyrRestore(fresh, w2, r2.before);
 assert.deepStrictEqual(fresh.lyr.lines[0], [0, 3.4, [[0, "가나다"]]], "되돌리면 원래대로"); assert.deepStrictEqual(sylTimes(fresh).map(x => x.v), v0);
 // 순서가 뒤집히게 끌어도 글자 순서는 지킴
 lyrMove(fresh, w2, 1, 0); const c = w2[2]; for (let i = 1; i < c.length; i++) assert.ok(c[i] > c[i - 1], "순서 " + c);
-// 화면: 강사만 '가 글자' 버튼(저장 함수가 있을 때) · 끌기는 화면 이동보다 먼저 잡음
+// 화면: 강사만 '가사위치' 버튼(저장 함수가 있을 때) · 끌기는 화면 이동보다 먼저 잡음
 assert.ok(/typeof o\.onLyrSave === "function" \? `<button type="button" class="tfLyrB"/.test(T), "저장 함수 있을 때만 버튼");
 assert.ok(T.includes('wrap.addEventListener("pointerdown", (e) => { if (ld && e.pointerId !== ld.id) { if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; return; }'), "두 번째 손가락 = 글자 옮기기 취소(확대가 저장되지 않음)");
 const H = require("./_teacher.js")();
@@ -54,18 +54,15 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
   // 가사가 새로 만들어져 낱말이 다르면 음정선은 안 씀(손 값만 남음)
   t = mk({ cf: { pts: [[0, 1]], lyr: { lines: [[0.3, 3, [[0.3, "가나"], [1.9, "마바"]]]] } } }); await t.f({ folder: { id: "F" }, files: [] }, { id: "cf" }, u);
   assert.deepStrictEqual(t.W.map(x => x[0]), ["가사글자시각.json"]);
-  // (12/11 코덱스 [50]·[54]) 🎯 정답 찍기: 자동 자리·가사창을 가리고 기준선 시각을 정답으로
-  assert.ok(T.includes("for (let k = st.lyrGt ? SY_.length : lo;"), "정답 찍기 중엔 자동 글자 자리를 안 그림");
-  assert.ok(T.includes("!(st && (st.lyrOff || st.lyrGt)) && lyrLines(cv).length"), "아래 가사창(자동 시각으로 차오름)도 가림");
-  assert.ok(T.includes('save({ id, type: "mark", ...keyOf(cur), t, ...autoOf(cur) })') && T.includes('basis: "onset"') && T.includes("clip: fp"), "찍은 시각·자동 값·기준·클립 지문 기록");
-  assert.ok(T.includes("draw(cvEl, cv, t, +getLv() || 0, st);   /* (12/11 사용자 '블롭이랑 격자가 보여야')"), "정답 찍기 중에도 블록·격자 보임(사용자)"); assert.ok(T.includes('if (st.lyrGt && k === "Enter")') && T.includes("st.gtMove = (kk, t, from)") && T.includes("o.lyrGtLoad()"), "엔터 확정·표시 끌기·이어 하기");
-  assert.ok(T.includes("const U = []; LL.forEach((l, li) =>"), "찍을 글자·순서 = 원본 가사(자동 결과로 빼지 않음)");
-  assert.ok(H.includes('onLyrGt: (ev) => lyrGtSave(j, ev)') && H.includes('const LYR_GT = "가사정답.json"') && H.includes('vn_lyrgt_'), "강사 화면에서 가사정답.json에 저장 · 못 보낸 기록은 폰에");
+  // (12/14 사용자 '정답 저 버튼과 기능은 모두 삭제 · 가 글자 버튼은 가사위치로')
+  assert.ok(!/lyrGt|tfGt|gtMove|🎯 정답/.test(T) && !/lyrGt|LYR_GT|가사정답\.json/i.test(H), "정답 찍기 버튼·기능 없음");
+  assert.ok(/class="tfLyrB"[^>]*>가사위치<\/button>/.test(T) && !T.includes(">가 글자<"), "버튼 이름 = 가사위치");
+  assert.ok(H.includes("async function lyrFind(job, name)"), "가사위치 저장·새 가사 자리가 쓰는 파일 찾기는 남음");
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });
 
 // (12/11 사용자 '윤 12-03·박 11-26 이것에도 편집작업') 베스트 카드에서 여는 보컬 그래프에도 편집 연결
 { const fs_ = require("fs"), path_ = require("path"), h_ = require("./_teacher.js")();
   const i_ = h_.indexOf('editFromBest(job, t); },'); if (i_ < 0) throw new Error("베스트 카드 onEdit 없음");
-  const seg = h_.slice(i_, i_ + 400); for (const k of ["onLyrSave: (u) => lyrSave(job, cf, u)", "onLyrGt: (ev) => lyrGtSave(job, ev)", "lyrGtLoad: () => lyrGtLoad(job)"]) if (!seg.includes(k)) throw new Error("베스트 카드 편집 연결 빠짐: " + k);
+  const seg = h_.slice(i_, i_ + 400); for (const k of ["onLyrSave: (u) => lyrSave(job, cf, u)"]) if (!seg.includes(k)) throw new Error("베스트 카드 편집 연결 빠짐: " + k);
   console.log("ok 베스트 카드 보컬 그래프 편집 연결"); }
