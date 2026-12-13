@@ -5338,21 +5338,19 @@ async function songsOkWire(sid) {
   const paint = () => { lab.textContent = on ? "(지금: 켜짐)" : "(지금: 꺼짐)"; b.disabled = false; }; paint();
   b.onclick = async () => {
     const st = cfg.students[sid], want = !on;
-    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 노트북이 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 원장님 곡서랍의 완료 곡 파일 전체가 ‘링크가 있는 사람 보기’로 열려요(파일 주소는 허용한 수강생 앱에만 전달 · 주소를 받은 사람은 내려받을 수 있음)\n· 허용한 수강생이 모두 꺼지면 링크를 다시 닫아요`)) return;
+    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 노트북이 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 파일을 공개하지 않아요 — 수강생노트 서버가 허용한 수강생인지 매번 확인한 뒤에만 보내고, 끄면 바로 못 받아요`)) return;
     if (!want && !confirm("곡서랍 사용을 끌까요? 수강생 앱에서 곡서랍이 사라져요(넣은 곡은 남아요)")) return;
     const was = on; on = want; paint(); toast(on ? "🎵 곡서랍 사용을 켰어요 · 곡 목록을 올리는 중" : "곡서랍 사용을 껐어요");
     try { const j = await bgWrite(() => portal("t_songs_ok", { sid, on: want })); on = j.on === true; } catch (e) { on = was; toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(e)); }
     if ($("smSongs")) paint();
-    if (!on && was) { try { const j2 = await portal("t_state"); if (j2.songs_ok && !Object.values(j2.songs_ok).some(Boolean)) songCatUnpublish().then((n) => { if (n) toast(`곡서랍을 쓰는 수강생이 없어 열어 둔 파일 ${n}개의 링크를 닫았어요`); }); } catch {} }
     if (on) { let L = !songLib.who && songLib.list.length ? songLib.list : null; if (!L) { try { L = await songLoad([]); } catch { L = songCacheGet() || []; } } songCatPush(L, true).then((n) => { if (n != null) toast(`🎵 곡 ${n}개를 수강생 곡서랍에 올렸어요`); }); }
   };
 }
-// (12/13 코덱스 P1 '꺼도 링크가 남음') 곡서랍을 켠 수강생이 한 명도 없게 되면: 열어 둔 파일의 '링크가 있는 사람 보기'를 모두 거두고 목록도 비움
+// (12/13) 예전 방식(링크 공개)으로 열어 둔 파일의 '링크가 있는 사람 보기'를 모두 거둠 — 지금은 공개하지 않으므로 남은 것만 정리
 async function songCatUnpublish() {
   const ids = LS.get("vn_songcat_pub") || [], left = [];
   for (const id of ids) { try { await api(`${DRIVE}/files/${id}/permissions/anyoneWithLink`, { method: "DELETE" }); } catch (e) { if (!/404/.test(String(e && e.message || e))) left.push(id); } }
-  LS.set("vn_songcat_pub", left); LS.set("vn_songcat_sig", null); try { await portal("t_song_cat", { items: [] }); } catch {}
-  return ids.length - left.length;
+  LS.set("vn_songcat_pub", left); return ids.length - left.length;
 }
 async function songCatPush(list, force) {   // 원장 곡서랍(완료 곡)의 요약을 수강생노트 서버로 — 켜진 수강생이 있을 때만 · 바뀐 게 없으면 건너뜀
   if (isStaffApp() || songLib.who) return null;
@@ -5362,10 +5360,10 @@ async function songCatPush(list, force) {   // 원장 곡서랍(완료 곡)의 �
     const sig = JSON.stringify(items.map(i => [i.f, i.mr, i.voc, i.t, i.a, i.sj, i.orig, i.mrb, i.vl]));
     if (!force && LS.get("vn_songcat_sig") === sig) return null;
     if (!force) { const j = await portal("t_state"); if (!Object.values(j.songs_ok || {}).some(Boolean)) return null; }
-    const opened = new Set(LS.get("vn_songcat_pub") || []);
-    let fail = 0; for (const it of items) for (const id of [it.mr, it.voc, it.sj, it.orig, it.mrb, it.vl].filter(Boolean)) if (!opened.has(id)) { try { await openLink(id); opened.add(id); } catch { fail++; } }
-    LS.set("vn_songcat_pub", [...opened]);
-    const r = await portal("t_song_cat", { items }); if (!fail) LS.set("vn_songcat_sig", sig); return r && r.n;   // (12/13 코덱스 P2) 하나라도 못 열었으면 다음에 다시 시도
+    // (12/13 사용자 '수강생 한 명만 켜도 곡서랍 전체가 링크 공개 — 수정해') 파일을 공개하지 않음 — 수강생 앱은 수강생노트 서버가 권한을 확인한 뒤에만 받음
+    //   예전에 열어 둔 링크가 남아 있으면 이때 모두 닫음
+    if ((LS.get("vn_songcat_pub") || []).length) await songCatUnpublish().catch(() => {});
+    const r = await portal("t_song_cat", { items }); LS.set("vn_songcat_sig", sig); return r && r.n;
   } catch (e) { console.warn("곡서랍 목록 올리기", e); return null; }
 }
 const deleteTestStudent = (sid) => deleteStudent(sid);
