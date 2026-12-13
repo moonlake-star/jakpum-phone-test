@@ -10,7 +10,7 @@
     const y = (c, top, h) => top + h / 2 - cl((c - mid) / o.range, -1.06, 1.06) * h / 2, x = (tt) => W - 8 - (t - tt) / o.window * (W - 10);
     return {
       size(w, h, r) { W = w; H = h; d = r; canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }, reset() { pts = []; qs = []; },
-      push(f, v) { t = f.t; pts.push([f.t, f.cents, v && v.valid]); while (pts.length && pts[0][0] < t - o.window - .3) pts.shift(); if (o.kind === "red") { qs.push([f.t, v ? v.quality : null]); while (qs.length && qs[0][0] < t - o.window - .3) qs.shift(); } },
+      push(f, v) { t = f.t; pts.push([f.t, f.cents, v && v.valid]); while (pts.length && pts[0][0] < t - o.window - .3) pts.shift(); if (o.kind === "red") { qs.push([f.t, v && v.state === "beam" ? v.firm : null]); while (qs.length && qs[0][0] < t - o.window - .3) qs.shift(); } },
       draw(v) {
         X.setTransform(d, 0, 0, d, 0, 0); X.clearRect(0, 0, W, H); const red = o.kind === "red", ph = red ? H * .56 : H;
         lines.forEach((n) => { const z = y(n + o.tol, 0, ph), z2 = y(n - o.tol, 0, ph), c = y(n, 0, ph); X.fillStyle = C.zone; X.fillRect(0, z, W, z2 - z); X.strokeStyle = "rgba(255,255,255,.16)"; X.lineWidth = 1; X.setLineDash([3, 5]); [z, z2].forEach((a) => { X.beginPath(); X.moveTo(0, a); X.lineTo(W, a); X.stroke(); }); X.strokeStyle = "rgba(255,255,255,.55)"; X.setLineDash([6, 5]); X.beginPath(); X.moveTo(0, c); X.lineTo(W, c); X.stroke(); }); X.setLineDash([]);
