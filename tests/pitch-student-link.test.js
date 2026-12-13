@@ -9,7 +9,7 @@ assert.ok(stu.includes('const body = tab === "lesson" ? `${pitchLinkHtml()}<div 
 const emb = fs.readFileSync(__dirname + "/../pitch-embed.js", "utf8");
 assert.ok(emb.includes(".pitchGo{display:block") && emb.includes("padding:14px 16px") && emb.includes("cardInner") && emb.includes("연속 ") && emb.includes("curveSvg") && emb.includes("최근 14일 정확도") && emb.includes("goalSec"), "카드(시안 C): 마이크·파형·오늘 기록·연속 일수, 카드 모양은 pitch-embed.js 한 곳");
 // 선생님 앱: 성장 탭에 발성 연습 카드. 서버에서 담당 수강생 것만 받아 온다
-assert.ok(tea.includes('<div id="grPitch"></div>') && tea.includes('portal("t_pitch", { sid, days: 14 })'), "성장 탭 발성 연습 카드 자리·요청");
+assert.ok(tea.includes('<div id="grPitch"></div><div id="grGame"></div>') && tea.includes('portal("t_pitch", { sid, days: 62 })'), "성장 탭 발성 연습 카드 자리·요청");
 const pitchCard = new Function(tea.match(/function pitchCard\([\s\S]*?\n}\n/)[0] + "; return pitchCard;")();
 const empty = pitchCard([]);
 assert.ok(empty.includes("아직 기록이 없어요") && !empty.includes("undefined"), "기록 없을 때 안내");
