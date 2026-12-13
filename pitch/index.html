@@ -910,7 +910,7 @@ const DF = {
 };
 /* (12/06 사용자 '앱이 업데이트될 때마다 성별 선택이 리셋') 선생님 앱도 같은 'vn_cfg' 칸에 자기 설정을 써서 연습 설정(성별·속도 등)을 덮어썼음
    → 연습 설정은 따로 'vn_pitch_cfg'에. 처음 한 번은 예전 칸에서 연습 설정만 골라 옮겨 옴(선생님 앱 설정은 가져오지 않음) */
-const CFG_KEY = 'vn_pitch_cfg', CFG_KEYS = ['diff', 'earHintOff', 'freeHint', 'guide', 'mode', 'out', 'rc', 'rcMe', 'sc', 'sfx', 'spd', 'vgd', 'vgr', 'vibOpen', 'vset', 'vst', 'vstv', 'vw'];
+const CFG_KEY = 'vn_pitch_cfg', CFG_KEYS = ['diff', 'earHintOff', 'freeHint', 'guide', 'last', 'mode', 'out', 'rc', 'rcMe', 'sc', 'sfx', 'spd', 'vgd', 'vgr', 'vibOpen', 'vset', 'vst', 'vstv', 'vw'];
 function cfgLoad() {
   try { const v = localStorage.getItem(CFG_KEY); if (v) return JSON.parse(v) || {}; } catch (e) {}
   try { const o = JSON.parse(localStorage.getItem('vn_cfg') || '{}') || {}, out = {}; for (const k of CFG_KEYS) if (o[k] !== undefined) out[k] = o[k]; return out; } catch (e) { return {}; }
@@ -1127,8 +1127,14 @@ function starsBest(stage, diff) {
   return b;
 }
 const starTxt = (n, tot = 3) => '★'.repeat(n) + '☆'.repeat(tot - n);
+/* (12/13 사용자 '연습천재 페이지에 들어오면 직전에 했던 연습이나 게임으로 바로') 마지막에 하던 것 = { v: free·course·vib·scale·game, st: 코스 단계, g: 게임 종목 } — 이 폰에만 */
+const LAST0 = CFG.last;   // 들어올 때 값(첫 화면을 그리며 덮이기 전)
+function setLast(o) { CFG.last = o; saveCfg(); }
+let gameOffAt = -1e9;   // 뒤로 가기로 나가면 게임 탭이 먼저 닫히고 곧바로 화면이 닫힘 → 4초 안에 닫히면 '게임'을 마지막으로 둠
+window.addEventListener('pagehide', () => { if (!GAME && performance.now() - gameOffAt < 4000 && CFG.last && CFG.last.v !== 'game') setLast({ ...CFG.last, v: 'game' }); });
+const lastNow = () => ({ v: C.mode === 'course' && C.stage === 3 ? 'scale' : C.mode, st: C.mode === 'course' && C.stage < 3 ? C.stage : 0 });
 function loadStage(i) {
-  C.stage = i; C.line = i === 3 ? genScaleLine(CFG.sc, CFG.diff) : genLine(i, SEEDS[i], CFG.diff, CFG.rc); C.phase = 'idle'; C.t = -3; C.i = 0; C.act = null; C.res = null; C.ghost = ghostFor();
+  C.stage = i; if (C.mode === 'course' && !GAME) setLast(lastNow()); C.line = i === 3 ? genScaleLine(CFG.sc, CFG.diff) : genLine(i, SEEDS[i], CFG.diff, CFG.rc); C.phase = 'idle'; C.t = -3; C.i = 0; C.act = null; C.res = null; C.ghost = ghostFor();
   courseFollow(0, true); renderCourseUI();
 }
 // lane follows the notes that are coming up in the next 3 s (replaces the manual octave buttons)
@@ -1149,6 +1155,7 @@ function setMode(v) {
   if (v === 'course') setTimeout(earHint, 0);
   saveCfg(); if (P.ghostHold !== undefined) renderGhostMark();
   if (v === 'course') { if (scv) C.stage = 3; else if (C.stage === 3) C.stage = 0; loadStage(C.stage); } else { C.phase = 'idle'; renderCourseUI(); }
+  setLast(lastNow());
 }
 function setPause(on) {
   on = !!on; if (on === !!C.paused) return;
@@ -1178,19 +1185,20 @@ function gameOpen() {
   if (!window.Play || !Play.menuHtml) { toast('게임을 불러오지 못했어요 · 화면을 새로고침해 주세요', 3200); return; }
   abortCourse(); if (P.pressed != null) releaseKey(); vibReset(); endHold(); hideMicPop(); ['#earPop', '#freePop'].forEach(q => { const e = $(q); if (e) e.remove(); });
   GAME = true; gameMonOff = P.monOff; P.monOff = true; stopMonitor();
-  $('#v-practice').classList.add('gameView'); gamePaint(); renderCourseUI();
+  $('#v-practice').classList.add('gameView'); gamePaint(); renderCourseUI(); setLast({ ...lastNow(), v: 'game', g: CFG.last && CFG.last.g || '' });
   gameLy = window.Brand && Brand.layer ? Brand.layer(() => { gameLy = null; gameOff(); }) : null;
 }
 function gameOff() {   // 게임 탭 닫기(뒤로 가기) → 고르던 연습으로
-  if (!GAME) return; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true;
+  if (!GAME) return; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; gameOffAt = performance.now(); setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' });
   renderCourseUI(); requestAnimationFrame(resize); if (cur === 'practice' && !P.monOff) startMonitor(false); if (C.mode === 'vib') vibEnter();
 }
 function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리(마이크·화면은 부른 쪽이 맞춤)
-  if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
+  if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
 function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false; b.innerHTML = '<div class="gmHd">🎵 음감 트레이닝 놀이<small>🤫 조용한 곳에서 소리를 켜고 · 귀로만 하는 놀이라 마이크는 쉬어요</small></div><div class="plEar">' + Play.menuHtml() + '</div>'; }
-document.addEventListener('play:closed', () => gamePaint());   // 놀이를 닫으면 '지난번 점수'·잠금 상태를 새로
+document.addEventListener('play:closed', () => gamePaint());
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('#gameBox [data-pl^="qm-"]'); if (b) setLast({ ...lastNow(), v: 'game', g: b.dataset.pl.slice(3) }); }, true);   // 게임 종목까지 기억   // 놀이를 닫으면 '지난번 점수'·잠금 상태를 새로
 window.toastMsg = (t) => toast(t, 2600);
 function renderCourseUI() {
   const cm = C.mode === 'course';
@@ -2650,7 +2658,14 @@ function goFromPlay() {   // (12/06) 수강생 앱 '오늘의 뽑기 미션' →
   let g = null; try { g = JSON.parse(localStorage.getItem('vn_pitch_go') || 'null'); localStorage.removeItem('vn_pitch_go'); } catch (e) {}
   return g && SN && /^(free|course|vib|scale)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
 }
-{ const GO = goFromPlay(); if (GO && cur === 'practice') setMode(GO); }
+{ const GO = goFromPlay(); if (GO && cur === 'practice') setMode(GO); else if (cur === 'practice') resumeLast(); }
+function resumeLast() {   // (12/13) 들어오자마자 직전에 하던 연습·게임으로 — 미션 바로가기(vn_pitch_go)가 있으면 그게 먼저
+  const L = LAST0; if (!L || typeof L !== 'object') return;
+  if (L.v === 'game') { gameOpen(); const g = String(L.g || ''); if (GAME && /^[a-z]+$/.test(g)) { const b = document.querySelector('#gameBox [data-pl="qm-' + g + '"]:not([disabled])'); if (b) b.click(); } return; }
+  if (L.v === 'scale') { setMode('scale'); return; }
+  if (L.v === 'course') { if (C.mode !== 'course') setMode('course'); const st = +L.st; if (st >= 0 && st < 3 && st !== C.stage) { loadStage(st); renderCourseUI(); } return; }
+  if (L.v === 'vib' || L.v === 'free') { if (C.mode !== L.v) setMode(L.v); }
+}
 window.__vn = { _t: { C, P, loadStage, startStage, spdNow, breathLeft, finalizeNote }, freeStep, freeFlush, markVisit, pitchSum, recAll, recSubmit, recPaint, RC, vibCue, vibRoot, vibPickRoot, vibRange, pianoVoice, pianoOut, mFreq, guideNote, setVW, VLV, follow: courseFollow, genScaleLine, scaleCfg, P, C, CFG, V, VR, genLine, loadStage, startStage, setMode, DB: () => DB, go, switchUser, badgeList, daysOf, streakInfo, stopSession, startSession, pitchSync };
 })();
 </script>
