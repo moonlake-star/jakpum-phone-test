@@ -1156,7 +1156,7 @@ function setMode(v) {
   if (v === 'course') setTimeout(earHint, 0);
   saveCfg(); if (P.ghostHold !== undefined) renderGhostMark();
   if (v === 'course') { if (scv) C.stage = 3; else if (C.stage === 3) C.stage = 0; loadStage(C.stage); } else { C.phase = 'idle'; renderCourseUI(); }
-  setLast(lastNow());
+  gameOffAt = -1e9; setLast(lastNow());   // (12/13 코덱스 P2) 게임을 닫은 뒤 새로 고른 연습이 '게임'으로 덮이지 않게
 }
 function setPause(on) {
   on = !!on; if (on === !!C.paused) return;
@@ -2554,7 +2554,7 @@ function userModal() {
   bd.onclick = () => { if (!armed) { armed = true; bd.textContent = '정말 지울까요? 한 번 더'; return; } clearDemo(); closeModal(); };
 }
 $('#userBtn').onclick = (SN || TM) ? () => { if (P.running) { toast('연습 중에는 나갈 수 없어요. 먼저 "기록 끝내기"를 눌러 주세요'); return; }
-  if (EMB) { const send = () => { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} }; if (gameLy) { gameLeave(); setTimeout(send, 300); } else send(); return; } location.href = '../student/'; } : userModal;   // (12/12 코덱스) 게임 탭이 남긴 뒤로 칸을 먼저 정리하고 닫음
+  if (EMB) { const send = () => { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} }; if (gameLy) { gameLeave(); setLast({ ...CFG.last, v: 'game' }); setTimeout(send, 300); } else send(); return; } location.href = '../student/'; } : userModal;   // (12/12 코덱스) 게임 탭이 남긴 뒤로 칸을 먼저 정리하고 닫음
 function switchUser(id) { if (P.running) { toast('연습 중에는 전환할 수 없어요'); return; } DB.me = id; saveDB(); cache = {}; buildTabs(); go(me().role === 'student' ? 'practice' : 'roster'); checkReminder(); }
 
 /* ============ tabs / routing ============ */
@@ -2662,7 +2662,11 @@ function goFromPlay() {   // (12/06) 수강생 앱 '오늘의 뽑기 미션' →
   let g = null; try { g = JSON.parse(localStorage.getItem('vn_pitch_go') || 'null'); localStorage.removeItem('vn_pitch_go'); } catch (e) {}
   return g && SN && /^(free|course|vib|scale)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
 }
-{ const GO = goFromPlay(); if (GO && cur === 'practice') setMode(GO); else if (cur === 'practice') resumeLast(); }
+{ const GO = goFromPlay(); if (cur === 'practice') afterVoice(() => { if (GO) setMode(GO); else resumeLast(); }); }
+function afterVoice(fn) {   // (12/13 코덱스 P2) 목소리 고르는 창이 떠 있으면 고른 뒤에(고르면 자유 화면으로 바뀌므로 그 뒤에 미션·직전 연습을 엶)
+  if (!$('#voicePop')) { fn(); return; }
+  const ob = new MutationObserver(() => { if (!$('#voicePop')) { ob.disconnect(); setTimeout(fn, 0); } }); ob.observe(document.body, { childList: true });
+}
 function resumeLast() {   // (12/13) 들어오자마자 직전에 하던 연습·게임으로 — 미션 바로가기(vn_pitch_go)가 있으면 그게 먼저
   const L = LAST0; if (!L || typeof L !== 'object') return;
   if (L.v === 'game') { gameOpen(); const g = String(L.g || ''); if (GAME && /^[a-z]+$/.test(g)) { const b = document.querySelector('#gameBox [data-pl="qm-' + g + '"]:not([disabled])'); if (b) b.click(); } return; }

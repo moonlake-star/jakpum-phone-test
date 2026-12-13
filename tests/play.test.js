@@ -83,7 +83,7 @@ assert.ok(!P.cardHtml({ lessons: [], status: null }, today).includes("선생님 
 const stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), pit = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
 assert.ok(/<script src="\.\.\/play\.js\?v=[\w]+"><\/script>/.test(stu) && stu.includes('Play.cardHtml({ lessons: ls, status: data.status })'), "수강생 첫 화면");
 assert.ok(stu.includes(': tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml('), "놀이터 탭 맨 위(12/12 하단 탭)");
-assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("if (GO && cur === 'practice') setMode(GO);"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
+assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("afterVoice(() => { if (GO) setMode(GO); else resumeLast(); })"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
 assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.includes("G.Brand.layer("), "미션 → 연습 연결 · 퀴즈 창은 뒤로 가기 규칙");
 console.log("play ok");
 // (12/09 사용자) 다음 문제 → 바로 자동 재생, 버튼은 '다시 듣기'
