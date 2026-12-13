@@ -5839,10 +5839,12 @@ async function careFbSave(sid, r, verdict) {   // r: {lv, why, ai}   // 맞음/�
     doc.rows = (Array.isArray(doc.rows) ? doc.rows : []).filter(x => !(x.sid === sid && x.day === day)); doc.rows.push(all[sid + "|" + day]);
     await writeJSON(par, "관리필요도_확인.json", doc, f?.id || null); } catch {}
 }
+// 확인 받은 '판단'의 지문: 관리 단계 + AI 판단 날짜·다음 레슨 거리(매일 조금씩 바뀌는 연습 일수 문구는 넣지 않음 — 그것 때문에 매일 다시 펼쳐지던 것)
+const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|"), careOpen = new Set();
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
   const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
-  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), fbAll = LS.get(careFbKey()) || {}; let aiAll = careAiLoad._m?.v || {};
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), fbAll = LS.get(careFbKey()) || {}, careOkAll = LS.get("vn_care_ok") || {}; let aiAll = careAiLoad._m?.v || {};
   const fill = () => els.forEach(e => { if (!e.isConnected) return; const sid = e.dataset.pr;
     const h = stuPrChips(pitch[sid], use.u?.[sid], { last: e.dataset.ll }); e.innerHTML = h; e.style.display = h ? "" : "none";
     const ua = use.u?.[sid]?.last_at, acc = ua && Number.isFinite(Date.parse(ua)) ? Math.floor((Date.now() - Date.parse(ua)) / 864e5) : null;
@@ -5850,11 +5852,18 @@ function paintStuPractice(data) {
     const r = careMerge(careLevel({ days: pitch[sid], acc, last: ll, next: !!e.dataset.nx, left: e.dataset.left === "" ? null : +e.dataset.left, pend: +(e.dataset.pend || 0) }), aiAll[sid]);
     const b = document.querySelector(`.careB[data-cb="${CSS.escape(sid)}"]`), w = document.querySelector(`.careWhy[data-cw="${CSS.escape(sid)}"]`); if (!b || !w) return;
     const fb = fbAll[sid + "|" + today];
+    // (12/13 사용자 '맞음을 눌러도 시시때때로 새로운 내용이 펼쳐져 있던데 — 거의 틀림이 없어서 맞음') 확인은 날짜가 아니라 '판단 내용'에 붙임:
+    //   같은 단계·같은 AI 판단(판단 날짜)이면 접어서 한 줄로만 · 새 AI 판단이 나오거나 단계가 바뀌면 다시 펼쳐 확인 받음
+    const sg = careSig(r), ok = careOkAll[sid];
+    if (r.lv > 0 && ok && ok.sig === sg && !careOpen.has(sid)) {
+      w.innerHTML = `<button type="button" class="ghost small careFold" style="min-height:30px;padding:2px 10px;font-size:.82rem">${ok.verdict === "no" ? "✕ 아님" : "✓ 맞음"} 확인한 판단${r.aiAt ? ` (${esc(r.aiAt.slice(5).replace("-", "/"))})` : ""} · 다시 보기 ›</button>`;
+      w.querySelector(".careFold").onclick = (ev) => { ev.stopPropagation(); careOpen.add(sid); fill(); }; return; }
     b.innerHTML = r.lv < 0 ? "" : `<span class="careLv ${CARE_L[r.lv][1]}">${CARE_L[r.lv][0]}</span>${r.praise ? ' <span class="careLv cp">칭찬 추천</span>' : ""}`;
     const aiTxt = r.aiWhy.length || r.trend || r.watch ? `<div class="careAi"><span class="careLv cai">AI</span> ${esc([r.trend, ...r.aiWhy].filter(Boolean).join(" · "))}${r.watch ? `<br>다음 레슨: ${esc(r.watch)}` : ""}${r.aiAt ? ` <span class="muted">(${esc(r.aiAt.slice(5).replace("-", "/"))} 판단)</span>` : ""}</div>` : "";
     w.innerHTML = r.lv > 0 || r.praise || aiTxt ? `<span>${esc((r.lv > 0 && r.why.length ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 && r.why.length ? " / " : "") + "칭찬 추천 · " + r.praise : ""))}</span>${aiTxt}`
-      + (r.lv > 0 ? (fb ? ` <span class="muted">· ${fb.verdict === "ok" ? "맞음" : "아님"}으로 표시함</span>` : ` <button type="button" class="small ghost" data-cfb="ok">맞음</button><button type="button" class="small ghost" data-cfb="no">아님</button>`) : "") : "";
-    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, { lv: r.lv, why: [...r.why, ...r.aiWhy.map(t => "AI: " + t)], ai: r.ai ?? null }, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb }; fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
+      + (r.lv > 0 ? ((ok ? ok.sig === sg : fb) ? ` <span class="muted">· ${(ok && ok.sig === sg ? ok : fb).verdict === "ok" ? "맞음" : "아님"}으로 표시함</span>` : ` <button type="button" class="small ghost" data-cfb="ok">맞음</button><button type="button" class="small ghost" data-cfb="no">아님</button>`) : "") : "";
+    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, { lv: r.lv, why: [...r.why, ...r.aiWhy.map(t => "AI: " + t)], ai: r.ai ?? null }, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb };
+      careOkAll[sid] = { sig: sg, verdict: x.dataset.cfb, at: new Date().toISOString() }; LS.set("vn_care_ok", careOkAll); careOpen.delete(sid); fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
   fill();   // 마지막 레슨은 바로(이미 있는 자료)
   careAiLoad().then(v => { aiAll = v || {}; fill(); }).catch(() => {});
   if (!portalUrl()) return;
