@@ -1,5 +1,6 @@
 /* 🌟 별을 부르는 목소리(2026-12-13 사용자 시안 승인 '구현해') — 연습 천재 게임 탭의 보컬 게임. 목소리 높이로 우주선을 움직여 별을 모음
-   필수 규칙: 무음 = 지금 높이 유지 + 앞으로는 계속 감. 추락·감점·실패 없음. 쉬는 중에도 별을 만나면 똑같이 1개
+   필수 규칙: 무음 = 지금 높이 유지 + 앞으로는 계속 감(추락 없음). 쉬는 중에도 별을 만나면 똑같이 1개
+   (12/13 사용자 '장애물을 못 피하면 HP가 줄고, 별을 먹으면 어느 정도 회복') 바위 = HP 감소, 별 = 회복, HP가 다하면 거기서 착륙(모은 별은 그대로 남음)
    음정 엔진은 연습 천재 것(yin·octFix·소음 기준)을 host로 받아 그대로 씀. 높이 규칙 step()만 게임 전용(onsetGate·calm은 늦어져서 안 씀)
    마이크: 이 게임을 시작할 때 따로 켜고 끝·뒤로·화면 꺼짐마다 완전히 끔. 녹음·저장·전송 없음(숫자만: 한 시간·별 수·높이별 별)
    저장: sn_play.star = { n 판, stars 모은 별 합, day, best 그날 최고, c 편한 음, cd 편한 음 날짜, fx } · 한 판 기록은 game-log.js 'star'
@@ -8,8 +9,11 @@
   "use strict";
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
   /* ── 높이 규칙(순수 계산): m = 가운데에서 몇 반음(없으면 null), lv = 소리 크기(조용함 기준의 배수 × 0.2) ── */
-  const O = { hold: .2, far: 2.5, conf: .08, wake: .12, on: .3, off: .15, tau: .16, max: 11, stop: .05, fade: .5 };   // 시작값 — 갤럭시 실제 목소리로 조정
-  const LIM = 5, LANE = [0, 1, 1, 0, -1, -1, 0, 1, 0], GAP = 3, DUR = 30, SEMI = 4, SX = 150, SPD = 92;   // 한 칸 = 4반음 · 별 9개 · 3초 간격 · 이어지는 별은 한 칸까지만
+  const O = { hold: .2, far: 2.5, conf: .08, wake: .12, on: .3, off: .15, tau: .16, max: 11, stop: .02, fade: .5 };   // 시작값 — 갤럭시 실제 목소리로 조정
+  /* (12/13 사용자 '우주선 더 작게 · 앞 구간 훨씬 길게 · 음정 조절 더 세분화') 세 칸(4반음씩) → 편한 음을 '도'로 한 일곱 음(라시도레미파솔), 앞은 2.8초 → 약 7초
+     별은 다섯 개짜리 짧은 노래 여섯 줄(한 줄 3.6초) + 줄 사이 숨 쉴 자리. 이어지는 별은 계단 하나(또는 같은 음)씩만 */
+  const DEG = [[-3, "라"], [-1, "시"], [0, "도"], [2, "레"], [4, "미"], [5, "파"], [7, "솔"]], LO = -4, HI = 8, TUNE = [[0, 2, 4, 2, 0], [0, -1, -3, -1, 0], [0, 2, 4, 5, 4], [4, 5, 7, 5, 4], [4, 2, 0, -1, -3], [-1, 0, 2, 4, 2]];
+  const LEAD = 4.2, NOTE = .9, LINE = 6, STAR = TUNE.flatMap((l, i) => l.map((m, k) => ({ t: LEAD + i * LINE + k * NOTE, m }))), LANE = STAR.map((x) => x.m), DUR = 40, PX = 32, SX = 92, SPD = 46, VH = 460, REACH = .85;   // REACH = 이 반음 안이면 별에 닿음
   const ship0 = () => ({ y: 0, v: 0, tgt: 0, ref: null, cand: null, ct: 0, quiet: 9, rest: true, pk: 0 });
   function step(s, m, lv, dt, o = O) {
     if (!(dt > 0)) return s;
@@ -21,11 +25,11 @@
     }
     if (ok) {
       s.quiet = 0; s.rest = false; s.pk = Math.max(lv, s.pk * Math.exp(-dt / o.fade)); s.ref = m; s.cand = null; s.ct = 0;
-      if (lv >= s.pk * .5) s.tgt = cl(m, -LIM, LIM);   // 말끝에 갑자기 작아지며 처지는 음은 무시(최근 크기는 0.5초쯤이면 잊어서, 여리게 부르는 낮은 음은 곧 따라감)
+      if (lv >= s.pk * .5) s.tgt = cl(m, LO, HI);   // 말끝에 갑자기 작아지며 처지는 음은 무시(최근 크기는 0.5초쯤이면 잊어서, 여리게 부르는 낮은 음은 곧 따라감)
       const c = cl((s.tgt - s.y) * (1 - Math.exp(-dt / o.tau)), -o.max * dt, o.max * dt); s.y += c; s.v = c / dt;
     } else if (s.rest) s.quiet += dt;
     else {   // 끊기면 곧바로 부드럽게 멈추고, hold 초가 지나면 숨으로 봄
-      s.quiet += dt; s.v *= Math.exp(-dt / o.stop); s.y = cl(s.y + s.v * dt, -LIM, LIM);
+      s.quiet += dt; s.v *= Math.exp(-dt / o.stop); s.y = cl(s.y + s.v * dt, LO, HI);
       if (s.quiet >= o.hold) { s.rest = true; s.v = 0; s.tgt = s.y; s.ref = null; s.pk = 0; }
     }
     return s;
@@ -34,18 +38,24 @@
   const med = (a) => { const v = a.slice().sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
   function center(c, m, lv, dt, need) {
     if (m == null || lv < O.on) { c.gap = (c.gap || 0) + dt; if (c.gap > .12) { c.a = []; c.t = 0; } return null; }
-    c.gap = 0; if (c.a && c.a.length && Math.abs(m - med(c.a)) > 1.5) { c.a = []; c.t = 0; }
+    c.gap = 0; if (c.a && c.a.length && Math.abs(m - med(c.a)) > 1.5) { c.off = (c.off || 0) + dt; if (c.off < .1) return null; c.a = []; c.t = 0; } c.off = 0;
     (c.a = c.a || []).push(m); c.t = (c.t || 0) + dt; return c.t >= need ? med(c.a) : null;
   }
-  const yOf = (m) => 200 - m / SEMI * 115, starX = (i, t) => SX + ((i + 1) * GAP - t) * SPD;
-  const run0 = () => ({ t: 0, S: ship0(), took: LANE.map(() => 0), n: 0 });
+  const yOf = (m) => VH / 2 - (m - 2) * PX, starX = (i, t) => SX + (STAR[i].t - t) * SPD, degOf = (y) => DEG.reduce((a, d) => Math.abs(d[0] - y) < Math.abs(a[0] - y) ? d : a);
+  /* 바위: 별 길에서 2.6반음 넘게 떨어진 곳에만 둠(별을 따라 부르면 절대 안 부딪힘) · 줄 사이 숨 쉬는 자리에는 없음. [줄, 몇 번째 별 때, 높이] */
+  const ROCK = [[0, 2, .4], [1, 1, 3.4], [1, 2, .4], [1, 3, 4.4], [2, 1, -2], [2, 2.5, .6], [2, 3, 8], [3, 0, .6], [3, 1, 1.4], [3, 2, 3.4], [3, 3, .6], [4, 0, 7.4], [4, 1, 5.4], [4, 2, 3.4], [4, 3, 3], [4, 4, .4], [5, 1, 4], [5, 2, 5.4], [5, 3, .6], [5, 4, 5.4]].map(([l, k, m]) => ({ t: LEAD + l * LINE + k * NOTE, m }));
+  const HP = { max: 100, hit: 22, star: 5, line: 10, safe: 1.1 }, BUMP = .95;   // 부딪히면 −22(1.1초 무적) · 별 +5 · 한 줄 다 모으면 +10
+  const run0 = () => ({ t: 0, S: ship0(), took: LANE.map(() => 0), n: 0, combo: 0, top: 0, next: 0, hp: HP.max, inv: 0, hits: 0, rock: ROCK.map(() => 0), ev: [] });
   function tick(g, m, lv, dt) {   // 한 장면 진행 → 새로 얻은 별 번호들
-    const got = []; g.t += dt; step(g.S, m, lv, dt);
-    LANE.forEach((l, i) => { if (!g.took[i] && Math.abs(starX(i, g.t) - SX - 8) < 30 && Math.abs(yOf(g.S.y) - yOf(l * SEMI)) < 44) { g.took[i] = g.S.rest ? 2 : 1; g.n++; got.push(i); } });
+    const got = []; g.t += dt; g.inv = Math.max(0, g.inv - dt); step(g.S, m, lv, dt);
+    LANE.forEach((l, i) => { if (!g.took[i] && Math.abs(starX(i, g.t) - SX) < 13 && Math.abs(g.S.y - l) < REACH) { g.took[i] = g.S.rest ? 2 : 1; g.n++; g.combo++; g.top = Math.max(g.top, g.combo); g.hp = Math.min(HP.max, g.hp + HP.star); got.push(i); if (i % 5 === 4 && g.took.slice(i - 4, i + 1).every(Boolean)) { g.hp = Math.min(HP.max, g.hp + HP.line); g.ev.push({ k: "line", i }); } } });
+    ROCK.forEach((q, i) => { const dx = SX + (q.t - g.t) * SPD - SX, dy = Math.abs(g.S.y - q.m); if (g.rock[i] || dx > 15) return; if (dx > -15) { if (dy < BUMP && !g.inv) { g.rock[i] = 1; g.hits++; g.combo = 0; g.inv = HP.safe; g.hp = Math.max(0, g.hp - HP.hit); g.ev.push({ k: "hit", i }); } } else { g.rock[i] = 2; if (dy < 2) g.ev.push({ k: "near", i }); } });
+    while (g.next < LANE.length && starX(g.next, g.t) < SX - 14) { if (!g.took[g.next]) g.combo = 0; g.next++; }   // 지나친 별 → 연속만 처음부터
     return got;
   }
-  const lanes = (took) => { const f = (k) => LANE.reduce((a, l, i) => a + (l === k && took[i] ? 1 : 0), 0); return { sh: f(1), sm: f(0), sl: f(-1), i: took.filter((x) => x === 1).length }; };   // i = 소리 내며 얻은 별(나머지는 쉬면서)
-  const total = (k) => LANE.filter((l) => l === k).length;
+  const zone = (m) => m >= 2 ? 1 : m <= -1 ? -1 : 0;   // 기록용 세 묶음: 높은(레~솔) · 가운데(도) · 낮은(시·라)
+  const lanes = (took) => { const f = (k) => LANE.reduce((a, l, i) => a + (zone(l) === k && took[i] ? 1 : 0), 0); return { sh: f(1), sm: f(0), sl: f(-1), i: took.filter((x) => x === 1).length }; };   // i = 소리 내며 얻은 별(나머지는 쉬면서)
+  const total = (k) => LANE.filter((l) => zone(l) === k).length;
 
   /* ── 저장 ── */
   const KEY = "sn_play", pad = (n) => String(n).padStart(2, "0"), dk = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -68,7 +78,9 @@
 <symbol id="svShip" viewBox="-70 -62 140 124"><path d="M-34 22-56 14-44 34Z" fill="#ff9a1f"/><path d="M-30 34q-12 12-10 22 14-2 22-16Z" fill="#ff9a1f"/><path d="M22 34q-2 14 6 20 12-8 12-22Z" fill="#ff9a1f"/>
 <path d="M-44 14C-46-34-24-54 2-54S48-32 48 12Z" fill="url(#svDome)"/><path d="M-22-40q12-10 28-8" fill="none" stroke="#c9f7fb" stroke-width="5" stroke-linecap="round"/><path d="M-27 14C-29-18-14-34 8-34S43-16 42 14Z" fill="#fff"/>
 <ellipse cx="-38" cy="-6" rx="12" ry="18" fill="#e6f1fa"/><ellipse cx="-40" cy="-6" rx="8" ry="13" fill="#2fc4cf"/><circle cx="4" cy="-9" r="4.5" fill="#1c2438"/><circle cx="5.5" cy="-10.5" r="1.5" fill="#fff"/><path d="M22-8q5-6 10 0" fill="none" stroke="#1c2438" stroke-width="3.5" stroke-linecap="round"/>
-<ellipse cx="-5" cy="2" rx="6" ry="4" fill="#ffb3b8"/><ellipse cx="35" cy="2" rx="5" ry="4" fill="#ffb3b8"/><path d="M-60 16C-40 6 46 4 64 12 62 34 34 44 0 44S-56 36-60 16Z" fill="url(#svHull)"/><path d="M-56 24C-30 36 34 36 60 22 52 38 28 44 0 44S-48 38-56 24Z" fill="#1d7f9c"/><path d="M-50 17C-20 10 34 9 54 13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol></defs></svg>`;
+<ellipse cx="-5" cy="2" rx="6" ry="4" fill="#ffb3b8"/><ellipse cx="35" cy="2" rx="5" ry="4" fill="#ffb3b8"/><path d="M-60 16C-40 6 46 4 64 12 62 34 34 44 0 44S-56 36-60 16Z" fill="url(#svHull)"/><path d="M-56 24C-30 36 34 36 60 22 52 38 28 44 0 44S-48 38-56 24Z" fill="#1d7f9c"/><path d="M-50 17C-20 10 34 9 54 13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
+<radialGradient id="svRk" cx=".35" cy=".3" r=".8"><stop stop-color="#d9a3ff"/><stop offset=".45" stop-color="#7a4bb0"/><stop offset="1" stop-color="#2a1650"/></radialGradient><linearGradient id="svRt" x1="0" x2="1"><stop stop-color="#ff6a3d" stop-opacity=".95"/><stop offset="1" stop-color="#ff2e7a" stop-opacity="0"/></linearGradient>
+<symbol id="svRock" viewBox="-24 -22 76 44"><path d="M0-15Q30-9 50-3 34 2 48 6 24 10 0 15Z" fill="url(#svRt)"/><path d="M-19-4-12-16 3-19 16-11 19 4 10 16-6 19-18 9Z" fill="url(#svRk)" stroke="#ff8a6a" stroke-width="2.5" stroke-linejoin="round"/><circle cx="-5" cy="-6" r="4.5" fill="#1c0d3a" opacity=".6"/><circle cx="7" cy="5" r="3.4" fill="#1c0d3a" opacity=".6"/><circle cx="-8" cy="8" r="2.4" fill="#1c0d3a" opacity=".55"/></symbol></defs></svg>`;
   const CSS = `#svBox{position:fixed;inset:0;z-index:70;background:#0d1626;color:#f3f6fb;font-size:16px;line-height:1.5;word-break:keep-all;display:flex;justify-content:center;overflow:hidden;--line:#3a4a62;--dim:#b4c0d2;--star:#ffcb37;--sea:#4fe0cf}
 #svBox *{box-sizing:border-box;min-width:0}#svBox [hidden]{display:none!important}@media(max-height:720px){#svBox .scr .art{height:128px}}#svBox .svIn{width:100%;max-width:480px;height:100%;display:flex;flex-direction:column;position:relative}
 #svBox header{flex:none;display:grid;place-items:center;height:calc(54px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);font-size:17px;font-weight:600;position:relative;z-index:2}
@@ -82,7 +94,7 @@
 #svBox .sv-big{width:100%;min-height:68px;border-radius:36px;border:0;background:#ff9317;color:#2b1500;font-size:26px;font-weight:800}#svBox .wide{width:100%;min-height:54px;border-radius:26px;border:1.5px solid var(--line);background:#1a2638;padding:6px 18px;font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px}
 #svBox .two{display:flex;gap:8px}#svBox .two .wide{flex:1;font-size:16px;padding:6px 14px;line-height:1.3}#svBox .wide small{display:block;font-size:14px;font-weight:500;color:var(--dim)}#svBox .sub{color:var(--dim);font-size:15px;text-align:center;margin:0}#svBox .err{border-color:#ff9a8f;color:#ffd9d4;font-weight:600}
 #svBox .sv-hud{display:flex;gap:10px}#svBox .sv-hud .box{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px;font-weight:600;white-space:nowrap}#svBox .sv-hud b{font-size:24px;color:var(--star)}
-#svBox #svField{margin:0 -16px;width:calc(100% + 32px);aspect-ratio:412/400;max-height:52dvh;background:#0b1230;display:block}
+#svBox #svWrap{margin:0 -16px;width:calc(100% + 32px);aspect-ratio:412/460;max-height:58dvh;background:#0b1230;overflow:hidden}#svBox #svField,#svBox #svCv{position:absolute;inset:0;width:100%;height:100%;display:block}#svBox #svCv{pointer-events:none}#svBox .svHp{position:absolute;left:12px;right:12px;top:8px;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;z-index:2;text-shadow:0 1px 3px #000}#svBox .svHp span{color:#ff5f7a}#svBox .svHp i{flex:1;height:13px;border-radius:8px;background:#2a1230cc;box-shadow:inset 0 0 0 1.5px #ffffff55;overflow:hidden}#svBox .svHp b{display:block;height:100%;width:100%;border-radius:8px;background:linear-gradient(180deg,#8dffc0,#27c77a);transition:width .25s}#svBox .svHp em{font-style:normal;min-width:30px;text-align:right}#svBox .svHp.mid b{background:linear-gradient(180deg,#ffe28a,#ff9d2e)}#svBox .svHp.low b{background:linear-gradient(180deg,#ff9aa8,#f02e55)}#svBox .svHp.low{animation:svLow .6s infinite alternate}@keyframes svLow{to{transform:scale(1.02);filter:brightness(1.5)}}#svBox #svRed{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 35%,#ff1f4bcc)}#svBox .svCombo{position:absolute;right:14px;top:30px;font-size:26px;color:#ffe17a;text-shadow:0 0 12px #ff9a2e,0 2px 0 #7a3a00;z-index:2}
 #svBox #svSay{text-align:center;font-size:19px;font-weight:700;padding:8px}#svBox #svSay b{font-size:25px;color:var(--star)}
 #svBox .lvl{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;padding:9px 14px}#svBox #svLb{width:98px;white-space:nowrap}#svBox #svBar{flex:1;height:24px;border-radius:7px;background:linear-gradient(90deg,#5bdc9a,#6ba4ff,#b184ff);position:relative}
 #svBox #svPin{position:absolute;top:-6px;bottom:-6px;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0d1626}#svBox #svLane{border:2px solid #6ba4ff;border-radius:16px;padding:1px 4px;width:70px;text-align:center}
@@ -93,14 +105,14 @@
 #gameBox .svCard{display:flex;width:100%;align-items:center;gap:12px;text-align:left;margin:8px 0 14px;padding:10px 14px;min-height:92px;border-radius:18px;border:2px solid #ffcb37;background:linear-gradient(120deg,#0b1230,#24508c);color:#fff}#gameBox .svCard svg{width:78px;flex:none}#gameBox .svCard b{display:block;font-size:18px;color:#ffcb37}#gameBox .svCard span span{display:block;font-size:14px;font-weight:500;line-height:1.4}`;
   const use = (id, x, y, w, h, t) => `<use href="#${id}" x="${x}" y="${y}" width="${w}" height="${h || w}"${t ? ` transform="${t}"` : ""}/>`;
   const dots = (j, two) => { let h = ""; for (let i = 0; i < 34 * (two ? 2 : 1); i++) { const k = i % 34; h += `<circle cx="${(k * 97 + j * 31) % 412 + (i > 33 ? 412 : 0)}" cy="${(k * k * 23 + j * 40) % 350}" r="${k % 5 ? 1.2 : 2.2}" fill="${k % 7 ? "#fff" : "#9fe8ff"}" opacity="${.35 + k % 4 * .15}"/>`; } return h; };
-  const NL = ["낮음", "가운데", "높음"], NC = ["#5bdc9a", "#6ba4ff", "#b184ff"];
+  const NC = { "-3": "#4fd6a0", "-1": "#5bdcc4", 0: "#5cc4ff", 2: "#6ba4ff", 4: "#8f8cff", 5: "#b184ff", 7: "#e07bff" };
   function css() {
     const d = G.document; if (d.getElementById("svCss")) return;
     const s = d.createElement("style"); s.id = "svCss"; s.textContent = CSS; d.head.appendChild(s);
     const w = d.createElement("div"); w.id = "svDefs"; w.innerHTML = DEFS; d.body.appendChild(w);
     const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap"; d.head.appendChild(l);   // 늦거나 막혀도 기본 글씨로 바로 보임
   }
-  const cardHtml = () => { css(); const s = mine(); return `<button type="button" class="svCard" data-star="1"><svg viewBox="-70 -62 140 124" aria-hidden="true">${use("svShip", -70, -62, 140, 124)}</svg><span><b>별을 부르는 목소리</b><span>🎤 목소리 높이로 우주선을 움직여요 · 30초${s.day === dk() && +s.best > 0 ? `<br>오늘 최고 별 ${+s.best}개` : ""}</span></span></button>`; };
+  const cardHtml = () => { css(); const s = mine(); return `<button type="button" class="svCard" data-star="1"><svg viewBox="-70 -62 140 124" aria-hidden="true">${use("svShip", -70, -62, 140, 124)}</svg><span><b>별을 부르는 목소리</b><span>🎤 목소리 높이로 우주선을 움직여요 · ${DUR}초${s.day === dk() && +s.best > 0 ? `<br>오늘 최고 별 ${+s.best}개` : ""}</span></span></button>`; };
 
   /* ── 화면과 마이크 ──
      host: { actx, yin, oct(m, now), octReset, gate() 소리 기준 크기, micMsg(e) → [제목, 안내], onClose, badges(선택) } */
@@ -110,7 +122,7 @@
     const d = G.document, box = d.createElement("div"); box.id = "svBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "별을 부르는 목소리");
     box.innerHTML = `<div class="svIn"><header><button type="button" data-sv="back" aria-label="뒤로">←</button><span>별을 부르는 목소리</span><button type="button" class="re" data-sv="go" hidden>다시</button></header><div class="scr"></div></div>`; d.body.appendChild(box);
     const scr = box.querySelector(".scr"), $ = (q) => box.querySelector(q);
-    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = !!mine().fx, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "";
+    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = mine().fx !== 0, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "";
     const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
     const still = !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches);
     function micOff() { gen++; G.cancelAnimationFrame(raf); raf = 0; if (mic) { const m = mic; mic = null; try { m.st.getTracks().forEach((t) => { t.onended = null; t.stop(); }); } catch (e) {} try { m.src.disconnect(); } catch (e) {} } if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
@@ -121,7 +133,7 @@
     }
     async function lost() {   // 블루투스 이어폰이 빠지는 등 마이크가 끊김 — 나는 중이면 판을 버리지 않음: 무음처럼 높이를 지키며 계속 가고, 그사이 마이크를 다시 이음(못 이으면 그대로 끝까지)
       if (mode !== "fly") { stopTo("마이크 연결이 끊겼어요 · 다시 시작해 주세요"); return; }
-      const my = gen; try { const st = await ask(); if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return; } const old = mic; plug(host.actx(), st); try { old.src.disconnect(); } catch (e) {} host.octReset(); } catch (e) {}
+const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return; } const old = mic; plug(host.actx(), st); try { old.src.disconnect(); } catch (e) {} host.octReset(); if (g) g.halt = false; } catch (e) { if (my === gen && cur) stopTo("마이크 연결이 끊겼어요 · 이어폰이나 다른 앱을 확인하고 다시 시작해 주세요"); }   // (12/13) 바위가 생겨서, 다시 이어질 때까지 비행도 멈춤
     }
     async function micOn() {   // 켜는 동안 나가면 바로 끄고 false
       const my = ++gen; let st = null;
@@ -152,9 +164,9 @@
       show("start", `<svg class="bg" viewBox="0 0 412 470" aria-hidden="true"><rect width="412" height="470" fill="url(#svNight)"/>${dots(0)}<path d="M0 400q50-50 110-12t120-6 182-20v110H0Z" fill="#3b3a86"/><circle cx="345" cy="560" r="170" fill="#2b87b4"/><path d="M190 490a170 170 0 0 1 315-10" fill="none" stroke="#7fe4ea" stroke-width="6"/><path d="M0 440 185 318 225 372Z" fill="url(#svFlame)"/>${use("svShip", 118, 190, 236, 209, "rotate(-14 236 295)")}${use("svStar", 338, 18, 60)}${use("svStar", 52, 226, 36)}${use("svStar", 356, 200, 32)}<rect y="360" width="412" height="110" fill="url(#svFade)"/></svg>
         <div class="ttl j">별을 부르는<br>목소리</div><p class="c" style="font-weight:600;font-size:18px">목소리로 별을 모아요!</p><div class="art"></div><div class="gap"></div>
         ${note ? `<div class="box err" role="alert"></div>` : ""}
-        <div class="box" style="font-weight:500">편하게 “우ー” 해 보세요. 높게 부르면 위로, 낮게 부르면 아래로 가요.<br><span style="color:var(--sea)">중간에 쉬어도 별을 모을 수 있어요.</span></div>
+        <div class="box" style="font-weight:500">편하게 “우ー” 하면 투앙! 출발해요. ${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 도레미처럼 조금씩 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">바위에 부딪히면 ❤가 줄고, 별을 먹으면 다시 차요. 숨은 언제든 쉬어도 돼요.</span></div>
         <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
-        <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>켤 땐 이어폰으로</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
+        <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>이어폰이면 더 신나요</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
         <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><p class="sub">녹음은 저장하지 않아요.</p>`);
       if (note) { $(".err").textContent = note; note = ""; }
     }
@@ -163,55 +175,112 @@
     function stopTo(msg) { note = msg; if (sub) sub.close(); else leave(); }
 
     async function find() {
-      inSub(); c = {}; show("find", `<div class="gap"></div><div class="box" style="padding:24px 20px"><div class="j" style="font-size:25px">편하게 “우ー” 2초만 내 주세요</div><p>그 소리가 가운데 높이가 돼요. 거기서 조금만 높이거나 낮추면 별에 닿아요.</p><div class="sv-meter"><i id="svMt"></i></div><p class="sub" id="svHear" style="margin-top:12px">마이크를 켜는 중이에요</p></div><div class="gap"></div>`);
+      inSub(); c = {}; show("find", `<div class="gap"></div><div class="box" style="padding:24px 20px"><div class="j" style="font-size:25px">편하게 “우ー” 2초만 내 주세요</div><p>그 소리가 가운데 높이가 돼요. ‘도’ 자리예요. 거기서 도레미처럼 조금씩 움직이면 별에 닿아요.</p><div class="sv-meter"><i id="svMt"></i></div><p class="sub" id="svHear" style="margin-top:12px">마이크를 켜는 중이에요</p></div><div class="gap"></div>`);
       if (await micOn()) { set("#svHear", "text", "듣고 있어요 · 작은 소리도 괜찮아요"); loop(); }
     }
     async function fly() {
-      inSub(); gl("quit"); micOff(); g = run0(); hist = []; pops = []; c = {}; tilt = 0; const s = mine(); ref = s.cd === dk() && Number.isFinite(s.c) ? s.c : null;
-      show("wait", `<div class="sv-hud"><div class="box"><svg width="28" height="28" aria-hidden="true">${use("svStar", 0, 0, 28)}</svg>별 <span><b class="j" id="svN">0</b> / ${LANE.length}</span></div><div class="box">남은 시간 <b class="j" id="svTm">00:30</b></div></div>
-        <svg id="svField" viewBox="0 0 412 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="우주선이 별을 향해 날아가는 화면"><rect width="412" height="400" fill="url(#svNight)"/><g id="svDots">${dots(1, true)}</g><path d="M0 372q70-34 140-8t140-6 132-4v46H0Z" fill="#34418c"/><path d="M0 388q100-26 200-4t212-8v24H0Z" fill="#1c2a5c"/>
-        <g fill="none" stroke-width="2.5" stroke-dasharray="12 8">${[1, 0, -1].map((l) => `<path d="M84 ${yOf(l * SEMI)}H412" stroke="${NC[l + 1]}"/>`).join("")}</g><g font-size="15" font-weight="700" text-anchor="middle">${[1, 0, -1].map((l) => `<rect x="10" y="${yOf(l * SEMI) - 16}" width="66" height="32" rx="16" fill="#0f1a3a" stroke="${NC[l + 1]}" stroke-width="2"/><text x="43" y="${yOf(l * SEMI) + 5}" fill="#fff">${NL[l + 1]}</text>`).join("")}</g>
-        <path id="svTrail" fill="url(#svTail)"/><g>${LANE.map((_, i) => `<use href="#svStar" id="svS${i}" x="-27" y="-27" width="54" height="54"/>`).join("")}</g><g id="svPops"></g><g id="svMe">${use("svShip", -42, -37, 84, 74)}</g></svg>
-        <div class="box" id="svSay">마이크를 켜는 중이에요</div><div class="box lvl"><span id="svLb">지금 내 음높이</span><div id="svBar"><i id="svPin"></i></div><span id="svLane">가운데</span></div>
+      inSub(); gl("quit"); micOff(); PT.length = 0; boost = shake = glowT = mute = red = 0; g = run0(); hist = []; pops = []; c = {}; tilt = 0; const s = mine(); ref = s.cd === dk() && Number.isFinite(s.c) ? s.c : null;
+      show("wait", `<div class="sv-hud"><div class="box"><svg width="28" height="28" aria-hidden="true">${use("svStar", 0, 0, 28)}</svg>별 <span><b class="j" id="svN">0</b> / ${LANE.length}</span></div><div class="box">남은 시간 <b class="j" id="svTm">00:${pad(DUR)}</b></div></div>
+        <div id="svWrap"><svg id="svField" viewBox="0 0 412 ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="우주선이 별을 향해 날아가는 화면"><rect width="412" height="${VH}" fill="url(#svNight)"/><g id="svDots">${dots(1, true)}</g><g id="svHill"><path d="M0 428q70-30 140-8t140-6 132-4 140-8 140-6 132 4v60H0Z" fill="#34418c"/><path d="M0 446q100-22 200-4t212-8 200-2 212-6v34H0Z" fill="#1c2a5c"/></g>
+        <g fill="none">${DEG.map(([m]) => `<path d="M46 ${yOf(m)}H412" stroke="${NC[m]}" stroke-width="${m ? 1.2 : 2.2}" stroke-dasharray="${m ? "3 9" : "10 7"}" opacity="${m ? .55 : .95}"/>`).join("")}</g><g font-size="15" font-weight="700" text-anchor="middle">${DEG.map(([m, n]) => `<g id="svD${m}"><circle cx="24" cy="${yOf(m)}" r="13.5" fill="#0f1a3a" stroke="${NC[m]}" stroke-width="2"/><text x="24" y="${yOf(m) + 5.5}" fill="#fff">${n}</text></g>`).join("")}</g>
+        <path id="svWay" fill="none" stroke="#ffe17a" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round" opacity=".55"/><path id="svTrail" fill="url(#svTail)"/><g>${LANE.map((_, i) => `<use href="#svStar" id="svS${i}" x="-14" y="-14" width="28" height="28"/>`).join("")}</g><g>${ROCK.map((_, i) => `<use href="#svRock" id="svR_${i}" x="-19" y="-17.5" width="60" height="35"/>`).join("")}</g><g id="svPops"></g><g id="svMe">${use("svShip", -21, -18.5, 42, 37)}</g></svg><canvas id="svCv"></canvas><div class="svHp" role="meter" aria-label="우주선 체력"><span>❤</span><i><b id="svHb"></b></i><em id="svHt">100</em></div><div class="svCombo j" id="svCo" hidden></div><div id="svRed"></div></div>
+        <div class="box" id="svSay">마이크를 켜는 중이에요</div><div class="box lvl"><span id="svLb">지금 내 음높이</span><div id="svBar"><i id="svPin"></i></div><span id="svLane">도</span></div>
         <div class="box" id="svRest"><svg viewBox="0 0 42 42" fill="none" stroke="#4fe0cf" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M4 14h20q7 0 7-5t-6-5M4 22h29q6 0 6 6t-7 5M4 30h14q6 0 6 5t-5 4"/></svg><div><b id="svR1"></b><span id="svR2"></span></div></div>`);
       draw(0, false); if (await micOn()) loop();
     }
-    function ping() { if (!fx) return; try { G.navigator.vibrate && G.navigator.vibrate(25); } catch (e) {}
-      try { const x = host.actx(), o = x.createOscillator(), v = x.createGain(), t = x.currentTime; o.frequency.value = 2400; v.gain.setValueAtTime(.05, t); v.gain.exponentialRampToValueAtTime(.0005, t + .09); o.connect(v); v.connect(x.destination); o.start(t); o.stop(t + .1); } catch (e) {} }   // 목소리 범위(1100Hz)보다 높고 0.1초라 우주선이 안 움직임
+    /* ── 효과(그림판 한 장)와 소리 ── 소리는 음높이가 안 잡히는 바람·종 배음만 써서 우주선을 움직이지 않고, 쉬는 중에는 그동안 마이크도 안 들음 */
+    const R = Math.random, PT = []; let boost = 0, shake = 0, glowT = 0, mute = 0, red = 0, beatT = 0, nb = null;
+    const puff = (o) => { if (PT.length < 260) PT.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, r: R() * 6.3, w: (R() - .5) * 10 }, o)); };
+    const buzz = (p) => { if (fx) try { G.navigator.vibrate && G.navigator.vibrate(p); } catch (e) {} };
+    function hiss(x, t, d, v, f0, f1, type) { if (!nb) { nb = x.createBuffer(1, x.sampleRate, x.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = R() * 2 - 1; } const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = nb; s.loop = true; f.type = type; f.Q.value = .8; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f); f.connect(g); g.connect(x.destination); s.start(t, R() * .5); s.stop(t + d + .02); }
+    function bell(x, t, f, v, d) { const o = x.createOscillator(), g = x.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0003, t + d); o.connect(g); g.connect(x.destination); o.start(t); o.stop(t + d + .02); }
+    function launch() {   // 투앙! — 움찔 → 튀어나감
+      boost = 1; shake = 1; buzz([25, 30, 160]); const y = yOf(g.S.y); for (let i = 0; i < 46; i++) { const a = Math.PI + (R() - .5) * 1.1, v = 80 + R() * 260; puff({ k: "fire", x: SX - 16, y: y + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .35 + R() * .6, s: 4 + R() * 9 }); } [0, .08, .18].forEach((d, i) => puff({ k: "ring", x: SX - 6, y, t: -d, life: .55, s: 70 + i * 45, c: i ? "#ffb13d" : "#fff" }));
+      if (fx) try { const x = host.actx(), t = x.currentTime + .01; mute = G.performance.now() + 350; hiss(x, t, .95, .5, 420, 60, "lowpass"); hiss(x, t + .03, .7, .3, 900, 7000, "bandpass"); const o = x.createOscillator(), v = x.createGain(); o.frequency.setValueAtTime(64, t); o.frequency.exponentialRampToValueAtTime(28, t + .5); v.gain.setValueAtTime(.7, t); v.gain.exponentialRampToValueAtTime(.001, t + .6); o.connect(v); v.connect(x.destination); o.start(t); o.stop(t + .65); } catch (e) {}
+    }
+    function catchStar(i) {   // 별 하나: 폭죽 + 고리 + 무지갯빛 조각, 이어질수록 크게
+      const y = yOf(STAR[i].m), k = Math.min(g.combo, 10), big = g.combo > 0 && g.combo % 5 === 0, cs = ["#ffe17a", "#fff6c8", "#ff9ad5", "#8ff0ff", "#b79bff"]; glowT = 1; if (big) shake = Math.max(shake, .45);
+      for (let n = 0; n < 16 + k * 2 + (big ? 26 : 0); n++) { const a = R() * 6.283, v = 50 + R() * (130 + k * 12); puff({ k: n % 3 ? "star" : "dot", x: SX, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 130, life: .5 + R() * .6, s: 2.5 + R() * 5.5, c: cs[n % 5] }); }
+      puff({ k: "flash", x: SX, y, life: .24, s: 60 + k * 5 }); puff({ k: "ring", x: SX, y, life: .45, s: 54 + k * 5, c: "#ffe17a" }); puff({ k: "ring", x: SX, y, t: -.07, life: .45, s: 84 + k * 7, c: cs[2 + i % 3] });
+      buzz(big ? [30, 30, 30, 30, 90] : 22 + k * 3);
+      if (fx) try { const x = host.actx(), t = x.currentTime, b = 1 + k * .045; mute = G.performance.now() + 120; [3140, 4370, 5210, 6830].forEach((f, n) => bell(x, t + n * .028, f * b, .075 - n * .012, .34)); hiss(x, t, .26, .09, 6000, 11000, "highpass"); if (big) [3520, 4930, 6270, 7910].forEach((f, n) => bell(x, t + .1 + n * .05, f, .06, .5)); } catch (e) {}
+    }
+    function crash(i) {   // 쾅! — 바위 조각·붉은 번쩍·흔들림
+      const y = yOf(ROCK[i].m); shake = 1.5; red = 1; buzz([110, 30, 70, 30, 40]); for (let n = 0; n < 30; n++) { const a = R() * 6.283, v = 60 + R() * 230; puff({ k: n % 2 ? "rock" : "fire", x: SX + 8, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 220, life: .5 + R() * .6, s: 3 + R() * 7 }); } puff({ k: "flash", x: SX + 8, y, life: .3, s: 95 }); puff({ k: "ring", x: SX + 8, y, life: .5, s: 120, c: "#ff6a5a" }); pops.push({ t: g.t, y: yOf(g.S.y) + 14, x: `−${HP.hit}`, c: "#ff8a9a" });
+      if (fx) try { const x = host.actx(), t = x.currentTime; mute = G.performance.now() + 300; hiss(x, t, .5, .6, 1800, 70, "lowpass"); hiss(x, t, .14, .3, 5200, 1500, "highpass"); const o = x.createOscillator(), v = x.createGain(); o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(26, t + .35); v.gain.setValueAtTime(.8, t); v.gain.exponentialRampToValueAtTime(.001, t + .42); o.connect(v); v.connect(x.destination); o.start(t); o.stop(t + .45); } catch (e) {}
+    }
+    function events() {
+      for (const e of g.ev.splice(0)) {
+        if (e.k === "hit") crash(e.i);
+        else if (e.k === "near") { pops.push({ t: g.t, y: yOf(g.S.y) + 30, x: "휙! 피했어요", c: "#9ff0ff" }); buzz(14); if (fx) try { const x = host.actx(); hiss(x, x.currentTime, .28, .16, 5000, 1600, "bandpass"); } catch (er) {} }
+        else { pops.push({ t: g.t, y: yOf(g.S.y) - 20, x: `완벽해요! ❤+${HP.line}`, c: "#a8ffd0" }); shake = Math.max(shake, .5); buzz([40, 30, 40, 30, 40, 30, 120]); for (let n = 0; n < 60; n++) { const a = n / 60 * 6.283, v = 150 + (n % 3) * 70; puff({ k: "star", x: SX, y: yOf(g.S.y), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .9, s: 4 + n % 4 * 1.6, c: ["#ffe17a", "#ff9ad5", "#8ff0ff", "#a8ffd0"][n % 4] }); } [0, .1, .2].forEach((d, n) => puff({ k: "ring", x: SX, y: yOf(g.S.y), t: -d, life: .6, s: 90 + n * 60, c: ["#ffe17a", "#a8ffd0", "#8ff0ff"][n] })); if (fx) try { const x = host.actx(), t = x.currentTime; [3140, 3960, 4700, 6280, 7910].forEach((f, n) => bell(x, t + .12 + n * .06, f, .08, .5)); } catch (er) {} }
+      }
+    }
+    let partyRaf = 0; function party(win) {   // 결과 화면 불꽃놀이와 팡파르(이때는 마이크가 꺼져 있어 음이 있는 소리도 괜찮음)
+      buzz(win ? [60, 50, 60, 50, 60, 50, 260] : [60, 60, 120]); if (fx) try { const x = host.actx(), t = x.currentTime + .05; (win ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784]).forEach((f, n) => { bell(x, t + n * .11, f, .16, .6); bell(x, t + n * .11, f * 2, .06, .4); }); if (win) hiss(x, t + .6, .7, .25, 800, 6000, "bandpass"); } catch (e) {}
+      const cv = $("#svParty"); if (!cv || still) return; let last = G.performance.now(), T = 0, next = 0; const P = []; G.cancelAnimationFrame(partyRaf);
+      const lp = (n) => { if (!cv.isConnected) return; const dt = Math.min(.05, (n - last) / 1000); last = n; T += dt; const w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== w) { cv.width = w; cv.height = h; } const X = cv.getContext("2d"); X.globalCompositeOperation = "source-over"; X.clearRect(0, 0, w, h); X.globalCompositeOperation = "lighter";
+        if (T > next && T < (win ? 4 : 1.2)) { next = T + .26; const cx = w * (.15 + R() * .7), cy = h * (.1 + R() * .5), c = ["#ffe17a", "#ff9ad5", "#8ff0ff", "#a8ffd0", "#c9a6ff"][R() * 5 | 0]; for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283, v = 90 + R() * 90; P.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: .8 + R() * .5, c }); } if (T > .3) buzz(20); }
+        for (let i = P.length; i--;) { const p = P[i]; p.t += dt; if (p.t > p.l) { P.splice(i, 1); continue; } p.vx *= 1 - dt * 1.6; p.vy = p.vy * (1 - dt * 1.6) + 90 * dt; p.x += p.vx * dt; p.y += p.vy * dt; X.globalAlpha = 1 - p.t / p.l; X.fillStyle = p.c; X.beginPath(); X.arc(p.x, p.y, 3.2, 0, 6.283); X.fill(); }
+        if (T < 6) partyRaf = G.requestAnimationFrame(lp); }; partyRaf = G.requestAnimationFrame(lp);
+    }
+    function fxDraw(dt) {
+      const cv = $("#svCv"); if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(G.devicePixelRatio || 1, 2), k = Math.min(w / 412, h / VH); if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+      const X = cv.getContext("2d"); X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, cv.width, cv.height); X.setTransform(d * k, 0, 0, d * k, d * (w - 412 * k) / 2, d * (h - VH * k) / 2); X.globalCompositeOperation = "lighter";
+      if (boost > .05 && !still) { X.strokeStyle = "#bfe6ff"; for (let i = 0; i < 22; i++) { const y = (i * 137 + 31) % VH, l = 60 + (i * 53) % 130, x = 412 - ((g.t * 900 + i * 211) % 620); X.globalAlpha = boost * .5; X.lineWidth = 1 + i % 3; X.beginPath(); X.moveTo(x, y); X.lineTo(x + l * boost, y); X.stroke(); } }
+      const sx = SX + kick(), sy = yOf(g.S.y); if (mode === "fly") { const f = (g.S.rest ? 8 : 17) + boost * 46 + R() * 5, q = X.createLinearGradient(sx - 16, 0, sx - 16 - f, 0); q.addColorStop(0, "#fff"); q.addColorStop(.3, "#ffd75a"); q.addColorStop(1, "rgba(255,90,20,0)"); X.globalAlpha = .9; X.fillStyle = q; X.beginPath(); X.moveTo(sx - 15, sy + 1 - boost * 3); X.lineTo(sx - 16 - f, sy + 5); X.lineTo(sx - 15, sy + 10 + boost * 3); X.fill(); if (!g.S.rest && R() < .6) puff({ k: "fire", x: sx - 20, y: sy + 5, vx: -60 - R() * 60, vy: (R() - .5) * 26, life: .4, s: 2 + R() * 3 }); }
+      if (glowT > 0) { const q = X.createRadialGradient(sx, sy, 4, sx, sy, 46); q.addColorStop(0, `rgba(255,240,170,${glowT * .8})`); q.addColorStop(1, "rgba(255,200,80,0)"); X.globalAlpha = 1; X.fillStyle = q; X.fillRect(sx - 46, sy - 46, 92, 92); }
+      for (let i = PT.length; i--;) { const p = PT[i]; p.t += dt; if (p.t >= p.life) { PT.splice(i, 1); continue; } if (p.t < 0) continue; const u = p.t / p.life; p.vx *= 1 - dt * 2.2; p.vy = p.vy * (1 - dt * 2.2) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.w * dt; X.globalAlpha = 1 - u;
+        if (p.k === "ring") { X.strokeStyle = p.c; X.lineWidth = 5 * (1 - u) + 1; X.beginPath(); X.arc(p.x, p.y, p.s * (1 - Math.pow(1 - u, 3)), 0, 6.283); X.stroke(); }
+        else if (p.k === "flash") { const q = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s); q.addColorStop(0, "#fff"); q.addColorStop(.3, "rgba(255,225,122,.8)"); q.addColorStop(1, "rgba(255,180,60,0)"); X.fillStyle = q; X.fillRect(p.x - p.s, p.y - p.s, p.s * 2, p.s * 2); }
+        else if (p.k === "star") { X.save(); X.translate(p.x, p.y); X.rotate(p.r); X.fillStyle = p.c; X.beginPath(); for (let n = 0; n < 10; n++) { const a = n * .6283, q = n % 2 ? p.s * .45 : p.s; X.lineTo(Math.cos(a) * q, Math.sin(a) * q); } X.fill(); X.restore(); }
+        else if (p.k === "rock") { X.globalCompositeOperation = "source-over"; X.save(); X.translate(p.x, p.y); X.rotate(p.r); X.fillStyle = "#7a4bb0"; X.strokeStyle = "#ff9a7a"; X.lineWidth = 1; X.beginPath(); [[-1, -.4], [.2, -1], [1, .1], [.1, .9]].forEach(([a, b]) => X.lineTo(a * p.s, b * p.s)); X.closePath(); X.fill(); X.stroke(); X.restore(); X.globalCompositeOperation = "lighter"; }
+        else { X.fillStyle = p.k === "fire" ? (u < .3 ? "#fff2b0" : u < .6 ? "#ffb13d" : "#ff5a2e") : p.c; X.beginPath(); X.arc(p.x, p.y, p.s * (1 - u * .6), 0, 6.283); X.fill(); } }
+      X.globalAlpha = 1; boost = Math.max(0, boost - dt * .75); shake *= Math.exp(-dt * 5); glowT = Math.max(0, glowT - dt * 2.6);
+      red = Math.max(0, red - dt * 1.8); const low = mode === "fly" && g.hp > 0 && g.hp <= 30; if (low && (beatT -= dt) <= 0) { beatT = .85; buzz([28, 90, 28]); } const rd = $("#svRed"); if (rd) rd.style.opacity = Math.max(red * .9, low ? .22 + .16 * Math.sin(g.t * 7) : 0).toFixed(2); set(".svHp b", "style", `width:${g.hp}%`); set("#svHt", "text", String(Math.round(g.hp))); set(".svHp", "class", "svHp" + (g.hp <= 30 ? " low" : g.hp <= 60 ? " mid" : ""));
+      const el = $("#svWrap"); if (el) el.style.transform = shake > .03 && !still ? `translate(${((R() - .5) * 12 * shake).toFixed(1)}px,${((R() - .5) * 12 * shake).toFixed(1)}px)` : "";
+    }
+    const kick = () => { if (boost <= 0 || still) return 0; const u = 1 - boost; return u < .12 ? -14 * u / .12 : 120 * Math.sin(Math.min(1, (u - .12) / .88) * Math.PI) * Math.pow(1 - (u - .12) / .88, .6) - 14 * Math.max(0, 1 - (u - .12) / .1); };
     function frame(now) {
       const my = gen; raf = G.requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (!(dt > 0) || !mic) return;
       const h = hear(G.performance.now());
       if (mode !== "fly" && ((idle = h.m != null && h.lv >= O.on ? 0 : idle + dt) > 60 || (held += dt) > 120)) { stopTo("소리가 들리지 않아서 마이크를 껐어요 · 준비되면 다시 시작해 주세요"); return; }   // 켜 둔 채 자리를 비워도 마이크가 계속 안 켜져 있게(TV 소리가 들려도 2분이면 끔)
       if (mode === "find") { const r = center(c, h.m, h.lv, dt, 1.5); $("#svMt").style.width = cl((c.t || 0) / 1.5 * 100, 0, 100) + "%"; if (r != null) { keep({ c: Math.round(r * 10) / 10, cd: dk() }); micOff(); show("found", `<div class="gap"></div><div class="box" style="padding:24px 20px;text-align:center"><div class="j" style="font-size:27px;color:var(--star)">편한 음을 찾았어요!</div><p>이 높이가 가운데예요. 오늘은 이 음에 맞춰 날아가요.</p></div><button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><div class="gap"></div>`); } return; }
       if (mode === "wait") {   // 첫 소리가 들려야 30초가 시작. 편한 음을 안 찾았으면 이 소리가 가운데
-        const r = center(c, h.m, h.lv, dt, .3); if (r != null) { if (ref == null) ref = r; mode = "fly"; gl("begin", "star", () => g ? Object.assign({ v: g.n, n: LANE.length }, lanes(g.took)) : {}); }
+        const r = center(c, h.m, h.lv, dt, .3); if (r != null) { if (ref == null) ref = r; mode = "fly"; Object.assign(g.S, { rest: false, quiet: 0, ref: h.m == null ? 0 : h.m - ref, pk: h.lv }); launch(); gl("begin", "star", () => g ? Object.assign(nums(), lanes(g.took)) : {}); }
         if (mode === "wait") { draw(dt, false); return; } }
-      const got = tick(g, h.m == null ? null : h.m - ref, h.lv, dt);
-      got.forEach((i) => { pops.push({ t: g.t, y: yOf(LANE[i] * SEMI), x: g.S.rest ? "쉬면서도 +1" : "+1" }); ping(); });
+      if (g.halt) { draw(dt, true); return; } if (g.over) { g.over -= dt; if (g.over <= 0) done(); else draw(dt, true); return; }   // 마지막 부딪힘은 잠깐 보여 주고 결과로
+      const deaf = g.S.rest && G.performance.now() < mute, got = tick(g, h.m == null || deaf ? null : h.m - ref, h.lv, dt);
+      got.forEach((i) => { pops.push({ t: g.t, y: yOf(LANE[i]), x: g.S.rest ? "쉬면서도 +1" : "+1" }); catchStar(i); }); events();
       if (my !== gen) return;
-      if (g.t >= DUR) { done(); return; } draw(dt, true);
+      if (g.t >= DUR) { done(); return; } if (g.hp <= 0) g.over = .7; draw(dt, true);
     }
     function loop() { idle = held = 0; last = G.performance.now(); raf = G.requestAnimationFrame(frame); }
     function draw(dt, on) {
       const S = g.S, t = g.t, y = yOf(S.y); tilt += ((S.rest ? 0 : -S.v * 2.6) - tilt) * .2; if (on) hist.push({ t, y }); while (hist.length && hist[0].t < t - 1.5) hist.shift();
-      $("#svMe").setAttribute("transform", `translate(${SX} ${y.toFixed(1)}) rotate(${cl(tilt, -20, 20).toFixed(1)})`);
-      LANE.forEach((l, i) => { const e = $("#svS" + i), x = starX(i, t); if (g.took[i] || x < -40 || x > 450) { if (e.style.display !== "none") e.style.display = "none"; return; } e.style.display = ""; e.setAttribute("transform", `translate(${x.toFixed(1)} ${yOf(l * SEMI)})`); e.setAttribute("opacity", x < SX - 40 ? .35 : 1); });
-      const w = S.rest ? 4 : 11, P = (h, k) => `${(SX - 34 - (t - h.t) * SPD).toFixed(1)} ${(h.y + 6 + k * w * (1 - (t - h.t) / 1.6)).toFixed(1)}`; $("#svTrail").setAttribute("d", on && hist.length > 2 ? "M" + hist.map((h) => P(h, -1)).concat(hist.slice().reverse().map((h) => P(h, 1))).join("L") + "Z" : "");
+      fxDraw(dt); $("#svMe").setAttribute("transform", `translate(${(SX + kick()).toFixed(1)} ${y.toFixed(1)}) rotate(${cl(tilt, -20, 20).toFixed(1)})`);
+      LANE.forEach((l, i) => { const e = $("#svS" + i), x = starX(i, t); if (g.took[i] || x < -40 || x > 450) { if (e.style.display !== "none") e.style.display = "none"; return; } e.style.display = ""; e.setAttribute("transform", `translate(${x.toFixed(1)} ${yOf(l)}) scale(${(1 + .1 * Math.sin(t * 5 + i)).toFixed(3)})`); e.setAttribute("opacity", x < SX - 14 ? .3 : 1); });
+      ROCK.forEach((q, i) => { const e = $("#svR_" + i), x = SX + (q.t - t) * SPD; if (g.rock[i] === 1 || x < -60 || x > 450) { if (e.style.display !== "none") e.style.display = "none"; return; } e.style.display = ""; e.setAttribute("transform", `translate(${x.toFixed(1)} ${(yOf(q.m) + Math.sin(t * 3 + i) * 2.5).toFixed(1)})`); }); $("#svMe").setAttribute("opacity", g.inv > 0 && (t * 12 | 0) % 2 ? .35 : 1);
+      const w = S.rest ? 2 : 5, P = (h, k) => `${(SX - 14 - (t - h.t) * SPD).toFixed(1)} ${(h.y + 4 + k * w * (1 - (t - h.t) / 1.6)).toFixed(1)}`; $("#svTrail").setAttribute("d", on && hist.length > 2 ? "M" + hist.map((h) => P(h, -1)).concat(hist.slice().reverse().map((h) => P(h, 1))).join("L") + "Z" : "");
+      { const a = STAR.map((q, i) => [starX(i, t), yOf(q.m), i]).filter((q) => q[0] > SX - 20 && q[0] < 470); $("#svWay").setAttribute("d", a.map((q, i) => (i && q[2] % 5 ? "L" : "M") + q[0].toFixed(1) + " " + q[1]).join("")); }
+      if (!still) $("#svHill").setAttribute("transform", `translate(${(-(t * 34 % 412)).toFixed(1)} 0)`);
       if (!still) $("#svDots").setAttribute("transform", `translate(${(-(t * 26 % 412)).toFixed(1)} 0)`);
-      pops = pops.filter((p) => t - p.t < 1); if (pops.length || memo.pop) { memo.pop = pops.length; $("#svPops").innerHTML = pops.map((p) => { const a = t - p.t; return `<text transform="translate(${SX + 30} ${cl(p.y - 48 - a * 22, 26, 380).toFixed(1)})" opacity="${(1 - a * a).toFixed(2)}" text-anchor="middle" font-family="Jua,sans-serif" font-weight="700" font-size="24" fill="#ffe17a" stroke="#1a1238" stroke-width="5" paint-order="stroke">${p.x}</text>`; }).join(""); }
-      set("#svN", "text", String(g.n)); set("#svTm", "text", "00:" + pad(Math.max(0, Math.ceil(DUR - t)))); $("#svPin").style.left = cl((S.y + LIM) * 10, 0, 100) + "%";
-      const k = S.y > 2 ? 2 : S.y < -2 ? 0 : 1, rs = on && S.rest && S.quiet >= .4; set("#svLane", "text", NL[k]); set("#svLane", "style", `border-color:${NC[k]}`);
-      if (mic || on) set("#svSay", "html", on ? "<b class='j'>우ー</b> 소리로 별을 잡아요!" : idle > 8 ? "폰을 조금 가까이 대고 편하게 <b class='j'>우ー</b>" : "편하게 <b class='j'>우ー</b> 하면 출발해요");
-      set("#svRest", "on", rs); set("#svLb", "text", rs ? "우주선 높이" : "지금 내 음높이"); set("#svR1", "text", rs ? "편하게 숨 쉬어요" : "언제든 숨 쉬어도 돼요"); set("#svR2", "text", rs ? "우주선은 이 높이로 계속 날아가요." : "멈춰도 떨어지지 않아요.");
+      pops = pops.filter((p) => t - p.t < 1); if (pops.length || memo.pop) { memo.pop = pops.length; $("#svPops").innerHTML = pops.map((p) => { const a = t - p.t; return `<text transform="translate(${SX + (p.c && p.x.length > 4 ? 66 : 8)} ${cl(p.y - 26 - a * 26, 26, 440).toFixed(1)})" opacity="${(1 - a * a).toFixed(2)}" text-anchor="middle" font-family="Jua,sans-serif" font-weight="700" font-size="${p.c ? 19 : 22}" fill="${p.c || "#ffe17a"}" stroke="#1a1238" stroke-width="5" paint-order="stroke">${p.x}</text>`; }).join(""); }
+      set("#svN", "text", String(g.n)); set("#svTm", "text", "00:" + pad(Math.max(0, Math.ceil(DUR - t)))); $("#svPin").style.left = cl((S.y - LO) / (HI - LO) * 100, 0, 100) + "%"; const co = $("#svCo"); if (co) { const v = g.combo >= 3 ? `${g.combo}연속!` : ""; if (memo.co !== v) { memo.co = v; co.hidden = !v; co.textContent = v; } }
+      const dg = degOf(S.y), rs = on && S.rest && S.quiet >= .4; set("#svLane", "text", dg[1]); set("#svLane", "style", `border-color:${NC[dg[0]]}`); if (memo.dg !== dg[0]) { if (memo.dg != null) $("#svD" + memo.dg + " circle").setAttribute("fill", "#0f1a3a"); memo.dg = dg[0]; $("#svD" + dg[0] + " circle").setAttribute("fill", NC[dg[0]]); }
+      if (mic || on) set("#svSay", "html", on ? "<b class='j'>우ー</b> 소리로 별을 잡아요!" : idle > 8 ? "폰을 조금 가까이 대고 편하게 <b class='j'>우ー</b>" : "편하게 <b class='j'>우ー</b> 하면 투앙! 출발");
+      set("#svRest", "on", rs); set("#svLb", "text", rs ? "우주선 높이" : "지금 내 음높이"); set("#svR1", "text", rs ? "편하게 숨 쉬어요" : "언제든 숨 쉬어도 돼요"); set("#svR2", "text", rs ? "이 높이로 계속 날아가요 · 앞에 바위가 있으면 미리 소리 내요." : "멈추면 이 높이로 계속 가요 · 바위만 피해요.");
     }
+    const nums = () => ({ v: g.n, n: LANE.length, c: g.top, r: Math.round(g.hp), h: g.hits, w: g.hp > 0 && g.t >= DUR ? 1 : 0 });   // r 남은 HP · h 부딪힌 횟수 · w 끝까지 날았는지
     function done() {
-      micOff(); const n = g.n, L = lanes(g.took), r = finish(n, dk()); gl("end", Object.assign({ v: n, n: LANE.length }, L));
+      micOff(); const win = g.hp > 0, n = g.n, L = lanes(g.took), r = finish(n, dk()); gl("end", Object.assign(nums(), L));
       show("end", `<svg class="bg" viewBox="0 0 412 300" aria-hidden="true"><rect width="412" height="300" fill="url(#svNight)"/>${dots(2)}<g stroke="#ffcb37" stroke-width="7" stroke-linecap="round"><path d="M92 56 110 78M320 56 302 78M70 118 92 124M342 118 320 124"/></g>${use("svStar", 106, 10, 200)}<g fill="none" stroke="#3a2300" stroke-width="5" stroke-linecap="round"><path d="M172 112q9-12 18 0M222 112q9-12 18 0"/></g><path d="M188 126h36q-3 22-18 22t-18-22Z" fill="#a52c22"/>${use("svStar", 36, 80, 42)}${use("svStar", 340, 130, 38)}<rect y="230" width="412" height="70" fill="url(#svFade)"/></svg>
-        <div style="aspect-ratio:380/190"></div><div class="ribbon j">${n ? `별 ${n}개 모았어요!` : "편하게 날아 봤어요!"}</div>
+        <div style="aspect-ratio:380/190"></div><div class="ribbon j">${win ? (n ? `끝까지 날았어요! 별 ${n}개` : "끝까지 날았어요!") : `여기까지! 별 ${n}개 모았어요`}</div>
         <div class="box sv-row">오늘의 최고 기록<b class="j" style="font-size:24px;color:var(--star)">별 ${r.best}개</b></div>
         ${r.first && host.badges ? `<div class="box sv-badge"><svg viewBox="0 0 104 112" aria-hidden="true"><path d="M52 4 98 30V80L52 108 6 80V30Z" fill="#182a66" stroke="#ffb52b" stroke-width="7" stroke-linejoin="round"/>${use("svShip", 14, 28, 76, 67, "rotate(-12 52 60)")}${use("svStar", 42, 10, 20)}</svg><div><div class="j" style="font-size:24px">첫 비행 배지</div><p>목소리로 처음으로 별을 모았어요!</p></div></div>`
-          : `<div class="box sv-row" style="font-size:16px"><span>높은 별 ${L.sh}개</span><span>가운데 ${L.sm}개</span><span>낮은 별 ${L.sl}개</span></div>`}
-        <div class="gap"></div><button type="button" class="sv-big j" data-sv="go">한 판 더</button>${host.badges ? `<button type="button" class="wide" data-sv="badges"><span>나의 배지 보기</span><span>›</span></button>` : ""}`);
+          : `<div class="box sv-row" style="font-size:16px"><span>높은 별 ${L.sh}/${total(1)}</span><span>가운데 ${L.sm}/${total(0)}</span><span>낮은 별 ${L.sl}/${total(-1)}</span>${g.top >= 3 ? `<span>최고 ${g.top}연속</span>` : ""}</div>`}
+        <div class="box sv-row" style="font-size:16px"><span>❤ ${win ? `${Math.round(g.hp)} 남음` : "다 썼어요"}</span><span>${g.hits ? `바위에 ${g.hits}번 부딪힘` : "바위를 모두 피했어요 👏"}</span></div><canvas id="svParty" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas><div class="gap"></div><button type="button" class="sv-big j" data-sv="go">한 판 더</button>${host.badges ? `<button type="button" class="wide" data-sv="badges"><span>나의 배지 보기</span><span>›</span></button>` : ""}`);
+      party(win);
     }
     box.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("[data-sv]"); if (!b) return; const a = b.dataset.sv;
@@ -227,5 +296,5 @@
     cur = { live: () => !!mic, mode: () => mode, g: () => g };
     const top = layer(shut); paintStart();
   }
-  G.StarVoice = { open, cardHtml, isOpen: () => !!cur, step, ship0, center, run0, tick, lanes, total, finish, O, LANE, DUR, GAP, _cur: () => cur };
+  G.StarVoice = { open, cardHtml, isOpen: () => !!cur, step, ship0, center, run0, tick, lanes, total, finish, O, LANE, STAR, ROCK, HP, DUR, LO, HI, SX, SPD, _cur: () => cur };
 })(typeof window !== "undefined" ? window : this);
