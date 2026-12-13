@@ -164,7 +164,7 @@ assert.strictEqual(P.semi(39), "약 1/3반음"); assert.strictEqual(P.semi(50), 
 assert.strictEqual(P.fallGrade(1800, 18)[0], "👑"); assert.strictEqual(P.fallGrade(0, 18)[0], "🎵");
 assert.ok(!/plTime/.test(src) && !/plDist/.test(src), "시간 막대 없앰(사용자)");
 assert.ok(!/class="plBar foe"/.test(src) && /class="plProg"/.test(src) && /class="plBar me"[^`]*\n\s*<div class="plIntro"/.test(src) && /class="plHp"/.test(src) && /conic-gradient\(var\(--hc/.test(src), "맨 위 진행 표시 · 맨 아래 내 체력 · 볼 테두리 에너지 고리");
-assert.ok(/data-q="fgo"/.test(src) && /오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격/.test(src) && /a === "fgo"\) \{[^\n]*fallFoeIn\(\)/.test(src) && !/plHint">/.test(src), "시작은 멈춘 채 안내 팝업");
+assert.ok(/data-q="fgo"/.test(src) && /오른쪽 막대로 떨어지는 음 높이를 찾아<br><b>⚡ 음파공격/.test(src) && /a === "fgo"\) return goNow\(\);/.test(src) && /const goNow = [\s\S]{0,700}?introDrop\(\); fallFoeIn\(\); \};/.test(src) && !/plHint">/.test(src), "시작은 멈춘 채 안내 팝업");
 assert.ok(/F\.me = Math\.max\(0, F\.me - dmg\)/.test(src) && /const dmg = b\.hp/.test(src) && /fallBolt\(area, b, lvl\)/.test(src) && /if \(dmg\) fallZap\(b, lvl\)/.test(src) && /fallCrush\(b\)/.test(src) && /fo\.className = "plFoe" \+ \(o\.boss \? " boss" : ""\) \+ " crush"/.test(src) && /b\.kick \+= knock/.test(src) && /fallNext\(W, b\); fb\.textContent \+= " · 🎵 새 음!"/.test(src) && /b\.hold > Date\.now\(\)/.test(src) && !/fallFoeDmg/.test(src), "땅에 닿으면 남은 에너지만큼 · 맞힐 때마다 몬스터로 전기(연출) · 에너지 0 = 압살 · 보스 볼 절반에서 음 바뀜");
 assert.ok(/fo\.classList\.add\("wind"\)/.test(src) && /fo\.classList\.add\("fire"\)/.test(src) && /\.plFoe\.wind\{/.test(src), "쏘는 시늉(기 모으기 → 내지르기)");
 assert.ok(/sfx\("spawn", o\.stage\)/.test(src) && /sfx\("bossIn", o\.boss\)/.test(src) && /\.plFoe\.bossIn\{/.test(src) && /plDark/.test(src), "몬스터 등장 효과·효과음 · 보스는 웅장하게");
@@ -211,7 +211,15 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-${k}"') && !/mo
   a.ok(BOSS_MU.len <= 4.4 && /o\.boss \? 4400 : 1200/.test(src), "보스 음악이 끝난 뒤 쏨");
   a.ok(WIN_MU.len + 0.4 + 0.52 <= 3.4, "다음 몬스터 전에 끝남");
   a.ok(/sfx\("bossKill", F\.fi \+ 1 >= F\.foes\.length \? 1 : 0\)/.test(src) && /music\(B, lvl \? ALL_MU : WIN_MU, t \+ 0\.4, 0, true\)/.test(src) && /F\.res\.length\), won\)/.test(src) && /holdStop\(\); sfxCut\(\); F\.tok\+\+;/.test(src), "클리어 음악 이어짐 · 다시 시작하면 끊김");
-  console.log("boss/win music ok"); } }
+  console.log("boss/win music ok"); }
+{ // (12/13) 효과음 −4dB · 전체화면 안내는 시작 전 팝업에서만
+  const a = require("assert");
+  a.ok(/SFX_G = Math\.pow\(10, -4 \/ 20\)/.test(src) && /out\.gain\.value = SFX_G; out\.connect/.test(src) && /\(v \|\| 0\.18\) \* SFX_G/.test(src), "효과음 −4dB");
+  a.ok(/k === "fall"\) fsEnter\(\)/.test(src) && /startMode\("fall"\); return goNow\(\);/.test(src) && /if \(fs && !fsMine\)/.test(src) && /const introDrop = \(\) => \{ goStop\(\);/.test(src) && /a === "hangar"\) \{ goStop\(\);/.test(src), "전체화면 안내");
+  const m = src.match(/let fsMine = false[\s\S]*?function fsExit[^\n]*/)[0]; let now = 1000, ok; const p = { then: (f, r) => { ok = [f, r]; } };
+  const api = require("vm").runInNewContext(m + "; ({ fsEnter, fsExit, fsWait })", { G: { document: { documentElement: { requestFullscreen: () => p } } }, Date: { now: () => now }, Math });
+  a.equal(api.fsWait(), 0); api.fsEnter(); now += 500; ok[0](); a.equal(api.fsWait(), 4000); now += 3000; a.equal(api.fsWait(), 1000); now += 1000; a.equal(api.fsWait(), 0);
+  api.fsEnter(); ok[1](); a.equal(api.fsWait(), 0, "거절되면 기다리지 않음"); console.log("sfx -4dB / fullscreen notice ok"); } }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
   a.ok(/"again-fall", \["fall-go", `▶ \$\{D\.name\}\$\{D\.ro\} 한 번 더`, "again-fall", "🚀 난이도 · 기체 고르기"\]\)/.test(src) && /if \(a === "fall-go"\) \{ if \(!sonicOpen\(st\(\)\)\.ok\) return; startMode\("fall"\);/.test(src), "스페이스소닉 결과: 바로 한 번 더 · 난이도·기체 고르기(종목 고르기 대신)");
   console.log("fall end buttons ok"); }
