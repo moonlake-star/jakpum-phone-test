@@ -198,10 +198,10 @@ assert.ok(src.includes('${at || "data-q"}="${at ? "qm" : "mode"}-fall"') && !/mo
   a.ok(/id="plSlide"[^>]*touch-action:none/.test(src), "음 맞추기 막대: 끄는 동안 화면이 안 움직여 칸마다 진동");
   console.log("sonic unlock ok"); }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");
-  const calls = []; const vm = require("vm"), m = src.match(/const BUZZ_MIN = 20;\s*function buzz\(p\) \{[\s\S]*?catch \(e\) \{\} \}/); a.ok(m, "buzz 정의");
+  const calls = []; const vm = require("vm"), m = src.match(/const BUZZ_MIN = 35;\s*function buzz\(p\) \{[\s\S]*?catch \(e\) \{\} \}/); a.ok(m, "buzz 정의");
   const top = { navigator: { vibrate: (q) => { calls.push(["top", q]); return true; } } }, G = { navigator: { vibrate: (q) => { calls.push(["in", q]); return false; } }, top };
   const buzz = vm.runInNewContext(m[0] + "; buzz", { G }); buzz(6); buzz([25, 40, 5]);
-  a.deepStrictEqual(JSON.parse(JSON.stringify(calls)), [["in", 20], ["top", 20], ["in", [25, 40, 20]], ["top", [25, 40, 20]]], "최소 20ms · iframe에서 막히면 바깥 창으로");
+  a.deepStrictEqual(JSON.parse(JSON.stringify(calls)), [["in", 35], ["top", 35], ["in", [35, 40, 35]], ["top", [35, 40, 35]]], "최소 35ms · iframe에서 막히면 바깥 창으로");
   a.ok(/if \(!noted\) \{ noted = true;/.test(src) && /sv\.sonicSeen = true; save\(sv\);/.test(src) && /nw - \(o\.bt \|\| 0\) < 90\)\) \{ o\.bt = nw; buzz\(40\);/.test(src) && /sfx\("heal"\); buzz\(/.test(src), "열림 배너·회복도 진동");
   console.log("buzz ok"); }
 { const src = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8"), a = require("assert");

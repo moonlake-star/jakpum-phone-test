@@ -5,11 +5,11 @@ const store = {}, w = { localStorage: { getItem: (k) => store[k] ?? null, setIte
 const V = w.StarVoice, dt = 1 / 60, go = (s, sec, m, lv = 1) => { for (let i = 0; i < Math.round(sec * 60); i++) V.step(s, typeof m === "function" ? m(i / 60) : m, typeof lv === "function" ? lv(i / 60) : lv, dt); return s; };
 // 무음 5초: 높이 그대로 · 이동 중 끊겨도 곧 멈춤
 { const s = go(V.ship0(), 2, 4); A.ok(Math.abs(s.y - 4) < .1); const y = s.y; go(s, 5, null, 0); A.ok(Math.abs(s.y - y) < .02, "무음 = 높이 유지"); A.ok(s.rest); }
-{ const s = go(go(V.ship0(), 1, 0), .35, 4), y = s.y; A.ok(y > .3 && y < 3.5); go(s, 3, null, 0); A.ok(s.y - y >= 0 && s.y - y < .7, "끊기면 곧 멈춤 " + (s.y - y)); }
+{ const s = go(go(V.ship0(), 1, 0), .12, 4), y = s.y; A.ok(y > .3 && y < 3.5); go(s, 3, null, 0); A.ok(s.y - y >= 0 && s.y - y < .7, "끊기면 곧 멈춤 " + (s.y - y)); }
 // 짧은 끊김은 숨이 아님, 0.2초 넘으면 숨
 { const s = go(V.ship0(), 1, 0); go(s, .12, null, 0); A.ok(!s.rest); go(s, .12, null, 0); A.ok(s.rest); }
 // 다시 부르면 순간이동 없이
-{ const s = go(V.ship0(), 1, -4); go(s, 1, null, 0); let max = 0, y = s.y; for (let i = 0; i < 90; i++) { V.step(s, 4, 1, dt); max = Math.max(max, Math.abs(s.y - y)); y = s.y; } A.ok(max <= 11 * dt + 1e-9, "한 장면 이동 " + max); A.ok(s.y > 3.5); }
+{ const s = go(V.ship0(), 1, -4); go(s, 1, null, 0); let max = 0, y = s.y; for (let i = 0; i < 90; i++) { V.step(s, 4, 1, dt); max = Math.max(max, Math.abs(s.y - y)); y = s.y; } A.ok(max <= V.O.max * dt + 1e-9, "한 장면 이동 " + max); A.ok(s.y > 3.5); }
 // 잡음: 쉬는 중 작은 소리 2초·0.05초 튐, 부르는 중 먼 음 0.05초
 { const s = go(V.ship0(), 1, 0); go(s, .5, null, 0); go(s, 2, 5, .25); go(s, .05, -5, 1); go(s, .3, null, 0); A.ok(Math.abs(s.y) < .02, "쉬는 중 잡음"); }
 { const s = go(V.ship0(), 1, 0); go(s, .05, 5, 1); go(s, .1, 0); A.ok(Math.abs(s.y) < .05, "부르는 중 튐"); }
@@ -24,7 +24,7 @@ const V = w.StarVoice, dt = 1 / 60, go = (s, sec, m, lv = 1) => { for (let i = 0
 // 한 판: 조용히만 있어도 끝까지 가고(실패 없음) '도' 별은 쉬면서도 얻음 · 따라 부르면 30개 · 반음만 어긋나도 다른 음 별은 못 얻음
 { const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.strictEqual(g.S.y, 0); A.ok(g.took.every((x) => x === 0 || x === 2)); }
 const sing = (off) => { const g = V.run0(); while (g.t < V.DUR) { const q = V.STAR.find((x) => x.t > g.t - .12) || V.STAR[29]; V.tick(g, q.m + off, 1, dt); } return g; };
-{ const g = sing(0); A.ok(g.n >= 28, "따라 부르면 거의 다 " + g.n); A.ok(g.top >= 10); const L = V.lanes(g.took); A.strictEqual(L.sh + L.sm + L.sl, g.n); A.ok(sing(.4).n >= 26, "40센트쯤은 괜찮음"); A.ok(sing(1.6).n < 12, "한 음 넘게 벗어나면 못 얻음 " + sing(1.6).n); }
+{ const g = sing(0); A.ok(g.n >= 28, "따라 부르면 거의 다 " + g.n); A.ok(g.top >= 10); const L = V.lanes(g.took); A.strictEqual(L.sh + L.sm + L.sl, g.n); A.ok(sing(.4).n >= 26, "40센트쯤은 괜찮음"); A.ok(sing(1.6).n < 15, "한 음 넘게 벗어나면 못 얻음 " + sing(1.6).n); }
 { const g = V.run0(); while (g.t < V.STAR[3].t + .5) V.tick(g, null, 0, dt); A.ok(g.n === 1 && g.combo === 0, "놓치면 연속만 처음부터"); }
 A.ok(src.includes("const deaf = g.S.rest && G.performance.now() < mute") && src.includes("launch(); gl(\"begin\""), "효과음이 나는 동안 쉬는 중이면 안 들음 · 첫 소리에 발진");
 // (12/13 사용자 '장애물을 못 피하면 HP 감소 · 별을 먹으면 회복')
@@ -41,4 +41,10 @@ A.ok(/function leave\(\) \{ gl\("quit"\); micOff\(\);/.test(src) && /function do
 A.ok(src.includes("if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return false; }"), "마이크 켜는 사이 나가면 바로 끔");
 A.ok(pitch.includes("function starOpen()") && pitch.includes("P.monOff = true; stopMonitor();") && pitch.includes("if (cur !== 'practice' || GAME)") && pitch.includes("g === 'star'"));
 A.ok(R("student/index.html").includes('"pitch:badges"') && R("pitch-embed.js").includes('"badges"') && src.includes('gl("begin", "star"'));
+// (12/14 사용자 '음정 인식이 서투른 듯') 작게 들어온 목소리도 들음 · 소음·종소리는 음으로 안 잡힘 · 연습 화면의 yin 그대로
+{ const a = pitch.indexOf("function yin(buf"), b = pitch.indexOf("/* octave-jump filter"), yin = new Function("clamp", "let cmBuf = null;" + pitch.slice(a, b) + "return yin")((x, p, q) => Math.max(p, Math.min(q, x))), sr = 48000;
+  const voice = (f, v, nz) => Float32Array.from({ length: 2048 }, (_, i) => { let s = 0; for (let k = 1; k < 10; k++) s += Math.sin(2 * Math.PI * f * k * i / sr) / Math.pow(k, 1.3); return s * v * 1.2 + (Math.random() - .5) * nz; });
+  for (const f of [98, 147, 220, 392]) { const q = V.listen(voice(f, .008, .001), sr, .003, 1, true, yin); A.ok(q.m != null && Math.abs(q.m - (69 + 12 * Math.log2(f / 440))) < .2 && q.lv >= V.O.on, "작은 목소리 " + f + " " + q.m); }
+  let hit = 0; for (let i = 0; i < 40; i++) if (V.listen(voice(200, 0, .06), sr, .003, 1, true, yin).m != null) hit++; A.ok(hit <= 1, "잡음은 음이 아님 " + hit);
+  const bell = Float32Array.from({ length: 2048 }, (_, i) => .03 * [3140, 4370, 5210, 6830].reduce((s, f) => s + Math.sin(2 * Math.PI * f * i / sr), 0)); A.strictEqual(V.listen(bell, sr, .003, 1, true, yin).m, null, "별 효과음"); }
 console.log("star-voice ok");

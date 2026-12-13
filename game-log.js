@@ -13,7 +13,7 @@
   const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
   const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "별을 부르는 소리", vdef: "보컬 드래곤" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
-  const DIF = ["보통", "어려움", "매우 어려움", "전설"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움"];
+  const DIF = ["보통", "어려움", "매우 어려움", "전설"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움", "달인"];
   const pad = (n) => String(n).padStart(2, "0"), dk = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const read = () => { let s = null; try { s = JSON.parse(G.localStorage.getItem(KEY)); } catch (e) {} s = s && typeof s === "object" ? s : {}; s.days = s.days && typeof s.days === "object" ? s.days : {}; s.q = Array.isArray(s.q) ? s.q : []; return s; };
   const write = (s) => { try { G.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };

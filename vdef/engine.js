@@ -48,12 +48,14 @@
       startWave(n) { S.wave = n; const W = cfg.waves[n - 1]; S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.spawnIntervalSeconds; S.enemies = []; hits = []; S.phase = "active"; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },
       pause(v) { S.paused = !!v; if (v && M.pause) M.pause(); },
       feed(f) { if (S.paused) return; M.frame(f, S.phase === "active"); },   // 소리 한 장면(20ms). 충전·감소는 오디오 시간 기준이라 화면이 느려도 같음
-      /* 여의주 누르기 = 제시음 다시 듣기. 듣는 동안 판정·몬스터가 멈추고 모은 빛은 그대로(스피커 소리가 내 소리로 세어지지 않게) */
-      touch(sec) { if (S.paused || (M.busy && M.busy()) || (S.phase !== "active" && S.phase !== "recovery")) return null; if (S.phase === "active") { S.phase = "recovery"; S.rec = 0; S.why = "listen"; } S.rec = Math.max(S.rec, sec); emit("listen", { sec }); return { listen: true }; },
+      /* 여의주 누르기 = 제시음 다시 듣기. 대신 몬스터가 앞으로 순간이동. 듣는 동안 판정·몬스터가 멈추고 모은 빛은 그대로(스피커 소리가 내 소리로 세어지지 않게) */
+      touch(sec) { if (S.paused || (M.busy && M.busy()) || (S.phase !== "active" && S.phase !== "recovery")) return null; if (S.phase === "active") { S.phase = "recovery"; S.rec = 0; S.why = "listen"; } S.rec = Math.max(S.rec, sec);
+        let moved = 0; for (const e of api.enemies) { const x = Math.max(Math.min(e.x, T.prompt.jumpStop), e.x - T.prompt.jump); if (x < e.x - 1e-9) { e.from = e.x; e.warp = .5; e.x = x; moved++; } }   // (12/14 사용자) 다시 듣는 대가: 몬스터가 앞으로 순간이동(용 코앞에서는 멈춤 — 누르자마자 맞지는 않게)
+        emit("listen", { sec, moved }); return { listen: true, moved }; },
       step(dt) {
         if (S.paused || !(dt > 0)) return; dt = Math.min(dt, .1);
         if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); }
-        S.enemies.forEach((e) => { if (e.hurt > 0) e.hurt -= dt; });
+        S.enemies.forEach((e) => { if (e.hurt > 0) e.hurt -= dt; if (e.warp > 0) e.warp -= dt; });
         if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
