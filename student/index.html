@@ -671,7 +671,7 @@ function songsPaint() {
 const toast = (m) => snToast(m);
 const errMsg = (e) => String(e?.message || e || "오류").slice(0, 120);
 let sgCur = null;
-function songDestroy() { const c = sgCur; sgCur = null; if (!c) return; clearTimeout(c.svT); clearTimeout(c.mrT); try { c.dispose?.(); } catch {} try { c.eng?.destroy(); } catch {} }
+function songDestroy() { const c = sgCur; sgCur = null; if (!c) return; try { c.dispose?.(); } catch {} try { c.eng?.destroy(); } catch {} }
 function songStop() { try { sgCur?.eng?.pause(); } catch {} const b = document.getElementById("sgPb"); if (b) b.textContent = "▶"; }
 function pauseOthers(me) { for (const a of document.querySelectorAll("audio")) if (a !== me && !a.paused) a.pause(); if (me !== "song") songStop(); }
 document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElement) songStop(); }, true);   // 다른 녹음을 틀면 곡서랍은 멈춤
@@ -681,15 +681,19 @@ function songSave(blob, name) { const u = URL.createObjectURL(blob), a = documen
 function pvLoadScript(src) { return new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error(src)); document.head.appendChild(e); }); }
 const cvLt = () => document.documentElement.getAttribute("data-theme") === "light";
 function songsStop() { songDestroy(); SG.cur = null; }
-const sgMine = (f) => { try { return JSON.parse(localStorage.getItem("sgx_" + f) || "{}") || {}; } catch { return {}; } };
-const sgKeep = (f, ch) => { try { localStorage.setItem("sgx_" + f, JSON.stringify({ ...sgMine(f), ...ch })); } catch {} };
+// (12/13 코덱스 P2) 한 폰에서 계정을 바꿔도 설정이 섞이지 않게 계정별 칸(로그인 토큰의 계정 번호를 짧게 줄인 값) · 볼륨 저장 예약은 화면을 나가도 그대로 실행
+const sgWho = () => { try { const sub = JSON.parse(atob(String(idToken || LS.get("sn_tok") || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || ""; let h = 0; for (const c of String(sub)) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); } catch { return "x"; } };
+const sgMine = (f) => { try { return JSON.parse(localStorage.getItem("sgx_" + sgWho() + "_" + f) || "{}") || {}; } catch { return {}; } };
+const sgKeep = (f, ch) => { try { localStorage.setItem("sgx_" + sgWho() + "_" + f, JSON.stringify({ ...sgMine(f), ...ch })); } catch {} };
 async function songsPlay(x, mine) {
   songsStop(); const box = $("sgPl"); if (!box) return; const f = x.folder || x.f || x.mr, tok = SG.cur = { f };
   box.innerHTML = `<p class="muted" style="margin:10px 0 0">곡 정보를 불러오는 중…</p>`;
-  let d = {}; if (x.sj) { try { const r = await fetch(driveUrl(x.sj) + "&_=" + Date.now(), { cache: "no-store" }); if (r.ok) d = await r.json() || {}; } catch {} }   // 가사·코드·박자·파형(선생님 앱이 쓰는 곡 파일 그대로)
+  let d = {};   // 가사·코드·박자·파형(선생님 앱이 쓰는 곡 파일 그대로) — 선생님 곡은 원장 앱이 연 파일, 내 곡은 서버가 읽어 줌(공개 안 함 · 코덱스 P1)
+  if (mine) { try { d = (await call("song_get", { folder: x.folder })).d || {}; } catch {} }
+  else if (x.sj) { try { const r = await fetch(driveUrl(x.sj) + "&_=" + Date.now(), { cache: "no-store" }); if (r.ok) d = await r.json() || {}; } catch {} }
   if (SG.cur !== tok || !$("sgPl")) return;
-  const st = d.stems || {}, me = sgMine(f), title = d.title || x.t || x.title || "", bvOk = !!(x.mrb && x.vl), bvOn = bvOk && !!me.bv;
-  const ids = bvOn ? { mr: x.mrb, voc: x.vl, orig: x.orig || st.orig } : { mr: x.mr || st.mr, voc: x.voc || st.voc, orig: x.orig || st.orig };
+  const st = d.stems || {}, me = sgMine(f), title = d.title || x.t || x.title || "", bvOk = !!((x.mrb || (mine && st.mr_bv)) && (x.vl || (mine && st.voc_lead))), bvOn = bvOk && !!me.bv;
+  const ids = bvOn ? { mr: x.mrb || st.mr_bv, voc: x.vl || st.voc_lead, orig: x.orig || st.orig } : { mr: x.mr || st.mr, voc: x.voc || st.voc, orig: x.orig || st.orig };
   box.innerHTML = ""; const pl = document.createElement("div"); pl.style.marginTop = "10px"; box.appendChild(pl);
   songDeck(pl, ids, { folder: f, autoplay: false, bv: bvOn, dur: +d.dur || +x.dur || 0, bpm: +d.bpm || 0, wave: d.wave, lyrics: d.lyrics, artist: d.artist || x.a || x.artist, analysis: d.analysis, keys: {}, keyReq: [],
     edits: me.edits || d.edits, sections: me.sections || d.sections, lyrics_words: d.lyrics_words, web_chart: d.web_chart, web_user: d.web_user, bars: me.bars || d.bars, name: title,
