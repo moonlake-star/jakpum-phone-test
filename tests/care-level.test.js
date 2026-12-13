@@ -31,3 +31,12 @@ assert.ok(T.includes('"관리필요도_확인.json"') && /catch \{ return; \}/.t
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 assert.ok(!S.includes("careLevel") && !S.includes("관리필요도"), "수강생 앱엔 절대 없음");
 console.log("care-level ok");
+// (12/13 사용자 '맞음을 눌러도 시시때때로 새로운 내용이 펼쳐져') 확인은 날짜가 아니라 판단 내용(단계·AI 판단 날짜·다음 레슨)에 붙음 → 같은 판단이면 접힘
+{ const T = require("./_teacher.js")(), assert = require("assert");
+  assert.ok(T.includes('const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|")'), "판단 지문(매일 바뀌는 연습 일수 문구 제외)");
+  assert.ok(T.includes("if (r.lv > 0 && ok && ok.sig === sg && !careOpen.has(sid))") && T.includes("확인한 판단"), "같은 판단이면 한 줄로 접힘");
+  assert.ok(T.includes('careOkAll[sid] = { sig: sg, verdict: x.dataset.cfb'), "맞음·아님을 누르면 그 판단을 기억");
+  const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|");
+  assert.strictEqual(careSig({ lv: 1, aiAt: "2026-12-12", watch: "a", why: ["7일 중 6일"] }), careSig({ lv: 1, aiAt: "2026-12-12", watch: "a", why: ["7일 중 7일"] }), "연습 일수만 바뀌면 그대로 접힘");
+  assert.notStrictEqual(careSig({ lv: 1, aiAt: "2026-12-12" }), careSig({ lv: 1, aiAt: "2026-12-14" }), "새 AI 판단이면 다시 펼침");
+  console.log("care fold ok"); }
