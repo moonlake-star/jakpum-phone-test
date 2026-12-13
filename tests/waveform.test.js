@@ -1,6 +1,6 @@
 // 재생바 → 소리 파형(10/28 시안): 선생님 재생바는 파형 위 투명 슬라이더(위치 이동 그대로), 공개 때 파형을 노트에 실어 수강생도 파형
 const fs = require('fs'), assert = require('assert');
-const t = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8'), st = fs.readFileSync(__dirname + '/../student/index.html', 'utf8');
+const t = require("./_teacher.js")(), st = fs.readFileSync(__dirname + '/../student/index.html', 'utf8');
 const grab = (s, n) => s.match(new RegExp('function ' + n + '\\([^]*?\\n}\\n'))[0];
 // 선생님: 재생바 안에 파형 캔버스 + 같은 슬라이더(class tpSeek, 0~1000) — 기존 이동 동작·이어 붙인 자리 표시 유지
 const tp = new Function(grab(t, 'tpHTML') + 'return tpHTML;')()(true);
@@ -21,12 +21,12 @@ assert(!player('B1', '듣기', [...pk.slice(0, 119), '<script>']).includes('<scr
 assert(/l\.best\.peaks/.test(st) && /l\.makeup\.peaks/.test(st));
 console.log('waveform ok');
 // 파형을 누르면 그 자리부터 바로 재생
-{ const fs2 = require('fs'), t2 = fs2.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+{ const fs2 = require('fs'), t2 = require("./_teacher.js")();
   require('assert')(/\.tpSeek"\)\.onchange = \(e\) => \{[^]*?player\.currentTime = player\.duration \* value \/ 1000; if \(player\.paused\) \{ pauseOthers\(player\); await player\.play\(\);/.test(t2), '파형 탭 → 재생');
   require('assert')(/if \(!peaks\) \{ g\.fillStyle = LT \? "#c9d2e0" : "#3a414b"; g\.fillRect\(0, h \/ 2 - 1, w, 2\); return; \}/.test(t2), '받기 전엔 가짜 파형 없음');
   console.log('waveform tap ok'); }
 // (10/29 사용자) 미리보기·수강생: 실제 소리 파형, 받기 전·없을 땐 가는 선(가짜 파형 없음), 좋았던 순간·전→후도 파형 싣기, 버튼은 둥근 네모
-{ const fs3 = require('fs'), A = require('assert'), t3 = fs3.readFileSync(__dirname + '/../teacher/index.html', 'utf8'), s3 = fs3.readFileSync(__dirname + '/../student/index.html', 'utf8');
+{ const fs3 = require('fs'), A = require('assert'), t3 = require("./_teacher.js")(), s3 = fs3.readFileSync(__dirname + '/../student/index.html', 'utf8');
   const esc3 = x => String(x ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
   const svP = new Function('esc', t3.match(/const svPlayer[^\n]*\n/)[0] + 'return svPlayer;')(esc3);
   const pk3 = Array.from({ length: 120 }, (_, i) => i % 100);

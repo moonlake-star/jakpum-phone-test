@@ -5,7 +5,7 @@ const P = fs.readFileSync(root + "/s/index.html", "utf8"), PO = fs.readFileSync(
 // (12/10 사용자 '링크 다이어트') 옛 주소 share/ 는 같은 값으로 s/ 로 넘김
 assert.ok(PO.includes('location.replace("../s/" + location.search + location.hash)') && PO.includes('og:title" content="레슨 현장 클립"'));
 const S = fs.readFileSync(root + "/student/index.html", "utf8");
-const T = fs.readFileSync(root + "/teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 
 // 1) 받는 쪽 페이지: 검색 차단, 미리보기는 공통 글·그림(이름·곡명·날짜 없음), 내려받기 버튼 없음
 assert.ok(/<meta name="robots" content="noindex, nofollow">/.test(P));

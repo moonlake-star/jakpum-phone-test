@@ -1,6 +1,6 @@
 // 고친 음의 끝(옆 음으로 미끄러지는 곳)에서 보정량이 갑자기 커져 소리가 튀지 않는지 (11/11 사용자 영상)
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = html.indexOf("let mkPv = {"), b = html.indexOf("// (11/03 11:13 사용자) 멜로다인처럼");
+const html = require("./_teacher.js")(), a = html.indexOf("let mkPv = {"), b = html.indexOf("// (11/03 11:13 사용자) 멜로다인처럼");
 const env = { mkPv: null };
 new Function("env", `with (env) { ${html.slice(a, b)}\n env.pvBins = pvBins; env.pvTotalBins = pvTotalBins; env.pvClusterRatio = pvClusterRatio; env.setPv = (o) => { mkPv = o; env.mkPv = o; }; }`)(env);
 // 25칸/초: 앞 음 G4(6700) → 고칠 음(약 6900~6980, 끝에서 G4로 미끄러짐) → 다음 음 G4. 열: [시각, 부른 높이, 보정 후]

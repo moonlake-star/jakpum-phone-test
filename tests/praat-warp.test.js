@@ -4,7 +4,7 @@ const Core = require("../praat/praat-core.js"), factory = require("../praat/praa
 const rd = (f) => { const u = fs.readFileSync(F + f), v = new DataView(u.buffer, u.byteOffset, u.byteLength); let p = 12; while (String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]) !== "data") p += 8 + v.getUint32(p + 4, true);
   const n = v.getUint32(p + 4, true) >> 1, y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = v.getInt16(p + 8 + i * 2, true) / 32768; return y; };
 const W = JSON.parse(fs.readFileSync(F + "warp.json", "utf8")), x = rd("in.wav"), srv = rd("server_warp.wav");
-const H = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8");
+const H = require("./_teacher.js")();
 assert.ok(H.includes("pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz); if (PVP.state === \"ready\" || PVP.state === \"loading\") continue; }") && H.includes("function pvWarpJob(key, x, sr, i0, tp, pz)") && H.includes("sh = wy && wy.length >= n ? wy : pvWarp(org, sr, f0, Dk);"), "준비되면 Praat 소리로");
 (async () => {
   await Core.init(fs.readFileSync(path.join(__dirname, "../praat/praat_web.wasm.gz")), factory);

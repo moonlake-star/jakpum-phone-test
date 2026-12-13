@@ -1,6 +1,6 @@
 // (11/11 01:07 사용자 고 · ChatGPT 협의) ⋯ 곡 메뉴: 완성본·작업 기록·보정 엔진·기타 설정·초기화를 한 곳에 · 전체 보정 창은 소리 값만
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8"), H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8"), H = require("./_teacher.js")();
 assert.ok(T.includes('mb.textContent = "⋯ 곡 메뉴"') && T.includes("st.songMenu = () =>"), "곡 메뉴 버튼");
 for (const k of ['data-sm="mk"', 'data-sm="ph"', 'data-sm="hist"', 'data-sm="rst"', "<h4>기타 설정</h4>", "📤 수강생에게 보내기: 곡 화면", "🔊 고음질 완성본 (약 4분)", "⚡ 빠른 완성본 (약 1분)"]) assert.ok(T.includes(k), "곡 메뉴 칸: " + k);
 assert.ok(T.includes("st.openHist = openHist;"), "작업 기록을 버튼으로도 열기");

@@ -1,6 +1,6 @@
 // (11/05 사용자 '다 고고') 여러 음 고르기: 얇은 도구줄 + ▼▲ 일괄 이동(저장은 묶어서 한 번) + 가장자리 자동 스크롤
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = require("./_teacher.js")();
 const a = T.indexOf("  function barsIn("), b = T.indexOf("  function multiSheet(");
 assert.ok(a > 0 && b > a, "barsIn·groupShift 위치");
 const tgCol = (cv) => (cv.target ? 2 + (cv.levels || []).length : 0);

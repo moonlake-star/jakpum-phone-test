@@ -1,6 +1,6 @@
 // 문구 속 '이번 주 연습'을 고치면 미션 칸도 같이 바뀌어 "서로 달라요" 경고가 안 뜬다(2026-10-28)
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const pf = src.match(/function practiceFromText[\s\S]*?\n}\n/)[0];
 const mc = src.match(/function missionConsistent[\s\S]*?\n}\n/)[0];
 const { practiceFromText, missionConsistent } = new Function(pf + mc + 'return {practiceFromText, missionConsistent};')();

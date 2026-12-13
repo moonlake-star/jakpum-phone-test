@@ -1,6 +1,6 @@
 // (11/14 사용자 시안 B) 곡 서랍 플레이어: 속도·구간 반복·보컬 0→올림 어긋남·파형. 합성 mock만 — 실기기 청감은 미검증
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const block = (h) => h.slice(h.indexOf("// <stem-engine>"), h.indexOf("// </stem-engine>"));
 assert.strictEqual(block(T), block(S), "선생님·수강생 엔진 같아야 함");
 const code = block(T), made = [], timers = new Map(); let tid = 0;
@@ -173,7 +173,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // ── 11/19: 프롬프터 닫기=재생 정지 · 제목 누르면 재생 없이 열기 · 프롬프터 키/속도 칸
 {
-  const fs = require("fs"), assert = require("assert"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const fs = require("fs"), assert = require("assert"), H = require("./_teacher.js")();
   assert(/const stopPlay = \(\) => \{ document\.querySelectorAll\("\.capoP"\)\.forEach\(\(e\) => e\.remove\(\)\); try \{ eng\.pause\(\); \}/.test(H), "프롬프터 stopPlay 없음");
   assert(/Brand\.layer\(\(\) => \{ stopPlay\(\);/.test(H), "뒤로가기/닫기 때 stopPlay 호출 없음");
   assert(/\{ close: \(\) => \{ stopPlay\(\);/.test(H), "대체 close에도 stopPlay 필요");
@@ -185,7 +185,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // ── 11/19: 가사 자동 찾기(LRCLIB) · A4 악보 모드
 (async () => {
-  const fs = require("fs"), assert = require("assert"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const fs = require("fs"), assert = require("assert"), H = require("./_teacher.js")();
   const src = H.slice(H.indexOf("const SG_NOTES"), H.indexOf("async function songPeaks("));
   const f = new Function(src + "; return { songParseLrc, songPickLyrics, songFetchLyrics, songSheetPages, songCleanTitle };")();
   const L = f.songParseLrc("[ar:x]\n[00:12.50]하나\n[01:02.3][02:00]둘\n[00:20.00]\n[00:30]셋\n[00:40]넷");
@@ -210,7 +210,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // ── 11/19: 카포 추천 · 볼륨 슬라이더 줄임 · A4 악보에도 볼륨/카포
 {
-  const fs = require("fs"), assert = require("assert"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const fs = require("fs"), assert = require("assert"), H = require("./_teacher.js")();
   const src = H.slice(H.indexOf("const SG_NOTES"), H.indexOf("async function songPeaks("));
   const f = new Function(src + "; return { songChordCost, songCapoBest };")();
   assert.strictEqual(f.songChordCost("G"), 0); assert.strictEqual(f.songChordCost("Em7"), 0); assert.ok(f.songChordCost("F") > 0.5); assert.strictEqual(f.songChordCost("Bb"), 1); assert.strictEqual(f.songChordCost("G/B"), 0.15);
@@ -231,7 +231,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // ── 11/19: 카포 고르면 화면 코드·키 표시 변경 · PDF 미리보기 · 구간 슬라이더 · 더블탭 재생/길게 눌러 수정
 (async () => {
-  const fs = require("fs"), assert = require("assert"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const fs = require("fs"), assert = require("assert"), H = require("./_teacher.js")();
   const src = H.slice(H.indexOf("const SG_NOTES"), H.indexOf("async function songPeaks("));
   const f = new Function(src + "; return { songFlat, songCapoBest, cellGesture, songChordName };")();
   assert.strictEqual(f.songFlat("A#"), "Bb"); assert.strictEqual(f.songFlat("D#m7"), "Ebm7"); assert.strictEqual(f.songFlat("C/G#"), "C/Ab"); assert.strictEqual(f.songFlat("F#"), "F#");
@@ -314,7 +314,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자) 곡이 열린 화면에서 뒤로 스와이프 = 곡만 접히고 곡 서랍 맨 위로 — 열려 있는 동안 Brand.layer 한 칸
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("function songSyncLayer()") && T.includes("songLy = Brand.layer((pop) =>"), "곡 열림 = 뒤로 가기 한 칸");
   assert.ok(T.includes("function songPaintList() { songPaintList0(); try { songSyncLayer(); } catch {} }"), "목록을 그릴 때마다 칸 맞춤");
   assert.ok(T.includes("if (pop) songGlide(0);") && T.includes("const SONG_GLIDE_MS = 300;"), "접힌 뒤 맨 위로 · 애니 0.3~0.43초");
@@ -323,14 +323,14 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자) 구간 A·B는 코드(금색 #ffd27a)와 다른 색(분홍) — 파형 표시·시작/끝 버튼·시간 글자 모두
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('PINK = LT ? "#d6338a" : "#ff6fb5"') && T.includes('g.fillStyle = PINK; g.fillRect(x - 1, 0, 2, H)') && T.includes('rgba(255,111,181,.16)'), "파형의 A·B 선과 구간 색");
   assert.ok(T.includes(".dk .dkRv #dkA,.dk .dkRv #dkB{border-color:#ff6fb5;color:#ff6fb5}") && T.includes(".dk .dkLab{color:#ff6fb5;") && T.includes("#dkLoop.on{border-color:#ff6fb5"), "버튼·글자 색");
 }
 
 // (11/19 사용자) A4 악보: 마디 끝에 걸친 중복 코드 정리 · 1박짜리 겹침 합침 · 코드 글자가 칸 밖으로 안 나감 · 가사 0.4초 미룸
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const beats = Array.from({ length: 33 }, (_, i) => +(i * 0.5).toFixed(3));   // 8마디
   // 3마디: G(0)·Em(마지막 박) 다음 마디 첫 코드도 Em → 3마디의 Em은 뺌 · 5마디: Am → 1박 뒤 Am7 → 하나로
@@ -345,7 +345,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자) 파형: 기본 확대를 지금보다 살짝 더(14→18 px/초 · 약 1.3배, 확대/축소 조작은 없음) · 멈춰 있을 때 파형을 톡 누르면 재생
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("DK_PPS = 30,"), "기본 확대(18→22→30, 11/28 사용자 좀 더)");
   assert.ok(T.includes('const commitTap = async (d) => { if (!d.was) { if (alive()) Q("sgPb").onclick(); return; }'), "멈춘 파형 톡 = 재생");
   assert.ok(!T.includes("pinch"), "확대·축소 조작 없음");
@@ -353,7 +353,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자) STT 없이 보컬 파형으로 낱말 위치 잡기: 줄 시작 맞춤 · 줄 안 쉼 건너뛰기 · 노래 소리 구간에만 음절 비율로 배치
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures, songVoiced, songWordTimes };")();
   const beats = Array.from({ length: 81 }, (_, i) => +(i * 0.5).toFixed(3));   // 한 마디 2초 · 20마디
   const wave = (segs, n = 400) => Array.from({ length: n }, (_, i) => String.fromCharCode(48 + (segs.some(([a, b]) => i >= a * 10 && i < b * 10) ? 40 : 1))).join("");
@@ -373,7 +373,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '못갖춘마디·가사가 앞 마디에서 시작') 낱말은 소리가 시작하는 마디에(마디 끝에 걸쳐도 앞 마디) · 첫 박자 전이면 첫 마디
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const an = { beats: Array.from({ length: 81 }, (_, i) => +(i * 0.5).toFixed(3)), down: 2, chords: [[1, "C"]] };   // 마디 = 2초, 첫 마디 시작 1.0초
   const L = (t, tx) => f.songMeasures(an, 0, [[t - 0.4, tx]]).filter((m) => m.lyrics.length).map((m) => [m.no, +m.lyrics[0].b.toFixed(2), m.lyrics[0].text])[0];   // 가사 시각은 0.4초 지연이 더해짐
@@ -388,7 +388,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '기타/피아노 모드') 피아노 모드: 소리 키는 그대로 · 화면은 검은건반 적은 '모양' · 키보드 트랜스포즈 값(t = 소리 − 모양)
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songPianoCost, songPianoShift, songChordName };")();
   assert.strictEqual(f.songPianoCost("C"), 0); assert.strictEqual(f.songPianoCost("Am"), 0); assert.strictEqual(f.songPianoCost("G7"), 0);
   assert.ok(f.songPianoCost("F#m") > 0.4 && f.songPianoCost("Bb") > 0.4, "검은건반 코드는 어려움");
@@ -411,7 +411,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '줄 끝 낱말 you가 다음 칸에') 마지막 낱말은 길게 끌어 부르므로 일찍 시작해야 함 · 낱말 시작은 음절 사이(소리 약한 곳)로 붙음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songVoiced, songWordTimes };")();
   // 10.0~18.0초 노래(8초), 낱말 7개(음절 1개씩) · 같은 간격으로 하면 마지막 낱말은 10+8*6/7=16.86초
   const voc = Array.from({ length: 300 }, (_, i) => String.fromCharCode(48 + (i >= 100 && i < 180 ? 40 : 1))).join(""), V = f.songVoiced(voc);
@@ -426,7 +426,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '가사 수정 후 완료하면 화면 위치가 너무 아래로') A4 악보 수정: 다시 그려도 스크롤 위치 유지 · 완료하면 고친 마디가 화면 위쪽에 오게
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/const closeShEdit = \(back, keep\) =>/.test(T) && /closeShEdit\(true\)/.test(T), "완료·Enter는 고친 마디로 되돌아감");
   assert.ok(/ep\.querySelector\("#shOk"\)\.onclick = done;/.test(T) && T.includes("closeShEdit(true); if (lastCK"));
   assert.ok(/st0 = scEl \? scEl\.scrollTop : 0/.test(T) && /scEl\.scrollTop = st0/.test(T) && /paper\.style\.minHeight = paper\.offsetHeight/.test(T), "다시 그리는 동안 높이·스크롤 위치 유지");
@@ -434,20 +434,20 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자) 카포 버튼은 '카포'만 쓰지 않고 현재 카포 위치를 보여줌: 카포0 · 카포2
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/shiftBtn = \(\) => \(modeP\(\) \? "🎹" \+ \(shiftOf\(\) \? sgn\(shiftOf\(\)\) : "0"\) : "카포" \+ shiftOf\(\)\)/.test(T), "기타 모드 버튼은 카포0·카포2, 피아노 모드는 🎹+3");
 }
 
 // (11/19 사용자 'Stumblin' In 코드는 안 바꿨는데 초록') 마디 편집창에서 가사만 고치면 코드는 '직접 수정'으로 저장하지 않는다
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.strictEqual((T.match(/const ci0 = ci\.value, apply = \(\) =>/g) || []).length, 2, "프롬프터·악보 편집창 모두 처음 코드 글자를 기억");
   assert.strictEqual((T.match(/if \(ci\.value !== ci0\) \{ delete e\.auto; delete e\.g;/g) || []).length, 2, "코드 칸이 바뀐 때만 e.ch 저장");
 }
 
 // (11/19 사용자) 악보 화면: 가사 글자 크기 · 코드 겹침 방지 · 전체화면(+자동 위로 스크롤) · PDF 미리보기 좌우 넘기기
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/#dkSh \.shL\{font-size:calc\(var\(--ly\)\*max\(11px/.test(T) && /--ly:1\.25/.test(T), "가사 글자는 기본 크게(1.25배) + 크기 변수");
   assert.ok(/const LYS = \[1, 1\.25, 1\.5, 1\.8\]/.test(T) && /id="shFtM"/.test(T) && /id="shFtP"/.test(T) && /localStorage\.setItem\("sgShLy"/.test(T), "가사 글자 크기 버튼(가− 가＋, 기기에 기억)");
   assert.ok(/h\.append\(hb, hs\); paper\.appendChild\(h\); paper\.appendChild\(shTools\(\)\)/.test(T) && !/class="shBtn" id="(shFt|shFs|shPdf)"/.test(T), "글자 크기·전체화면·PDF 버튼은 제목 아래 줄로(위 조작줄에서 뺌 → 제목이 덜 잘림)");
@@ -464,7 +464,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '좌우폭 작은 글꼴 · sus4·add2 같은 뒤 글씨는 작게') 코드 = 뿌리+단조(크게) + 뒤에 붙는 글씨(작게) · 좁은 글꼴
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("function songChordParts"), T.indexOf("function songChordFill")), P = new Function(src + "; return songChordParts;")();
   const cases = { Am: ["Am", ""], Am7: ["Am", "7"], D: ["D", ""], D7: ["D", "7"], Gsus4: ["G", "sus4"], Cadd9: ["C", "add9"], Cmaj7: ["C", "maj7"], "F#m7": ["F#m", "7"], Bbdim: ["Bb", "dim"], "C/E": ["C", "/E"], Dsus2: ["D", "sus2"], Emadd9: ["Em", "add9"] };
   for (const [k, v] of Object.entries(cases)) assert.deepStrictEqual(P(k), v, k);
@@ -474,14 +474,14 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 'TV 버튼도 악보 페이지로') 악보 위 조작줄에는 재생·카포·닫기만, 글자 크기·전체화면·TV·PDF는 제목 아래 줄
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/class="shTvB" id="shTv"/.test(T) && !/class="shBtn" id="shTv"/.test(T) && !/\$\("#shTv"\)\.onclick/.test(T), "TV 버튼은 제목 아래 줄(만든 뒤 연결)");
   assert.ok(/t\.querySelector\("#shTv"\)\.onclick = \(\) => \{ const had = !!epLy;[^\n]*openPrompter\(\)/.test(T), "TV 버튼 동작 그대로");
 }
 
 // (11/19 사용자) PDF: 가사 글자 크기가 그대로 들어가고(미리보기에서도 조절·전체화면) · 제목이 세로로 깨지지 않음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("function songSheetPages"), T.indexOf("function songSheetPage(")), P = new Function(src + "; return songSheetPages;")();
   assert.deepStrictEqual(P(120, 1), { pages: 2, rpp: 15 }, "보통 크기: 120마디 = 30줄 → 2쪽");
   assert.deepStrictEqual(P(120, 1.25), { pages: 3, rpp: 10 }); const big = P(120, 1.8); assert.ok(big.pages > 3 && big.rpp <= 8, "글자를 키우면 한 쪽 줄 수가 줄어 쪽이 늘거나 줄 수가 준다: " + JSON.stringify(big));
@@ -496,12 +496,12 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/19 사용자 '시간 글씨가 슬라이더 줄과 겹쳐 가려져 → 아래로') 0:00·전체 시간은 슬라이더 바 양옆(맨 아래 정렬)
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/#dkSh \.shTl\{display:flex;align-items:center/.test(T) && /#dkSh \.shTl>span\{font-size:\.75rem;min-width:34px;height:36px;line-height:36px;align-self:center\}/.test(T))   // (11/20) 시간 글자는 막대와 상하 가운데;
 }
 // (11/20 사용자 '가사의 칸 배치가 여전히 맘에 안 듦') 줄 시작 박이 줄마다 흔들려도 곡에서 가장 자주 놓이는 자리(마디 첫 박)로 맞춰 같은 노랫말이 같은 칸에 놓이게
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")) + "; return { songMeasures, SG_LY_DELAY };")();
   const beats = Array.from({ length: 121 }, (_, i) => i * 0.5), an = { beats, down: 0, chords: [[0, "C"]] };   // 120BPM, 마디 = 2초
   const mk = (pos) => pos.map((p, k) => [(k * 2) * 2 + p * 0.5 - f.SG_LY_DELAY, "가" + k]);   // 두 마디(4초)마다 한 줄, p = 마디 안 박 위치
@@ -521,17 +521,17 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/20 사용자 '버튼 이거 뭐야' — 카포·키 패널 모드 버튼 글자가 "카/포"로 세로로 깨짐) 한 줄 고정 + 작은 글자 + 줄인 이름
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/min-width:0;min-height:44px;margin:0;padding:0 6px;white-space:nowrap;font-size:\.92rem;/.test(T) && T.includes('["p", "🎹 피아노 · 키 변경"]'));
 }
 // (11/20 사용자 '첫 마디를 눌렀는데 5초부터 재생') 첫 마디는 0초부터 — 악보·프롬프터 둘 다
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.strictEqual((T.match(/tapCell\(i === 0 \? 0 : m\.t0\)/g) || []).length, 2); assert.strictEqual((T.match(/playFrom\(i === 0 \? 0 : m\.t0\)/g) || []).length, 3);
 }
 // (11/20 사용자 '송폼 버튼을 아래 슬라이더에 녹여 넣을 수 있지 않을까') 악보 구간 버튼: 곡 시간 비례 폭으로 슬라이더 위에 · 좁으면 줄인 이름
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("b.style.flex = sp[k] + \" 1 0\"") && T.includes("#dkSh .shTrk{position:relative;height:36px"), "구간이 슬라이더 막대 안에 시간 비례로");
   const m = T.match(/const segAbbr = [^\n]*\n/); assert.ok(m);
   const abbr = new Function(m[0] + "; return segAbbr;")();
@@ -539,7 +539,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/20 사용자 '다크 모드 버튼 · 인쇄는 흰 종이 + 안내') 악보 화면 다크 모드: 화면 전용 · PDF(canvas)는 늘 흰 종이 · 인쇄 CSS는 흰색으로 되돌림
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('id="shDk"') && T.includes('localStorage.setItem("sgShDark"') && T.includes("#dkSh .shPaper.dk{background:#121316"), "다크 버튼·저장·스타일");
   assert.ok(T.includes("#dkSh .shPaper.dk{background:#fff;box-shadow:none}"), "인쇄는 흰색");
   assert.ok(T.includes("다크 모드는 화면에서만 보여요 · PDF·인쇄는 흰 종이로 나와요") && T.includes("PDF는 다크 모드와 상관없이 흰 종이로 만들어요"), "안내 메시지");
@@ -548,7 +548,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/20 사용자 '송폼 구간 인식이 잘못되었어') 가사가 반복되는 곳=코러스 · 같은 이름이 이어져도 16마디 넘으면 나눔
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("function songLyricChorus("), T.indexOf("async function songPeaks("));
   const f = new Function(src + "; return { songLyricChorus, songAutoSections };")();
   const M = Array.from({ length: 48 }, (_, i) => ({ t0: i * 4, t1: i * 4 + 4, chords: [{ name: i % 2 ? "G" : "C", len: 4 }], lyrics: [] }));
@@ -561,17 +561,17 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/20 10:12) 위 바와 악보 머리말이 같은 제목·정보를 두 번 보여주던 것 — 화면에선 머리말 숨김, 인쇄에선 표시
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("#dkSh .shH{display:none}@media print{#dkSh .shH{display:block}"), "화면에선 shH 숨김·인쇄엔 표시");
 }
 // (11/20 10:14 '보기 불편') 송폼 막대: 짧은 구간도 최소 폭(8.5%) · 위치↔시간은 구간 지도(t2f/f2t)로 변환
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("Math.max(v, tot * 0.05) * (k === fc ? (tc ? 3.6 : 3) :") && T.includes("const t2f = ") && T.includes("f2t(+sk.value / 1000, -99)") && T.includes("const pf = dur() ? t2f(p) : 0;"), "송폼 막대 최소 폭 지도");
 }
 // (11/20) 줄 시작은 반주가 새는 약한 소리(작은 값)가 아니라 이 줄의 큰 소리가 시작하는 곳
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("function songVoiced("), T.indexOf("function songWordTimes(")), f = new Function(src + "; return { songVoiced, songLineStart };")();
   const amp = [...Array(10).fill(1), ...Array(6).fill(9), ...Array(10).fill(44)];   // 1.0~1.6초 약한 누설(9) · 1.6초부터 진짜 노래(44)
   const V = f.songVoiced(amp.map((a) => String.fromCharCode(48 + a)).join(""));
@@ -580,7 +580,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/20 사용자 '송폼 인식도 틀렸어' · '가사 위치 전혀 틀려') 후렴=여러 줄이 이어서 되풀이 · 한 줄 길이 줄의 끝은 0.8초 침묵
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("function songLyricChorus("), T.indexOf("async function songPeaks(")) + "; return { songLyricChorus };")();
   const M = Array.from({ length: 80 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2, chords: [], lyrics: [] }));
   const ch = ["봄날의꽃잎처럼", "흩날려사라져가", "그대를사랑했던", "내마음은남아서"], vs = ["가나다라마바사", "아자차카타파하", "거너더러머버서", "어저처커터퍼허", "고노도로모보소", "오조초코토포호"], tag = ["꼭한번더말해줘", "다시는놓지않을게"];
@@ -594,12 +594,12 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/20 사용자 '터치한 부분이 볼록하게 · 경계 진동') 누르는 구간 3.6배 볼록 · 경계 넘을 때 짧은 진동 · 끝나면 원래 확대로
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("touchK = -1;") && T.includes("(tc ? 3.6 : 3)") && T.includes("navigator.vibrate(35)") && T.includes("if (k !== touchK) { if (touchK >= 0) buzz2(); touchK = k; sd = true; paintSegs(); }") && !T.includes("k !== touchK && sd") && T.includes("sk.onchange = endTouch;"), "누르는 구간 볼록·진동");
 }
 // (11/20 사용자 '여기 안 맞다고 얘기했냐') 줄 시작 = 노래 소리 덩어리 시작 · 받아쓰기 시각이 3~4초 빨라도 줄 글자 수에 맞는 덩어리로
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("function songVoiced("), T.indexOf("function songWordTimes(")) + "; return { songVoiced, songLineStarts };")();
   const amp = new Array(1000).fill(2), blk = (a, b) => { for (let i = Math.round(a * 10); i < Math.round(b * 10); i++) amp[i] = 45; };
   [[10, 12], [14, 16], [20, 22], [25, 27], [30, 32], [36, 38], [42, 44], [50, 52], [58, 60], [66, 68]].forEach(([a, b]) => blk(a, b));
@@ -613,7 +613,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 
 { // (11/20 사용자 'Stumblin' In 가사 배치가 틀렸어') 서버 강제 정렬 낱말 시각(lyrics_words)이 있으면 그대로 마디에 놓음
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const beats = Array.from({ length: 41 }, (_, i) => +(i * 0.5).toFixed(3));   // 120BPM · 한 마디 2초
   const an = { beats, down: 0, chords: [[0, "C"]] }, ly = [[1.0, "You know these reckless thoughts"], [9.0, "of mine"]];
@@ -627,7 +627,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 
 { // (11/20 사용자 '터치했을 때 반투명 재생 버튼이 화면 중앙에 팝업, 일시정지 때도')
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('const tapCell = (t) => { if (eng.isPlaying()) { Q("sgPb").onclick(); songTapFlash(false); } else { playFrom(t); songTapFlash(true); } };'), "터치로 멈춤 = ❚❚ · 재생 = ▶");
   const src = T.slice(T.indexOf("function songTapFlash("), T.indexOf("function songMeasures("));
   const kids = [], body = { appendChild: (e) => kids.push(e) };
@@ -652,7 +652,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/21 사용자 Stumblin' In 직접 수정) 마디에 걸친 낱말은 앞 마디(길게 끌어도) · 다음 첫 박 0.15박 안쪽 앞은 정렬 오차로 다음 마디 · 강제 정렬 줄은 줄 시작 정리로 옮기지 않음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const an = { beats: Array.from({ length: 81 }, (_, i) => +(i * 0.5).toFixed(3)), down: 0, chords: [[0, "Am"], [2, "D"]] };   // 마디 = 2초, 박 = 0.5초
   const where = (lw, words) => { const M = f.songMeasures(an, 0, [[lw[0], words]], null, [lw]); const o = {}; M.forEach((m) => m.lyrics.forEach((l) => l.text.split(" ").forEach((w) => { o[w] = m.no; }))); return o; };
@@ -669,7 +669,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/20 검토 지적) 줄 끝 낱말은 다음 줄까지의 쉼을 길이로 치지 않음 — 보컬 파형 없으면 밀지 않음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const an = { beats: Array.from({ length: 41 }, (_, i) => +(i * 0.5).toFixed(3)), down: 0, chords: [[0, "Am"]] };
   const M = f.songMeasures(an, 0, [[1.0, "so we end"], [6.0, "next line here"]], null, [[1.0, 1.4, 1.8], [6.0, 6.3, 6.6]]);
@@ -679,20 +679,20 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/20 사용자 '코드 위치는 가사가 몇 줄이든 박스 안 위쪽에 붙게') 마디 칸은 위에서부터 쌓음(가운데·아래로 흩어지지 않게)
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const m = T.match(/#dkSh \.shM\{[^}]*\}/)[0];
   assert.ok(/justify-content:flex-start/.test(m) && !/space-between/.test(m), "마디 칸: 코드가 항상 위쪽");
 }
 
 // (11/20 사용자 '가로 화면에서 상단 볼륨 슬라이더·버튼 한 줄로') 가로 화면: 재생·제목·보컬·키·속도·카포·닫기 한 줄
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/@media \(orientation:landscape\) and \(min-width:640px\)\{#dkSh \.shBar\{flex-wrap:nowrap/.test(T) && T.includes("#dkSh .shCt{order:3;flex:1 1 0}") && T.includes("#dkSh #shCp{order:4}"), "가로 한 줄");
 }
 
 // (11/20 사용자 '핀치 줌으로 가사 글꼴 확대·축소') 두 손가락 벌리기/오므리기 = 가사 크기 한 칸 · 핀치 중엔 칸 누름·길게 누름(고치기 창) 안 생김
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('if (r > 1.18 && lyI < LYS.length - 1) { setLy(lyI + 1);') && T.includes('else if (r < 0.85 && lyI > 0) { setLy(lyI - 1);') && T.includes("{ passive: false }"), "핀치 → 가사 크기 단계");
   const f = new Function(T.slice(T.indexOf("let sgMultiT = 0"), T.indexOf("// (11/19 사용자) 피아노용 추천 키")) + "; return { cellGesture };")();
   const L = {}, el = { addEventListener: (n, fn) => { L[n] = fn; } }, ev = [], timers = [], rST = global.setTimeout, rCT = global.clearTimeout;
@@ -705,14 +705,14 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/21 사용자 '수정 창에 앞 마디·뒷 마디로 이동하는 버튼') ◀ 앞 마디 · 뒷 마디 ▶ — 창을 닫지 않고 옆 마디 고치기
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(/"코드를 입력하세요"; \}; hintUp\(\);/.test(T), "수정 창 열 때 박 안내가 바로 보임");
   assert.ok(T.includes('id="shPv" aria-label="앞 마디 고치기"') && T.includes('id="shNx" aria-label="뒷 마디 고치기"') && T.includes('ep.querySelector("#shPv").onclick = () => go(i - 1); ep.querySelector("#shNx").onclick = () => go(i + 1);') && T.includes("if (j < 0 || j >= M.length) return; if (eng.isPlaying())"), "앞·뒷 마디 이동");
 }
 
 // (11/21 사용자 '시가 될 이야기' 직접 수정) 한국어 낱말은 음절에서 마디를 나눔(많|은) · 영어 낱말은 그대로 · 한 마디 코드 2개 이상이면 박 점
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")), f = new Function(src + "; return { songMeasures };")();
   const an = { beats: Array.from({ length: 41 }, (_, i) => +(i * 0.5).toFixed(3)), down: 0, chords: [[0, "G"]] };   // 마디 2초
   const M = f.songMeasures(an, 0, [[1.2, "그리도 많은 약속들이"]], null, [[1.2, 1.6, 2.6]]);   // '많은'이 1.6초 시작(0.32초/음절) → '많'은 1마디, '은'은 2마디(1.6+0.32=1.92 → 첫 박 0.15박 안쪽이라 다음 마디)
@@ -728,7 +728,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/21 사용자) 수정 창: ① 재생/일시정지 버튼 ② 입력 중엔 창을 위쪽으로(선택 손잡이가 키보드에 안 가림) ③ 길게 눌러 연 창은 손가락을 뗄 때까지 입력칸 읽기 전용(글자 선택 모드로 바로 안 들어감)
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('id="shEpP" aria-label="재생 또는 일시정지"') && /ep\.querySelector\("#shEpP"\)\.onclick = \(\) => \{ if \(eng\.isPlaying\(\) \|\| !playSel\) \{ const was = eng\.isPlaying\(\); Q\("sgPb"\)\.onclick\(\); songTapFlash\(!was\); return; \} playSel = false; songTapFlash\(true\); songFlash\(/.test(T) && /const saveEd = \(\) => \{ playSel = true;/.test(T) && /\$\("#prPlay"\)\.onclick = \(\) => \{ if \(me\.isLive[^\n]*if \(eng\.isPlaying\(\) \|\| !playSelTV/.test(T) && T.includes('const ep2 = d.querySelector("#shEpP"); if (ep2) ep2.textContent'), "수정 창 재생 버튼");
   assert.ok(T.includes('ep.addEventListener("focusin", () => { kb(); setTimeout(kb, 350); });') && T.includes('ep.style.bottom = (8 + k0) + "px"') && !T.includes(".shEp.up{"), "(11/21) 창은 아래 · 키보드 위로만");
   assert.ok(T.includes("ED[i] = bmark(Object.assign({}, ED[i] || {}, { ok: 1 })); saveEd();") && T.includes('ep.querySelector("#shOk").onclick = done;'), "확인 필요 마디: 완료 = 선생님 확인");
@@ -740,7 +740,7 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/21 사용자 '도저히 답이 안 나오는 칸 — 빨간 테두리·확인 필요' · 에이) 코드 확신 낮은 마디 · 정렬 안 된 가사 · 고친 마디 제외 · 25% 넘으면 상위 10칸
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")) + "; return { songCheckBars };")();
   const mk = (n, o = {}) => Array.from({ length: n }, (_, i) => Object.assign({ beats: 4, chords: [{ b: 0, name: "C" }], lyrics: [{ b: 0, text: "가", nf: false }] }, o[i] || {}));
   const an = (conf) => ({ beats: conf.map((_, i) => i * 0.5), down: 0, beat_conf: conf });
@@ -754,27 +754,27 @@ const mk = new Function(code + "; return stemEngine;")();
 
 // (11/21 사용자) TV 악보: 줄 높이가 모자라면 글자 크기를 줄여 가사가 안 잘림 · PDF 만드는 중 창 · 가로 고정은 폰만 + 처음 한 번 안내
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes('if (H && H < u * 9.9) G.style.setProperty("--u", (H / 9.9).toFixed(2) + "px");') && T.includes("const fit = () => { needFit = false; fitU();"), "TV 가사 안 잘림");
   assert.ok(T.includes('b.id = "pvBusy"') && (T.match(/pdfBusy\(true\)/g) || []).length >= 3 && (T.match(/pdfBusy\(false\)/g) || []).length >= 3 && /#pvBusy\{position:fixed;inset:0;z-index:10060/.test(T), "PDF 만드는 중 창(악보 화면들보다 위)");
   assert.ok(!T.includes('screen.orientation?.lock?.("landscape")') && T.includes("화면 방향을 고정하지 않음"), "(11/21) TV는 방향 고정 없음(기본 세로·돌리면 가로)");
   assert.ok(T.includes("const fsHost = () => document.fullscreenElement") && T.includes("fsHost().appendChild(b); };") && T.includes("close(); }; fsHost().appendChild(w); };"), "전체화면(TV) 안에서도 PDF 창·만드는 중 창이 보임");
 }
 { // (11/22 사용자 '언젠가는 가사가 정박인데 마디 중간') 곡 전체 마디 줄 1박씩 옮기기
-  const T2 = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), assert2 = require("assert");
+  const T2 = require("./_teacher.js")(), assert2 = require("assert");
   assert2.ok(T2.includes('id="shBl"') && T2.includes('id="shBr"') && T2.includes('ep.querySelector("#shBl").onclick = () => shiftBars(-1, i); ep.querySelector("#shBr").onclick = () => shiftBars(1, i);'), "수정 창에 마디 줄 옮기기 버튼");
   assert2.ok(T2.includes("R0 = S0.length > 1 && S0[0] === 0 && S0[1] < 4 ? S0.slice(1) : S0") && T2.includes("if (S[0] > 0) S.unshift(0);") && T2.includes("AN._bars = S;"), "앞을 짧은 마디로 채우고, 여러 번 눌러도 짧은 마디가 쌓이지 않음");
   console.log("song-deck: bar shift ok");
 }
 // (11/23 사용자 'know를 앞 마디로 보냈더니 남은 I can't가 왼쪽에 붙음') 남은 첫 낱말의 원래 박 자리를 따라가고 · 마디별 가사 시작 박을 직접 고를 수 있음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   assert.ok(T.includes("hit = m.lyrics.find((y) => String(y.text).trim().split(/\\s+/)[0] === fw)") && T.includes('typeof e.lbb === "number" ? e.lbb'), "원래 박 자리 따라가기 · 직접 지정");
   assert.ok(T.includes('data-lbb="-1"') && T.includes('data-lbb="3"') && T.includes('delete e.lbb;'), "가사 시작 박 버튼(자동·1~4박)");
 }
 // (11/23 사용자 'live는 마디 첫박, if는 마지막 박') 가사 칸의 | 로 마디 안 덩어리를 나눔: 앞은 왼쪽 · 뒤는 오른쪽 끝
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")) + "; return { songApplyEdits, songLyEditText, songLyBar };")();
   const M = [{ no: 1, beats: 4, chords: [{ b: 0, name: "C", len: 4 }], lyrics: [{ b: 2, text: "I live if" }] }];
   const R = f.songApplyEdits(M, { 0: { ly: "live | if" } }, 0)[0];
@@ -792,7 +792,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/23 사용자 '수정 박스 높이 다이어트') A4 수정 창: 한 줄 머리 · 설명/마디 줄은 '더보기' 안 · 이동 취소는 가사 줄로
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = T.indexOf('ep.className = "shEp"; ep.innerHTML = `'), tpl = T.slice(a, T.indexOf("`; d.appendChild(ep);", a));
+  const T = require("./_teacher.js")(), a = T.indexOf('ep.className = "shEp"; ep.innerHTML = `'), tpl = T.slice(a, T.indexOf("`; d.appendChild(ep);", a));
   assert.ok(tpl.includes('<div class="eh"><b>${m.no}마디</b><div class="sp">') && !tpl.includes("마디 수정</b>"), "머리: 제목+버튼 한 줄");
   assert.ok(tpl.includes('id="shMoB" hidden') && tpl.includes('id="shMo"') && tpl.indexOf('id="shMoB"') < tpl.indexOf('id="shBl"') && tpl.indexOf('id="shMoB"') < tpl.indexOf("코드는 띄어쓰기로"), "설명·곡 전체 마디 줄은 더보기 안");
   assert.ok(tpl.includes('id="shLu"') && tpl.includes('data-lbb="3">4<') && !tpl.includes("앞 마디 경계 · 뒷 마디 경계"), "이동 취소 버튼 유지 · 설명줄 제거");
@@ -800,7 +800,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/23 사용자 '전체 화면 안내문 한 번만') 진짜 전체화면은 기기에서 처음 한 번만 · 이후엔 앱 안 확대(CSS)만
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = T.indexOf("function fsReal("), src = T.slice(a, T.indexOf("const CAPO_OPEN =", a));
+  const T = require("./_teacher.js")(), a = T.indexOf("function fsReal("), src = T.slice(a, T.indexOf("const CAPO_OPEN =", a));
   const mk = (full) => { const st = {}, calls = []; const g = { document: { fullscreenElement: full }, localStorage: { getItem: (k) => st[k] || null, setItem: (k, v) => { st[k] = v; } } }; const f = new Function("document", "localStorage", src + "; return fsReal;")(g.document, g.localStorage); return { f, calls, st, g }; };
   const el = (c) => ({ requestFullscreen: () => { c.push(1); return Promise.resolve(); } });
   (async () => { const { f, calls } = mk(null), e = el(calls); await f(e); await f(e); await f(e); assert.strictEqual(calls.length, 1, "처음 한 번만 진짜 전체화면");
@@ -809,7 +809,7 @@ const mk = new Function(code + "; return stemEngine;")();
 }
 // (11/23 사용자 'E7은 6마디 첫박부터인데 · 참고했다는 악보와 다름') 인터넷 악보의 '코드 위 가사 낱말' 시각으로 소리 코드의 바뀐 때·종류를 바로잡음
 {
-  const T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const T = require("./_teacher.js")();
   const f = new Function(T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks(")) + "; return { songWebRetime, songWebApply, songMeasures };")();
   const beats = Array.from({ length: 80 }, (_, i) => i), an = () => ({ beats, down: 0, key: "C", chords: [[0, "C"], [8, "Dm"], [14, "G7"], [16, "Am"], [20, "Gm7"], [24, "F"], [28, "C"], [32, "G"], [36, "Am"], [40, "C"]] });   // 박 길이 1초 · 마디 = 4박
   const wa = [[0.5, "C"], [8.5, "Dm"], [11, "G7"], [16.2, "Am"], [20.2, "G7"], [24.2, "F"], [28.2, "C"], [32.2, "G"]];

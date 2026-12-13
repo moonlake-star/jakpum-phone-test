@@ -1,6 +1,6 @@
 // 클립 보내기: 파일 받는 사이 '누른 직후'가 지나 공유가 막히면(NotAllowedError) '카톡으로 보내기' 버튼을 띄워 다시 누르게 한다
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const fn = src.match(/async function shareClips[\s\S]*?\n}\n/)[0];
 const els = {};
 const mk = (tag) => { const e = { tag, style: {}, children: [], set innerHTML(h) { this._h = h; this.go = { onclick: null }; this.no = { onclick: null }; },

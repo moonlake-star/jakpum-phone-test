@@ -2,7 +2,7 @@
 // (11/09 01:38 사용자 '뒤로 가기에 앱이 꺼지는 경우가 있음') 크롬의 '건너뛸 칸' 규칙까지 흉내 낸 가짜 history 위에서 brand.js + 선생님 앱 뒤로 가기 처리를 돌려 봄.
 //  크롬 규칙: 뒤로·앞으로 이동 뒤 화면을 만지기 전에 만든 칸이 있으면, 그 문서의 칸이 모두 '건너뛸 칸'이 되어 다음 뒤로 가기가 앱 밖으로 나감.
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const br = fs.readFileSync(__dirname + "/../brand.js", "utf8"), T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const br = fs.readFileSync(__dirname + "/../brand.js", "utf8"), T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 let stack, idx, act, skippable, exited, ls;
 const reset = () => { stack = [null]; idx = 0; act = false; skippable = false; exited = false; ls = []; };
 const fire = () => { const e = {}; ls.forEach(f => f(e)); return e; };

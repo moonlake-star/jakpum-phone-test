@@ -1,6 +1,6 @@
 // #207 시안①: 문장별 근거 확인 — 분리 규칙·분류·전송 차단·교사 수정 시 재확인
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/ <sent-pure>([^]*?)\/\/ <\/sent-pure>/)[1];
 const f = new Function(code + ';return {splitSentences,sentClassify,sentList,sentStat,sentBlockers,sentKey,sentSegPick,sentEvList};')();
 

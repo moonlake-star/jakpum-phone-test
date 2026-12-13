@@ -1,6 +1,6 @@
 // (11/14 사용자) 수강생 리포트(선생님 고침 우선) + 미리보기 추천 곡 AI 초안
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = name => src.match(new RegExp('(?:async )?function ' + name + '\\([^]*?\\n}\\n'))[0];
 const line = re => src.match(re)[0];
 const code = line(/const REPORT_KEYS = [^\n]*\n/) + line(/const REPORT_BASIS = [^\n]*\n/) + line(/const ytSearchUrl = [^\n]*\n/) + ['reportView', 'reportHTML', 'songPick'].map(grab).join('\n');

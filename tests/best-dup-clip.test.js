@@ -1,6 +1,6 @@
 // (10/31 08:42 사용자) 오늘의 베스트와 같은 부분인 '좋았던 순간' 소리는 위 글에서 빼기 — 앞으로도 자동
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (n) => { const m = src.match(new RegExp("function " + n + "\\([\\s\\S]*?\\n}\\n|function " + n + "\\([^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*} *(?://[^\\n]*)?\\n")); assert.ok(m, n); return m[0]; };
 const f = new Function(grab("bestSpans") + grab("dupOfBest") + "return { bestSpans, dupOfBest };")();
 const single = f.bestSpans({ start: 2998, end: 3043 }), comp = f.bestSpans({ segments: [{ start: 3000, end: 3020 }, { start: 3100, end: 3125 }] });

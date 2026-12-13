@@ -1,6 +1,6 @@
 // (11/04 17:49 사용자 시안 승인) 같은 구절, 그때와 지금: 선생님이 '넣기'를 켠 것만 노트에, 수강생 카드는 원음 두 개 + 번갈아 듣기 + 숫자
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 // 선생님 쪽: gcForNote는 send가 꺼져 있으면 null
 const tsrc = [/function gcPairs\(\)[^\n]*\n/, /function gcPicked\(\)[^\n]*\n/, /function gcForNote\(\) \{[\s\S]*?\n\}\n/].map(r => g(t, r)).join("");

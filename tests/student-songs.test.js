@@ -1,8 +1,34 @@
 // (12/13 사용자 '곡서랍을 원하는 수강생에게 사용권한 — 듣기·연습 + 곡 넣기') 원장 스위치 · 목록 올리기 · 수강생 곡서랍 화면
 const fs = require("fs"), path = require("path"), assert = require("assert");
-const T = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8"), S = fs.readFileSync(path.join(__dirname, "../student/index.html"), "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(path.join(__dirname, "../student/index.html"), "utf8");
 assert.ok(T.includes('id="smSongs"') && T.includes('portal("t_songs_ok", { sid, on: want })') && T.includes("on = j.songs_ok[sid] === true;"), "원장 스위치(기본 꺼짐)");
 assert.ok(T.includes('portal("t_song_cat", { items })') && T.includes("await openLink(id)") && T.includes("if (isStaffApp() || songLib.who) return null;"), "원장 곡서랍만 올리고 파일 열기");
 assert.ok(S.includes("${data.songs_ok ? `<button class=\"card\" id=\"goSongs\"") && S.includes('call("songs")') && S.includes('call("song_add", { youtube: y, title: t, artist: a })'), "수강생 화면");
-assert.ok(S.includes("Math.abs(voc.currentTime - mr.currentTime) > 0.08"), "보컬을 반주에 맞춤");
-console.log("student-songs ok");
+// (12/13 사용자 '선생님 앱의 곡서랍 기능을 그대로, 권한만 온/오프') 곡 화면 = 선생님 앱과 같은 songdeck.js
+assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8")), "두 앱 모두 같은 songdeck.js");
+{ const a = S.indexOf("const toast = (m) => snToast(m);"), b = S.indexOf("function timeline() {"); assert.ok(a > 0 && b > a);
+  const els = {}, ls = {}, calls = [], fetched = [];
+  const mkEl = (id) => ({ id, innerHTML: "", style: {}, children: [], appendChild(c) { this.children.push(c); }, scrollIntoView() {}, querySelector: () => null, set onchange(f) { this._oc = f; }, get onchange() { return this._oc; } });
+  els.sgPl = mkEl("sgPl");
+  const ctx = { console, JSON, Date, Number, String, Promise, setTimeout, clearTimeout, URL: { createObjectURL: () => "", revokeObjectURL() {} }, Error, TypeError,
+    HTMLMediaElement: class {}, snToast() {}, esc: (x) => String(x), SG: { cur: null }, driveUrl: (id) => "https://d/" + id + "?alt=media&key=K",
+    localStorage: { getItem: (k) => ls[k] ?? null, setItem: (k, v) => { ls[k] = String(v); } },
+    document: { getElementById: (id) => els[id] || null, querySelectorAll: () => [], addEventListener() {}, createElement: () => mkEl("x"), documentElement: { getAttribute: () => null }, head: { appendChild() {} }, body: { appendChild() {} } },
+    fetch: async (u) => { fetched.push(u); return { ok: true, status: 200, json: async () => ({ title: "봄날", stems: { mr: "M1", voc: "V1", orig: "O1" }, lyrics: [{ t: 1, s: "가사" }], analysis: { chords: [] }, bpm: 90, dur: 200 }), blob: async () => "BLOB" }; },
+    songDeck: (el, ids, o) => calls.push({ ids, o }) };
+  ctx.$ = (id) => ctx.document.getElementById(id); ctx.window = ctx;
+  const vm = require("vm"); vm.createContext(ctx); vm.runInContext(S.slice(a, b) + "; this.songsPlay = songsPlay; this.readBlob = readBlob;", ctx);
+  (async () => {
+    await ctx.songsPlay({ f: "F1", t: "봄날", a: "BTS", mr: "M1", voc: "V1", sj: "J1", mrb: "MB", vl: "VL" }, false);
+    assert.ok(fetched[0].startsWith("https://d/J1"), "선생님 앱이 쓰는 song.json을 그대로 읽음");
+    let c = calls.pop(); assert.strictEqual(JSON.stringify(c.ids), JSON.stringify({ mr: "M1", voc: "V1", orig: "O1" })); assert.ok(c.o.lyrics.length === 1 && c.o.analysis && c.o.bpm === 90 && c.o.name === "봄날", "가사·코드·박자 그대로");
+    assert.ok(c.o.lyricsTry && !c.o.onKeyReq && !c.o.onWebUser && !c.o.onLyrics, "수강생은 서버 곡 파일을 안 바꿈(가사 자동 찾기·키 파일 요청·악보 넣기 없음)");
+    c.o.onVol(40); c.o.onEdits({ 3: "Am" }); assert.deepStrictEqual(JSON.parse(ls.sgx_F1), { vol: 40, edits: { 3: "Am" } }, "내 설정은 이 폰에만");
+    ls.sgx_F1 = JSON.stringify({ vol: 40, edits: { 3: "Am" }, bv: true });
+    await ctx.songsPlay({ f: "F1", t: "봄날", mr: "M1", voc: "V1", sj: "J1", mrb: "MB", vl: "VL" }, false);
+    c = calls.pop(); assert.ok(c.ids.mr === "MB" && c.ids.voc === "VL" && c.o.bv === true && c.o.vol === 40 && c.o.edits[3] === "Am", "코러스 남기기·내 설정 다시 적용");
+    await ctx.songsPlay({ f: "F2", t: "x", mr: "M2", voc: "V2" }, true); c = calls.pop(); assert.ok(c.ids.mr === "M2" && !c.o.bv && !/sgBvC/.test(c.o.head), "song.json·코러스 파일이 없으면 기본 재생만");
+    assert.strictEqual(await ctx.readBlob("X9"), "BLOB");
+    console.log("student-songs ok");
+  })().catch((e) => { console.error(e); process.exit(1); });
+}

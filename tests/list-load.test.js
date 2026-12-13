@@ -1,6 +1,6 @@
 // 선생님 목록 불러오기 시험 — studentData/listData를 꺼내 가짜 드라이브(지연·실패 주입)로 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const lim = src.match(/function limiter[\s\S]*?\n}\n/)[0];
 const m = src.match(/const LIST_CONC[\s\S]*?\nconst listData[\s\S]*?\n}\)\);\n/);
 assert.ok(m, "목록 동시성 제한/부분 실패 처리 코드를 찾지 못함");

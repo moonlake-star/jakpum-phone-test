@@ -1,6 +1,6 @@
 // 고른 하이라이트 이어 듣기: 같은 전사 플레이어로 차례대로, 구분음은 사이에만(첫 앞·끝 뒤 없음), 1개면 없음, 멈추면 다음으로 안 감
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const block = src.match(/let hlList = \[\], hlPlay = null, hlQ = null[\s\S]*?\nfunction allCands\(\)/)[0].replace(/\nfunction allCands\(\)$/, "");
 const handler = src.match(/\$\("btnPlayAll"\)\.onclick = \(\) => \{[\s\S]*?\n\};\n/)[0].replace('$("btnPlayAll").onclick =', "const h =");
 // 전사 재생이 칭찬 말 끝(hlPlay.end)에서 멈추고, 이어 듣기면 다음 것으로

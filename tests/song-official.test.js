@@ -1,6 +1,6 @@
 // (11/24 노트북 진단) 라이브·방송본 원곡: 몰래 바꾸지 않고 곡 줄에 '공식 음원으로 바꾸기'(누른 곡만)
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SONG_UNOFF = ["), T.indexOf("async function songAdd() {"));
 const songLib = { open: null }, f = new Function("isStaffApp", "esc", "songLib", src + "; return songSrcNote;")(() => false, (s) => s, songLib);
 assert.ok(f({ d: { status: "done", src: { title: "[Special Clip] Yu Dabin - Someday (Live ver.)" }, title: "언젠가는", artist: "유다빈밴드" } }) === "", "접힌 곡은 버튼 없음");

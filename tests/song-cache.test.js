@@ -1,6 +1,6 @@
 // (11/19 사용자) 곡 서랍 목록은 저장해 둔 것을 먼저 보여주고 뒤에서 새로 받는다
 const fs = require("fs"), assert = require("assert");
-const h = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const h = require("./_teacher.js")();
 assert(/function songCacheGet\(\)/.test(h) && /function songCachePut\(\)/.test(h), "캐시 함수");
 const i = h.indexOf("async function openSongs"), j = h.indexOf("function songPollArm");
 const body = h.slice(i, j);

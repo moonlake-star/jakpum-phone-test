@@ -1,6 +1,6 @@
 // (11/02 사용자 승인 2단계) 강사 레슨 캘린더: 등록(매주 반복)·이동·휴강·지우기 → 강사 구글 캘린더 + 레슨일정.json, 원장 화면엔 강사 색(보기만)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const g = (re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const start = src.indexOf("// ── 강사 레슨 캘린더(11/02"), end = src.indexOf("function schAddSheet(");
 const code = src.slice(start, end) + g(/function calNums\([\s\S]*?\n\}\n/);

@@ -1,6 +1,6 @@
 // (11/20) 유튜브·유튜브 뮤직 앱이 실제로 보내는 공유 글 꼴이 곡 서랍 등록(sharedYtUrl)에서 잡히는지 — 앱 코드 그대로 시험
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const html = require("./_teacher.js")();
 const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, a); return html.slice(i, j); };
 const src = cut("function ytParse", "const YT_AUDIO") + cut("function sharedYtUrl", "async function sharedToSong");
 const env = {}; new Function("env", `with (env) { ${src}\n env.ytParse = ytParse; env.sharedYtUrl = sharedYtUrl; }`)(env);

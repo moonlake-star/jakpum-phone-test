@@ -1,5 +1,5 @@
 // (11/12 09:53 사용자 결정 · ChatGPT 검토) 폰 mp3 = 곡 전체를 보정 전 보컬(p0)에서 다시 합성(서버 보정본 안 씀) · 실패하면 예전 방식
-const assert = require("assert"), H = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), H = require("./_teacher.js")();
 assert.ok(H.includes("async function pvFullVocal(name, onProg)") && H.includes("const PV_FULL_CH = 20;"), "곡 전체 20초씩");
 assert.ok(H.includes("const x = pvSrc(src, 0, ia, ib), A = await PraatCore.analyze(x, sr), sh = Float64Array.from(A.t, (t) => pvShiftAt(bins, fps, ia / sr + t));"), "p0에서 서버 숫자(보정선)로");
 assert.ok(H.includes("pvRawPaste(vb, src, fxE.filter((f) => f.off).concat(pvBadSpans(cv)), sr);") && H.includes("const w = await PraatCore.warp(x, sr, anc, pitch);"), "원음 자리·타이밍(높이+길이 한 번에)");

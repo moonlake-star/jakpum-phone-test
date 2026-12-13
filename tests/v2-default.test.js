@@ -1,6 +1,6 @@
 // V2 기본 화면(2026-10-29): 규칙 보존(임시저장≠공개, 공개는 V1 publishOnSave 경유, 복사≠보냄), 베스트 꼬리표, 메이크업 문구·위치, AI 작성 비율, V1 보관본
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const grab = (s, name) => { const m = s.match(new RegExp("function " + name + "\\([\\s\\S]*?\\n}\\n")); assert.ok(m, "함수 없음: " + name); return m[0]; };
 

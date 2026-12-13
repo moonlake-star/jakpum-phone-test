@@ -1,6 +1,6 @@
 // (11/24 사용자 '로딩중 팝업이 연달아 2번씩 — 한 번 길게로, 다른 화면도 전수') 불러오기 창 이어 붙이기
 const fs = require("fs"), assert = require("assert");
-const B = fs.readFileSync(__dirname + "/../brand.js", "utf8"), T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const B = fs.readFileSync(__dirname + "/../brand.js", "utf8"), T = require("./_teacher.js")();
 assert.ok(B.includes("const GRACE = 1200, QUIET = 2500;"), "끝난 뒤 1.2초 안 다음 읽기는 같은 창");
 assert.ok(B.includes("quiet ? Math.max(d0, 2000) : d0") && B.includes("loading.lastOff = performance.now();"), "막 사라진 뒤 2.5초는 새 창을 늦게(짧은 읽기는 안 뜸)");
 assert.ok(T.includes("globalThis.__quiet = (globalThis.__quiet || 0) + 1; let qd = false;") && T.includes("globalThis.__quiet = Math.max(0, (globalThis.__quiet || 1) - 1);"), "곡 불러오기 창과 공통 창이 겹치지 않음");

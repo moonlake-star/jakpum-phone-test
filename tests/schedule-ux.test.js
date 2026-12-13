@@ -1,7 +1,7 @@
 // 강사 앱 예약 공개(#70 B-2) 시험 — index.html의 순수 함수와 schedAct/refreshSched를 가짜 서버·가짜 드라이브 위에서 실행
 // 실제 Google Sheets/Apps Script·실기기는 검증하지 않음(가짜 서버는 PR #73의 t_state/t_schedule/t_unschedule 규격을 흉내)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const pure = src.slice(src.indexOf("// <sched-pure>"), src.indexOf("// </sched-pure>"));
 const pick = (re) => { const m = src.match(re); assert.ok(m, "코드 조각 못 찾음: " + re); return m[0]; };
 assert.ok(pure.includes("function contentSig"));

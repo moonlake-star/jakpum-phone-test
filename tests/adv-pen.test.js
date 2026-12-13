@@ -20,7 +20,7 @@ const hit = A.drawAt(st, 1.0); assert.ok(hit); A.removeDraw(st, cv, hit); assert
 assert.strictEqual(at(1), 6000, "지우면 원래 선");
 A.flatNote(st, cv, { t0: 0.2, t1: 0.6 }); assert.strictEqual(st._adv.ne.notes[0].drift, 0, "두 번 톡: 흐름 평평");
 // tune.js·선생님 앱 연결
-const tj = fs.readFileSync(__dirname + "/../tune.js", "utf8"), th = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const tj = fs.readFileSync(__dirname + "/../tune.js", "utf8"), th = require("./_teacher.js")();
 assert.ok(tj.includes("full && st && (st.advOn || st.gridBg) && sc && ins") && tj.includes("const HANDLE_R = 15") && tj.includes("st.hdl = { l:") && tj.includes('mk("advPenB"'));
 assert.ok(tj.includes('e.pointerType === "pen" || e.pointerType === "mouse" || !st.penSeen'), "펜을 쓰면 손가락은 이동만");
 assert.ok(!tj.includes("st.advOn && st.snapSel && !d.hdl && Date.now() - (st._bt || 0) < 350"))   // (11/18 16:54 사용자) 두 번 톡 맞춤 없앰 · 🧲 자석만;
@@ -50,7 +50,7 @@ console.log("adv-pen ok");
   A_.ok((t6.match(/buzz\((25|40|50)\); st\.pulse = /g) || []).length >= 2, "꾹 켜질 때 진동 + 동그라미");
   A_.ok(t6.includes("const advGuide = (force) =>") && !a6.includes('data-g="guide"') && t6.includes('data-sm="help">💬 사용법 다시 보기'), "처음 안내 + 다시 보기(11/24: 사용법 다시 보기 하나로)"); }
 // (11/06) 고급 보정 ② 보정 엔진 선택·A/B(고른 뒤에야 어느 엔진인지 알려 줌)
-{ const a7 = require("fs").readFileSync(__dirname + "/../adv.js", "utf8"), t7 = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8"), A_ = require("assert");
+{ const a7 = require("fs").readFileSync(__dirname + "/../adv.js", "utf8"), t7 = require("./_teacher.js")(), A_ = require("assert");
   A_.ok(a7.includes("function engineBox(st)") && a7.includes('data-ew="A"') && a7.includes("{ engine: en, engine_pick: k }") && a7.includes("${pick ? `"), "A/B 고르면 엔진으로");
   A_.ok(t7.includes('engFid("엔진비교_A.mp3")') && t7.includes('if (!r.engine || r.engine === "psola") delete r.engine;')); }
 // (11/06) 고급 보정 ③ 마우스 모드: 휠 이동·Ctrl+휠 확대·빈 곳 끌기 = 여러 음·우클릭 메뉴·Alt 미세·키보드

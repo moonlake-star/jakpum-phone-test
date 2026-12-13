@@ -1,6 +1,6 @@
 // (11/19) 유튜브 앱 '공유 → 보컬노트': 파일 없이 유튜브 주소만 오면 곡 서랍에 바로 넣음 — 앱 코드 그대로 시험
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const html = require("./_teacher.js")();
 const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, a); return html.slice(i, j); };
 const src = cut("function ytParse", "const YT_AUDIO") + cut("function sharedYtUrl", "async function openShared");
 const env = {}; new Function("env", `with (env) { ${src}\n env.sharedYtUrl = sharedYtUrl; env.sharedToSong = sharedToSong; }`)(env);

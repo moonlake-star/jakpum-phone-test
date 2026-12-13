@@ -1,6 +1,6 @@
 // (12/09) 미리보기에서 글 칸을 누르면 그 칸만 고치는 창(v3Edit) → 저장하면 미리보기 다시 그림
 const fs = require("fs"), assert = require("assert");
-const H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const H = require("./_teacher.js")();
 assert.ok(H.includes("if (typeof pvEditArm === \"function\") pvEditArm(d);"), "미리보기 열 때 연결");
 assert.ok(/tag\("#pvFullBody \.card\.letter", "fb"\)/.test(H) && H.includes('tag("#pvFullBody ol.pts", "points")'), "한마디·포인트 칸 표시");
 assert.ok(H.includes("v3Changed(me); if (typeof pvRefresh === \"function\") pvRefresh(); };"), "저장 뒤 미리보기 갱신");

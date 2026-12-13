@@ -1,6 +1,6 @@
 // 카톡 대화 가져오기(#83): 형식 해석·인코딩·요약·중복/혼입 방지 (합성 대화만 사용)
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#kk-begin\n([\s\S]*?)\/\/#kk-end/)[1];
 const pad2 = (n) => String(n).padStart(2, "0");
 const K = new Function("pad2", "crypto", code + "return {kkDecode,kkParse,kkSummarize,kkSha,kkMerge,kkRecord,kkKind,kkNorm,KK_MAX_FILE};")(pad2, require("crypto").webcrypto);

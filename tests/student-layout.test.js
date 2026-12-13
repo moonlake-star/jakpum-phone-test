@@ -1,6 +1,6 @@
 // (11/20 사용자 '수강생 페이지가 로딩되면서 엉뚱한 걸 누르게 됨') 레슨 목록 위에는 늦게 채워져 높이가 바뀌는 칸이 없어야 함 + 화면이 방금 움직였으면 톡 무시.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const lay = src.match(/\/\/#stulayout-begin\n([\s\S]*?)\/\/#stulayout-end/)[1];
 const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const M = new Function("esc", "cfg", "intakeCard", lay + "return {lessonRowsHTML, lessonsTabHTML};")(esc, { practice_check: false }, () => "<details id=intake></details>");

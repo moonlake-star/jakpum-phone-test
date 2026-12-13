@@ -1,5 +1,5 @@
 // (12/04 사용자 '3개 다 B♭인데 A와 B만 있어 고를 수 없다') 두 후보 사이 반음도 고르기
-const assert = require("assert"), T = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), T = require("./_teacher.js")();
 const g = (re) => T.match(re)[0];
 const H = new Function(g(/const PJ_NM = [^\n]*\n/) + g(/const pjName = [^\n]*\n/) + g(/function pjMids\(u\) [^\n]*\n/) + g(/function pjMidi\(u, v\) [^\n]*\n/) + "return { pjName, pjMids, pjMidi };")();
 const u = { L: 5700, U: 5900 };   // A3 / B3

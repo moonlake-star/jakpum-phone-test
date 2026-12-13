@@ -1,6 +1,6 @@
 // (11/09 16:44 사용자 '버튼 의미를 모르겠다' → 시안 고) 완성본 카드 하나: 고침 지문(baked_sig)으로 반영 전/최신 · 보내기 안전장치 · 이름 통일
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8");
+const H = require("./_teacher.js")(), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8");
 const src = H.match(/function mkEditsSig\(r\) \{[\s\S]*?toString\(36\); \}/)[0];
 const sig = new Function(src + "; return mkEditsSig;")();
 const r = { target_fixes: [{ t0: 1, t1: 2, midi: 60 }], time_edits: [] };

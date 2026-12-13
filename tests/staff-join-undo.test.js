@@ -1,6 +1,6 @@
 // (11/02 19:06 사용자) 강사로 등록된 메일의 수강생 신청이 숨겨지던 문제 — 따로 보여 주고 강사 등록 취소로 되돌림
 const fs = require("fs"), assert = require("assert");
-const te = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const te = require("./_teacher.js")();
 assert.ok(te.includes("const stWait = requests.filter(r => !linked.has(String(r.email).toLowerCase()) && stfBy[String(r.email).toLowerCase()]);"), "강사 메일 신청도 따로 모음");
 assert.ok(te.includes("if (!wait.length && !managed.length && !stWait.length)"), "그것만 있어도 카드가 뜸");
 assert.ok(te.includes("⚠ 강사로 등록된 계정이 수강생으로 신청함"));

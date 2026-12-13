@@ -1,6 +1,6 @@
 // #80·#81 카톡: 글은 하나(한마디=fb), 멘트+링크 복사는 링크 1번, 🎲는 첫 인사만, 복사·클립 보내기 ≠ 보냄
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = n => src.match(new RegExp('function ' + n + '\\([^]*?\\n}\\n'))[0];
 const G = src.match(/const GREETS = [^\n]*\n/)[0];
 const { swapGreeting } = new Function(G + grab('swapGreeting') + 'return {swapGreeting};')();

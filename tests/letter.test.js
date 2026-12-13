@@ -39,7 +39,7 @@ console.log("letter ok");
 { const hh = lessonHtml(L, null, "normal"); const card = hh.match(/<div class="card cheer mission">[\s\S]*?두 마디만 천천히/);
   assert.ok(card && card[0].indexOf("응원 메시지") < card[0].indexOf("다음 미션"), "한 카드 안에 응원 → 미션");
   assert.ok(lessonHtml({ ...L, cheer: "" }, null, "normal").includes('<div class="card cheer mission"><h2>📋 다음 미션</h2>'), "응원 없으면 미션만");
-  const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const t = require("./_teacher.js")();
   assert.ok(t.includes('if (cur.review && cur.review.cheer == null && typeof lessonCheer === "function")'), "비어 있으면 레슨 기반 기본 응원");
   console.log("letter cheer ok"); }
 // (10/29 13:35) 더 들어 보기 3~5개: 선생님이 고른 것 + 추천 클립(more_clips), 중복·글에 들어간 것 제외, 최대 5개 · 제목 '오늘의 베스트'
@@ -49,6 +49,6 @@ console.log("letter ok");
   assert.strictEqual(n, 5, "최대 5개, 중복 없음: " + n);
   assert.ok(!lessonHtml({ ...L, more_clips: [M(1)] }, null, "simple").includes('data-lp="X1"'), "심플엔 없음");
   assert.ok(h6.includes("<b>오늘의 베스트</b>") && !h6.includes("오늘의 베스트 편집본"));
-  const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+  const t = require("./_teacher.js")();
   assert.ok(t.includes("more_clips: moreClipsForNote(clips)") && t.includes('!["send", "drop", "keep"].includes(rv.decisions?.[c.id])') && t.includes("...(n.more_clips || []).map(x => x?.file_id)"), "선생님이 뺀 건 제외, 공개 때 링크 열기");
   console.log("letter more ok"); }

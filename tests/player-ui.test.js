@@ -1,6 +1,6 @@
 // 교사 재생 바(처음/-5/+5/끝) 계산 + 화면 구성 시험
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const tpNext = new Function(src.match(/function tpNext[\s\S]*?\n}\n/)[0] + "return tpNext;")();
 assert.strictEqual(tpNext(30, 100, "start"), 0);
 assert.strictEqual(tpNext(30, 100, "back"), 25);

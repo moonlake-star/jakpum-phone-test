@@ -1,6 +1,6 @@
 // (11/28 사용자 '편지 77마디부터 느려지고 78마디가 사라져야, 79마디부터 후주') 늘임표 뒤 첫 박 다시 맞추기 + 끝의 남은 1~2박 합치기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SG_NOTES"), T.indexOf("async function songPeaks("));
 const f = new Function(src + "; return { songMeasures, songChordBars, songBeatPos, songBarStarts };")();
 // 박 0.8초 · 30마디 동안 코드는 마디 첫 박(0)과 3박(2)에 바뀜 · 120번째 박에서 늘임표로 2박을 더 끈 뒤(박 추적은 계속 찍음) 다시 들어와 2박 밀림

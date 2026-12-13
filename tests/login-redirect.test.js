@@ -1,6 +1,6 @@
 // (11/03 10:18 사용자) 아이패드 구글 로그인 창 안 열림 → 페이지 이동 로그인
 const fs = require("fs"), assert = require("assert");
-const te = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const te = require("./_teacher.js")();
 assert.ok(te.includes('id="btnLoginRd"') && te.includes('$("btnLoginRd").onclick = loginRedirect;'));
 assert.ok(te.includes('response_type: "token"') && te.includes('state: "vn_rd"') && te.includes("redirect_uri: location.origin + location.pathname"));
 // 돌아온 주소에서 출입증 꺼내기

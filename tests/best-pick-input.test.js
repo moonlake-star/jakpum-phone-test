@@ -1,6 +1,6 @@
 // (12/09 사용자 '베스트 구간 직접 지정할 때 분 초를 입력할 수 있게 연필 버튼 · 해당 구간의 가로 슬라이드 · +1 -1 버튼 길게 누르면 자동으로')
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${String(s).padStart(2, "0")}`; };
 const fa = H.match(/function mbFmt\(t\) \{[^\n]*/)[0].replace(/\}   \/\/.*$/, "}"), fp = H.match(/function mbParseT\(x\) \{[\s\S]*?\n\}\n/)[0];
 const L = new Function("fmt", fa + "\n" + fp + "; return { mbFmt, mbParseT };")(fmt);

@@ -21,7 +21,7 @@ const fixAbs = new Function("tgCol", src + "; return fixAbs;")((cv) => 2 + cv.le
   assert.ok(v[v.length >> 1] < 5600, "조각 가운데가 정음 근처: " + v[v.length >> 1]); }
 // ⑤ 11/16 16:00 '되돌리기 한 번에 전전 음으로 이동' — 되돌리기 비교에서 계산용 값(_로 시작)은 뺌, 미리듣기는 고친 음 객체에 값을 붙이지 않음
 assert.ok(/histSnap = \(\) => \(\{ fx: \(cv\._fixes \|\| \[\]\)\.map\(x => JSON\.stringify\(x, \(k, v\) => \(k && k\[0\] === "_"/.test(T));
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 assert.ok(!/f\._cen\s*=/.test(H), "f._cen 붙이지 않음");
 assert.ok(/const pvF = \(\) => \{ const all = dF\(\);[^\n]*return all\.filter\(f => !f\.cut\)/.test(H), "미리듣기도 cut 조각 무시");
 // ⑥ 11/16 16:32 '앞 조각만 내렸는데 뒤 음이 튐' — 쪼갠 뒤 한쪽 음을 바꿔도 나누기만 한 다른 조각의 보정선은 그대로

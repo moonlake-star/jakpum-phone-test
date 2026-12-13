@@ -1,6 +1,6 @@
 // (12/09 사용자 '임시저장을 방금 눌렀거나 저장할 것이 없을 땐 임시저장 버튼이 비활성으로')
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 const sig = H.match(/function tmpSaveSig\(me\) \{[^\n]*\n[^\n]*\n/)[0];
 const vals = { fb: { value: "안녕" }, ck: { value: "" } };
 const tmpSaveSig = new Function("$", sig + "; return tmpSaveSig;")((id) => vals[id]);

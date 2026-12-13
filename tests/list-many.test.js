@@ -1,6 +1,6 @@
 // (11/24 로딩 감사 2단계) 여러 폴더 파일 목록을 묶어서 한 번에 — 폴더별로 정확히 나누고, 실패한 묶음만 하나씩 다시
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("async function listMany(ids, gate) {"), T.indexOf("const readJSON = (id) =>"));
 (async () => {
   const calls = []; const DRIVE = "D", q = (x) => x;

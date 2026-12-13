@@ -1,6 +1,6 @@
 // (11/09 01:47 사용자 고) 되돌리기 버튼 2개로 정리: 음표 창 '↺ 이 음' · 일괄 보정 '↺ 곡 전체 처음으로'(확인 창 + 작업 기록 한 칸 → ↶로 복구)
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8"), H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), A = fs.readFileSync(path.join(__dirname, "..", "adv.js"), "utf8"), H = require("./_teacher.js")();
 assert.ok(T.includes('class="tfOrg" data-r') && T.includes(">↺ 되돌리기</button>") && T.includes(">🎤 원음</button>") && !T.includes(">↺ 이 음"), "음표 창 버튼 이름(11/09 11:14 \'이 음\'→\'원본\')");
 assert.ok(T.includes("st.resetAll = () =>") && T.includes('hist.S.push(o.histEmpty); hist.L.push("🗑 모든 고침 지움")') && T.includes("await step(hist.S.length - 1)"), "기록 한 칸 + 같은 되돌리기 길로 적용");
 assert.ok(T.includes("<b>모든 고침을 지우고 처음 상태로 돌릴까요?</b>") && T.includes('if (now_ === o.histEmpty) { tip("이미 처음 상태예요")'), "확인 창 · 이미 처음이면 안 쌓음");

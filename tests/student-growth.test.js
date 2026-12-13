@@ -1,6 +1,6 @@
 // (11/02 사용자) 수강생 '나의 성장': 낮아진 날 격려 문구(사실 기반), 같은 곡 비교, 보이기 설정
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const f = new Function(g(t, /function growthCheer\([\s\S]*?\n\}\n/) + "return growthCheer;")();
 const P = (d, v, tt) => ({ d, v, t: tt });

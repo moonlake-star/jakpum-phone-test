@@ -1,6 +1,6 @@
 // (11/21) 홈 '오늘 할 일': 레슨 후 이틀 넘은 피드백 전 레슨에 '⏰ N일째'
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const g = (re) => T.match(re)[0];
 const RealNow = Date.now; Date.now = () => Date.parse("2026-11-21T03:00:00Z");
 const F = new Function(g(/const fbLate = [^\n]*\n/) + g(/const daysAgo = [^\n]*\n/) + "return { fbLate };")();

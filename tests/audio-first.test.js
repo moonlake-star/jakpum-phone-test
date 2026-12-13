@@ -1,6 +1,6 @@
 // 들을 거리 먼저(2026-10-29 사용자): 베스트 맨 위·좋았던 순간 클립 첫 화면·글 속 시각 ▶·지도 전→후, 베스트 기본 포함
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const src = require("./_teacher.js")(), stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const grab = (s, re) => { const m = s.match(re); assert.ok(m, "없음 " + re); return m[0]; };
 const body = [grab(stu, /const esc = [^\n]*\n/), grab(stu, /const md = [^\n]*\n/), grab(stu, /function player\([\s\S]*?\n}\n/), grab(stu, /function waveSvg\([\s\S]*?\n}\n/), grab(stu, /function pill\([\s\S]*?\n}\n/), grab(stu, /const MAX_CLIPS[^\n]*\n/),
   grab(stu, /const listHtml[^\n]*\n/), grab(stu, /const sidOk = [^\n]*\n/), grab(stu, /const makeupOk = [^\n]*\n/), grab(stu, /function lessonHtml\([\s\S]*?\n}\n/)].join("\n");

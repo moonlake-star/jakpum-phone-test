@@ -1,6 +1,6 @@
 // 점검(11/14): 곡 서랍 코드 줄 '길게 눌러 고치기' 타이머가 곡을 닫을 때(dispose) 같이 꺼져야 함 — 안 그러면 닫힌 뒤 코드 편집 창이 뜸
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const d = src.indexOf("me.dispose = () => {"), line = src.slice(d, src.indexOf("\n", d));
 assert.ok(line.includes("try { lpStop(); } catch {}"), "dispose에서 lpStop 호출 누락");
 assert.ok(src.includes("let lp = null; const lpStop = () => { if (lp) { clearTimeout(lp.t); lp = null; } };"), "lpStop 정의가 바뀜");

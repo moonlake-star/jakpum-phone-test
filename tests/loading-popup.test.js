@@ -1,6 +1,6 @@
 // (11/05 사용자 '되도록 불러오는 중 팝업이 자주 안 뜨게') 전체 화면 팝업 규칙 회귀 방지
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 
 // 1) '방금 눌렀다'는 누름(click)만 — 스크롤·밀기(pointerdown)는 세지 않음
 assert.ok(t.includes('document.addEventListener("click", () => { lastTap = Date.now(); }, true);') && !t.includes('document.addEventListener("pointerdown", () => { lastTap = Date.now(); }, true);'), "lastTap은 click만");

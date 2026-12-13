@@ -1,6 +1,6 @@
 // 앱의 '폰에서 바로 mp3 만들기'(mkExportPhone)가 지금 트랙·배합 그대로 합쳐 mp3를 만드는지(브라우저 부품은 가짜로)
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), a = html.indexOf("async function mkExportPhone"), b = html.indexOf("let mkU = null;");
+const html = require("./_teacher.js")(), a = html.indexOf("async function mkExportPhone"), b = html.indexOf("let mkU = null;");
 assert.ok(a > 0 && b > a, "함수를 찾음");
 const X = require("../export/export-core.js"), lame = new Function(fs.readFileSync(__dirname + "/../export/lame.min.js", "utf8") + "; return lamejs;")();
 const sr = 48000, n = sr * 3, mk = (f, ch = 1) => ({ sampleRate: sr, length: n, numberOfChannels: ch, getChannelData: (c) => Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(2 * Math.PI * f * i / sr + c)) });

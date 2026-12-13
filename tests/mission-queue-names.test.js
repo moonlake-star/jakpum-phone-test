@@ -1,6 +1,6 @@
 // 큐 파일 이름 계약(백엔드 mission_queue 와 동일) — 실 Drive 없음.
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const code = src.match(/\/\/#mq-begin\n([\s\S]*?)\/\/#mq-end/)[1];
 const M = new Function(code + "return {mqReqName,mqStatusName};")();
 // 레거시(밑줄 없는 sid)는 기존 이름 그대로, 파일 ID 의 밑줄도 보존

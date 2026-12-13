@@ -1,6 +1,6 @@
 // (12/06 사용자) 달력 날짜를 누르면 그날 레슨 카드가 보기 편하게 자동 스크롤 — 실제 함수 실행
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("function calScrollDay()"), T.indexOf("function openCal("));
 assert.ok(T.includes('<div class="card" id="calDay">'), "그날 카드에 id");
 assert.ok(/\[data-cd\]"\)\.forEach\(b => b\.onclick = \(\) => \{ openCal\(ym, b\.dataset\.cd\); calScrollDay\(\); \}/.test(T), "날짜 누를 때만 스크롤(처음 열 때·새로 그릴 때는 그대로)");

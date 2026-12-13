@@ -1,6 +1,6 @@
 // (10/29 09:54 사용자 확정) 핵심 포인트에 소리 붙이기: 선생님이 고른 것 우선, 안 고르면 글·시각이 비슷한 것 자동 추천, '소리 없음'은 존중, 한 소리는 한 포인트에만
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (n) => { const m = src.match(new RegExp("function " + n + "\\([\\s\\S]*?\\n}\\n")); assert.ok(m, n); return m[0]; };
 const sndTimes = src.match(/const sndTimes = [^\n]*\n/)[0];
 const plan = new Function(grab("sndSim") + sndTimes + grab("pointSndPlan") + "return pointSndPlan;")();

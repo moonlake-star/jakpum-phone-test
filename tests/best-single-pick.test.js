@@ -1,6 +1,6 @@
 // (10/30) 이어 붙일 구간이 없을 때: 선생님이 고른 '가장 좋았던 한 번'만 오늘의 베스트
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 const g = (n) => t.match(new RegExp("function " + n + "\\(\\) \\{[^]*?\\n\\}\\n"))[0];
 const mk = (cur) => new Function("cur", "regenAdopted", g("bestOptions") + g("bestSingles") + "return { bestOptions, bestSingles };")(cur, () => null);
 const best = { status: "ok", best: { file_id: "S1", len: 45, kind_ko: "연속 테이크" }, alternatives: [{ file_id: "S2", len: 44 }], composite: { status: "none", why: "같은 부분을 두 번 이상 부른 테이크가 없음" } };

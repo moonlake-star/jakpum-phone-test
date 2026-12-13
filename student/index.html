@@ -195,6 +195,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=06e8532cbd"></script>
+<script src="../songdeck.js?v=dbf04f2a97"></script>
 <script src="../pitch-embed.js?v=2f0b0aaf05"></script>
 <script src="../play.js?v=ba91c7a02f"></script>
 <script src="../growth-badges.js?v=29a0c5f723"></script>
@@ -627,11 +628,11 @@ function snTabsPaint(unseenN) {
   document.body.classList.add("snTabsOn");
 }
 // (12/13 사용자 '곡서랍을 원하는 수강생에게 사용권한 — 듣기·연습 + 곡 넣기') 원장님이 켠 수강생만(data.songs_ok)
-//  선생님 곡(원장 곡서랍 요약) + 내가 넣은 곡(유튜브 주소·곡 이름 → 집 노트북이 보컬·반주로 나눔) · MR·보컬 볼륨 따로 · 키·속도는 다음 단계
+//  선생님 곡(원장 곡서랍 요약) + 내가 넣은 곡(유튜브 주소·곡 이름 → 집 노트북이 보컬·반주로 나눔) · 곡을 누르면 선생님 앱과 같은 곡 화면(songdeck.js)
 const SG = { list: null, q: "", t: 0, cur: null };
 async function songsView() {
   const v = $("view"); clearTimeout(SG.t);
-  v.innerHTML = `<button class="ghost" id="back">← 내 노래</button><div class="card"><h2 style="margin:0 0 4px">🎵 곡서랍</h2><p class="muted" style="margin:0">곡을 골라 MR·보컬 볼륨을 따로 조절하며 연습해요</p>
+  v.innerHTML = `<button class="ghost" id="back">← 내 노래</button><div class="card"><h2 style="margin:0 0 4px">🎵 곡서랍</h2><p class="muted" style="margin:0">곡을 골라 키·속도·볼륨을 바꾸고 가사·코드 악보를 보며 연습해요</p>
     <div id="sgPl"></div></div>
     <div class="card"><b>＋ 곡 넣기</b><p class="muted" style="margin:2px 0 8px;font-size:.85rem">유튜브 주소(또는 곡 이름·가수)를 넣으면 노트북이 보컬·반주로 나눠요 · 보통 5~10분 · 내가 넣은 곡은 나만 보여요</p>
       <input id="sgY" type="url" inputmode="url" placeholder="유튜브 주소" style="width:100%"><div class="row" style="gap:6px;margin-top:6px"><input id="sgT" placeholder="곡 이름" maxlength="60" style="flex:2;min-width:0"><input id="sgA" placeholder="가수" maxlength="40" style="flex:1;min-width:0"></div>
@@ -655,39 +656,54 @@ async function songsLoad() {
 function songsPaint() {
   const j = SG.list || {}, q = SG.q.trim().toLowerCase(), hit = (x) => !q || `${x.t || x.title || ""} ${x.a || x.artist || ""}`.toLowerCase().includes(q);
   const stTxt = (x) => x.status === "done" ? "" : x.status === "error" ? `<span class="muted" style="color:#ff8a7a"> · 실패${x.error ? ": " + esc(x.error.slice(0, 40)) : ""}</span>` : `<span class="muted"> · ${x.status === "home_wait" ? "노트북 대기" : "나누는 중…"}</span>`;
-  const row = (x, mine) => { const t = mine ? x.title : x.t, a = mine ? x.artist : x.a, ok = !!(x.mr && x.voc);
-    return `<div class="lesson" style="display:flex;align-items:center;gap:8px"><button type="button" class="ghost" style="flex:1;min-width:0;text-align:left;border:0;padding:0;background:none"${ok ? ` data-sgp="${esc(x.mr)}|${esc(x.voc)}|${esc(t || "")}"` : " disabled"}><b>${ok ? "▶ " : ""}${esc(t || "(제목 없음)")}</b><span class="muted">${a ? " · " + esc(a) : ""}</span>${mine ? stTxt(x) : ""}</button>${mine ? `<button type="button" class="ghost small" data-sgd="${esc(x.folder)}" aria-label="지우기">🗑</button>` : ""}</div>`; };
+  const row = (x, mine) => { const t = mine ? x.title : x.t, a = mine ? x.artist : x.a, ok = !!(x.mr && x.voc), at = (mine ? j.mine : j.teacher).indexOf(x);
+    return `<div class="lesson" style="display:flex;align-items:center;gap:8px"><button type="button" class="ghost" style="flex:1;min-width:0;text-align:left;border:0;padding:0;background:none"${ok ? ` data-sgp="${mine ? "m" : "t"}|${at}"` : " disabled"}><b>${ok ? "▶ " : ""}${esc(t || "(제목 없음)")}</b><span class="muted">${a ? " · " + esc(a) : ""}</span>${mine ? stTxt(x) : ""}</button>${mine ? `<button type="button" class="ghost small" data-sgd="${esc(x.folder)}" aria-label="지우기">🗑</button>` : ""}</div>`; };
   const mine = (j.mine || []).filter(hit), tch = (j.teacher || []).filter(hit);
   $("sgList").innerHTML = `<input id="sgQ" placeholder="🔍 곡 찾기" value="${esc(SG.q)}" style="width:100%;margin:4px 0 8px">
     <h3 style="margin:6px 2px">내가 넣은 곡 <span class="muted" style="font-size:.85rem">${(j.mine || []).length}/${j.max || 30}</span></h3>${mine.map(x => row(x, true)).join("") || `<p class="muted" style="margin:0 2px 8px">아직 없어요</p>`}
     <h3 style="margin:14px 2px 6px">선생님 곡서랍 <span class="muted" style="font-size:.85rem">${(j.teacher || []).length}곡</span></h3>${tch.map(x => row(x, false)).join("") || `<p class="muted" style="margin:0 2px">아직 없어요</p>`}`;
   const qi = $("sgQ"); qi.oninput = () => { SG.q = qi.value; const pos = qi.selectionStart; songsPaint(); const n = $("sgQ"); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
-  document.querySelectorAll("[data-sgp]").forEach(b => b.onclick = () => { const [mr, voc, t] = b.dataset.sgp.split("|"); songsPlay(mr, voc, t); });
+  document.querySelectorAll("[data-sgp]").forEach(b => b.onclick = () => { const [w, i] = b.dataset.sgp.split("|"), L = w === "m" ? j.mine : j.teacher; const x = (L || [])[+i]; if (x) songsPlay(x, w === "m"); });
   document.querySelectorAll("[data-sgd]").forEach(b => b.onclick = async () => { if (!confirm("이 곡을 지울까요? (내 곡서랍에서만 빠져요)")) return; try { await call("song_del", { folder: b.dataset.sgd }); await songsLoad(); } catch (e) { snToast(e.message || "지우지 못했어요"); } });
 }
-function songsStop() { const c = SG.cur; if (!c) return; try { c.mr.pause(); c.voc.pause(); c.mr.removeAttribute("src"); c.voc.removeAttribute("src"); } catch {} SG.cur = null; }
-async function songsPlay(mrId, vocId, title) {
-  songsStop(); const box = $("sgPl"); if (!box) return;
-  const vm = +(LS.get("sg_vm") ?? 100), vv = +(LS.get("sg_vv") ?? 100);
-  box.innerHTML = `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><b>🎵 ${esc(title || "")}</b>
-    <div class="row" style="gap:8px;align-items:center;margin-top:8px"><button id="sgPP" style="min-width:56px">▶</button><input id="sgSk" type="range" min="0" max="1000" value="0" style="flex:1"><span id="sgTm" class="muted" style="font-size:.8rem;min-width:84px;text-align:right">0:00</span></div>
-    <label class="muted" style="display:block;margin-top:8px;font-size:.85rem">🎹 반주(MR) <span id="sgVmV">${vm}%</span><input id="sgVm" type="range" min="0" max="100" value="${vm}" style="width:100%"></label>
-    <label class="muted" style="display:block;font-size:.85rem">🎤 보컬 <span id="sgVvV">${vv}%</span><input id="sgVv" type="range" min="0" max="100" value="${vv}" style="width:100%"></label>
-    <audio id="sgMr" preload="auto"></audio><audio id="sgVo" preload="auto"></audio></div>`;
-  const mr = $("sgMr"), voc = $("sgVo"); SG.cur = { mr, voc };
-  mr.src = await audioUrl(mrId); voc.src = await audioUrl(vocId); mr.volume = vm / 100; voc.volume = vv / 100;
-  const mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  const paint = () => { $("sgPP").textContent = mr.paused ? "▶" : "❚❚"; if (mr.duration) { if (!$("sgSk")._d) $("sgSk").value = Math.round(mr.currentTime / mr.duration * 1000); $("sgTm").textContent = `${mm(mr.currentTime)} / ${mm(mr.duration)}`; } };
-  mr.addEventListener("timeupdate", () => { if (!mr.paused && Math.abs(voc.currentTime - mr.currentTime) > 0.08) { try { voc.currentTime = mr.currentTime; } catch {} } paint(); });   // 보컬을 반주에 맞춰 둠
-  ["play", "pause", "loadedmetadata", "ended"].forEach(ev => mr.addEventListener(ev, paint)); mr.addEventListener("ended", () => voc.pause());
-  $("sgPP").onclick = async () => { if (mr.paused) { voc.currentTime = mr.currentTime; try { await Promise.all([mr.play(), voc.play()]); } catch { snToast("재생하지 못했어요 · 잠시 뒤 다시 눌러 주세요"); } } else { mr.pause(); voc.pause(); } paint(); };
-  const sk = $("sgSk"); sk.oninput = () => { sk._d = true; }; sk.onchange = () => { sk._d = false; if (mr.duration) { const t = sk.value / 1000 * mr.duration; mr.currentTime = t; voc.currentTime = t; } };
-  const vol = (id, a, key, lab) => { const r = $(id); r.oninput = () => { a.volume = r.value / 100; $(lab).textContent = r.value + "%"; LS.set(key, +r.value); }; };
-  vol("sgVm", mr, "sg_vm", "sgVmV"); vol("sgVv", voc, "sg_vv", "sgVvV");
+// (12/13 사용자 '선생님 앱의 곡서랍 기능을 그대로 활용, 권한만 온/오프') 곡 화면은 선생님 앱과 같은 파일(../songdeck.js) — 키·속도·가사·코드·악보·구간 반복·받기 모두 같음
+//  수강생은 드라이브 로그인이 없어서: 파일은 '링크 공개'된 것만 API 키로 받고, 내가 바꾼 볼륨·코드 고침·구간은 이 폰에만 저장(선생님 곡 원본은 안 바뀜)
+const toast = (m) => snToast(m);
+const errMsg = (e) => String(e?.message || e || "오류").slice(0, 120);
+let sgCur = null;
+function songDestroy() { const c = sgCur; sgCur = null; if (!c) return; clearTimeout(c.svT); clearTimeout(c.mrT); try { c.dispose?.(); } catch {} try { c.eng?.destroy(); } catch {} }
+function songStop() { try { sgCur?.eng?.pause(); } catch {} const b = document.getElementById("sgPb"); if (b) b.textContent = "▶"; }
+function pauseOthers(me) { for (const a of document.querySelectorAll("audio")) if (a !== me && !a.paused) a.pause(); if (me !== "song") songStop(); }
+document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElement) songStop(); }, true);   // 다른 녹음을 틀면 곡서랍은 멈춤
+const readBlob = async (id) => { for (let k = 0; ; k++) { try { const r = await fetch(driveUrl(id)); if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? "선생님이 아직 이 파일을 열지 않았어요" : "파일을 못 받았어요(" + r.status + ")"); return await r.blob(); }
+  catch (e) { if (k >= 2 || !(e instanceof TypeError)) throw e; await new Promise(r => setTimeout(r, k ? 3000 : 1000)); } } };
+function songSave(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+function pvLoadScript(src) { return new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => no(new Error(src)); document.head.appendChild(e); }); }
+const cvLt = () => document.documentElement.getAttribute("data-theme") === "light";
+function songsStop() { songDestroy(); SG.cur = null; }
+const sgMine = (f) => { try { return JSON.parse(localStorage.getItem("sgx_" + f) || "{}") || {}; } catch { return {}; } };
+const sgKeep = (f, ch) => { try { localStorage.setItem("sgx_" + f, JSON.stringify({ ...sgMine(f), ...ch })); } catch {} };
+async function songsPlay(x, mine) {
+  songsStop(); const box = $("sgPl"); if (!box) return; const f = x.folder || x.f || x.mr, tok = SG.cur = { f };
+  box.innerHTML = `<p class="muted" style="margin:10px 0 0">곡 정보를 불러오는 중…</p>`;
+  let d = {}; if (x.sj) { try { const r = await fetch(driveUrl(x.sj) + "&_=" + Date.now(), { cache: "no-store" }); if (r.ok) d = await r.json() || {}; } catch {} }   // 가사·코드·박자·파형(선생님 앱이 쓰는 곡 파일 그대로)
+  if (SG.cur !== tok || !$("sgPl")) return;
+  const st = d.stems || {}, me = sgMine(f), title = d.title || x.t || x.title || "", bvOk = !!(x.mrb && x.vl), bvOn = bvOk && !!me.bv;
+  const ids = bvOn ? { mr: x.mrb, voc: x.vl, orig: x.orig || st.orig } : { mr: x.mr || st.mr, voc: x.voc || st.voc, orig: x.orig || st.orig };
+  box.innerHTML = ""; const pl = document.createElement("div"); pl.style.marginTop = "10px"; box.appendChild(pl);
+  songDeck(pl, ids, { folder: f, autoplay: false, bv: bvOn, dur: +d.dur || +x.dur || 0, bpm: +d.bpm || 0, wave: d.wave, lyrics: d.lyrics, artist: d.artist || x.a || x.artist, analysis: d.analysis, keys: {}, keyReq: [],
+    edits: me.edits || d.edits, sections: me.sections || d.sections, lyrics_words: d.lyrics_words, web_chart: d.web_chart, web_user: d.web_user, bars: me.bars || d.bars, name: title,
+    lyricsTry: new Date().toISOString(),   // 가사 자동 찾기는 하지 않음(같은 곡 증거 없이 제목만으로 넣지 않기) — 선생님 쪽에서 찾은 가사만
+    head: `<b>🎵 ${esc(title)}</b>${bvOk ? `<label class="sgBv" style="display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:.92rem"><input type="checkbox" id="sgBvC"${bvOn ? " checked" : ""}> 코러스 남기기<span class="muted" style="font-size:.8rem">(메인보컬만 빼기)</span></label>` : ""}`,
+    vol: Number.isFinite(+me.vol) ? +me.vol : 100, mrVol: Number.isFinite(+me.mrVol) ? +me.mrVol : 100,
+    onVol: (v) => sgKeep(f, { vol: v }), onMrVol: (v) => sgKeep(f, { mrVol: v }), onEdits: (e) => sgKeep(f, { edits: e }), onSections: (v) => sgKeep(f, { sections: v }), onBars: (v) => sgKeep(f, { bars: v || null }) });
+  pl.querySelector(".sgC")?.classList.remove("card");
+  const bc = $("sgBvC"); if (bc) bc.onchange = () => { sgKeep(f, { bv: bc.checked }); songsPlay(x, mine); };
   box.scrollIntoView({ block: "nearest" });
 }
 function timeline() {
   try { Brand.bar(); } catch {}
+  try { if (sgCur) songDestroy(); } catch {}   // 곡서랍 화면을 떠나면 곡 소리·타이머 정리
   history.replaceState(history.state, "", location.pathname);   // (11/09) 화면 버튼으로 돌아와도 기록 칸은 그대로(남은 칸 = 뒤로 가기 여유)
   const ls = data.lessons, seen = seenLocal();
   const bests = ls.filter(l => l.best?.file_id);

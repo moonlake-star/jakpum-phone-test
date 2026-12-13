@@ -5,7 +5,7 @@ const T = globalThis.Tune;
 assert.strictEqual(T.sangLabel(-60).txt, "↑ 0.6반음 높게 불렀어요");   // 고친 양이 내림(-) = 높게 불렀음
 assert.strictEqual(T.sangLabel(30).txt, "↓ 0.3반음 낮게 불렀어요");
 assert.strictEqual(typeof T.sheet, "function");
-const html = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const html = require("./_teacher.js")();
 const grab = (name) => { const i = html.indexOf("function " + name + "("); assert.ok(i >= 0, name); let d = 0, j = html.indexOf("{", i); for (let k = j; k < html.length; k++) { if (html[k] === "{") d++; else if (html[k] === "}" && --d === 0) return html.slice(i, k + 1); } };
 const tnCache = {};
 const tnPublic = new Function("tnCache", grab("tnPublic") + "; return tnPublic;")(tnCache);

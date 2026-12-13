@@ -1,6 +1,6 @@
 // (10/30 사용자) 글 속 ▶시각 버튼: 누르면 그 버튼이 ❚❚, 다시 누르면 멈춤
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const t = require("./_teacher.js")();
 const code = t.match(/let jumpCur = null[^]*?\nfunction jumpPlay[^]*?\n\}\n/)[0];
 const mkBtn = (txt) => ({ textContent: txt, dataset: {}, isConnected: true });
 const b1 = mkBtn("▶ 49:36"), b2 = mkBtn("▶ 72:00");

@@ -1,6 +1,6 @@
 // (11/25 사용자 '여전히 안 열려') 메이크업 화면 열기: mkJob = j · show("vMkJob")가 주석 뒤로 밀려 꺼지면 메이크업 화면·음표 고치기가 안 열림(11/24 #985 사고) — 실제 코드로 확인
 const fs = require("fs"), assert = require("assert");
-const H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const H = require("./_teacher.js")();
 const line = H.split("\n").find(l => l.includes("mkAutoGain.seq = (mkAutoGain.seq || 0) + 1;") && l.includes("stopProg();"));
 assert.ok(line, "openMkJob 첫 줄");
 const code = line.split("//")[0];

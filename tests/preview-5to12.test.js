@@ -1,6 +1,6 @@
 // #147: 수강생 미리보기 글칸 — 접힘 5줄 ↔ 터치 12줄(250ms), 저장 시 접힘·내용 유지, 되돌리기, 긴 글, 동작 줄이기, 전체 화면(읽기 전용)
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = name => src.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n}\\n'))[0];
 const consts = ['PV_ROWS','pvH','SV_MAX_CLIPS','svMd','svList','svPlayer','svPill','svSidOk','svMakeupOk'].map(n => src.match(new RegExp('const ' + n + '[^\\n]*\\n'))[0]).join('');
 const code = consts + ['pvSetOpen','openStudentView','closeStudentView','studentViewHTML','svLessonHtml','updateFeedbackDraft','feedbackPreviewHTML','wireFeedbackPreview'].map(grab).join('\n');

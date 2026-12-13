@@ -1,6 +1,6 @@
 // (11/23 사용자 '메이크업도 곡 서랍처럼 볼륨 비슷하게, 맥시마이저 겹치지 않게') 메이크업 재생: 반주+보컬을 BS.1770으로 재서 −14 LUFS로(올림 최대 +12, 큰 건 줄임) → 안전 제한기(−1 dBFS) 하나
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const Loud = require(path.join(__dirname, "..", "loudnorm.js"));
 const blk = T.slice(T.indexOf("let mkMaster = null;"), T.indexOf("async function mkLoad(name, fileId) {"));
 class P { constructor() { this.value = 1; } cancelScheduledValues() {} setTargetAtTime(v) { this.value = v; } }

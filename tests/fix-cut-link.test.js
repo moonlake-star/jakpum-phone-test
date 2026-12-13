@@ -2,7 +2,7 @@
 //   자른 조각을 조금 옮기면 기준 높이를 '그 조각 안 머문 점'만으로 잡아, 자른 자리에서 올라가던 소리가 조각 첫머리에 남아 파란 선·미리듣기가 아래에서 출발
 //   → 붙은 옆 조각과 1반음 미만 차이면 기준 창이 경계 너머 0.1초까지(Tune.fixLinks · 미리듣기 pvFixCenter · 서버 collector.fix_links 같은 규칙)
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), H = require("./_teacher.js")();
 const src = T.match(/  function fixAbs\(cv\) \{[\s\S]*?if \(want\) ks\[si\] = want; else delete ks\[si\]; \} \}/)[0];
 const lib = new Function("tgCol", src + "; return { syncCorr, fixLinks };")((cv) => 2 + cv.levels.length);
 // 링크 규칙

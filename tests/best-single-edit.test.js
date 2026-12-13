@@ -1,6 +1,6 @@
 // 오늘의 베스트 편집본 단일화 UI(#83): 후보 탭 없음, 편집 상태, 포함/제외 독립 버튼, 메이크업 상태, 음원 겹침 방지
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (re) => { const m = src.match(re); assert.ok(m, "못 찾음 " + re); return m[0]; };
 const code = [grab(/function bestOptions\(\) \{[\s\S]*?\n\}\n/), grab(/function bestPicked\(\)[^\n]*\n/), grab(/function bestMakeupJob\(o\) \{[\s\S]*?\n\}\n/),
   grab(/function bestMakeupLabel\(o\) \{[\s\S]*?\n\}\n/), grab(/function bestMakeupAudio\(o\) \{[\s\S]*?\n\}\n/), grab(/function makeupState\(o\) \{[\s\S]*?\n\}\n/),

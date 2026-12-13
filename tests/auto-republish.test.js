@@ -1,6 +1,6 @@
 // (11/21 사용자 '수정하면 바로 업데이트') 공개 중인 노트는 저장할 때마다 같은 공개 규칙으로 다시 반영 · 숨긴 노트·예약·공개 전은 안 함
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const src = T.match(/async function autoRepublish\(me\) \{[\s\S]*?\n}\n/)[0];
 const held = T.match(/const noteHeld = [^\n]*\n/)[0];
 const mk = (env) => new Function("env", held + "let cur = env.cur; const SAVE_PUBLISH = true; const refreshSched = async (me) => { me.sched.caps = env.caps; me.sched.entry = env.entry; }; const publishOnSave = async () => { env.calls++; return ' · 수강생 노트에도 반영'; };\n" + src + "return autoRepublish;")(env);

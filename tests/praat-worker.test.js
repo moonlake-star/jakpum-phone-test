@@ -34,7 +34,7 @@ class FakeWorker { // 워커 안(별도 전역)에서 praat-worker.js를 실행�
   delete global.Worker; delete require.cache[require.resolve("../praat/praat-core.js")];
   assert.strictEqual(await require("../praat/praat-core.js").useWorker("x", gzAB), false, "Worker 없는 환경");
   // 앱 연결: 워커 시도 → 실패 시 화면 스레드, 분석 캐시
-  const t = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8");
+  const t = require("./_teacher.js")();
   assert.ok(t.includes("PraatCore.useWorker(") && t.includes("if (!wk)") && t.includes("PVP.an.get(ak)"), "앱 연결");
   console.log("praat-worker ok");
 })().catch((e) => { console.error(e); process.exit(1); });

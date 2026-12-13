@@ -1,6 +1,6 @@
 // (11/16 사용자 '그래프와 실제 음정 출력이 다름 — 치명적') 폰 미리듣기: 옥타브만 잘못 읽힌 곳은 원음 그대로가 아니라 진짜 높이로 보정
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = require("./_teacher.js")();
 const grab = (name) => { const i = T.indexOf("function " + name + "("); assert.ok(i > 0, name); let d = 0, j = T.indexOf("{", i); for (; j < T.length; j++) { if (T[j] === "{") d++; else if (T[j] === "}" && --d === 0) break; } return T.slice(i, j + 1); };
 const env = new Function(grab("pvBins") + grab("pvBadSpans") + grab("pvOctSpans") + grab("pvFtrue") + "; return { pvBadSpans, pvFtrue };")();
 // 25칸/초 · 1~2초는 옥타브를 바로잡아 부른 높이 선이 있음(6700) · 3~3.5초는 믿을 수 없는 높이라 선이 없음

@@ -1,6 +1,6 @@
 // (11/23 사용자 '레슨 녹음도 곡 서랍처럼') 레슨 녹음 크게 듣기 = K 가중 LUFS 근사로 약 8초 평균 → −14 LUFS(−10~+15 dB) · 조용한 틈은 안 잼 · 안전 제한기 하나
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const code = T.slice(T.indexOf("const LOUD_TARGET"), T.indexOf('player.addEventListener("play", () => loudRoute(player));'));
 const ctx = { window: {}, localStorage: { getItem: () => null, setItem() {} }, document: { querySelectorAll: () => [] }, player: { paused: true }, full: { paused: true }, WeakSet, Math, Float32Array };
 vm.createContext(ctx);

@@ -1,6 +1,6 @@
 // (11/14 사용자) 추천 곡 칸: 유튜브 주소 → 제목·가수 채움 + 이유 초안. 직접 쓴 칸은 안 건드림
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = name => src.match(new RegExp('(?:async )?function ' + name + '\\([^]*?\\n}\\n'))[0];
 const line = re => src.match(re)[0];
 const code = line(/const svYt = [^\n]*\n/) + line(/const pvNorm = [^\n]*\n/) + ['ytTitle', 'pvSongWhy', 'pvSongFromYt'].map(grab).join('\n');
@@ -41,7 +41,7 @@ function env(vals, oembed) {
 })().catch(e => { console.error(e); process.exit(1); });
 // (11/20 사용자 '낭만에 대하여 - 최백호 (최백호의 낭만이즈백)') 뒤 칸이 '이름 (이름의 …)' 이면 뒤가 가수 — 서버 split_yt 와 같은 규칙
 {
-  const T = require('fs').readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+  const T = require("./_teacher.js")();
   const s = T.slice(T.indexOf('function ytTitle('), T.indexOf('// (11/14 10:14 사용자) 추천 곡 칸'));
   const yt = new Function(s + ';return ytTitle;')();
   require('assert').deepStrictEqual(yt('낭만에 대하여 - 최백호 (최백호의 낭만이즈백)', ''), { title: '낭만에 대하여', artist: '최백호' });

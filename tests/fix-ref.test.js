@@ -1,6 +1,6 @@
 // (12/13 사용자 'C#5로 했는데 샵' · [64]·[65]) 서버 음별 기준(fix_ref)이 있으면 그래프·미리듣기 모두 그 기준
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8"), H = require("./_teacher.js")();
 const src = T.match(/  function fixAbs\(cv\) \{[\s\S]*?if \(want\) ks\[si\] = want; else delete ks\[si\]; \} \}/)[0];
 const fixAbs = new Function("tgCol", src + "; return fixAbs;")(() => 3);
 // [64] 사례: 0.12초 음, 처지는 4점 — 지금 규칙은 7109 기준(앞 +61 샵), 서버 기준 7178

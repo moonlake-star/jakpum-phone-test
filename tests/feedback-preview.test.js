@@ -1,6 +1,6 @@
 // 실제 UI 입력/저장 함수를 실행해 미리보기 → 검수.json → 글투 학습 계약을 확인한다.
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const grab = name => src.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n}\\n'))[0];
 const consts = src.match(/const PV_ROWS[^\n]*\n/)[0] + src.match(/const pvH[^\n]*\n/)[0];
 const functions = 'let bgPending = 0; const errMsg = (e) => String(e?.message || e);\n' + consts + ['bgWrite','pvSetOpen','openStudentView','closeStudentView','studentViewHTML','updateFeedbackDraft','feedbackPreviewHTML','wireFeedbackPreview','saveReview'].map(grab).join('\n');

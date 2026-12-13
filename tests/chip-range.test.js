@@ -1,6 +1,6 @@
 // (10/29 11:00 사용자) 글 속 ▶시각·말풍선 → 재생바에 어디부터 어디까지(노란 칸), 불러오는 중 표시. 선생님 미리보기·수강생 같은 계산
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, n) => src.match(new RegExp("function " + n + "\\([\\s\\S]*?\\n}\\n"))[0];
 assert.strictEqual(g(t, "rangeAt"), g(s, "rangeAt"), "두 화면 같은 계산");
 const rangeAt = new Function(g(s, "rangeAt") + "return rangeAt;")();

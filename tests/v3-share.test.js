@@ -1,6 +1,6 @@
 // (12/10 사용자 '강사의 피드백 페이지에도 공유 및 다운로드 창') 검수 화면 공유·받기
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const src = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const src = require("./_teacher.js")();
 for (const k of ['${v3ShareHTML(me, note, fbSentOrPub(rv))}', 'v3ShareWire(me, note);', 'portal("t_share_make", { sid, lesson, before: !!me._v3ShBf })', 'if (me._v3ShLoad) return me._v3ShLoad', 'if (me._v3ShMk) return;', '!(Date.parse(x.exp) <= Date.now())',
   'portal("t_share_revoke", { sid, token: b.dataset.v3shx })', 'portal("t_share_list", { sid })', 'const bl = await readBlob(id, false, true)', '/[\\\\/:*?"<>|]/g'])
   assert.ok(src.includes(k), k);

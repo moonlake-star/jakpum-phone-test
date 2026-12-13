@@ -1,5 +1,5 @@
 // (11/12 20:47) 미션 칸 ↔ 문구 '이번 주 연습' 자동 맞춤 · 인사말 속 '이번 주 연습할 것' 오탐 없음
-const assert = require("assert"), H = require("fs").readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const assert = require("assert"), H = require("./_teacher.js")();
 const pf = H.match(/function practiceFromText[\s\S]*?\n}\n/)[0], mc = H.match(/function missionConsistent[\s\S]*?\n}\n/)[0], sb = H.match(/function setBlock[\s\S]*?\n}\n/)[0];
 const E = new Function(pf + mc + sb + "return {practiceFromText, missionConsistent, setBlock};")();
 const greet = "OO님, 오늘 수업 감사했습니다. 이번 주 연습할 것까지 정리했으니 한번 보세요!";

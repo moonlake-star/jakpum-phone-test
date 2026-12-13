@@ -1,6 +1,6 @@
 // (12/13 사용자 '옥타브 적용했는데 undo가 잘 안 돼') 옥타브 표시가 되돌리기 기록에 들어가고, 되돌리면 그래프 점도 돌아옴
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
+const H = require("./_teacher.js")(), T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 assert.ok(T.includes("H.rec = rec;") && T.includes("cv._histRec = hist ? (l) => hist.rec(l) : null;"), "기록 함수를 cv에 연결");
 assert.ok(H.includes("cv._histRec && cv._histRec(`🎚 옥타브"), "옥타브 바꾸면 기록");
 assert.ok(H.includes("octSet(h.om || []);") && H.includes("{ om: r.octave_marks }"), "기록에 옥타브 표시 · 되돌리면 복원");

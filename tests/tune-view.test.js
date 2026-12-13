@@ -6,7 +6,7 @@ const cv = { levels: [1, 2, 3], pts: [[0, 6600, 6610, 6620, 6630], [0.04, 6700, 
 assert.strictEqual(T.col(cv, 2), 3); assert.strictEqual(T.col(cv, 0), 0); assert.strictEqual(T.col(cv, 9), 4); assert.strictEqual(T.col({ levels: [3], pts: [] }, 2), 2);   // (11/02 17:30) 없는 단계 → 가장 센 단계(새 음정선은 강[3]만)
 const r = T.range({ pts: Array.from({ length: 100 }, (_, i) => [i / 25, 6000 + i * 10]) });
 assert.ok(r[0] < 6000 && r[1] > 6990 && r[0] % 50 === 0);
-const st = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), te = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const st = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), te = require("./_teacher.js")();
 assert.ok(st.includes('<script src="../tune.js?v=') && te.includes('<script src="../tune.js?v='));
 assert.ok(st.includes("정확하지 않을 수 있어요. 정식 음원은 전문 PD가 한 음씩 더 정밀하게 다듬어요"), "보정본엔 항상 안내(10/30 13:35 사용자 문구)");
 assert.ok(/data-ab="o" class="on" aria-pressed="true">원음/.test(st), "수강생은 원음이 먼저");

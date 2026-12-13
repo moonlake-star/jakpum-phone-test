@@ -1,6 +1,6 @@
 // (12/10 사용자 '곡서랍에 코러스 남기는 MR 버전, 체크 하나로') 켜면 반주+코러스 · 메인보컬로 재생, 파일 없으면 노트북에 부탁
 const fs = require("fs"), path = require("path"), assert = require("assert");
-const H = fs.readFileSync(path.join(__dirname, "../teacher/index.html"), "utf8");
+const H = require("./_teacher.js")();
 const pick = (a, b) => H.slice(H.indexOf(a), H.indexOf(b));
 const store = {}, localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 const src = pick("const songBvReady = ", "function songBvWire(") + H.slice(H.indexOf("const stemIds = "), H.indexOf("\n", H.indexOf("const stemIds = ")));

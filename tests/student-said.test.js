@@ -1,6 +1,6 @@
 // '수강생이 한 말' 확인(맞아요/아니에요) 시험 — index.html의 확인 블록을 가짜 Drive에 붙여 실행
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const body = src.match(/\/\/ ── 수강생이 한 말 확인\(백엔드[\s\S]*?\/\/ ── 수강생이 한 말 확인 끝 ──/)[0];
 
 function makeDrive(initial, hooks = {}) {

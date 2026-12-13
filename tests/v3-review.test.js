@@ -1,6 +1,6 @@
 // (11/21 화면 개편 4단계) 새 검수 화면 — 상태 문구·버튼, 노란 문장 표시(안전한 글), 미션 후보, 다음 검토 고르기, 연결
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const V = new Function(T.match(/\/\/#v3-begin\n([\s\S]*?)\/\/#v3-end/)[1] + "return { v3Status, v3Mark, v3MissionChoices, v3NextTarget };")();
 const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const M = (o) => ({ off: false, warn: [], other: [], st: "", ...o });
@@ -84,7 +84,7 @@ assert.ok(/data-v3e="song"\$\{rv\.no_song \? " disabled" : ""\}>✎ 직접 입�
 }
 // (12/10 사용자 '공개하기를 했으면 공개하기 버튼이 비활성화 바로') 공개 중·공개 직후(서버 확인 전)에도 같은 내용이면 버튼 잠금, 고치면 다시 열림
 {
-  const fs_ = require("fs"), H_ = fs_.readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8"), a_ = require("assert");
+  const fs_ = require("fs"), H_ = require("./_teacher.js")(), a_ = require("assert");
   a_.ok(H_.includes('jp = (me._v3Busy || (me._v3PubSig && me._v3PubSig === sg)) && S1.can ? { msg: me._v3Busy ? "공개하는 중…" : "✓ 공개했어요 · 서버 상태 확인 중", btn: me._v3Busy ? "공개하는 중…" : "✓ 공개함", can: false'), "공개 중·직후 잠금");
   a_.ok(H_.includes("if (ok) { try { me._v3PubSig = approvedSigOf(me.review, buildNote()); } catch {} }"), "공개한 내용 서명 기억");
   console.log("v3 publish lock ok");

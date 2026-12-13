@@ -1,6 +1,6 @@
 // (10/29 11:36 사용자) 추천 곡 유튜브 주소: 유튜브만 허용·정리, 수강생은 '유튜브에서 듣기', 없으면 검색 링크
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const yt = new Function(t.match(/const svYt = [^\n]*\n/)[0] + "return svYt;")();
 const W = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 for (const u of ["https://youtu.be/dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?si=abc", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30", "https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/shorts/dQw4w9WgXcQ"]) assert.strictEqual(yt(u), W, u);

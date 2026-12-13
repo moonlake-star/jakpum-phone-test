@@ -1,6 +1,6 @@
 // (12/03 사용자·코덱스·안티그라비티) 음정 판단 확인에서 고른 음을 지금 보정본에 바로(정음 고정) · 원음 = 보정 끔 · 모름 = 이 버튼이 넣은 고정만 풂
 const assert = require("assert"), fs = require("fs");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 assert.ok(/j\._pjFix = \(f\) => \{ const fx = fxDropT\(r\.target_fixes, f\.t0, f\.t1\); if \(f\.midi != null \|\| f\.off\) fx\.push\(f\); return applyAll\(/.test(T), "기존 정음 고침(applyAll)과 같은 길");
 assert.ok(/if \(v === "off"\) f\.off = true; else \{ const md = pjMidi\(u, v\); if \(md != null\) f\.midi = md; \}/.test(T), "아래/위/사이 = 그 음(센트/100) · 원음 = off");
 assert.ok(/data-v="off" title="이 음은 보정하지 않고 부른 그대로">원음/.test(T), "원음 버튼");

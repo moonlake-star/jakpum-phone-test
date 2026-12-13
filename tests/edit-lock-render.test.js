@@ -1,6 +1,6 @@
 // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 서버가 완성본을 만드는 중엔 고치기 화면을 열지 않고, 크기·리버브도 잠금 · '계속 고칠 수 있어요' 문구 없음
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = fs.readFileSync(__dirname + "/../tune.js", "utf8"), H = require("./_teacher.js")();
 assert.ok(T.includes('if (o && typeof o.editLock === "function" && o.editLock()) return;'), "openFull이 editLock을 확인");
 assert.ok(/editLock: \(\) => \{ if \(!\["queued", "working"\]\.includes\(r\.status\)\) return false;/.test(H), "메이크업 음정선: 만드는 중이면 잠금");
 assert.ok(H.includes('for (const id of ["mkVol", "mkMr", "mkRev"]) { const e_ = $(id); if (e_) e_.disabled = busyR; }'), "크기·리버브 잠금");

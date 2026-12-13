@@ -1,6 +1,6 @@
 // (11/09 10:47 사용자 '되돌리기를 했으면 그래프에도') 서버가 '고침 없이 고른 정음'(마지막 열)을 주면 되돌릴 때 막대·하늘색 선·미리듣기가 원래 자리로
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8");
+const H = require("./_teacher.js")();
 const seed = H.match(/\{ const kt = Tune\.tgCol\(cv\); if \(cv\.base && kt && !cv\._rend\) \{[\s\S]*?(?=\n    \/\/ 완성본에 들어간 고침)/)[0];
 const bk = H.match(/const bakedFx = \(\) => \{[\s\S]*?virt: true \}\)\); \};/)[0];
 assert.ok(H.includes("return all.filter(f => !f.cut).concat(bakedFx()); };") && !H.includes("mkPv.fixes = dF();"), "미리듣기 = 고침 + 지운 옛 고침");

@@ -1,6 +1,6 @@
 // (11/21 코덱스 검토) 수강생 앱 회차 = 선생님 앱이 노트에 실은 session 값만. 공개 노트 순번으로 세지 않음(앱 이전 레슨이 빠져 13회차가 '3회차'로 보였음)
 const fs = require("fs"), assert = require("assert");
-const s = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const s = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), t = require("./_teacher.js")();
 const m = s.match(/const sessLabel = [^\n]*\n/); assert.ok(m);
 const sessLabel = new Function(m[0] + "return sessLabel;")();
 assert.equal(sessLabel({ session: 13 }), "13회차");

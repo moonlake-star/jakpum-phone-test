@@ -1,6 +1,6 @@
 // (11/21 화면 개편 3단계 · 코덱스 검토) 포인트·미션은 칸에만(fb_v 2). ① 글 속 목록 → 칸 이동 ② 공개된 노트는 그대로 ③ 근거 확인에 옮긴 문장 포함 ④ 수강생 노트: 새 형식은 편지 끝에 번호 포인트, 옛 형식 노트는 바뀌기 전과 똑같이 그려짐
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const fbCode = T.match(/\/\/#fbv2-begin\n([\s\S]*?)\/\/#fbv2-end/)[1];
 const sentKey = (x) => String(x).replace(/\s+/g, " ").trim();
 const F = new Function("sentKey", fbCode + "return { fbSplit, fbMoveBlocks, fbAdoptV2, fbCheckText, fbDropField, fbFieldOf };")(sentKey);

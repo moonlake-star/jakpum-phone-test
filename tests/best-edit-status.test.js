@@ -1,6 +1,6 @@
 // 실제 렌더 함수를 실행: 파일 방식·합성 검사·청감 검증을 구분한다.
 const fs = require('fs'), assert = require('assert');
-const src = fs.readFileSync(__dirname + '/../teacher/index.html', 'utf8');
+const src = require("./_teacher.js")();
 const fn = src.match(/function renderBest[\s\S]*?\n}\n/)[0];
 function render(comp, composite = true) {
   const o = composite ? {...comp, isComposite: true} : {file_id: 'take', len: 10};

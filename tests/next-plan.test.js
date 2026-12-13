@@ -1,6 +1,6 @@
 // (11/02 사용자 시안 승인) 📌 다음 레슨에 할 것: 초안 순서·캘린더 설명 블록·다음 일정 찾기·레슨 시작 팝업
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const g = (re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const code = g(/const NP_MAX = [^\n]*\n/) + g(/function npDraft\(me\) \{[\s\S]*?\n\}\n/) + g(/function npDescMerge\([\s\S]*?\n\}\n/) + g(/function npNextEvent\([\s\S]*?\n\}\n/);
 const f = new Function("attOf", code + "return { npDraft, npDescMerge, npNextEvent };")((sid) => ({ days: [

@@ -1,6 +1,6 @@
 // (11/22 사용자 '지운 걸 휴지통에서 다시 가져올 수 있는 방법') 앱 안 휴지통 — 기록 + 드라이브 휴지통 찾기 · 되살리기
 const fs = require("fs"), assert = require("assert");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const X = new Function(T.match(/\/\/#trash-begin\n([\s\S]*?)\/\/#trash-end/)[1] + "return { trashDaysLeft, trashParseStudent, trashMerge };")();
 const now = Date.parse("2026-11-22T00:00:00Z");
 assert.equal(X.trashDaysLeft("2026-11-21T00:00:00Z", now), 29); assert.equal(X.trashDaysLeft("2026-10-01T00:00:00Z", now), 0); assert.equal(X.trashDaysLeft(null, now), null);

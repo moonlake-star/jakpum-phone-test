@@ -1,6 +1,6 @@
 // 베스트 편집본 '전체 다시 편집'(이슈 #153) UI·상태·유출 방지. 가짜 Drive/DOM만 사용(운영 API·실음원 없음).
 const fs = require("fs"), assert = require("assert");
-const src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const src = require("./_teacher.js")();
 const grab = (re) => { const m = src.match(re); assert.ok(m, "못 찾음 " + re); return m[0]; };
 const fnNames = ["regenNewId", "regenItems", "regenActive", "regenDecision", "regenCandOk", "regenAdopted", "regenPending", "regenLastFailed",
   "regenRefresh", "regenSeamCount", "regenBoxHTML", "regenStart", "regenDecide", "wireRegen"];

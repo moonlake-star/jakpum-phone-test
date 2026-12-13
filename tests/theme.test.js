@@ -2,7 +2,7 @@
 const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 const Theme = require(root + "/theme.js");
-const T = fs.readFileSync(root + "/teacher/index.html", "utf8"), S = fs.readFileSync(root + "/student/index.html", "utf8"), J = fs.readFileSync(root + "/theme.js", "utf8");
+const T = require("./_teacher.js")(), S = fs.readFileSync(root + "/student/index.html", "utf8"), J = fs.readFileSync(root + "/theme.js", "utf8");
 const lum = (hex) => { const c = hex.match(/\w\w/g).map(h => parseInt(h, 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 // 1) 기본은 지금 그대로(어둡게) — 아무도 모르게 바뀌지 않음
@@ -69,7 +69,7 @@ assert.ok(T.includes("body.v2:not(.miniOn) main:has(> #vList:not(.hidden)) { pad
 
 // (12/06 사용자 '이것도 라이트모드 · 들어보기 웨이브파형도') 곡서랍 플레이어·들어보기·합주 테이크 파형은 라이트에서 흰 판 + 파랑
 {
-  const T = require("fs").readFileSync(require("path").join(__dirname, "../teacher/index.html"), "utf8");
+  const T = require("./_teacher.js")();
   require("assert").ok(T.includes('<canvas id="dkCv" data-lt>') && (T.match(/class="tpWave" data-lt/g) || []).length === 4 && T.includes("<canvas data-lt></canvas>"), "세 파형 캔버스는 어두운 판 강제에서 빠짐");
   require("assert").ok(T.includes('html[data-theme="light"] .dk .dkWv{background:#fff!important}') && T.includes('LT ? "#2f6fe0" : "#ffb86b"') && T.includes('(LT ? "#2f6fe0" : "#9cc3ff")'), "라이트 파형 색");
   console.log("light wave ok");

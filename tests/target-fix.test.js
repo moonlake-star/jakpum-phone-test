@@ -1,6 +1,6 @@
 // (11/02 15:48 사용자) 전체화면 건반(누르면 소리) + 멈춘 뒤 초록 정음 막대 톡 = 정음 고치기 → 요청에 target_fixes 저장 → 다시 만들기 때 서버가 그 음으로
 const fs = require("fs"), assert = require("assert");
-const tune = fs.readFileSync(__dirname + "/../tune.js", "utf8"), src = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const tune = fs.readFileSync(__dirname + "/../tune.js", "utf8"), src = require("./_teacher.js")();
 assert.ok(tune.includes("function tone(m)") && tune.includes("st.kbDown = m; tone(m)") && tune.includes("if (d.kb) { toneOff();"), "건반 소리");
 assert.ok(tune.includes("function fixSheet(") && tune.includes("typeof o.onFix === \"function\" && isPaused() && st.tbars"), "정음 고치기");
 assert.ok(tune.includes("noteName,") && tune.includes("cv._fixes"), "고친 곳 표시");

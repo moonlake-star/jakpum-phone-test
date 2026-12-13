@@ -1,6 +1,6 @@
 // (11/04 19:02 사용자 '응 고고') 월간 성장 리포트 + 달성: 사실로만, 선생님이 고른 줄만, 수강생 페이지 맨 위
 const fs = require("fs"), assert = require("assert");
-const t = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8"), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
+const t = require("./_teacher.js")(), s = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 const g = (src, re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
 const src = [/const normTitle = [^\n]*\n/, /const MO_MILES = [^\n]*\n/, /const moDate = [^\n]*\n/, /function moDefault\([\s\S]*?\n\}\n/, /const moPrev = [^\n]*\n/, /function monthFacts\([\s\S]*?\n\}\n/, /function monthNote\([\s\S]*?\n\}\n/].map(r => g(t, r)).join("");
 const { monthFacts, monthNote, moDefault } = new Function(src + "return { monthFacts, monthNote, moDefault };")();

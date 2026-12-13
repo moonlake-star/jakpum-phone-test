@@ -1,6 +1,6 @@
 // (11/08 사용자) 곡 서랍 '▶ 듣기' 한 번 = 펼침 + 재생. 합성 mock만 — 실기기(갤럭시·아이폰) 청감 미검증
 const fs = require("fs"), assert = require("assert"), vm = require("vm");
-const T = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+const T = require("./_teacher.js")();
 const code = T.slice(T.indexOf("// <stem-engine>"), T.indexOf("// </stem-engine>"));
 function make(o = {}) {
   const w = { resumes: 0, srcs: 0, ctxs: 0 };
