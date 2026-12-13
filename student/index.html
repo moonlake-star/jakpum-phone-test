@@ -183,9 +183,9 @@
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap" media="print" onload="this.media='all'"><!-- (12/09 사용자 '앱이 로고 화면에서 안 켜짐') 글꼴 서버가 늦어도 화면 그리기를 막지 않게 -->
-<script src="../brand.js?v=6425dbf969"></script>
-<script src="../theme.js?v=f4870d4fe6"></script>
-<script src="../loudnorm.js?v=5d16510395"></script>
+<script src="../brand.js?v=b995cb9cfd"></script>
+<script src="../theme.js?v=58f17ecc13"></script>
+<script src="../loudnorm.js?v=a21341c94c"></script>
 <script>try { Brand.splash("student"); } catch {}
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("button, a.yt, a.btn"); if (!b || b.disabled) return; b.classList.add("tapFx"); clearTimeout(b._tapT); b._tapT = setTimeout(() => b.classList.remove("tapFx"), 320); try { navigator.vibrate && navigator.vibrate(8); } catch {} }, true);</script>
 <main>
@@ -193,12 +193,13 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
   <div id="view"><p class="muted">불러오는 중…</p></div>
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
-<script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=06e8532cbd"></script>
-<script src="../songdeck.js?v=dbf04f2a97"></script>
-<script src="../pitch-embed.js?v=2f0b0aaf05"></script>
-<script src="../play.js?v=c778874a96"></script>
-<script src="../growth-badges.js?v=29a0c5f723"></script>
+<script src="../lesson-replies.js?v=f7c4672ac3"></script>
+<script src="../tune.js?v=ff65976479"></script>
+<script src="../songdeck.js?v=269cb42158"></script>
+<script src="../pitch-embed.js?v=25d85938d2"></script>
+<script src="../game-log.js?v=771357b8ec"></script>
+<script src="../play.js?v=8a121e85c3"></script>
+<script src="../growth-badges.js?v=3efcfbd29d"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
 const STUDENT_CLIENT_ID = "712936245254-2itl2rolhhcsq9cdqnhku4u43hpdv2mk.apps.googleusercontent.com";
@@ -344,6 +345,7 @@ function applyPortal(j, quiet) {   // quiet: 데이터만 바꾸고 화면은 �
 async function load() {
   idToken = idToken || saved();
   if (!idToken) return loginView();
+  try { GameLog.init({ who: () => GameLog.sub(idToken), send: (day, plays) => call("play_save", { day, plays }) }); } catch {}   // (12/13) 게임 시간·성적 → 선생님 리포트
   const cj = portalCacheGet(); let shown = false;
   if (cj) { try { applyPortal(JSON.parse(JSON.stringify(cj)), false); shown = true; } catch { portalCacheClear(); } }   // 지난 노트를 먼저 그림(중계 서버 응답 기다리지 않음)
   try { if (!shown) Brand.loading(true); } catch {}

@@ -1,0 +1,54 @@
+// (12/13 사용자 '게임 시간이랑 성적 기록해서 리포트에 나오게') game-log.js — 시간 재기·도중에 그만둠·복구·보내기·리포트 글
+const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert");
+const root = path.join(__dirname, ".."), src = fs.readFileSync(path.join(root, "game-log.js"), "utf8"), play = fs.readFileSync(path.join(root, "play.js"), "utf8");
+function world(store = {}) {
+  let t = new Date("2026-12-13T20:00:00").getTime(), tick = null; const on = {}, doc = { visibilityState: "visible", addEventListener: (k, f) => { on["d" + k] = f; } };
+  class D extends Date { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }
+  const w = { Date: D, JSON, Math, String, Number, Array, Object, Map, document: doc, addEventListener: (k, f) => { on[k] = f; }, atob: (x) => Buffer.from(x, "base64").toString("latin1"),
+    setInterval: (f) => { tick = f; return 1; }, clearInterval: () => { tick = null; }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
+  w.window = w; vm.createContext(w); vm.runInContext(src, w);
+  return { w, store, on, doc, L: w.GameLog, run: (s, touch = true) => { for (let i = 0; i < s; i++) { t += 1000; if (touch) on.pointerdown(); if (tick) tick(); } }, jump: (s) => { t += s * 1000; }, db: () => JSON.parse(store.sn_games || "{}") };
+}
+const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base64url") + ".c", j = (x) => JSON.parse(JSON.stringify(x)), later = () => new Promise((r) => setTimeout(r, 5));
+(async () => {
+  // 끝까지 한 판: 시간 + 성적, 서버로 보내고 나면 대기 줄에서 빠짐
+  let a = world(), sent = []; a.L.init({ who: () => a.L.sub(tok("u1")), send: async (d, p) => { sent.push([d, j(p)]); return { ok: true, saved: p.length }; } });
+  let sc = 0; a.L.begin("fall", () => ({ d: 1, v: sc, r: sc, w: 0, sg: 2, k: 5, n: 18, h: 9, a: 21, p: 3, c: 4 })); a.run(80); sc = 1500; a.L.end({ v: 3000, r: 1500, w: 1 }); await later();
+  assert.strictEqual(sent.length, 1); assert.strictEqual(sent[0][0], "2026-12-13");
+  const p = sent[0][1][0]; assert.deepStrictEqual([p.g, p.s, p.e, p.v, p.r, p.w, p.d], ["fall", 80, 1, 3000, 1500, 1, 1]); assert.deepStrictEqual(a.db().q, []);
+  a.L.end(); a.L.quit(); await later(); assert.strictEqual(sent.length, 1, "두 번 안 적음");
+  // 도중에 그만둠 = 시간은 남음 · 3초도 안 한 것은 버림
+  a.L.begin("drone", () => ({ v: 2, i: 3, n: 10 })); a.run(20); a.L.quit(); await later(); assert.deepStrictEqual([sent[1][1][1].e, sent[1][1][1].s], [0, 20]);
+  a.L.begin("drone", () => ({})); a.run(1); a.L.quit(); await later(); assert.strictEqual(sent.length, 2);
+  // 화면을 껐거나 90초 넘게 손을 안 대면 시간에서 뺌
+  a.L.begin("auto", () => ({ i: 1 })); a.run(10); a.doc.visibilityState = "hidden"; a.run(50, false); a.doc.visibilityState = "visible"; a.on.dvisibilitychange(); a.run(5); a.run(300, false); a.L.end({ v: 30 }); await later();
+  const s = sent[2][1][2].s; assert.ok(s >= 100 && s <= 106, "쉰 시간 제외 " + s);
+  // 앱이 갑자기 꺼짐 → 다음에 열 때 '도중에 그만둠'으로
+  const b = world(); let ok = null, got = []; b.L.init({ who: () => "u1", send: async (d, q) => { got.push(j(q)); return ok; } });
+  b.L.begin("slide", () => ({ v: 12.5, b: 3, i: 2, n: 5 })); b.run(30); b.on.pagehide();
+  const c = world(b.store); c.L.init({ who: () => "u1", send: async (d, q) => { got.push(j(q)); return ok; } }); await later();
+  assert.deepStrictEqual([got[0][0].g, got[0][0].e, got[0][0].s], ["slide", 0, 30]);
+  // 옛 서버(saved 없음)·실패면 폰에 남겨 두고 다음에 다시
+  assert.strictEqual(c.db().q.length, 1); ok = { ok: true, state: "approved", lessons: [] }; await c.L.flush(); assert.strictEqual(c.db().q.length, 1); ok = { ok: true, saved: 1 }; await c.L.flush(); assert.strictEqual(c.db().q.length, 0);
+  // 한 폰 두 사람: 남의 기록은 안 보냄 · 로그인 없으면 기록 안 함
+  const d = world(); let me = "u1", log = []; d.L.init({ who: () => me, send: async () => { throw new Error("오프라인"); } }); d.L.begin("quiz", () => ({ l: "mid", v: 1, i: 2, n: 5 })); d.run(9); d.L.quit(); await later();
+  d.L.init({ who: () => "u2", send: async (x, q) => { log.push(q); return { saved: 1 }; } }); await later(); assert.strictEqual(log.length, 0); assert.strictEqual(d.db().q.length, 1);
+  const e = world(); e.L.begin("quiz", () => ({})); e.run(9); e.L.quit(); assert.ok(!e.store.sn_games, "선생님·비로그인은 기록 없음");
+  // 리포트 글
+  const L = a.L, T = Math.floor(new Date("2026-12-13T20:10:00").getTime() / 1000), F = { t: T, g: "fall", s: 260, e: 1, d: 3, v: 10200, r: 3400, w: 1, sg: 5, k: 20, n: 20, a: 14, h: 41, p: 12, c: 9 };
+  assert.strictEqual(L.line(F), "스페이스소닉 ‘전설’ — 🏆 전체 클리어 · 10,200점(배율 전 3,400) · 처치 20/20 · 평균 오차 14센트 · 완벽 12/41 · 최고 연속 9 · 4분 20초");
+  assert.strictEqual(L.line({ t: T, g: "fall", s: 45, e: 0, d: 0, v: 300, r: 300, sg: 1, k: 1, n: 18 }), "스페이스소닉 ‘보통’ — 1스테이지까지 · 300점 · 처치 1/18 · 45초 · 도중에 그만둠");
+  assert.strictEqual(L.line({ t: T, g: "quiz", l: "hard", v: 4, i: 5, n: 5, e: 1, s: 70 }), "높낮이 맞히기 5 어려움 — 4/5 맞힘 · 1분 10초");
+  const days = [{ day: "2026-12-13", sec: 0, g: [F, { t: T + 900, g: "auto", s: 60, e: 1, v: 22 }] }, { day: "2026-12-12", sec: 90, g: [{ t: T - 86400, g: "auto", s: 60, e: 1, v: 40 }] }, { day: "2026-11-30", g: [{ t: T - 13 * 86400, g: "quiz", s: 50, e: 0 }] }];
+  const h = L.card(days); assert.ok(h.includes("최근 14일 중 3일 · 4판 · 합계 7분 10초") && h.includes("최고 22센트 · 처음 40 → 최근 22센트") && h.includes("클리어 1번") && h.includes("끝까지 한 판 없음") && h.includes("20:10 스페이스소닉"), h);
+  assert.strictEqual(L.month(days, "2026-12"), "음감 게임 3판 · 6분 20초 · 스페이스소닉 ‘전설’ 클리어"); assert.strictEqual(L.month(days, "2026-10"), null);
+  assert.ok(L.card([{ day: "2026-12-13", sec: 60 }]).includes("아직 기록이 없어요")); assert.ok(L.card(undefined));
+  assert.ok(!/[<>]/.test(L.line({ t: T, g: "quiz", l: "<b>", v: "<i>", e: 1 })), "서버에서 온 글자는 화면에 그대로 안 나감");
+  // play.js와 이름이 어긋나지 않게(게임 설계가 바뀌면 여기서 걸림)
+  ["quiz", "auto", "drone", "slide", "fall"].forEach((g) => assert.ok(play.includes(`gl("begin", "${g}"`), g));
+  const P = (() => { const w = { localStorage: { getItem: () => null, setItem() {} }, Date, JSON, Math, setTimeout }; w.window = w; vm.createContext(w); vm.runInContext(play, w); return w.Play; })();
+  assert.deepStrictEqual(j(P.FALL_DIFF.map((x) => x.name || x.t || x.n)), j(L.DIF)); P.LEVELS.forEach(([k, n]) => assert.ok(L.LV[k] && n.includes(L.LV[k]), "단계 이름 " + n));
+  // 세 화면에 연결돼 있는지
+  const R = (f) => fs.readFileSync(path.join(root, f), "utf8"); assert.ok(R("student/index.html").includes('call("play_save"') && R("pitch/index.html").includes("action: 'play_save'") && R("teacher/index.html").includes("GameLog.card(") && R("teacher/index.html").includes("GameLog.month("));
+  console.log("game-log ok");
+})().catch((e) => { console.error(e); process.exit(1); });
