@@ -16,13 +16,22 @@ const V = w.StarVoice, dt = 1 / 60, go = (s, sec, m, lv = 1) => { for (let i = 0
 // 말끝에 갑자기 작아지며 처짐은 무시 · 그래도 여리게 부르는 낮은 음은 따라감(낮은 별을 못 얻는 일 없게)
 { const s = go(V.ship0(), 1, 0); go(s, .16, (t) => -t * 22, (t) => Math.max(.3, 1 - t / .16)); go(s, 1, null, 0); A.ok(s.y > -1.3, "말끝 처짐 " + s.y); }
 { const s = go(V.ship0(), 1.5, 4, 4); go(s, 1.6, -4, .7); A.ok(s.y < -3.3, "크게 높은 음 뒤 여린 낮은 음 " + s.y); }
-{ const s = go(V.ship0(), 1, 2), j = JSON.stringify(s); V.step(s, 3, 1, 0); V.step(s, 3, 1, NaN); A.strictEqual(JSON.stringify(s), j); go(s, 1, 40); A.ok(s.y <= 5); V.step(s, NaN, 1, dt); A.ok(Number.isFinite(s.y)); }
+{ const s = go(V.ship0(), 1, 2), j = JSON.stringify(s); V.step(s, 3, 1, 0); V.step(s, 3, 1, NaN); A.strictEqual(JSON.stringify(s), j); go(s, 1, 40); A.ok(s.y <= V.HI); go(s, 2, -40); A.ok(s.y >= V.LO); V.step(s, NaN, 1, dt); A.ok(Number.isFinite(s.y)); }
 // 편한 음: 0.3초 이어진 소리의 가운데값, 끊기거나 크게 움직이면 처음부터
 { const c = {}; let r = null, n = 0; while (r == null && n < 60) { r = V.center(c, 57 + (n % 3) * .1, 1, dt, .3); n++; } A.ok(Math.abs(r - 57.1) < .11 && n >= 17 && n <= 20); const k = {}; for (let i = 0; i < 12; i++) V.center(k, 57, 1, dt, .3); for (let i = 0; i < 10; i++) V.center(k, null, 0, dt, .3); A.strictEqual(V.center(k, 57, 1, dt, .3), null); for (let i = 0; i < 60; i++) A.strictEqual(V.center({}, 57, .1, dt, .3), null, "작은 잡음으로 출발 안 함"); }
-// 한 판: 조용히만 있어도 끝까지 가고(실패 없음) 가운데 별은 쉬면서도 얻음 · 끝까지 부르면 9개
-{ const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.deepStrictEqual({ ...V.lanes(g.took) }, { sh: 0, sm: 4, sl: 0, i: 0 }); A.ok(g.took.every((x) => x === 0 || x === 2)); }
-{ const g = V.run0(); while (g.t < V.DUR) { const i = V.LANE.findIndex((_, k) => (k + 1) * V.GAP > g.t - .4); V.tick(g, (i < 0 ? 0 : V.LANE[i]) * 4, 1, dt); } A.strictEqual(g.n, 9); A.deepStrictEqual({ ...V.lanes(g.took) }, { sh: 3, sm: 4, sl: 2, i: 9 }, "리포트 글의 3·4·2와 같음"); }
-for (let i = 1; i < V.LANE.length; i++) A.ok(Math.abs(V.LANE[i] - V.LANE[i - 1]) <= 1, "이웃 별은 한 칸까지");
+// (12/13 사용자 '앞 구간 훨씬 길게·음정 조절 세분화') 일곱 음 · 앞이 6초 넘게 보임 · 별 30개 · 이어지는 별은 계단 하나씩
+{ const D = [-3, -1, 0, 2, 4, 5, 7]; A.strictEqual(V.LANE.length, 30); A.deepStrictEqual([...new Set(V.LANE)].sort((a, b) => a - b), D); for (let i = 1; i < 30; i++) A.ok(Math.abs(D.indexOf(V.LANE[i]) - D.indexOf(V.LANE[i - 1])) <= 1, "계단 하나까지 " + i); A.ok((412 - V.SX) / V.SPD > 6, "앞으로 보이는 시간"); A.ok(V.STAR[29].t < V.DUR - 1); for (let k = 1; k < 6; k++) A.ok(V.STAR[k * 5].t - V.STAR[k * 5 - 1].t >= 2, "줄 사이 숨 쉴 자리"); }
+// 한 판: 조용히만 있어도 끝까지 가고(실패 없음) '도' 별은 쉬면서도 얻음 · 따라 부르면 30개 · 반음만 어긋나도 다른 음 별은 못 얻음
+{ const g = V.run0(); while (g.t < V.DUR) V.tick(g, null, 0, dt); A.strictEqual(g.n, V.total(0)); A.strictEqual(g.S.y, 0); A.ok(g.took.every((x) => x === 0 || x === 2)); }
+const sing = (off) => { const g = V.run0(); while (g.t < V.DUR) { const q = V.STAR.find((x) => x.t > g.t - .12) || V.STAR[29]; V.tick(g, q.m + off, 1, dt); } return g; };
+{ const g = sing(0); A.ok(g.n >= 28, "따라 부르면 거의 다 " + g.n); A.ok(g.top >= 10); const L = V.lanes(g.took); A.strictEqual(L.sh + L.sm + L.sl, g.n); A.ok(sing(.4).n >= 26, "40센트쯤은 괜찮음"); A.ok(sing(1.6).n < 12, "한 음 넘게 벗어나면 못 얻음 " + sing(1.6).n); }
+{ const g = V.run0(); while (g.t < V.STAR[3].t + .5) V.tick(g, null, 0, dt); A.ok(g.n === 1 && g.combo === 0, "놓치면 연속만 처음부터"); }
+A.ok(src.includes("const deaf = g.S.rest && G.performance.now() < mute") && src.includes("launch(); gl(\"begin\""), "효과음이 나는 동안 쉬는 중이면 안 들음 · 첫 소리에 발진");
+// (12/13 사용자 '장애물을 못 피하면 HP 감소 · 별을 먹으면 회복')
+{ const g = sing(0); A.strictEqual(g.hits, 0, "별을 따라 부르면 바위에 안 부딪힘"); A.strictEqual(g.hp, 100); const path = (t) => { const S = V.STAR; let i = S.findIndex((x) => x.t >= t); if (i < 0) return S[29].m; if (!i) return 0; const a = S[i - 1], b = S[i]; return a.m + (b.m - a.m) * (t - a.t) / (b.t - a.t); }; V.ROCK.forEach((q, i) => { for (let d = -.35; d <= .35; d += .05) A.ok(Math.abs(path(q.t + d) - q.m) > 1.9, "별 길에서 떨어짐 " + i); const k = V.STAR.filter((x) => x.t <= q.t + .01).length; A.ok(k % 5 || Math.abs(V.STAR[k - 1].t - q.t) < .02, "숨 쉬는 자리에는 바위 없음 " + i); }); }
+{ const g = V.run0(); let low = 100; while (g.t < V.DUR) { V.tick(g, null, 0, dt); low = Math.min(low, g.hp); } A.ok(g.hits >= 4 && low <= 40, `가만히 있으면 부딪힘 ${g.hits}번 · 최저 HP ${low}`); A.strictEqual(g.S.y, 0, "그래도 추락은 없음"); }
+{ const g = V.run0(); g.hp = 50; while (!g.n) V.tick(g, null, 0, dt); A.strictEqual(g.hp, 50 + V.HP.star, "별 = 회복"); g.t = V.ROCK[2].t - .4; g.S.y = V.ROCK[2].m; const h = g.hp; for (let i = 0; i < 50; i++) V.tick(g, null, 0, dt); A.strictEqual(g.hp, h - V.HP.hit, "한 바위에 한 번만"); A.ok(g.ev.some((e) => e.k === "hit")); }
+{ const c = {}; for (let i = 0; i < 20; i++) V.center(c, 57, 1, dt, 1.5); V.center(c, 69, 1, dt, 1.5); A.ok(c.t > .3, "한 장면 튐으로 처음부터 하지 않음"); }
 // 기록: 다른 놀이 기록은 그대로 · 오늘 최고 · 첫 별 = 첫 비행 배지
 store.sn_play = JSON.stringify({ quiz: { n: 3 } }); A.deepStrictEqual({ ...V.finish(0, "2026-12-13") }, { first: false, best: 0 }); A.deepStrictEqual({ ...V.finish(7, "2026-12-13") }, { first: true, best: 7 }); A.deepStrictEqual({ ...V.finish(5, "2026-12-13") }, { first: false, best: 7 }); A.strictEqual(V.finish(4, "2026-12-14").best, 4);
 { const s = JSON.parse(store.sn_play); A.deepStrictEqual([s.quiz.n, s.star.n, s.star.stars], [3, 4, 16]); const G = { window: null }; new Function("window", R("growth-badges.js"))(G); const f = (p) => G.GrowthBadges.list(G.GrowthBadges.context({ play: p })).find((b) => b.id === "fly1").got; A.ok(f(s) && !f({ star: { n: 1, stars: 0 } }) && !f({})); }

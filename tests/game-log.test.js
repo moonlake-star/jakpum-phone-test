@@ -51,6 +51,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   assert.strictEqual(L.month(days, "2026-12"), "게임 3판 · 6분 20초 · 스페이스소닉 ‘전설’ 클리어"); assert.strictEqual(L.month(days, "2026-10"), null);
   assert.ok(L.card([{ day: "2026-12-13", sec: 60 }]).includes("아직 기록이 없어요")); assert.ok(L.card(undefined));
   assert.ok(!/[<>]/.test(L.line({ t: T, g: "quiz", l: "<b>", v: "<i>", e: 1 })), "서버에서 온 글자는 화면에 그대로 안 나감");
+  assert.strictEqual(L.line({ t: T, g: "star", s: 40, e: 1, v: 21, n: 30, sh: 12, sm: 5, sl: 4, i: 18, c: 8, r: 64, h: 2, w: 1 }), "별을 부르는 목소리 — 별 21/30(소리 내며 18 · 쉬면서 3) · 높은 12 · 가운데 5 · 낮은 4 · 최고 8연속 · 끝까지 비행 · HP 64 · 부딪힘 2번 · 40초");
   assert.strictEqual(L.line({ t: T, g: "star", s: 30, e: 1, v: 7, n: 9, sh: 2, sm: 4, sl: 1, i: 5 }), "별을 부르는 목소리 — 별 7/9(소리 내며 5 · 쉬면서 2) · 높은 2/3 · 가운데 4/4 · 낮은 1/2 · 30초");
   assert.strictEqual(L.line({ t: T, g: "vdef", l: "blue", s: 200, e: 1, d: 1, w: 1, sg: 5, v: 98, k: 98, n: 101, r: 62, c: 11, b: 34, a: 88, p: 56, h: 81 }), "지속음 수호전 청룡·보통 — 수호 성공 · 정화 98/101 · 최장 유지 3.4초 · 음정 정확도 88% · 비브라토 5.6Hz 규칙성 81% · 최고 연쇄 11 · 남은 체력 62% · 3분 20초");
   assert.strictEqual(L.line({ t: T, g: "vdef", l: "red", s: 40, e: 0, d: 0, w: 0, sg: 2, v: 9, n: 101, i: 3 }), "지속음 수호전 적룡·쉬움 — 2웨이브까지 · 정화 9/101 · 길게 이음 3번 · 40초 · 도중에 그만둠");
