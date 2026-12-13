@@ -26,17 +26,16 @@ assert.strictEqual(ctx.careMerge(L({ days: wk(3) }), { level: -1 }).aiWhy.length
 assert.ok(T.includes('"관리동향.json"') && T.includes("careAiLoad().then("), "서버 판단 읽기");
 // 화면·저장
 assert.ok(T.includes('<span class="careB" data-cb="${esc(d.sid)}"></span>') && T.includes('class="careWhy" data-cw='), "카드 이름 옆 배지 + 근거 줄");
-assert.ok(T.includes('data-cfb="ok">맞음') && T.includes('data-cfb="no">아님') && T.includes("ev.stopPropagation(); careFbSave("), "맞음/아님(카드 열림 막음)");
+assert.ok(T.includes('data-cfb="no"') && T.includes("ev.stopPropagation(); careFbSave("), "틀렸어요(카드 열림 막음) — 12/13부터 맞음 버튼은 없음");
 assert.ok(T.includes('"관리필요도_확인.json"') && /catch \{ return; \}/.test(T.slice(T.indexOf("async function careFbSave("), T.indexOf("function paintStuPractice("))), "드라이브 기록 · 못 읽으면 덮어쓰지 않음");
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
 assert.ok(!S.includes("careLevel") && !S.includes("관리필요도"), "수강생 앱엔 절대 없음");
 console.log("care-level ok");
-// (12/13 사용자 '맞음을 눌러도 시시때때로 새로운 내용이 펼쳐져') 확인은 날짜가 아니라 판단 내용(단계·AI 판단 날짜·다음 레슨)에 붙음 → 같은 판단이면 접힘
+// (12/13 사용자 '매번 맞음을 누르지 않게 · 평소엔 접고 확인·염두할 부분만 알림') 맞음 버튼 없음 · 접힌 한 줄 · '챙기기'·하락 신호만 주황 알림(한 번 열면 같은 판단은 다시 안 띄움)
 { const T = require("./_teacher.js")(), assert = require("assert");
-  assert.ok(T.includes('const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|")'), "판단 지문(매일 바뀌는 연습 일수 문구 제외)");
-  assert.ok(T.includes("if (r.lv > 0 && ok && ok.sig === sg && !careOpen.has(sid))") && T.includes("확인한 판단"), "같은 판단이면 한 줄로 접힘");
-  assert.ok(T.includes('careOkAll[sid] = { sig: sg, verdict: x.dataset.cfb'), "맞음·아님을 누르면 그 판단을 기억");
-  const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|");
-  assert.strictEqual(careSig({ lv: 1, aiAt: "2026-12-12", watch: "a", why: ["7일 중 6일"] }), careSig({ lv: 1, aiAt: "2026-12-12", watch: "a", why: ["7일 중 7일"] }), "연습 일수만 바뀌면 그대로 접힘");
-  assert.notStrictEqual(careSig({ lv: 1, aiAt: "2026-12-12" }), careSig({ lv: 1, aiAt: "2026-12-14" }), "새 AI 판단이면 다시 펼침");
-  console.log("care fold ok"); }
+  assert.ok(!T.includes('data-cfb="ok"'), "맞음 버튼 없음");
+  assert.ok(T.includes("📝 AI 메모") && T.includes("⚠ 확인할 일"), "평소 접힘 · 알림 띠");
+  const careNeed = eval(T.match(/const careNeed = [^;]+;/)[0].replace("const careNeed = ", "(") .replace(/;$/, ")"));
+  assert.ok(careNeed({ lv: 2, trend: "" }) && careNeed({ lv: 1, trend: "↘ 지치거나 멀어지는 신호" }) && !careNeed({ lv: 1, trend: "↗ 좋아지는 중" }) && !careNeed({ lv: 1, trend: "" }), "알림 기준");
+  assert.ok(T.includes("careOkAll[sid] = { sig: sg, seen: 1"), "열어 본 판단은 다시 안 띄움");
+  console.log("care quiet ok"); }

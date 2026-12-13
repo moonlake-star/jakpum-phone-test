@@ -5841,6 +5841,8 @@ async function careFbSave(sid, r, verdict) {   // r: {lv, why, ai}   // 맞음/�
 }
 // 확인 받은 '판단'의 지문: 관리 단계 + AI 판단 날짜·다음 레슨 거리(매일 조금씩 바뀌는 연습 일수 문구는 넣지 않음 — 그것 때문에 매일 다시 펼쳐지던 것)
 const careSig = (r) => [r.lv, r.aiAt || "", r.watch || ""].join("|"), careOpen = new Set();
+const careNeed = (r) => r.lv >= 2 || /^↘/.test(r.trend || "");   // 알림으로 띄울 때: '챙기기' 단계 또는 AI가 본 하락 신호
+const careShort = (r) => { const t = [r.trend && /^↘/.test(r.trend) ? "지치거나 멀어지는 신호" : "", ...(r.lv >= 2 ? r.why : []), ...r.aiWhy].filter(Boolean)[0] || (r.watch ? "다음 레슨: " + r.watch : CARE_L[Math.max(0, r.lv)][0]); return t.length > 34 ? t.slice(0, 33) + "…" : t; };
 function paintStuPractice(data) {
   const els = [...document.querySelectorAll(".stuPr[data-pr]")]; if (!els.length) return;
   const sids = data.map(d => d.sid).filter(sid => { const st = cfg.students[sid]; return st && !isTeacher(st) && enrollOf(st) === "active"; }), pitch = {}, use = { u: null };   // 🎤 수강생 발성 연습 상자와 같은 목록 → 같은 5분 보관을 같이 씀
@@ -5851,19 +5853,24 @@ function paintStuPractice(data) {
     const ll = /^\d{4}-\d{2}-\d{2}/.test(e.dataset.ll || "") ? Math.round((Date.parse(today) - Date.parse(e.dataset.ll.slice(0, 10))) / 864e5) : null;
     const r = careMerge(careLevel({ days: pitch[sid], acc, last: ll, next: !!e.dataset.nx, left: e.dataset.left === "" ? null : +e.dataset.left, pend: +(e.dataset.pend || 0) }), aiAll[sid]);
     const b = document.querySelector(`.careB[data-cb="${CSS.escape(sid)}"]`), w = document.querySelector(`.careWhy[data-cw="${CSS.escape(sid)}"]`); if (!b || !w) return;
-    const fb = fbAll[sid + "|" + today];
-    // (12/13 사용자 '맞음을 눌러도 시시때때로 새로운 내용이 펼쳐져 있던데 — 거의 틀림이 없어서 맞음') 확인은 날짜가 아니라 '판단 내용'에 붙임:
-    //   같은 단계·같은 AI 판단(판단 날짜)이면 접어서 한 줄로만 · 새 AI 판단이 나오거나 단계가 바뀌면 다시 펼쳐 확인 받음
-    const sg = careSig(r), ok = careOkAll[sid];
-    if (r.lv > 0 && ok && ok.sig === sg && !careOpen.has(sid)) {
-      w.innerHTML = `<button type="button" class="ghost small careFold" style="min-height:30px;padding:2px 10px;font-size:.82rem">${ok.verdict === "no" ? "✕ 아님" : "✓ 맞음"} 확인한 판단${r.aiAt ? ` (${esc(r.aiAt.slice(5).replace("-", "/"))})` : ""} · 다시 보기 ›</button>`;
-      w.querySelector(".careFold").onclick = (ev) => { ev.stopPropagation(); careOpen.add(sid); fill(); }; return; }
+    // (12/13 사용자 '인식 내용이 대부분 맞아. 강사가 매번 맞음을 누르지 않게 · 평소엔 접어 두고 확인·염두할 부분이 있을 때만 알림으로')
+    //   평소: 접힌 한 줄(📝 AI 메모 ›) · 알림: '챙기기' 단계이거나 AI가 '지치거나 멀어지는 신호'를 본 새 판단일 때만 주황 띠 — 한 번 열어 보면 같은 판단은 다시 안 띄움
+    //   맞음 버튼 없음(맞으면 아무것도 안 해도 됨) · 펼친 화면에 '틀렸어요'만 작게(판단 정확도 기록용, 관리필요도_확인.json)
     b.innerHTML = r.lv < 0 ? "" : `<span class="careLv ${CARE_L[r.lv][1]}">${CARE_L[r.lv][0]}</span>${r.praise ? ' <span class="careLv cp">칭찬 추천</span>' : ""}`;
+    const sg = careSig(r), seen = careOkAll[sid] && careOkAll[sid].sig === sg, open = careOpen.has(sid);
+    const base = (r.lv > 0 && r.why.length ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 && r.why.length ? " / " : "") + "칭찬 추천 · " + r.praise : "");
     const aiTxt = r.aiWhy.length || r.trend || r.watch ? `<div class="careAi"><span class="careLv cai">AI</span> ${esc([r.trend, ...r.aiWhy].filter(Boolean).join(" · "))}${r.watch ? `<br>다음 레슨: ${esc(r.watch)}` : ""}${r.aiAt ? ` <span class="muted">(${esc(r.aiAt.slice(5).replace("-", "/"))} 판단)</span>` : ""}</div>` : "";
-    w.innerHTML = r.lv > 0 || r.praise || aiTxt ? `<span>${esc((r.lv > 0 && r.why.length ? CARE_L[r.lv][0] + " · " + r.why.join(" · ") : "") + (r.praise ? (r.lv > 0 && r.why.length ? " / " : "") + "칭찬 추천 · " + r.praise : ""))}</span>${aiTxt}`
-      + (r.lv > 0 ? ((ok ? ok.sig === sg : fb) ? ` <span class="muted">· ${(ok && ok.sig === sg ? ok : fb).verdict === "ok" ? "맞음" : "아님"}으로 표시함</span>` : ` <button type="button" class="small ghost" data-cfb="ok">맞음</button><button type="button" class="small ghost" data-cfb="no">아님</button>`) : "") : "";
-    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, { lv: r.lv, why: [...r.why, ...r.aiWhy.map(t => "AI: " + t)], ai: r.ai ?? null }, x.dataset.cfb); fbAll[sid + "|" + today] = { verdict: x.dataset.cfb };
-      careOkAll[sid] = { sig: sg, verdict: x.dataset.cfb, at: new Date().toISOString() }; LS.set("vn_care_ok", careOkAll); careOpen.delete(sid); fill(); toast("고마워요 · 판단 기준을 다듬는 데 써요"); }); });
+    if (!base && !aiTxt) { w.innerHTML = ""; return; }
+    const need = careNeed(r) && !seen, pill = "min-height:30px;padding:2px 10px;font-size:.82rem";
+    if (!open) {
+      w.innerHTML = need ? `<button type="button" class="careAlert" style="${pill};display:block;width:100%;text-align:left;border:0;border-radius:10px;background:#ffe3cc;color:#8a3b00;font-weight:700">⚠ 확인할 일 · ${esc(careShort(r))} ›</button>`
+        : `<button type="button" class="ghost small careFold" style="${pill}">📝 AI 메모${r.aiAt ? ` <span class="muted">(${esc(r.aiAt.slice(5).replace("-", "/"))})</span>` : ""} ›</button>`;
+      w.firstElementChild.onclick = (ev) => { ev.stopPropagation(); careOpen.add(sid); if (need) { careOkAll[sid] = { sig: sg, seen: 1, at: new Date().toISOString() }; LS.set("vn_care_ok", careOkAll); } fill(); };
+      return; }
+    w.innerHTML = `${base ? `<span>${esc(base)}</span>` : ""}${aiTxt}<div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="small ghost" data-cfc>접기</button>${r.lv > 0 && !(fbAll[sid + "|" + today]) ? `<button type="button" class="small ghost" data-cfb="no" style="opacity:.75">틀렸어요</button>` : ""}</div>`;
+    w.querySelector("[data-cfc]").onclick = (ev) => { ev.stopPropagation(); careOpen.delete(sid); fill(); };
+    w.querySelectorAll("[data-cfb]").forEach(x => x.onclick = (ev) => { ev.stopPropagation(); careFbSave(sid, { lv: r.lv, why: [...r.why, ...r.aiWhy.map(t => "AI: " + t)], ai: r.ai ?? null }, "no"); fbAll[sid + "|" + today] = { verdict: "no" };
+      careOpen.delete(sid); fill(); toast("알려 줘서 고마워요 · 판단 기준을 다듬는 데 써요"); }); });
   fill();   // 마지막 레슨은 바로(이미 있는 자료)
   careAiLoad().then(v => { aiAll = v || {}; fill(); }).catch(() => {});
   if (!portalUrl()) return;
