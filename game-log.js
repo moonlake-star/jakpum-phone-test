@@ -5,11 +5,12 @@
    ⚠ 게임 설계(종목·난이도·점수)가 바뀌면 여기 이름표와 line(), 서버 playClean_ 도 함께 고칠 것
    한 판: t 시작(초) · g 종목 · s 시간(초) · e 끝까지 1/그만둠 0 · v 성적 · n 문제 수 · i 푼 문제 · l 난이도(높낮이) · b 가장 좋은 값
           스페이스소닉: d 난이도 0~3 · r 배율 전 점수 · w 클리어 · sg 스테이지 · k 처치 · n 전체 몬스터 · a 평균 오차(센트) · h 공격 수 · p 완벽 · c 최고 연속
+          별을 부르는 목소리(보컬): v 모은 별 · n 전체 별 · sh·sm·sl 높은·가운데·낮은 자리에서 모은 별
    m = 평균 치우침(센트, + 높게 · − 낮게) — 스페이스소닉·슬라이더 */
 (function (G) {
   "use strict";
   const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
-  const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉" };
+  const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "별을 부르는 목소리" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
   const DIF = ["보통", "어려움", "매우 어려움", "전설"];
   const pad = (n) => String(n).padStart(2, "0"), dk = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -37,7 +38,7 @@
     try { recover();
       for (const k of read().q.filter((q) => q.startsWith(w + "|"))) { if (who() !== w) break;   // 보내는 사이 다른 계정으로 바뀌면 멈춤(남의 기록으로 안 들어가게)
         const a = read().days[k], sent = JSON.stringify(a || []);
-        if (a && a.length) { const r = await host.send(k.slice(w.length + 1), a); if (!r || typeof r.saved !== "number") break; }   // 옛 서버는 saved가 없음 → 그대로 두고 다음에
+        if (a && a.length) { const r = await host.send(k.slice(w.length + 1), a); if (!r || typeof r.saved !== "number") break; if (r.saved < a.length) continue; }   // 옛 서버는 saved가 없음 → 그대로 두고 다음에 · (12/13) 새 게임을 모르는 옛 서버가 일부만 받았으면 지우지 않고 다음에 다시
         const s = read(); if (JSON.stringify(s.days[k] || []) === sent) { s.q = s.q.filter((q) => q !== k); write(s); } }
     } catch (e) {} finally { busy = false; if (more) { more = false; setTimeout(flush, 0); } }   // 보내는 동안 끝난 판
   }
@@ -62,6 +63,7 @@
     if (p.g === "quiz") return `${N(p.v)}/${p.e ? N(p.n) : N(p.i)} 맞힘`;
     if (p.g === "drone") return `${N(p.v)}/${p.e ? 10 : N(p.i)} 맞힘${N(p.b) ? ` · 가장 작게 ${N(p.b)}센트` : ""}`;
     if (p.g === "auto") return p.e ? `${N(p.v)}센트까지 구분` : `${N(p.i)}문제`;
+    if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9} · 높은 ${N(p.sh)} · 가운데 ${N(p.sm)} · 낮은 ${N(p.sl)}`;
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
   const line = (p) => `${label(p)} — ${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
@@ -74,10 +76,10 @@
   }
   function card(days) {
     const all = plays(days), hm = (t) => { const d = new Date(N(t) * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, md = (d) => `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}`;
-    if (!all.length) return `<div class="card gameCard"><b>🎮 음감 게임</b><p class="muted" style="margin:4px 0 0">아직 기록이 없어요 · 수강생이 게임을 하면 시간과 성적이 판마다 쌓여요(12/13부터)</p></div>`;
+    if (!all.length) return `<div class="card gameCard"><b>🎮 게임</b><p class="muted" style="margin:4px 0 0">아직 기록이 없어요 · 수강생이 게임을 하면 시간과 성적이 판마다 쌓여요(12/13부터)</p></div>`;
     const by = {}; all.forEach((p) => { (by[p.day] = by[p.day] || []).push(p); }); const ds = Object.keys(by).sort().reverse();
     const row = (o) => `<p style="margin:6px 0 0"><b>${o.name}</b> · ${o.n}판 · ${dur(o.s)}${o.done ? ` · 최고 ${num1(o.best)}${o.u}${o.g === "fall" ? (o.en ? ` · 평균 오차 ${o.en > 1 ? `처음 ${num(o.e0)} → 최근 ` : ""}${num(o.e1)}센트` : "") : o.done > 1 ? ` · 처음 ${num1(o.first)} → 최근 ${num1(o.last)}${o.u}` : ""}` : " · 끝까지 한 판 없음"}${o.g === "fall" && o.wins ? ` · 🏆 클리어 ${o.wins}번` : ""}</p>`;
-    return `<div class="card gameCard"><b>🎮 음감 게임</b> <span class="muted" style="font-size:.85rem">최근 14일 중 ${ds.length}일 · ${all.length}판 · 합계 ${dur(secs(days))}</span>${groups(days).map(row).join("")}
+    return `<div class="card gameCard"><b>🎮 게임</b> <span class="muted" style="font-size:.85rem">최근 14일 중 ${ds.length}일 · ${all.length}판 · 합계 ${dur(secs(days))}</span>${groups(days).map(row).join("")}
       <details style="margin-top:8px"><summary class="muted">날짜별 자세히</summary>${ds.map((d) => `<p style="margin:8px 0 0"><b>${md(d)}</b> · ${by[d].length}판 · ${dur(by[d].reduce((a, p) => a + N(p.s), 0))}</p>${by[d].sort((a, b) => b.t - a.t).map((p) => `<p class="muted" style="margin:2px 0 0 10px;font-size:.85rem">${hm(p.t)} ${line(p)}</p>`).join("")}`).join("")}</details>
       <p class="muted" style="margin:8px 0 0;font-size:.85rem">시간은 화면을 켜고 실제로 하는 동안만 · 최고·처음 → 최근은 끝까지 한 판만 · 센트는 작을수록 정확(반음 = 100센트)</p></div>`;
   }
@@ -85,7 +87,7 @@
   function month(days, ym) {   // 월간 성장 리포트 한 줄(수강생에게도 보낼 수 있음 — 사실만)
     const d = (Array.isArray(days) ? days : []).filter((x) => x && String(x.day).slice(0, 7) === ym), all = plays(d); if (!all.length) return null;
     const win = all.filter((p) => p.g === "fall" && p.w).reduce((a, p) => Math.max(a, N(p.d)), -1), f = groups(d).filter((o) => o.g === "fall" && o.done).sort((a, b) => b.best - a.best)[0];
-    return `음감 게임 ${all.length}판 · ${dur(secs(d))}${win >= 0 ? ` · 스페이스소닉 ‘${DIF[win]}’ 클리어` : f ? ` · 스페이스소닉 최고 ${num(f.best)}점` : ""}`;
+    return `게임 ${all.length}판 · ${dur(secs(d))}${win >= 0 ? ` · 스페이스소닉 ‘${DIF[win]}’ 클리어` : f ? ` · 스페이스소닉 최고 ${num(f.best)}점` : ""}`;
   }
   G.GameLog = { init: (h) => { host = h; flush(); }, on: () => !!who(), begin, end, quit, flush, sub, NAME, LV, DIF, plays, secs, dur, line, card, month, groups, _read: read };
 })(typeof window !== "undefined" ? window : this);

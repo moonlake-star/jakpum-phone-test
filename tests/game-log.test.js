@@ -34,7 +34,7 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   const f1 = world(); f1.L.init({ who: () => "u1", send: async () => null }); f1.L.begin("slide", () => ({ i: 1 })); f1.run(60);
   const f2 = world(f1.store); f2.L.init({ who: () => "u1", send: async () => null }); f2.jump(62); f2.L.begin("drone", () => ({ i: 1 })); assert.deepStrictEqual(f2.db().days["u1|2026-12-13"].map((x) => [x.g, x.s]), [["slide", 60]]);
   // 보내는 동안 끝난 판도 이어서 보냄 · 보내는 사이 계정이 바뀌면 멈춤
-  const g1 = world(), out = []; let free = null, acc = "u1"; g1.L.init({ who: () => acc, send: (x, q) => new Promise((r) => { out.push(j(q)); free = () => r({ saved: 1 }); }) });
+  const g1 = world(), out = []; let free = null, acc = "u1"; g1.L.init({ who: () => acc, send: (x, q) => new Promise((r) => { out.push(j(q)); free = () => r({ saved: q.length }); }) });
   g1.L.begin("drone", () => ({})); g1.run(5); g1.L.end(); g1.L.begin("drone", () => ({})); g1.run(5); g1.L.end(); free(); await later(); assert.deepStrictEqual(out.map((x) => x.length), [1, 2]); free(); await later(); assert.deepStrictEqual(g1.db().q, []);
   const h1 = world({ sn_games: JSON.stringify({ q: ["u1|2026-12-12", "u1|2026-12-13"], days: { "u1|2026-12-12": [{ t: 1, g: "quiz" }], "u1|2026-12-13": [{ t: 2, g: "quiz" }] } }) }), o2 = []; acc = "u1"; h1.L.init({ who: () => acc, send: async (x) => { o2.push(x); acc = "u2"; return { saved: 1 }; } }); await later(); assert.deepStrictEqual(o2, ["2026-12-12"], "u1 기록이 u2로 안 감");
   // 한 폰 두 사람: 남의 기록은 안 보냄 · 로그인 없으면 기록 안 함
@@ -48,9 +48,11 @@ const tok = (sub) => "a." + Buffer.from(JSON.stringify({ sub })).toString("base6
   assert.strictEqual(L.line({ t: T, g: "quiz", l: "hard", v: 4, i: 5, n: 5, e: 1, s: 70 }), "높낮이 맞히기 5 어려움 — 4/5 맞힘 · 1분 10초");
   const days = [{ day: "2026-12-13", sec: 0, g: [F, { t: T + 900, g: "auto", s: 60, e: 1, v: 22 }] }, { day: "2026-12-12", sec: 90, g: [{ t: T - 86400, g: "auto", s: 60, e: 1, v: 40 }] }, { day: "2026-11-30", g: [{ t: T - 13 * 86400, g: "quiz", s: 50, e: 0 }] }];
   const h = L.card(days); assert.ok(h.includes("최근 14일 중 3일 · 4판 · 합계 7분 10초") && h.includes("최고 22센트 · 처음 40 → 최근 22센트") && h.includes("클리어 1번") && h.includes("끝까지 한 판 없음") && h.includes("20:10 스페이스소닉"), h);
-  assert.strictEqual(L.month(days, "2026-12"), "음감 게임 3판 · 6분 20초 · 스페이스소닉 ‘전설’ 클리어"); assert.strictEqual(L.month(days, "2026-10"), null);
+  assert.strictEqual(L.month(days, "2026-12"), "게임 3판 · 6분 20초 · 스페이스소닉 ‘전설’ 클리어"); assert.strictEqual(L.month(days, "2026-10"), null);
   assert.ok(L.card([{ day: "2026-12-13", sec: 60 }]).includes("아직 기록이 없어요")); assert.ok(L.card(undefined));
   assert.ok(!/[<>]/.test(L.line({ t: T, g: "quiz", l: "<b>", v: "<i>", e: 1 })), "서버에서 온 글자는 화면에 그대로 안 나감");
+  assert.strictEqual(L.line({ t: T, g: "star", s: 30, e: 1, v: 7, n: 9, sh: 2, sm: 4, sl: 1 }), "별을 부르는 목소리 — 별 7/9 · 높은 2 · 가운데 4 · 낮은 1 · 30초");
+  { const z = world(); let sv = 0; z.L.init({ who: () => "u1", send: async () => ({ saved: sv }) }); z.L.begin("star", () => ({ v: 3, n: 9 })); z.run(30); z.L.end({ v: 7, n: 9, sh: 2, sm: 4, sl: 1 }); await later(); assert.strictEqual(z.db().q.length, 1, "새 게임을 모르는 옛 서버면 폰에 남겨 둠"); sv = 1; await z.L.flush(); assert.strictEqual(z.db().q.length, 0); }
   // play.js와 이름이 어긋나지 않게(게임 설계가 바뀌면 여기서 걸림)
   ["quiz", "auto", "drone", "slide", "fall"].forEach((g) => assert.ok(play.includes(`gl("begin", "${g}"`), g));
   const P = (() => { const w = { localStorage: { getItem: () => null, setItem() {} }, Date, JSON, Math, setTimeout }; w.window = w; vm.createContext(w); vm.runInContext(play, w); return w.Play; })();

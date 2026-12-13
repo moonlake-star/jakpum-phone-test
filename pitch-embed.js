@@ -56,5 +56,6 @@
   G.addEventListener("message", (e) => {
     if (e.origin !== location.origin || !cur || e.source !== cur.f.contentWindow) return;
     if (e.data && e.data.vnPitch === "close") cur.close();
+    if (e.data && e.data.vnPitch === "badges") { cur.close(); setTimeout(() => document.dispatchEvent(new Event("pitch:badges")), 120); }   // (12/13) 보컬 게임 결과 '나의 배지 보기' → 연습 창을 닫고 배지로
   });
 })(window);

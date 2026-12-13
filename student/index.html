@@ -439,6 +439,7 @@ function badgeCardHtml() {   // 첫 화면 한 줄: 모은 수 + 곧 받을 배�
 }
 let badgeT = 0;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { clearTimeout(badgeT); badgeT = setTimeout(() => badgeCheck(), 1200); } });   // 연습 천재·다른 앱에 갔다 오면
+document.addEventListener("pitch:badges", () => { if (!data) return; myLessons(); $("myBadges")?.scrollIntoView({ block: "start" }); });   // (12/13) 보컬 게임 결과 → 나의 배지
 function myLessons(ym) { snSub();   // '나의 레슨': 이번 달 달력 + 그 달 레슨 목록(누르면 노트) + 배지
   const s = data.status || {}, days = Array.isArray(s.days) ? s.days : [];
   ym = ym || calYm(new Date());
