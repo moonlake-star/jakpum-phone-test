@@ -1,0 +1,128 @@
+// 노래 영상 — 화면 없이 시험할 수 있는 계산: 시간표·가사·mp3 정보·리미터
+export const XF = 2, TAIL = 7, FADE = 3, MIN = 1;
+export const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+export const ease = (x) => .5 - .5 * Math.cos(Math.PI * cl(x, 0, 1));
+
+/* 시간표. 영상끼리 2초(짧으면 길이의 절반) 겹침 · 내용 끝 C = 영상과 노래 중 먼저 끝나는 곳 · 그 뒤 검은 화면 7초 */
+export function plan(S) {
+  const G = [];
+  S.clips.forEach((c, i) => {
+    const p = S.clips[i - 1], g = G[G.length - 1];
+    if (p && p.m === c.m && Math.abs(p.b - c.a) < .05) { g.q.push([c, i]); g.n += c.b - c.a; } else G.push({ q: [[c, i]], n: c.b - c.a });
+  });
+  const o = []; let e = 0;
+  G.forEach((g, k) => {
+    const x = k ? Math.min(XF, g.n / 2, G[k - 1].n / 2) : 0; let t = e - x; const gs = t, ge = t + g.n;
+    g.q.forEach(([c, i], m) => { const len = c.b - c.a; o.push({ c, i, s: t, e: t + len, len, x: m ? 0 : x, gs, gx: x, ge, ox: 0 }); t += len; }); e = t;
+  });
+  o.forEach((q, j) => { const n = o.slice(j + 1).find((r) => r.gs > q.gs); q.nx = n ? n.gx : 0; });   // 뒤 영상과 겹치는 길이
+  o.vend = e; o.mend = S.mus ? Math.max(0, S.mus.dur - S.mus.from) : Infinity;
+  o.C = Math.min(e, o.mend); o.end = o.C > 0 ? o.C + TAIL : 0; o.fade = Math.max(.01, Math.min(FADE, o.C / 2)); return o;
+}
+/* t초에 보이는 영상(아래→위)과 진하기 */
+export const layersAt = (P, t) => t >= P.C ? [] : P.filter((q) => t >= q.s && t < q.e).map((q) => ({ q, al: q.gx ? cl((t - q.gs) / q.gx, 0, 1) : 1, t: q.c.a + t - q.s }));
+/* 영상 소리 크기: 겹치는 동안 교차(크기 합이 일정하게 들리도록 제곱근) · 화면이 어두워질 때 같이 작아짐 */
+export function clipGain(P, q, t, snd) {
+  if (!snd.on || t < q.s || t >= q.e || t >= P.C) return 0;
+  const i = q.gx ? cl((t - q.gs) / q.gx, 0, 1) : 1, o = q.nx ? cl((q.ge - t) / q.nx, 0, 1) : 1;
+  return Math.pow(10, snd.db / 20) * Math.sqrt(i * o) * cl(t / P.fade, 0, 1) * cl((P.C - t) / P.fade, 0, 1);
+}
+/* 검은 화면 진하기: 맨 앞 3초 밝아짐 · 맨 끝 3초 어두워짐(노래 소리는 줄이지 않음) */
+export const blackAt = (P, t) => t >= P.C ? 1 : 1 - Math.min(ease(t / P.fade), ease((P.C - t) / P.fade));
+
+/* 가사: 줄 시작만 있으므로 줄 안 차오름은 글자 수에 비례해 나눔 */
+export function lyricLines(S) {
+  if (!S.ly) return [];
+  const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1] }));
+  L.forEach((l, i) => {
+    const n = L[i + 1], ch = [...l.x.replace(/ /g, "")].length || 1; l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;
+    l.w = l.x.split(" ").map((w) => { const d = (l.e - l.t) * [...w].length / ch, r = [t, w, t + d]; t += d; return r; });
+  });
+  return L;
+}
+/* 제목 화면이 끝나는 때: 첫 가사 직전까지 3~6초 */
+export function cardEnd(S, L) { if (!S.song || !S.song[0]) return 0; const l = L.find((l) => l.t > 0); return cl(l ? l.t - .2 : 6, 3, 6); }
+
+/* ── 가사 찾기(songdeck.js 규칙 + 서버 song_extras 가수 확인) ── */
+export function parseLrc(txt) {
+  const out = [];
+  for (const ln of String(txt || "").split(/\r?\n/)) {
+    const ts = [...ln.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)]; if (!ts.length) continue;
+    const tx = ln.replace(/\[[^\]]*\]/g, "").replace(/<[\d:.]+>/g, "").replace(/\s+/g, " ").trim(); if (!tx) continue;
+    for (const m of ts) out.push([Math.round((+m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0)) * 100) / 100, tx]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+export function cleanTitle(t) { const s = String(t || "").replace(/[(\[（【][^)\]）】]*[)\]）】]/g, " ").replace(/\b(official|lyrics?|lyric video|audio|mv|m\/v|live|karaoke|instrumental|inst|mr|cover|remaster(?:ed)?)\b/gi, " ").replace(/\s+/g, " ").trim(); return s || String(t || "").trim(); }
+const norm = (t) => String(t || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), hg = (t) => /[가-힣]/.test(t);
+/* 괄호 안에 다른 글자로 적은 같은 제목도 같은 곡(Through the Night (밤편지)) */
+const names = (t) => { const s = String(t || ""), hk = hg(s); return new Set([cleanTitle(s), ...[...s.matchAll(/[(\[（]([^)\]）]+)[)\]）]/g)].map((m) => m[1]).filter((x) => hk && hg(x) !== hg(cleanTitle(s)) && !/ver|버전|live|feat|with|prod|inst|remaster|mr|ost|acoustic|remix/i.test(x))].map(norm).filter(Boolean)); };
+export const sameTitle = (a, b) => { const y = names(b); for (const x of names(a)) if (y.has(x)) return true; return false; };
+/* 1 같은 가수 · 0 글자가 달라 비교 못 함(아이유 ↔ IU) · −1 다른 가수 */
+export function artistMatch(cand, want) {
+  let cmp = false;
+  /* 함께 부른 사람·괄호 속 다른 표기·한글/영문 병기를 나눠 이름 전체로 비교(일부만 같으면 다른 사람) */
+  const parts = (s) => { const o = []; for (const p of String(s || "").split(/[,&\/;()（）\[\]·]|\s(?:feat\.?|ft\.?|with|x)\s/i)) o.push(p, p.replace(/[^가-힣]/g, ""), p.replace(/[가-힣]/g, "")); return [...new Set([s, ...o].map(norm))].filter(Boolean); };
+  for (const c of parts(cand)) for (const w of parts(want)) { if (hg(c) !== hg(w)) continue; cmp = true; if (c === w) return 1; }
+  return cmp ? -1 : 0;
+}
+/* 후보 고르기. 길이 ±6초면 그대로(fit), 길이가 달라도 가수까지 확실히 같으면 첫 줄만 맞추게(fit=false) */
+export function pickLyrics(list, title, artist, dur) {
+  let best = null;
+  for (const it of Array.isArray(list) ? list : []) {
+    if (!it || it.instrumental || !it.syncedLyrics || !sameTitle(it.trackName, title)) continue;
+    const am = artistMatch(it.artistName, artist); if (am < 0) continue;
+    const df = dur > 0 && it.duration > 0 ? Math.abs(it.duration - dur) : 99, fit = df <= 6; if (!fit && am < 1) continue;
+    const lines = parseLrc(it.syncedLyrics); if (lines.length < 4) continue;
+    const sc = (fit ? 0 : 1000) + (am ? 0 : 100) + df; if (!best || sc < best.sc) best = { sc, fit, lines, title: it.trackName, artist: it.artistName };
+  }
+  return best;
+}
+/* 찾으면 {lines,fit} · 없으면 null · 인터넷이 안 되면 undefined */
+export async function fetchLyrics(title, artist, dur, F = fetch) {
+  const tl = cleanTitle(title), ar = String(artist || "").trim(); if (!tl || !ar) return null;
+  const B = "https://lrclib.net/api/search?", qs = (o) => new URLSearchParams(o).toString(); let reached = false, best = null;
+  const j = async (u) => { const c = new AbortController(), tm = setTimeout(() => c.abort(), 9000); try { const r = await F(u, { signal: c.signal }); reached = true; return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(tm); } };
+  for (const q of [{ track_name: tl, artist_name: ar }, { q: ar + " " + tl }, { track_name: tl }]) {
+    const p = pickLyrics(await j(B + qs(q)), tl, ar, dur); if (p && (!best || p.sc < best.sc)) best = p; if (best && best.fit) return best;
+  }
+  return best || (reached ? null : undefined);
+}
+
+/* ── mp3 정보 → [제목, 가수]. 엉터리면 비움 ── */
+const junk = (s) => { const t = String(s || "").replace(/\0/g, "").trim(); return !t || /^(unknown|untitled|no title|track\s*\d*|audio\s*track|알 ?수 ?없음|제목 ?없음|<.*>|various artists?|녹음.*|음성.*|recording.*|\d+)$/i.test(t) || /https?:|www\.|\.(com|net|org|kr|co)\b/i.test(t) || /�|[ÃÂÀ-ÿ]{3}/.test(t) ? "" : t; };
+const split = (s) => { const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(s); return m ? [m[2].trim(), m[1].trim()] : null; };   // '가수 - 제목'
+export function songFromTags(tags, fileName) {
+  const t = junk(tags && tags.title), a = junk(tags && tags.artist);
+  if (t) { const p = split(t); return p && (!a || norm(p[1]) === norm(a)) ? p.map(cleanTitleKeep) : [cleanTitleKeep(t), a]; }
+  const p = split(String(fileName || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_/g, " ").replace(/^\d{1,3}[.)]\s*/, "")); if (p && junk(p[0]) && junk(p[1])) return p.map(cleanTitleKeep);
+  return null;
+}
+const cleanTitleKeep = (t) => cleanTitle(t);
+/* 교체한 노래가 같은 곡인가: 길이 ±6초이고, 정보가 있으면 제목·가수도 맞아야 함 */
+export const sameSong = (old, oldSong, neu, neuSong) => Math.abs(old.dur - neu.dur) <= 6 && (!neuSong || !oldSong || (sameTitle(neuSong[0], oldSong[0]) && artistMatch(neuSong[1], oldSong[1]) >= 0));
+
+/* ── 리미터: 5ms 미리 보기 · 표본 사이 봉우리(4배)까지 −1dB 아래 ── */
+export class Limiter {
+  constructor(sr = 48000, db = -1.2) {   // 표본 사이 봉우리를 어림하는 오차 0.2dB만큼 낮게
+    this.c = Math.pow(10, db / 20); this.N = Math.max(8, Math.round(sr * .005)); this.rel = 1 - Math.exp(-1 / (sr * .08));
+    this.H = [1, 2, 3].map((p) => { const h = []; let s = 0; for (let i = 0; i < 12; i++) { const x = i - 5 - p / 4, v = (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * (.5 + .5 * Math.cos(Math.PI * x / 6.5)); h.push(v); s += v; } return h.map((v) => v / s); });
+    const D = this.D = this.N + 5; this.lat = D; this.bl = new Float32Array(D + 1); this.br = new Float32Array(D + 1); this.w = 0;
+    this.hl = new Float32Array(24); this.hr = new Float32Array(24); this.hp = 0;
+    this.q = new Float64Array(this.N + 2); this.qi = new Float64Array(this.N + 2); this.a = 0; this.z = 0; this.n = 0;   // 창 안 가장 작은 값
+    this.box = new Float64Array(this.N).fill(1); this.sum = this.N; this.bi = 0; this.env = 1; this.min = 1;
+  }
+  peak(h) { const p = this.hp, H = this.H; let m = Math.max(Math.abs(h[p + 5]), Math.abs(h[p + 6])); if (m < this.c * .5) return m; for (let k = 0; k < 3; k++) { const c = H[k]; let s = 0; for (let i = 0; i < 12; i++) s += c[i] * h[p + i]; s = Math.abs(s); if (s > m) m = s; } return m; }
+  /* 제자리에서 바꿈(출력은 lat 표본 늦음) */
+  process(L, R) {
+    const N = this.N, cap = N + 2, D1 = this.D + 1;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i], r = R[i]; this.hp = (this.hp + 1) % 12; const p = this.hp; this.hl[(p + 11) % 12] = this.hl[(p + 11) % 12 + 12] = l; this.hr[(p + 11) % 12] = this.hr[(p + 11) % 12 + 12] = r;
+      const pk = Math.max(this.peak(this.hl), this.peak(this.hr)), g = pk > this.c ? this.c / pk : 1, n = this.n++;
+      while (this.z > this.a && this.q[(this.z - 1) % cap] >= g) this.z--; this.q[this.z % cap] = g; this.qi[this.z % cap] = n; this.z++; while (this.qi[this.a % cap] <= n - N) this.a++;
+      const mn = this.q[this.a % cap]; this.env = mn < this.env ? mn : this.env + (mn - this.env) * this.rel;
+      this.sum += this.env - this.box[this.bi]; this.box[this.bi] = this.env; this.bi = (this.bi + 1) % N; const k = Math.min(1, this.sum / N); if (k < this.min) this.min = k;
+      this.bl[this.w] = l; this.br[this.w] = r; this.w = (this.w + 1) % D1; L[i] = this.bl[this.w] * k; R[i] = this.br[this.w] * k;
+    }
+  }
+}

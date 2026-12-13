@@ -1,0 +1,40 @@
+// (12/13 사용자) 노래 영상 앱 — 시간표·끝 처리·가사 고르기·mp3 정보·리미터
+const assert = require("assert"), fs = require("fs"), path = require("path");
+(async () => {
+  const C = await import("../cover/core.mjs"), near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, a + " ≠ " + b);
+  const clip = (m, a, b) => ({ m, a, b }), S = (clips, dur, o = {}) => ({ clips, mus: dur ? { dur, from: 0 } : null, snd: { on: false, db: -12 }, song: null, ly: null, ...o });
+  // 2초 겹침, 짧으면 절반
+  let P = C.plan(S([clip("a", 0, 10), clip("b", 0, 10), clip("c", 0, 10)])); near(P.C, 26); near(P.end, 33); near(P[1].s, 8); near(P[1].x, 2); near(P[0].nx, 2);
+  P = C.plan(S([clip("a", 0, 10), clip("b", 0, 3)])); near(P[1].x, 1.5); near(P.C, 11.5);
+  P = C.plan(S([clip("a", 0, 5), clip("a", 5, 10)])); near(P[1].x, 0); near(P.C, 10);   // 이어지는 같은 영상은 겹치지 않음
+  // 끝: 영상·노래 중 먼저 끝나는 곳 + 검은 화면 7초
+  P = C.plan(S([clip("a", 0, 30)], 20)); near(P.C, 20); near(P.end, 27); P = C.plan(S([clip("a", 0, 30)], 200)); near(P.C, 30); near(P.end, 37); assert.strictEqual(C.plan(S([])).end, 0);
+  // 맨 앞·맨 끝 3초 페이드
+  near(C.blackAt(P, 0), 1); near(C.blackAt(P, 1.5), .5); near(C.blackAt(P, 3), 0); near(C.blackAt(P, 27), 0); near(C.blackAt(P, 28.5), .5); near(C.blackAt(P, 30), 1); near(C.blackAt(P, 36), 1);
+  // 영상 소리: 기본 꺼짐, 켜면 −12dB, 겹치는 동안 힘의 합이 일정
+  P = C.plan(S([clip("a", 0, 10), clip("b", 0, 10)])); const on = { on: true, db: -12 }; assert.strictEqual(C.clipGain(P, P[0], 5, { on: false, db: -12 }), 0); near(C.clipGain(P, P[0], 5, on), 10 ** (-12 / 20)); near(C.clipGain(P, P[0], 8.5, on) ** 2 + C.clipGain(P, P[1], 8.5, on) ** 2, 10 ** (-1.2));
+  // 제목 화면 3~6초
+  const ly = (t) => ({ ly: { lines: [[t, "가나 다라"], [t + 5, "마바"]] }, song: ["제목", "가수"] }); for (const [t, e] of [[2, 3], [5, 4.8], [20, 6]]) { const s = S([clip("a", 0, 60)], 0, ly(t)); near(C.cardEnd(s, C.lyricLines(s)), e); }
+  // 가사: 제목만 같으면 안 씀
+  const lrc = "[00:10.00]하나\n[00:14.00]둘\n[00:18.00]셋\n[00:22.50]넷", it = (o) => ({ trackName: "밤편지", artistName: "아이유", duration: 253, syncedLyrics: lrc, ...o });
+  assert(C.pickLyrics([it()], "밤편지", "아이유", 250).fit); assert.strictEqual(C.pickLyrics([it({ artistName: "다른가수" })], "밤편지", "아이유", 253), null); assert.strictEqual(C.pickLyrics([it({ trackName: "새벽 밤편지" })], "밤편지", "아이유", 253), null);
+  assert(C.pickLyrics([it({ artistName: "IU" })], "밤편지", "아이유", 253).fit); assert.strictEqual(C.pickLyrics([it({ artistName: "IU" })], "밤편지", "아이유", 300), null); assert.strictEqual(C.pickLyrics([it()], "밤편지", "아이유", 300).fit, false);
+  assert.strictEqual(C.artistMatch("IU (아이유)", "아이유"), 1);
+  for (const [c, w, n] of [["버즈비", "버즈", -1], ["박효신 PARK HYO SHIN", "박효신", 1], ["윤하(Younha", "윤하", 1], ["김동률, 이소은", "김동률", 1], ["Standing Egg (스탠딩 에그)", "스탠딩 에그", 1], ["IU", "아이유", 0]]) assert.strictEqual(C.artistMatch(c, w), n, c);
+  assert(C.sameTitle("Through the Night (밤편지)", "밤편지")); assert(!C.sameTitle("Better Without You", "Without You")); assert.deepStrictEqual(C.parseLrc(lrc)[3], [22.5, "넷"]);
+  assert.strictEqual(await C.fetchLyrics("밤편지", "", 200, async () => { throw 1; }), null); assert.strictEqual(await C.fetchLyrics("밤편지", "아이유", 200, async () => { throw 1; }), undefined);
+  assert((await C.fetchLyrics("밤편지 (MR)", "아이유", 253, async () => ({ ok: true, json: async () => [it()] }))).fit);
+  // mp3 정보
+  assert.deepStrictEqual(C.songFromTags({ title: "밤편지", artist: "아이유" }, "x.mp3"), ["밤편지", "아이유"]); assert.deepStrictEqual(C.songFromTags({ title: "아이유 - 밤편지" }, "x.mp3"), ["밤편지", "아이유"]); assert.deepStrictEqual(C.songFromTags(null, "아이유 - 밤편지.mp3"), ["밤편지", "아이유"]);
+  assert.strictEqual(C.songFromTags({ title: "Track 01", artist: "Unknown" }, "final_mix3.mp3"), null); assert.strictEqual(C.songFromTags({ title: "www.mp3site.com" }, "a.mp3"), null);
+  // 교체: 같은 곡이면 가사 유지
+  assert(C.sameSong({ dur: 250 }, ["밤편지", "아이유"], { dur: 252 }, null)); assert(!C.sameSong({ dur: 250 }, ["밤편지", "아이유"], { dur: 252 }, ["좋은 날", "아이유"])); assert(!C.sameSong({ dur: 250 }, ["밤편지", "아이유"], { dur: 200 }, ["밤편지", "아이유"]));
+  // 리미터: 넘치지 않음 · 작은 소리는 그대로 · 나눠 넣어도 같음
+  const sr = 48000, n = sr, gen = (f) => Float32Array.from({ length: n }, (_, i) => f(i / sr)), cap = 10 ** (-1 / 20), tp = (x) => { let m = 0; for (let i = 16; i < x.length - 16; i++) for (let k = 0; k < 4; k++) { let s = 0; if (k) for (let j = -15; j <= 16; j++) { const d = k / 4 - j; s += x[i + j] * Math.sin(Math.PI * d) / (Math.PI * d) * (.5 + .5 * Math.cos(Math.PI * d / 16.5)); } else s = x[i]; m = Math.max(m, Math.abs(s)); } return m; };
+  for (const f of [(t) => 3 * Math.sin(2 * Math.PI * 440 * t), (t) => 1.6 * Math.sin(2 * Math.PI * 11990 * t + .7), (t) => (Math.sin(t * 9e4) + Math.sin(t * 300) + (t % .1 < .0004 ? 4 : 0))]) { const l = gen(f), r = gen(f); new C.Limiter(sr).process(l, r); assert(tp(l) <= cap, "봉우리 " + 20 * Math.log10(tp(l))); }
+  const a = gen((t) => .5 * Math.sin(2 * Math.PI * 440 * t)), b = a.slice(), o = a.slice(), m = new C.Limiter(sr); m.process(a, b); for (let i = m.lat; i < n; i += 97) near(a[i], o[i - m.lat], 1e-6);
+  const g = (t) => 2 * Math.sin(2 * Math.PI * 200 * t), x = gen(g), x2 = gen(g), y = gen(g), y2 = gen(g), q = new C.Limiter(sr); new C.Limiter(sr).process(x, x2); for (let i = 0; i < n; i += 128) q.process(y.subarray(i, i + 128), y2.subarray(i, i + 128)); near(x[40000], y[40000], 1e-6);
+  // 화면 규칙: mp3는 '교체', '빼기' 아님 · 가사 글꼴은 보컬 그래프 + 무료 6가지
+  const app = fs.readFileSync(path.join(__dirname, "../cover/app.mjs"), "utf8"), dr = fs.readFileSync(path.join(__dirname, "../cover/draw.mjs"), "utf8"); assert(/data-a="mus">교체</.test(app) && !/musDel/.test(app)); const F = /export const FONTS = \{(.*)\};/.exec(dr)[1]; assert.strictEqual((F.match(/: \[/g) || []).length, 7); assert(F.startsWith(' dasi: ["보컬 그래프"') && F.includes("주아")); assert(dr.includes('"감사합니다"'));
+  console.log("cover-core ok");
+})().catch((e) => { console.error(e); process.exit(1); });
