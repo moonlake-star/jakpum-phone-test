@@ -25,3 +25,11 @@ const B = (v) => { const d = Float32Array.from(v); return { length: d.length, du
   assert.ok(U.includes("if (full && cv.back && Array.isArray(cv.back.pts)"), "회색 코러스 줄");
   console.log("duet ok");
 })().catch((e) => { console.error(e); process.exit(1); });
+// (12/14) 화음 버튼 · 구분 어려운 음 색
+{ const cutU = (a, b) => { const i = U.indexOf(a), j = U.indexOf(b, i); assert.ok(i > 0 && j > i, "tune " + a); return U.slice(i, j); };
+  const api = new Function(cutU("  function ambOf(cv)", "  function fixAbs(cv)") + cutU("  const SRC_C = {", "  // ── (11/02 16:45") + "; return { ambOf, backView, hasBack, srcCol, SRC_C };")();
+  const cv = { pts: [[1, 2]], hi: { a: 1 }, levels: [3], key: 1, amb: [[10, 11]], tmap: [[0, 0], [10, 10], [12, 11], [20, 19]], _fixes: [], back: { pts: [[1, 1], [2, 1], [3, 1]], hi: { b: 1 }, levels: [] } };
+  assert.equal(api.srcCol(cv, 11.5), api.SRC_C.amb, "타이밍을 고친 곡은 새 시간으로"); assert.notEqual(api.srcCol(cv, 9), api.SRC_C.amb);
+  cv._fixes = [{ t0: 10, t1: 12, midi: 60 }]; assert.equal(api.srcCol(cv, 11), api.SRC_C.teacher, "선생님이 고치면 선생님 색");
+  const b = api.backView(cv); assert.equal(b.pts, cv.back.pts); assert.equal(b.back.pts, cv.pts, "메인은 회색 뒤로"); assert.ok(!("_fixes" in b) && !b.amb);
+  assert.ok(api.hasBack(cv) && !api.hasBack({ pts: [] }), "화음이 있는 곡만 버튼"); }
