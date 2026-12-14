@@ -17,7 +17,7 @@ const B = (v) => { const d = Float32Array.from(v); return { length: d.length, du
   const of = new Function(cut("function mkDuetOffer(r)", "\nasync function mkLoad") + "; return mkDuetOffer;")();
   const d = { status: "done", render_count: 1 };
   assert.ok(of(d)); assert.ok(!of({ ...d, lesson_folder: "x" })); assert.ok(!of({ ...d, pitch_source: "lead" })); assert.ok(!of({ ...d, result: { pitch: { duet: { state: "none" } } } }));
-  const ff = new Function(cut("function mkDuetFail(r)", "\nfunction mkDuetOffer") + "; return mkDuetFail;")(), q = { ...d, duet_fail: { why: "x" }, baked_sig: "새", rendered_sig: "옛", pitch_source: "lead" }; ff(q);
+  const ff = new Function(cut("function mkDuetFail(r)", "\nfunction mkDuetOffer") + "\n; return mkDuetFail;")(), q = { ...d, duet_fail: { why: "x" }, baked_sig: "새", rendered_sig: "옛", pitch_source: "lead" }; ff(q);
   assert.equal(q.baked_sig, "옛", "못 나누면 이번 고침은 '아직 안 들어감'"); assert.ok(of(q), "버튼이 다시 나옴");
   assert.ok(T.includes("if (mkTracks[name] === t) delete mkTracks[name];"), "받기 실패 뒤 다시 받기");
   assert.ok(T.includes('r.pitch_source = "lead"') && T.includes("r.fix_backup = {"), "고침 보관 후 요청");

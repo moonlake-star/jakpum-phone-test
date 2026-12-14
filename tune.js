@@ -851,7 +851,7 @@
         if (c != null) { if (st.yc == null) st.yc = c; else if (Math.abs(c - st.yc) > half * 0.45) st.ycT = c;
           if (st.ycT != null) { st.yc += (st.ycT - st.yc) * 0.12; if (Math.abs(st.ycT - st.yc) < 3) { st.yc = st.ycT; st.ycT = null; } } } }
       vClamp(st, st.backV || cv); const c = st.yc ?? (lo + hi) / 2; lo = c - half; hi = c + half;
-    } else if (full && st.yo) { vClamp(st, st.backV || cv); lo += st.yo; hi += st.yo; }   // (11/02 19:48 사용자) 확대 안 해도 위아래로 밀어 보기
+    } else if (full && st.yo) { vClamp(st, cv); lo += st.yo; hi += st.yo; }   // (11/02 19:48 사용자) 확대 안 해도 위아래로 밀어 보기
     if (full && st && (st.yz || 1) < 1) { const ex = (hi - lo) * (1 / st.yz - 1) / 2; lo -= ex; hi += ex; }   // (12/11 사용자 '상하 줌 한계 더 축소' · 코덱스 P1·P2) 오므리면 위아래 원래의 0.6배까지 — 그래프 높이와 상관없이, 가사 자리 계산 전에
     if (full && st.focusC != null) {   // 고치기 창이 뜨며 그래프가 줄어들 때 고른 막대가 화면 안(위아래 20% 안쪽)에 오게 한 번 옮김
       const fc = st.focusC, m = (hi - lo) * 0.2; st.focusC = null;
