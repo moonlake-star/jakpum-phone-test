@@ -142,7 +142,7 @@
     return { v: ly.v || null, alt: !!ly.alt, late: ly.late || null, at: new Date().toISOString(), words }; }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
-    lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
+    lyrOnsets(cv); const OFF_ = (Array.isArray(cv._fixes) ? cv._fixes : []).filter(f => f && f.off), key = lySig(ly) + "|" + cv._lyRev + "|" + OFF_.map(f => f.t0 + "~" + f.t1).join(); if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = lyrLines(cv), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], W_ = /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(String(q[1])) ? sylWord(cv, q, a, d0, d) : null, bd0 = W_ ? W_.b0 : sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length)), bd = W_ ? W_.bd : ly.late ? lateBd(cv, q, cs, bd0) : bd0;
@@ -154,13 +154,19 @@
     { const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv);
       const sE0_ = songEnd(cv), sEnd_ = sE0_ != null ? sE0_ + 0.3 : null;   // 노래 끝 0.3초 뒤부터는 말소리
       for (const x of S) { x.v = x.t; if (!kt) continue; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x.t) lo = m + 1; else hi = m; }
-        { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && P[i][kt] != null) { sg = true; break; } x.ns = !sg; } if (sEnd_ != null && x.t >= sEnd_) x.ns = true; if (x.wd.m) continue;   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
+        { let sg = false; for (let i = Math.max(0, lo - 6); i < P.length && +P[i][0] <= x.e; i++) if (+P[i][0] >= x.t - 0.1 && (P[i][kt] != null || (cv._orig && cv._orig[i] != null) || (P[i][1] != null && OFF_.some(f => +P[i][0] >= f.t0 - 0.001 && +P[i][0] <= f.t1 + 0.001)))) { sg = true; break; } x.ns = !sg; }   /* (12/14 사용자 '멀이 안 보여') 🎤원음으로 둔 음은 정음 칸이 비어도 노래 */ if (sEnd_ != null && x.t >= sEnd_) x.ns = true; if (x.wd.m) continue;   // (12/11 사용자 '노래 끝난 뒤 말소리에 가사') 글자 구간에 정음(노래)이 하나도 없으면 블록 위에 안 그림(가사창은 그대로)
         if (!(lo > 0 && P[lo - 1][1] != null && x.t - +P[lo - 1][0] <= 0.06)) continue; const lim = Math.min(x.e, x.t + 0.35); let tg = null;
         const pt_ = P[lo - 1][kt] != null ? +P[lo - 1][kt] : null; { for (let i = lo; i < P.length && +P[i][0] < lim; i++) if (P[i][kt] != null && (pt_ == null || Math.abs(+P[i][kt] - pt_) >= 50)) { tg = +P[i][kt]; break; } }   /* 글자 시작이 앞 음 끝(슬로프 직전)에 걸려도 새 음을 찾음 */
         for (let i = lo; i < P.length && +P[i][0] < lim; i++) { if (tg == null && P[i][kt] != null) tg = +P[i][kt]; if (tg != null && P[i][1] != null && Math.abs(+P[i][1] - tg) <= 60 && P[i + 1] && P[i + 1][1] != null && Math.abs(+P[i + 1][1] - tg) <= 60) { x.v = +P[i][0]; break; }   /* (12/11 코덱스 [46] P2) 한 점 스침 말고 두 점 연속으로 닿은 곳 · (12/11 사용자 '슬로프 내려가기 직전 가사는 대부분 내려간 뒤가 맞음') 미끄러짐 끝(새 음 도착)에 그림 */ } } }
     S.sort((x, y_) => x.t - y_.t); ly._st = { key, S }; return S;
   }
   // (12/11 사용자 '엔진이 직접 맞추면') 서버가 낱말에 글자(음절)별 시작 시각을 붙여 주면([시작, 낱말, [글자1, 글자2, …]]) 그 시각을 그대로 글자 경계로 — 아래 가사창·블록 위 글자 같이 씀 · 수·순서가 안 맞으면 앱 추정
+  // (12/14 사용자 '4반음 이상 내려갔다가 2음 안에 다시 올라오면 글자를 앞뒤 글자 높이쯤에 두고 점선으로 이어 줘') 글자마다 부른 높이(센트) → 잠깐 내려간 글자면 앞뒤 중 낮은 쪽 높이, 아니면 null · 화면 이동과 무관하게 곡 시각으로만 정함
+  function sylCent(cv, x) { const P = cv.pts || [], kt = tgCol(cv), a = x.v != null ? x.v : x.t, b = Math.min(x.e, a + 0.5), F = (cv._fixes || []).filter(f => f && f.off), v = []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
+    for (let i = lo; i < P.length && +P[i][0] < b; i++) { const p = P[i], off = F.some(f => p[0] >= f.t0 && p[0] <= f.t1), c = off || !kt || p[kt] == null ? p[1] : p[kt]; if (c != null) v.push(+c); } if (!v.length) return null; v.sort((p, q) => p - q); return v[v.length >> 1]; }
+  function sylDip(S, k, H) { const ok = (a, b) => a >= 0 && b < S.length && !S[a].ns && !S[b].ns && S[b].t - S[a].e < 0.6 && S[b].t - S[a].t < 3; const c = H(k); if (c == null) return null;
+    for (const s of [k, k - 1]) { if (s < 1 || !ok(s - 1, s) || (s < k && !ok(s, k))) continue; const p = H(s - 1), c0 = H(s); if (p == null || c0 == null || p - c0 < 400 || p - c < 400) continue;   // s = 처음 내려간 글자
+      for (let n = k + 1; n <= s + 2; n++) { if (!ok(n - 1, n)) break; const u = H(n); if (u != null && u - c >= 400) return Math.min(p, u); } } return null; }
   const sylBd = (q, n, b) => { const c = Array.isArray(q) ? q[2] : null; if (!Array.isArray(c) || c.length !== n) return null; const r = c.map(Number); for (let i = 0; i < n; i++) if (!isFinite(r[i]) || (i && r[i] < r[i - 1])) return null; return b > r[n - 1] ? [...r, b] : null; };
   // (12/11 사용자 '하나씩 제보·수동 수정은 힘듦 → 글자 시작 찍기') 글자 하나의 시작을 tn(초)으로: 그 낱말의 글자 시각을 셋째 칸에 모두 적고(안 건드린 글자는 지금 그려진 자리 그대로) 넷째 칸 "m"
   //  낱말이 줄 첫 낱말이면 줄 시작도 같이 · 원본 가사(cv.lyr.lines)를 고침 → 저장은 부르는 쪽 · 되돌리기용 이전 값을 돌려줌
@@ -946,6 +952,7 @@
         const vAt = (xa) => { let a_ = 0, b_ = vis.length; while (a_ < b_) { const m = (a_ + b_) >> 1; if (xs(vis[m][0]) < xa) a_ = m + 1; else b_ = m; } return a_; };
         const topIn = (xa, xb) => { let tp = 1e9; for (const b of bars) { if (b.x1 < xa || b.x0 > xb) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
           for (let u = vAt(xa); u < vis.length; u++) { const p = vis[u]; if (xs(p[0]) > xb) break; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c]) - 6); } } return tp; };
+        const HC_ = new Map(), H_ = (k) => { if (!HC_.has(k)) HC_.set(k, sylCent(cv, SY_[k])); return HC_.get(k); }, UP_ = 7;   // (12/14 사용자 '블롭가사를 조금만 더 위쪽에')
         const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
         for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) { const sy = SY_[k]; if (sy.e < tL) continue;
           if (sy.ns) continue; const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40;   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */ if (x0_ > w + 20) break;
@@ -954,9 +961,11 @@
           const topAt = (xa) => { const v_ = topIn(xa - 4, xa + tw + 4); return v_ < 1e8 ? v_ : topIn(xa - near, xa + tw + near); };
           let xs_ = x0_ - 2, ys_ = topAt(xs_);
           for (let it = 0; it < 4; it++) { const hit = PL.find(q => xs_ < q[1] + 2 && xs_ + tw > q[0] - 2 && Math.abs(ys_ - q[2]) < Math.max(fz, q[3]) + 2); if (!hit) break; xs_ = hit[1] + 2; ys_ = topAt(xs_); }   // 이미 놓은 글자 어느 것과도 안 겹치게
-          if (ys_ > 1e8) continue; PL.push([xs_, xs_ + tw, ys_, fz, sy]); st._lyrBx = PL;
+          if (ys_ > 1e8) continue; ys_ -= UP_; let dy_ = null; { const dc = sylDip(SY_, k, H_); if (dc != null) { const t_ = y(dc - 90) + fz * 0.36; if (ys_ - t_ > fz + 12) { dy_ = ys_ + UP_; ys_ = t_; let q_; for (let it = 0; it < 4 && (q_ = PL.find(q => xs_ < q[1] + 8 && xs_ + tw > q[0] - 8 && Math.abs(ys_ - q[2]) < fz + 8)); it++) ys_ = q_[2] + fz + 10; if (ys_ > dy_ - 14) { ys_ = dy_ - UP_; dy_ = null; } } } }   // 잠깐 내려간 음: 앞뒤 글자 높이쯤 + 블록까지 점선
+          PL.push([xs_, xs_ + tw, ys_, fz, sy]); st._lyrBx = PL;
+          if (dy_ != null) { g.save(); g.setLineDash([3, 4]); g.lineWidth = 2; g.strokeStyle = TC("rgba(236,239,243,.75)", "rgba(31,37,48,.6)"); g.beginPath(); g.moveTo(xs_ + tw / 2, ys_ - fz * 0.36 + fz / 2 + 4); g.lineTo(xs_ + tw / 2, dy_); g.stroke(); g.restore(); }
           const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
-          if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), ys_ + 3, on_ ? 2 : 1, on_ ? HP : 12); }
+          if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), ys_ + 3, on_ ? 2 : 1, on_ ? HP : 12 + UP_); }
           { const cx_ = xs_ + tw / 2, cy_ = ys_ - fz * 0.36, r0_ = Math.max(tw, fz) / 2 + 5, r_ = Math.min(r0_, Math.max(fz / 2 + 2, (nx_ - x0_) / 2 + 3));   // (12/12 사용자 시안 E) 글자 뒤 동그라미(테두리 없이 바탕+그림자) · 빠른 구간은 다음 글자까지 거리만큼 작게
             g.save(); g.shadowColor = TC("rgba(0,0,0,.55)", "rgba(0,0,0,.25)"); g.shadowBlur = 4; g.shadowOffsetY = 1; g.fillStyle = TC("rgba(30,34,42,.92)", "rgba(255,255,255,.96)"); g.beginPath(); if ([...sy.s].length > 1 && sy.wd.us && g.roundRect) g.roundRect(xs_ - 6, cy_ - fz / 2 - 4, tw + 12, fz + 8, (fz + 8) / 2); else g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); g.restore(); }   // 영어 음절은 알약 모양
           g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
