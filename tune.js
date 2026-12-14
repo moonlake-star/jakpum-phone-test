@@ -75,7 +75,7 @@
   }
   // (12/11 사용자 '노래 끝난 뒤 얘기하는 부분에 가사가 들러붙음') 줄 시각 안(앞뒤 0.3초)에 정음(노래로 본 음)이 하나도 없는 줄 = 말소리·잡음에 붙은 것 → 아래 가사창·블록 위 글자 모두에서 뺌
   //  정음 열이 없는 옛 자료는 그대로 · 가사·점 수가 바뀌면 다시 계산
-  function lyrLines(cv) {
+  function lyrLines(cv) { if (cv && cv._lyOf) cv = cv._lyOf;   // 화음 보기에서도 아래 가사창은 메인 노래 줄 그대로
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines)) return [];
     const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv), key = lySig(ly) + "|" + P.length + "|" + kt; if (ly._ll && ly._ll.key === key) return ly._ll.L;
     const at = (x) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x) lo = m + 1; else hi = m; } return lo; };
@@ -172,6 +172,57 @@
   // 글자 첫소리가 바람 소리(ㅅ·ㅆ·ㅈ·ㅉ·ㅊ, 영어 s·z·c·j·x·ts)이고 그 자리에 치찰음 모양이 있으면 그 모양(가장 가까운 것)
   function sibOf(UB, sy) { const s = String(sy.s || ""), h = s.charCodeAt(0) - 0xac00, on = h >= 0 && h < 11172 ? [9, 10, 12, 13, 14].includes(Math.floor(h / 588)) : /^[^a-z]*(s|z|c|j|x|ts)/i.test(s); if (!on) return null; const a = sy.t, b = Math.max(sy.t, sy.v != null ? sy.v : sy.t); let best = null, bd = 0.2;
     for (const u of UB || []) { if (u.k !== "s") continue; const d = Math.max(0, u.t0 - b, a - u.t1); if (d < bd) { bd = d; best = u; } } return best; }
+  // (12/14 사용자 '블롭 위 가사가 화면이 스크롤됨에 따라 재정렬되지 않게') 글자 자리를 화면에 보이는 것만 보고 매번 잡던 탓에, 옆 글자가 들어오고 나갈 때마다 자리가 바뀌었음
+  //  → 곡 시각으로 나눈 묶음(글자 사이가 넓게 빈 곳에서 끊음)마다 한 번만 정함: 가로 = 곡 처음부터의 거리 · 세로 = 그 아래 음 높이에서 몇 px 위. 화면 이동·재생·위 여백 변화는 자리를 안 바꿈(확대·음 고침·가사 고침 때만 다시)
+  //  o = { kt, bh, HP, X(초→px, 스크롤 빼고), k(센트당 px), noRaw, uv, gain(음 → 크기 배율), mt(글, 크기 → 폭), H(글자 → 부른 높이), drag(글자 → 끄는 중) }
+  function lyrGroups(S, D, X) {
+    const I = []; S.forEach((sy, k) => { if (!sy.ns) I.push({ x: X(sy.v != null ? sy.v : sy.t), t: sy.v != null ? sy.v : sy.t, k, w: 13 * [...sy.s].length }); }); for (const d of D) I.push({ x: X(d.t), t: d.t, d, w: 22 }); I.sort((a, b) => a.x - b.x);
+    const R = []; let g = null, e = 0; for (const i of I) { if (!g || i.x - e > 120) R.push(g = { it: [], x0: i.x, t0: i.t }); g.it.push(i); g.x1 = i.x; g.t1 = i.t; e = i.x + i.w; } return R;
+  }
+  function lyrObs(cv, o, a, b) {   // [a, b]초 안의 가릴 수 없는 것들: 막대 · 치찰음 모양 · 음정선
+    const P = cv.pts || [], { kt, bh, X, k: K } = o, Y = (c) => -c * K, at = (q) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < q) lo = m + 1; else hi = m; } return lo; };
+    const i0 = at(a), i1 = at(b), F = cv._fixes || [], fx = (q) => F.findIndex(f => q >= f.t0 - 1e-6 && q < f.t1 - 1e-6), AM = ambOf(cv), cOf = (p) => p[kt] != null ? p[kt] : p[kt + 1] != null && AM.some(r => p[0] >= r[0] - 0.01 && p[0] <= r[1] + 0.01) ? p[kt + 1] : null, bars = []; let r = null;
+    for (let i = i0; i < i1; i++) { const p = P[i], c = cOf(p); if (c == null) { r = null; continue; } const f = fx(p[0]); if (!r || r.c !== c || r.f !== f || p[0] - r.l >= BAR_GAP) bars.push(r = { c, f, t0: p[0] }); r.l = p[0]; r.t1 = p[0] + 0.04; }
+    const BA = bars.filter(q => q.f >= 0 || q.t1 - q.t0 >= 0.07).map(q => ({ t0: q.t0, x0: X(q.t0), x1: X(q.t1), y: Y(q.c), h: Math.max(bh, bh * o.gain((q.t0 + q.t1) / 2)) })), UA = [];
+    for (const u of o.uv || []) { if (u[1] < a || u[0] > b) continue; const n = u[2] === "s" ? BA.find(q => q.t0 >= u[1] - 0.02 && q.t0 - u[1] <= SIB_GAP) : null, c = n ? null : uvAnchor(cv, kt, u[0], u[1]); if (!n && c == null) continue;   // 붙을 음이 없는 치찰음 = 자리로 안 삼음(바닥에 붙던 까닭)
+      const w = Math.max(4, X(u[1]) - X(u[0])); UA.push({ x0: n ? n.x0 - w : X(u[0]), x1: n ? n.x0 : Math.max(X(u[0]) + 4, X(u[1])), y: n ? n.y : Y(c), h: Math.max(12, bh * 1.2), t0: u[0], t1: u[1], k: u[2] }); }
+    const BD = badOf(cv), al = (p, q) => !!q && Math.abs(q[0] - p[0]) <= 0.06 && (q[1] == null || p[1] == null || Math.abs(q[1] - p[1]) <= 400), V = []; for (let i = i0; i < i1; i++) { const p = P[i]; if ((al(p, P[i - 1]) || al(p, P[i + 1])) && !BD.some(q => p[0] >= q[0] - 0.02 && p[0] <= q[1] + 0.02)) V.push(p); }   // 화면에 안 그리는 튄 점은 피하지 않음
+    return { BA, UA, VL: V.length ? V : P.slice(i0, i1) };
+  }
+  // (11/26 사용자 '숨쉬는 음이 자꾸 상하로 왔다갔다') 앞뒤 0.6초 안 가장 가까운 정음 · (12/14 사용자 '이렇게 바닥에 붙지 않게') 보정을 끈 음 옆은 정음이 없어 맨 아래로 떨어졌음 → 그 음의 회색·분홍 막대 높이, 그것도 없으면 부른 높이
+  function uvAnchor(cv, kt, a, b) { const P = cv.pts || [], near = (get) => { let lo = 0, hi = P.length, best = null, bd = 9; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < a) lo = m + 1; else hi = m; }
+      for (let i = lo - 1; i >= 0 && a - P[i][0] <= 0.6; i--) if (get(P[i]) != null) { best = get(P[i]); bd = a - P[i][0]; break; } for (let i = lo; i < P.length && P[i][0] - b <= 0.6; i++) if (P[i][0] >= b && get(P[i]) != null) { if (P[i][0] - b < bd) best = get(P[i]); break; } return best; };
+    const c = near(p => p[kt]); if (c != null) return c; let g = null, gd = 0.6; for (const q of ghostsOf(cv, kt)) { const d = Math.max(0, q.t0 - b, a - q.t1); if (d <= gd && (g == null || d < gd)) { g = q.c; gd = d; } } return g != null ? g : near(p => p[1]); }
+  function lyrLay(cv, o, S, grp) {
+    const { kt, bh, X, k: K, mt } = o, Y = (c) => -c * K, HX = hiTop(cv), OB = lyrObs(cv, o, grp.t0 - 1.5, grp.t1 + 2.5), { VL } = OB, VX = VL.map(p => X(p[0])), OUT = [], BXA = [];
+    const vAt = (xa) => { let a = 0, b = VX.length; while (a < b) { const m = (a + b) >> 1; if (VX[m] < xa) a = m + 1; else b = m; } return a; };
+    let UB = [], BR = [], BX = []; const aim = (c) => { const f = (q) => q.x1 > c - 400 && q.x0 < c + 400; UB = OB.UA.filter(f); BR = OB.BA.filter(f); BX = BXA.filter(q => Math.abs(q[0] - c) < 400); };
+    const topIn = (xa, xb, nu) => { let tp = 1e9; if (!nu) for (const b of UB) if (b.x1 > xa && b.x0 < xb) tp = Math.min(tp, b.y - Math.max(b.h, bh) - 2); for (const b of BR) { if (b.x1 < xa || b.x0 > xb) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
+      for (let u = Math.max(0, vAt(xa) - 1); u < VL.length; u++) { const p = VL[u]; if (VX[u] < xa && !(VL[u + 1] && VL[u + 1][0] - p[0] <= 0.13)) continue; if (VX[u] > xb && !(u && VX[u - 1] <= xb && p[0] - VL[u - 1][0] <= 0.13)) break; const hx = HX ? HX.get(p) || 0 : 0; for (let c = 1; c < p.length; c++) { if ((c === 1 && o.noRaw) || p[c] == null) continue; tp = Math.min(tp, Y(p[c] + (c === kt ? 0 : hx)) - 6); } } return tp; };
+    // (12/14 사용자 '그래프와 겹치지 않게') 말풍선 네모(반너비 hw·반높이 hh)가 선·블록·먼저 놓은 말풍선에 안 닿는 자리: 옆으로 24px까지 조금 비키거나 그만큼 위로 — 덜 움직이는 쪽
+    const segHit = (xa, xb, ya, yb) => { for (let u = Math.max(1, vAt(xa)); u < VL.length; u++) { const p = VL[u - 1], q = VL[u], a = VX[u - 1], b = VX[u]; if (a > xb) break; if (q[0] - p[0] > 0.13) continue; const f0 = b > a ? Math.max(0, (xa - a) / (b - a)) : 0, f1 = b > a ? Math.min(1, (xb - a) / (b - a)) : 1;
+        for (let c = o.noRaw ? 2 : 1; c < p.length; c++) { if (c === kt || p[c] == null || q[c] == null) continue; const y0 = Y(p[c]), y1 = Y(q[c]), u0 = y0 + (y1 - y0) * f0, u1 = y0 + (y1 - y0) * f1, up = HX ? K * Math.max(HX.get(p) || 0, HX.get(q) || 0) : 0; if (Math.min(u0, u1) - up < yb + 4 && Math.max(u0, u1) > ya - 4) return true; } }
+      return UB.some(b => b.x1 > xa && b.x0 < xb && b.y - b.h < yb && b.y + b.h > ya) || BR.some(b => b.x1 > xa && b.x0 < xb && b.y - b.h * 0.8 < yb && b.y + b.h * 0.8 > ya); };
+    // 겹침은 지금 배율과, 피드백 상자 자리를 비우느라 위아래가 0.65배까지 눌린 배율 둘 다에서 봄(그 사이에서도 안 겹침)
+    const Z = 0.65, tops = new Map(), topAt = (cx, cy, hw, hh) => { const k = cx.toFixed(1) + "|" + hw.toFixed(1); let v = tops.get(k); if (v == null) { v = topIn(cx - hw - 3, cx + hw + 3); tops.set(k, v); } return v > 1e8 ? cy + hh + 3 : v; };
+    const hit = (cx, cy, hw, hh, q) => { if (Math.abs(cx - q[0]) >= hw + q[2]) return false; const h = hh + q[3], d = cy - q[1]; if (Math.abs(d) < h) return true; const tp = topAt(cx, cy, hw, hh), d2 = (tp * Z - (tp - cy)) - q[4]; return d > 0 ? d2 < h : d2 > -h; };
+    const free = (cx, cy, hw, hh) => !BX.some(q => hit(cx, cy, hw, hh, q)), SH_ = [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24, -24];
+    const spot = (c0, hw, hh, near, only, sib) => { const at = (cx) => { let v = topIn(cx - hw - 3, cx + hw + 3, !sib); if (v > 1e8 && near) v = topIn(cx - near - hw, cx + near + hw, !sib); if (!sib) v = Math.min(v, topIn(cx - hw - 3, cx + hw + 3));   /* 남의 치찰음 모양은 피하기만 하고 자기 자리로 삼지 않음 */ return v > 1e8 ? null : v - hh - 3; }; let best = null, bc = 1e9;
+      for (const d of only ? [0] : SH_) { const cy = at(c0 + d); if (cy == null || !free(c0 + d, cy, hw, hh)) continue; const cost = cy0(cy) + Math.abs(d) * 1.3; if (cost < bc - 0.01) { bc = cost; best = [c0 + d, cy]; } } if (best) return best;
+      let cx = c0, cy = at(cx); for (let it = 0; it < 6 && cy != null && !only; it++) { const h = BX.find(q => hit(cx, cy, hw, hh, q)); if (!h) break; cx = h[0] + h[2] + hw + 0.5; cy = at(cx); } if (cy == null) return null; for (let it = 0; it < 40 && !free(cx, cy, hw, hh); it++) cy -= 5; return [cx, cy]; }, cy0 = (cy) => -cy;
+    const put = (cx, cy, hw, hh, q) => { const tp = topAt(cx, cy, hw, hh); BXA.push([cx, cy, hw, hh, tp * Z - (tp - cy)]); OUT.push({ cx, c: -tp / K, up: tp - cy, hw, hh, ...q }); };
+    const G_ = grp.it.filter(i => !i.d).map(i => ({ ...i, sb: o.uv ? sibOf(OB.UA, S[i.k]) : null })).sort((a, b) => (b.sb ? 1 : 0) - (a.sb ? 1 : 0) || a.k - b.k);   // 치찰음 글자부터 제자리(그 모양 바로 위)를 잡고 나머지가 비킴
+    for (const { k, sb, x: x0 } of G_) { const sy = S[k], n = S[k + 1], nx = n ? X(n.v != null ? n.v : n.t) : x0 + 300; aim(x0);   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */
+      let fz = 22; const tw0 = mt(sy.s, 22), room = Math.max(nx - x0 + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
+      const tw = mt(sy.s, fz), near = Math.abs(X(sy.t + 0.5) - x0), pl = [...sy.s].length > 1 && !!sy.wd.us, hh = pl ? fz / 2 + 4 : Math.min(Math.max(tw, fz) / 2 + 5, Math.max(fz / 2 + 2, (nx - x0) / 2 + 3)), hw = pl ? tw / 2 + 5 : hh;   // 영어 음절 = 알약, 한 글자 = 동그라미(빠른 구간은 다음 글자까지 거리만큼 작게)
+      const drag = o.drag(sy), s_ = drag ? null : sb;   // (12/14 사용자 '해당 시빌런스 블롭 위에 가사를 위치시켜') ㅅ·ㅊ·s로 시작하는 글자 = 그 치찰음 모양 바로 위(앞뒤 글자 높이로 올리지 않음)
+      const sp = spot(s_ ? (s_.x0 + s_.x1) / 2 : x0 - 2 + tw / 2, hw, hh, near, drag, !!s_); if (!sp) continue; let [cx, cy] = sp, dy = null;
+      if (s_) { const c0 = (s_.x0 + s_.x1) / 2, b0 = s_.y - Math.max(s_.h, bh) - 5 - hh; sib: for (let t_ = b0; t_ > cy; t_ -= 6) for (const d of SH_) { const c = c0 + d; if (free(c, t_, hw, hh) && !segHit(c - hw, c + hw, t_ - hh, t_ + hh)) { cx = c; cy = t_; break sib; } } }   // 옆 음이 높아도 선에 안 닿는 한 그 모양 바로 위
+      { const dc = s_ ? null : sylDip(S, k, o.H); if (dc != null) { const b_ = topIn(x0 - 4, x0 + tw + 4), c0 = x0 - 2 + tw / 2; if (b_ < 1e8) dip: for (let t_ = Y(dc - 90); b_ - t_ > hh + 22; t_ += 10) for (const d of SH_) { const c = c0 + d; if (free(c, t_, hw, hh) && !segHit(c - hw - 3, c + hw + 3, t_ - hh, t_ + hh)) { cx = c; cy = t_; dy = -b_ / K; break dip; } } } }   // 잠깐 내려간 음: 앞뒤 글자 높이쯤 + 블록까지 점선(골이 좁아 선에 닿으면 조금 더 아래 · 그래도 닿으면 보통 자리)
+      put(cx, cy, hw, hh, { sy, x0, tw, fz, pl, dy }); }
+    const dw = Math.max(10, mt("-", 22)); for (const i of grp.it) { if (!i.d) continue; aim(i.x); const r = 11, sp = spot(i.x + dw / 2, r, r, 0); if (!sp || Math.abs(sp[0] - i.x - dw / 2) > 24.5) continue; put(sp[0], sp[1], r, r, { d: i.d }); }   // 이어 부른 음의 '~'(글자와 겹치면 안 그림)
+    return OUT;
+  }
   // (12/14 사용자 '블롭 위 음표가 왼쪽에 걸리지 않고 바로 퇴장하게') 화면엔 잘려 보여도 그 음이 실제로 시작한 시각 — 이름표를 거기에 붙여 블록과 함께 흘러 나가게(이름표가 다 나갈 만큼인 4초까지만 거슬러 감)
   function runHead(cv, kt, t0, fxOf) { const P = cv.pts || []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < t0 - 1e-6) lo = m + 1; else hi = m; } if (!P[lo]) return t0;
     const c = P[lo][kt], f = fxOf(+P[lo][0]); let i = lo; while (i > 0 && P[i - 1][kt] === c && P[i][0] - P[i - 1][0] < BAR_GAP && t0 - P[i - 1][0] < 4 && fxOf(+P[i - 1][0]) === f) i--; return +P[i][0]; }
@@ -650,7 +701,7 @@
   // (12/14 사용자 '메인음과 화음 구분이 어려운 음은 별도 색으로 · 자동 보정 안 함') 서버 amb [[시작, 끝]](원래 보컬 시간) → 화면 시간
   function ambOf(cv) { const A = (cv && cv.amb) || []; if (!A.length) return A; if (!cv._ambS || cv._ambS.src !== A || cv._ambS.tm !== cv.tmap) { const q = { bad: A, tmap: cv.tmap }; Object.defineProperty(cv, "_ambS", { value: { src: A, tm: cv.tmap, v: badOf(q) }, configurable: true, writable: true }); } return cv._ambS.v; }
   // 화음 버튼을 켰을 때 보는 자료: 코러스가 앞(색), 메인이 뒤(회색)
-  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; return q; }
+  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; Object.defineProperty(q, "_lyOf", { value: cv, enumerable: false }); return q; }
   function hasBack(cv) { return !!(cv && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length > 2); }
   function badOf(cv) {
     const B = (cv && cv.bad) || []; if (!B.length) return B; if (cv._badS && cv._badS.src === B) return cv._badS.v;
@@ -878,8 +929,9 @@
     // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
     //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
     // (12/11 사용자 '피드백이 켜 있을 땐 그래프 스크롤이 미리 좀 내려와 있게') 피드백을 켜 두면(번호가 있으면) 상자가 아직 안 떠도 상자 하나 높이만큼 위를 늘 비워 둠 · 확대 중에도(화면을 그만큼 위로 밀어 음정선이 상자 아래로)
+    let S0 = hi - lo;   // 글자 자리 잡기의 기준 세로 배율 — 피드백 상자 여백이 바뀌어도 그대로
     if (full && st && HP > 200) {
-      const zm = (st.yz || 1) > 1; if (!zm) { const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp; }
+      const zm = (st.yz || 1) > 1; if (!zm) { const cmp = (hi - lo) * 0.06; lo -= cmp; hi += cmp; S0 = hi - lo; }
       const ns = !st.notesHidden && (popM || st.advNotes) && typeof st.notes === "function" ? (st.notes() || []) : [];
       const pinK = st.popPin && st.popPin.k, on = ns.length > 0, nS = Math.max(on ? 1 : 0, Math.min(2, ns.filter(n => popWin(n, t, POP_LEAD_FS) || popWin(n, t + 1.2, POP_LEAD_FS)).length + (pinK ? 1 : 0))), shown = st._popEdge ? Object.keys(st._popEdge).length : 0;   // (12/11 코덱스 P2) 번호 눌러 고정한 말풍선도 · 곧 들어올 둘째 상자 높이도 미리
       const RES = nS > 0 ? (st._popTop != null && st.map ? st._popTop - st.map.T : 0) + Math.max(0, Math.min(2, nS) - shown) * (popM && o_teacher(st) ? 118 : 96) + 10 : 0;
@@ -994,16 +1046,10 @@
       // (12/11 사용자 '가사가 블롭·그래프와 겹치지 않게 · 왼쪽에 걸쳐 있지 말고 그대로 퇴장 · 아래 가사창처럼 정밀하게') 글자 = 아래 가사창이 그 글자를 채우기 시작하는 시각
       //  그 글자 구간 안에서 처음 소리 나는 점에 붙임(소리 없는 구간 글자는 생략) · 블록과 음정선 둘 다 위 · 화면 왼쪽으로 그대로 사라짐 · 앞 글자와 위아래로도 겹칠 때만 오른쪽으로 밂
       if (st && st.advOn && G.TuneAdv && cv.uv) {   // (11/04 사용자) 치찰음(노란 빗금)·호흡(회색 빗금) — 고급 보정에서만, 가까운 음 막대 높이에
-        // (11/26 사용자 '숨쉬는 음이 자꾸 상하로 왔다갔다') 숨 덩어리 높이 = 화면에 보이는 막대가 아니라 전체 음정 자료에서 앞뒤 0.6초 안 가장 가까운 음(스크롤·확대에 따라 바뀌지 않음)
-        const PT_ = cv.pts || [], anchorC = (a, b) => { let lo_ = 0, hi_ = PT_.length; while (lo_ < hi_) { const m_ = (lo_ + hi_) >> 1; if (PT_[m_][0] < a) lo_ = m_ + 1; else hi_ = m_; }
-          let pc = null, pd = 9, nc = null, nd = 9;
-          for (let i = lo_ - 1; i >= 0 && a - PT_[i][0] <= 0.6; i--) if (PT_[i][kt] != null) { pc = PT_[i][kt]; pd = a - PT_[i][0]; break; }
-          for (let i = lo_; i < PT_.length && PT_[i][0] - b <= 0.6; i++) if (PT_[i][0] >= b && PT_[i][kt] != null) { nc = PT_[i][kt]; nd = PT_[i][0] - b; break; }
-          return pc == null && nc == null ? null : pd <= nd ? pc : nc; };
         const ub = [];
         for (const u of G.TuneAdv.uvList(cv, st)) { if (u[1] < t0 - 1.2 || u[0] > t0 + W8 + 1.2) continue;
           const nxt = u[2] === "s" ? bars.filter(x => !x.ghost && x.t0 >= u[1] - 0.02 && x.t0 - u[1] <= SIB_GAP).sort((p_, q_) => p_.t0 - q_.t0)[0] : null;   // (11/24) 치찰음 = 뒤 모음 음표의 왼쪽 앞에 붙임(그 음 높이·그 음 시작에 맞닿게)
-          const w_ = Math.max(4, xs(u[1]) - xs(u[0])), x1 = nxt ? nxt.x0 : Math.max(xs(u[0]) + 4, xs(u[1])), x0 = nxt ? nxt.x0 - w_ : xs(u[0]), nb = nxt || null, ac_ = nb ? null : anchorC(u[0], u[1]), yy = nb ? nb.y : ac_ != null ? y(ac_) : T + HP - 14, hh = Math.max(12, bh * 1.2);
+          const w_ = Math.max(4, xs(u[1]) - xs(u[0])), x1 = nxt ? nxt.x0 : Math.max(xs(u[0]) + 4, xs(u[1])), x0 = nxt ? nxt.x0 - w_ : xs(u[0]), nb = nxt || null, ac_ = nb ? null : uvAnchor(cv, kt, u[0], u[1]), yy = nb ? nb.y : ac_ != null ? y(ac_) : T + HP - 14, hh = Math.max(12, bh * 1.2);
           { // (11/14 21:09 사용자 '멜로다인식 고고') 치찰음·숨 = 붙은 음 높이의 '잡음 덩어리' — 붙은 음 높이에, 모양 = 그 구간 소리 크기, 거친 점무늬
             const EVu = (st && typeof st.vbuf === "function" ? envOf(st.vbuf()) : null) || envCv(cv), isS = u[2] === "s";
             const N = Math.max(6, Math.round((x1 - x0) / 2)), top = [], bot = [];
@@ -1020,47 +1066,27 @@
         st.uvbars = ub;
       }
       if (st) st._lyrBx = st._dashBx = null;
-      if (LYN_ && vis.length) {   // (12/11 코덱스 [22] P1) 글자 자리 = 곡 전체에서 정한 글자 시각(화면 이동과 무관) · 높이만 그 아래 블록·음정선으로 · 아래에 소리가 없으면 0.5초 안 가까운 소리 높이, 그것도 없으면 생략
-        const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", BD_ = badOf(cv), VA = (cv.pts || []).filter(p => p[0] >= t0 - 1.2 && p[0] <= t0 + W8 + 1.2), al_ = (p, q) => !!q && Math.abs(q[0] - p[0]) <= 0.06 && (q[1] == null || p[1] == null || Math.abs(q[1] - p[1]) <= 400), VB = VA.filter((p, i) => (al_(p, VA[i - 1]) || al_(p, VA[i + 1])) && !BD_.some(r => p[0] >= r[0] - 0.02 && p[0] <= r[1] + 0.02)), VL = VB.length ? VB : VA, HX = hiTop(cv), tL = VL[0][0] - 0.5, tR = VL[VL.length - 1][0] + 0.5;   // 화면 밖 1.2초까지 봐야 가장자리에서 글자가 안 튐 · 화면에 안 그리는 튄 점은 피하지 않음
-        let lo = 0, hi = SY_.length; while (lo < hi) { const m = (lo + hi) >> 1; if (SY_[m].t < tL - 6) lo = m + 1; else hi = m; }
-        const vAt = (xa) => { let a_ = 0, b_ = VL.length; while (a_ < b_) { const m = (a_ + b_) >> 1; if (xs(VL[m][0]) < xa) a_ = m + 1; else b_ = m; } return a_; };
-        const UB = st.advOn && Array.isArray(st.uvbars) ? st.uvbars : [], topIn = (xa, xb, nu) => { let tp = 1e9; if (!nu) for (const b of UB) if (b.x1 > xa && b.x0 < xb) tp = Math.min(tp, b.y - Math.max(b.h, bh) - 2); for (const b of bars) { if (b.x1 < xa || b.x0 > xb) continue; tp = Math.min(tp, b.y - Math.max(b.h * 1.1, 10) - 2); }
-          for (let u = Math.max(0, vAt(xa) - 1); u < VL.length; u++) { const p = VL[u]; if (xs(p[0]) < xa && !(VL[u + 1] && VL[u + 1][0] - p[0] <= 0.13)) continue; if (xs(p[0]) > xb && !(u && xs(VL[u - 1][0]) <= xb && p[0] - VL[u - 1][0] <= 0.13)) break; const hx = HX ? HX.get(p) || 0 : 0; for (let c = 1; c < p.length; c++) { if ((c === 1 && st.noRaw) || p[c] == null) continue; tp = Math.min(tp, y(p[c] + (c === kt ? 0 : hx)) - 6); } } return tp; };
-        // (12/14 사용자 '그래프와 겹치지 않게') 말풍선 네모(반너비 hw·반높이 hh)가 선·블록·먼저 놓은 말풍선에 안 닿는 자리: 옆으로 24px까지 조금 비키거나 그만큼 위로 — 덜 움직이는 쪽
-        const segHit = (xa, xb, ya, yb) => { for (let u = Math.max(1, vAt(xa)); u < VL.length; u++) { const p = VL[u - 1], q = VL[u], a = xs(p[0]), b = xs(q[0]); if (a > xb) break; if (q[0] - p[0] > 0.13) continue; const f0 = b > a ? Math.max(0, (xa - a) / (b - a)) : 0, f1 = b > a ? Math.min(1, (xb - a) / (b - a)) : 1;
-            for (let c = st.noRaw ? 2 : 1; c < p.length; c++) { if (c === kt || p[c] == null || q[c] == null) continue; const y0 = y(p[c]), y1 = y(q[c]), u0 = y0 + (y1 - y0) * f0, u1 = y0 + (y1 - y0) * f1; const up = HX ? Math.max(y(p[c]) - y(p[c] + (HX.get(p) || 0)), y(q[c]) - y(q[c] + (HX.get(q) || 0))) : 0; if (Math.min(u0, u1) - up < yb + 4 && Math.max(u0, u1) > ya - 4) return true; } }
-          return UB.some(b => b.x1 > xa && b.x0 < xb && b.y - b.h < yb && b.y + b.h > ya) || bars.some(b => b.x1 > xa && b.x0 < xb && b.y - b.h * 0.8 < yb && b.y + b.h * 0.8 > ya); };
-        const BX = [], free = (cx, cy, hw, hh) => !BX.some(q => Math.abs(cx - q[0]) < hw + q[2] && Math.abs(cy - q[1]) < hh + q[3]), SH_ = [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24, -24];
-        const spot = (c0, hw, hh, near, only, sib) => { const at = (cx) => { let v = topIn(cx - hw - 3, cx + hw + 3, !sib); if (v > 1e8 && near) v = topIn(cx - near - hw, cx + near + hw, !sib); if (!sib) v = Math.min(v, topIn(cx - hw - 3, cx + hw + 3));   /* 남의 치찰음 모양은 피하기만 하고 자기 자리로 삼지 않음 */ return v > 1e8 ? null : v - hh - 3; }; let best = null, bc = 1e9;
-          for (const d of only ? [0] : SH_) { const cy = at(c0 + d); if (cy == null || !free(c0 + d, cy, hw, hh)) continue; const cost = -cy + Math.abs(d) * 1.3; if (cost < bc - 0.01) { bc = cost; best = [c0 + d, cy]; } } if (best) return best;
-          let cx = c0, cy = at(cx); for (let it = 0; it < 6 && cy != null && !only; it++) { const h = BX.find(q => Math.abs(cx - q[0]) < hw + q[2] && Math.abs(cy - q[1]) < hh + q[3]); if (!h) break; cx = h[0] + h[2] + hw + 0.5; cy = at(cx); } if (cy == null) return null; for (let it = 0; it < 40 && !free(cx, cy, hw, hh); it++) cy -= 5; return [cx, cy]; };
+      if (LYN_) {   // (12/11 코덱스 [22] P1) 글자 자리 = 곡 전체에서 정한 글자 시각(화면 이동과 무관) · 높이만 그 아래 블록·음정선으로 · 아래에 소리가 없으면 0.5초 안 가까운 소리 높이, 그것도 없으면 생략
+        const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", pps = (w - L) / W8, ox = xs0(0), K = (HP - 12) / S0, NG = ((st._adv && st._adv.ne && st._adv.ne.notes) || []).filter(x => x.gain_db && !x.mute), UV = st.advOn && G.TuneAdv && cv.uv ? G.TuneAdv.uvList(cv, st) : null;
         const hk_ = kt + "|" + (cv._fixes || []).map(f => [f.t0, f.t1, f.midi, f.off ? 1 : 0].join()).join(";"), HC_ = st._hc && st._hc.S === SY_ && st._hc.k === hk_ && !st.sel ? st._hc.m : new Map(); st._hc = { S: SY_, k: hk_, m: HC_ }; const H_ = (k) => { if (!HC_.has(k)) HC_.set(k, sylCent(cv, SY_[k])); return HC_.get(k); };
-        const PL = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
-        const KS = []; for (let k = lo; k < SY_.length && SY_[k].t <= tR; k++) if (SY_[k].e >= tL) KS.push(k); const SB = new Map(KS.map(k => [k, sibOf(UB, SY_[k])])); KS.sort((a, b) => (SB.get(b) ? 1 : 0) - (SB.get(a) ? 1 : 0) || a - b);   // 치찰음 글자부터 제자리(그 모양 바로 위)를 잡고 나머지가 비킴
-        for (const k of KS) { const sy = SY_[k];
-          if (sy.ns) continue; const x0_ = xs(sy.v != null ? sy.v : sy.t), nx_ = k + 1 < SY_.length ? xs(SY_[k + 1].v != null ? SY_[k + 1].v : SY_[k + 1].t) : w + 40;   /* (12/11) 소리 끊긴 뒤 글자는 가사창과 같은 t · 이어 부르며 음 바뀌는 글자만 새 음에 닿는 곳(v) */ if (x0_ > w + 20) continue;
-          let fz = 22; g.font = "bold 22px " + ff_; const tw0 = g.measureText(sy.s).width, room = Math.max(nx_ - x0_ + 10, 0); if (tw0 > room) fz = Math.max(13, Math.floor(22 * room / tw0));
-          g.font = "bold " + fz + "px " + ff_; const tw = g.measureText(sy.s).width, near = Math.abs(xs(sy.t + 0.5) - x0_);
-          const pl_ = [...sy.s].length > 1 && sy.wd.us && !!g.roundRect, hh_ = pl_ ? fz / 2 + 4 : Math.min(Math.max(tw, fz) / 2 + 5, Math.max(fz / 2 + 2, (nx_ - x0_) / 2 + 3)), hw_ = pl_ ? tw / 2 + 5 : hh_, gp_ = pl_ ? 11 : 2;   // 영어 음절 = 알약, 한 글자 = 동그라미(빠른 구간은 다음 글자까지 거리만큼 작게)
-          const drag_ = st._lyDrag && st.lyrEd && st.lyrEd.q === sy.wd.q && st.lyrEd.ci === sy.ci, sb_ = drag_ ? null : SB.get(k);   // (12/14 사용자 '해당 시빌런스 블롭 위에 가사를 위치시켜') ㅅ·ㅊ·s로 시작하는 글자 = 그 치찰음 모양 바로 위(앞뒤 글자 높이로 올리지 않음)
-          const sp_ = spot(sb_ ? (sb_.x0 + sb_.x1) / 2 : x0_ - 2 + tw / 2, hw_, hh_, near, drag_, !!sb_); if (!sp_) continue; let [cx_, cy_] = sp_, dy_ = null;
-          if (sb_) { const c0 = (sb_.x0 + sb_.x1) / 2, b0 = sb_.y - Math.max(sb_.h, bh) - 5 - hh_; sib: for (let t_ = b0; t_ > cy_; t_ -= 6) for (const d of SH_) { const c = c0 + d; if (free(c, t_, hw_, hh_) && !segHit(c - hw_, c + hw_, t_ - hh_, t_ + hh_)) { cx_ = c; cy_ = t_; break sib; } } }   // 옆 음이 높아도 선에 안 닿는 한 그 모양 바로 위
-          { const lim = Math.min(T + HP, lyrTop != null ? lyrTop : 1e9) - hh_ - 6; if (cy_ > lim && free(cx_, lim, hw_, hh_) && !segHit(cx_ - hw_, cx_ + hw_, lim - hh_, lim + hh_)) cy_ = lim; }   // 블록이 화면 아래·가사창 뒤로 벗어나 있으면 가사창 바로 위에 보이게
-          { const dc = sb_ ? null : sylDip(SY_, k, H_); if (dc != null) { const b_ = topIn(x0_ - 4, x0_ + tw + 4), c0 = x0_ - 2 + tw / 2; if (b_ < 1e8) dip: for (let t_ = y(dc - 90); b_ - t_ > hh_ + 22; t_ += 10) for (const d of SH_) { const c = c0 + d; if (free(c, t_, hw_, hh_) && !segHit(c - hw_ - 3, c + hw_ + 3, t_ - hh_, t_ + hh_)) { cx_ = c; cy_ = t_; dy_ = b_; break dip; } } } }   // 잠깐 내려간 음: 앞뒤 글자 높이쯤 + 블록까지 점선(골이 좁아 선에 닿으면 조금 더 아래 · 그래도 닿으면 보통 자리)
-          const xs_ = cx_ - tw / 2, ys_ = cy_ + fz * 0.36; BX.push([cx_, cy_, hw_, hh_]);
-          PL.push([xs_, xs_ + tw, ys_, fz, sy, gp_]); st._lyrBx = PL;
-          if (dy_ != null) { g.save(); g.setLineDash([3, 4]); g.lineWidth = 2; g.strokeStyle = TC("rgba(236,239,243,.75)", "rgba(31,37,48,.6)"); g.beginPath(); g.moveTo(cx_, cy_ + hh_); g.lineTo(cx_, dy_); g.stroke(); g.restore(); }
-          const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
-          if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), cy_ + hh_, on_ ? 2 : 1, on_ ? HP : 14); }
-          { // (12/12 사용자 시안 E) 글자 뒤 바탕 · (12/14 사용자) 밝은 화면 50% · 어두운 화면 75%(비치니 그림자 없음)
-            g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore(); }   // (12/14 사용자 '가사교정 버튼을 누르면 블롭 가사의 테두리 색이 변하게') 고치는 중 = 주황 테두리 · 영어 음절은 알약 모양
-          g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
-        // 이어 부른 음의 '~'(12/14 사용자 "'~' 로 바꿔" · 글자와 겹치면 안 그림)
-        { const dk_ = hk_ + "|" + JSON.stringify(cv.lyr.dash || 0), DC = st._dc && st._dc.S === SY_ && st._dc.k === dk_ && !st.sel ? st._dc : (st._dc = { S: SY_, k: dk_, ...lyrDashes(cv, SY_) }), DB = []; g.font = "bold 22px " + ff_; const tw = Math.max(10, g.measureText("-").width);
-          for (const d of DC.D) { if (d.t < tL) continue; if (d.t > tR) break; const r_ = 11, sp_ = spot(xs(d.t) + tw / 2, r_, r_, 0); if (!sp_) continue; const [cx_, cy_] = sp_, ys_ = cy_ + 8; if (Math.abs(cx_ - xs(d.t) - tw / 2) > 24.5) continue; BX.push([cx_, cy_, r_, r_]);
-            g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
-            g.strokeStyle = d.man && st.lyrEd ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.lineWidth = 2.4; g.lineCap = "round"; g.beginPath(); g.moveTo(cx_ - 6, cy_ + 1.6); g.bezierCurveTo(cx_ - 3, cy_ - 5.6, cx_ + 3, cy_ + 5.6, cx_ + 6, cy_ - 1.6); g.stroke(); g.lineCap = "butt"; DB.push({ x: cx_, y: cy_, r: r_, d }); PL.push([cx_ - r_, cx_ + r_, ys_, 22, null, 2]); }
-          st._dashBx = DB; st._lyrBx = PL; }
+        const dk_ = hk_ + "|" + JSON.stringify(cv.lyr.dash || 0), DC = st._dc && st._dc.S === SY_ && st._dc.k === dk_ && !st.sel ? st._dc : (st._dc = { S: SY_, k: dk_, ...lyrDashes(cv, SY_) });
+        const lk_ = [dk_, pps.toFixed(4), K.toFixed(4), ff_, st.noRaw ? 1 : 0, st._lyDrag ? 1 : 0, cv._tedits && cv._tedits.length ? cv._twK : "", NG.map(n => [n.t0, n.t1, n.gain_db].join()).join(";"), UV ? UV.map(u => [u[0], u[1], u[2]].join()).join(";") : ""].join("|");
+        const X = (tt) => (xs === xs0 ? tt : mapT(tt, cv._twM)) * pps, LC = st._lay && st._lay.S === SY_ && st._lay.k === lk_ && st._lay.hi === cv.hi && st._lay.bad === cv.bad ? st._lay : (st._lay = { S: SY_, k: lk_, hi: cv.hi, bad: cv.bad, G: lyrGroups(SY_, DC.D, X), m: new Map() });
+        const lo_ = { kt, bh, X, k: K, noRaw: !!st.noRaw, uv: UV, gain: (m) => { const n = NG.find(x => x.t0 <= m && x.t1 >= m); return n ? Math.max(0.4, Math.min(1.8, Math.pow(10, n.gain_db / 40))) : 1; }, mt: (s, f) => { g.font = "bold " + f + "px " + ff_; return g.measureText(s).width; }, H: H_, drag: (sy) => !!(st._lyDrag && st.lyrEd && st.lyrEd.q === sy.wd.q && st.lyrEd.ci === sy.ci) };
+        const ptSig = (a, b) => { const P = cv.pts; let i = 0, j = P.length, h = 7; while (i < j) { const m = (i + j) >> 1; if (+P[m][0] < a) i = m + 1; else j = m; } for (; i < P.length && +P[i][0] < b; i++) { const p = P[i]; for (let c = 0; c < p.length; c++) h = (h * 31 + (p[c] == null ? 1 : Math.round(p[c] * 100))) | 0; } return h; };   // 끌어서 고치는 중처럼 음정선이 바뀌면 그 묶음만 다시
+        const PL = [], DB = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
+        LC.G.forEach((gr, gi) => { if (ox + gr.x0 > w + 60 + 0.6 * pps || ox + gr.x1 < L - 160) return;   /* 치찰음 모양 위로 앞당겨 놓인 첫 글자까지 */ const sg = ptSig(gr.t0 - 1.5, gr.t1 + 2.5); let e = LC.m.get(gi); if (!e || e.sg !== sg) LC.m.set(gi, e = { sg, L: lyrLay(cv, lo_, SY_, gr) });
+          for (const q of e.L) { const cx_ = ox + q.cx, cy_ = y(q.c) - q.up, hw_ = q.hw, hh_ = q.hh; if (cx_ - hw_ > w + 40 || cx_ + hw_ < L - 60) continue;
+            if (q.d) { const d = q.d, r_ = q.hh; g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
+              g.strokeStyle = d.man && st.lyrEd ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.lineWidth = 2.4; g.lineCap = "round"; g.beginPath(); g.moveTo(cx_ - 6, cy_ + 1.6); g.bezierCurveTo(cx_ - 3, cy_ - 5.6, cx_ + 3, cy_ + 5.6, cx_ + 6, cy_ - 1.6); g.stroke(); g.lineCap = "butt"; DB.push({ x: cx_, y: cy_, r: r_, d }); PL.push([cx_ - r_, cx_ + r_, cy_ + 8, 22, null, 2]); continue; }
+            const { sy, tw, fz } = q, pl_ = q.pl && !!g.roundRect, x0_ = ox + q.x0, xs_ = cx_ - tw / 2, ys_ = cy_ + fz * 0.36; g.font = "bold " + fz + "px " + ff_; PL.push([xs_, xs_ + tw, ys_, fz, sy, q.pl ? 11 : 2]);
+            if (q.dy != null) { g.save(); g.setLineDash([3, 4]); g.lineWidth = 2; g.strokeStyle = TC("rgba(236,239,243,.75)", "rgba(31,37,48,.6)"); g.beginPath(); g.moveTo(cx_, cy_ + hh_); g.lineTo(cx_, y(q.dy)); g.stroke(); g.restore(); }
+            const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
+            if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), cy_ + hh_, on_ ? 2 : 1, on_ ? HP : 14); }
+            // (12/12 사용자 시안 E) 글자 뒤 바탕 · (12/14 사용자) 밝은 화면 50% · 어두운 화면 75%(비치니 그림자 없음) · '가사교정 버튼을 누르면 블롭 가사의 테두리 색이 변하게' 고치는 중 = 주황 테두리 · 영어 음절은 알약 모양
+            g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
+            g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); } });
+        st._dashBx = DB; st._lyrBx = PL;
         g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
       // → 선생님 화면에서만 회색 점선 막대(부른 높이에 가까운 음)로 보여 주고, 톡 하면 다른 막대처럼 고치기 창 — 고치기 전엔 자동 보정에 아무 영향 없음
@@ -1253,10 +1279,9 @@
         smoothPath(g, Q); }
       g.stroke();
     };
-    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인') 보기만 — 고르기·끌기 대상 아님
-      const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save(); g.lineWidth = 1; g.fillStyle = TC("rgba(205,211,220,.20)", "rgba(84,92,106,.24)"); g.strokeStyle = TC("rgba(205,211,220,.35)", "rgba(84,92,106,.40)");
-      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0; g.fillRect(X0, Y0, W_, H_); g.strokeRect(X0, Y0, W_, H_); }
-      g.strokeStyle = TC("rgba(205,211,220,.80)", "rgba(78,86,100,.75)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → '서브 라인은 블롭 생략하고 라인 투명도도 50퍼로') 선만 · 보기만 — 고르기·끌기 대상 아님
+      const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
+      g.strokeStyle = TC("rgba(205,211,220,.50)", "rgba(78,86,100,.50)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const H = hiOf(O), f_ = H ? O.hi.fps : 0; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
       if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { const c = H[i]; if (c == null) { fl(); continue; } if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xs(i / f_), y(c), i / f_]); pc = c; }
       fl(); g.stroke(); g.restore(); }

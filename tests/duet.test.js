@@ -22,7 +22,7 @@ const B = (v) => { const d = Float32Array.from(v); return { length: d.length, du
   assert.ok(T.includes("if (mkTracks[name] === t) delete mkTracks[name];"), "받기 실패 뒤 다시 받기");
   assert.ok(T.includes('r.pitch_source = "lead"') && T.includes("r.fix_backup = {"), "고침 보관 후 요청");
   assert.ok(T.includes("if (mkTracks[n].bk) parts.push"), "폰에서 만든 파일에도 코러스");
-  assert.ok(U.includes("if (full && cv.back && Array.isArray(cv.back.pts)"), "회색 코러스 줄");
+  assert.ok(U.includes("if (full && cv.back && Array.isArray(cv.back.pts)"), "회색 코러스 줄"); assert.ok(!U.includes("O._runs") && U.includes('TC("rgba(205,211,220,.50)", "rgba(78,86,100,.50)")'), "서브 라인 = 막대 없이 선만 50%");
   console.log("duet ok");
 })().catch((e) => { console.error(e); process.exit(1); });
 // (12/14) 화음 버튼 · 구분 어려운 음 색
@@ -31,5 +31,5 @@ const B = (v) => { const d = Float32Array.from(v); return { length: d.length, du
   const cv = { pts: [[1, 2]], hi: { a: 1 }, levels: [3], key: 1, amb: [[10, 11]], tmap: [[0, 0], [10, 10], [12, 11], [20, 19]], _fixes: [], back: { pts: [[1, 1], [2, 1], [3, 1]], hi: { b: 1 }, levels: [] } };
   assert.equal(api.srcCol(cv, 11.5), api.SRC_C.amb, "타이밍을 고친 곡은 새 시간으로"); assert.notEqual(api.srcCol(cv, 9), api.SRC_C.amb);
   cv._fixes = [{ t0: 10, t1: 12, midi: 60 }]; assert.equal(api.srcCol(cv, 11), api.SRC_C.teacher, "선생님이 고치면 선생님 색");
-  const b = api.backView(cv); assert.equal(b.pts, cv.back.pts); assert.equal(b.back.pts, cv.pts, "메인은 회색 뒤로"); assert.ok(!("_fixes" in b) && !b.amb);
+  const b = api.backView(cv); assert.equal(b.pts, cv.back.pts); assert.equal(b.back.pts, cv.pts, "메인은 회색 뒤로"); assert.ok(!("_fixes" in b) && !b.amb); assert.equal(b._lyOf, cv, "아래 가사창은 메인 줄");
   assert.ok(api.hasBack(cv) && !api.hasBack({ pts: [] }), "화음이 있는 곡만 버튼"); }
