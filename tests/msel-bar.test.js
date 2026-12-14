@@ -32,6 +32,7 @@ assert.deepStrictEqual(o2.map(f => [f.midi, !!f.cut]), [[60, true]], "나눔 표
 // 도구줄·묶어 저장·자동 스크롤이 코드에 있음
 assert.ok(!T.includes('data-gd="1"'), "▼▲ 버튼 없음(11/12 14:40)");
 assert.ok(T.includes("typeof o.onFixMany === \"function\"") && T.includes("setTimeout(flush, 450)"), "묶어 저장");
+{ const f = new Function(T.slice(T.indexOf("  function edgeRate("), T.indexOf("  function lyrHist(")) + "return edgeRate;")(); assert.ok(f(0) === 0.4 && f(1500) > f(800) && f(2500) > f(1500) && f(3000) === 2.5 && f(60000) === 2.5, "밀고 있으면 점점 빨라지고 최대 속도에서 멈춤"); }
 assert.ok(T.includes("const edgeAuto = (d)") && T.includes("drag.lx = l0.x; edgeAuto(drag);") && T.includes("clearInterval(d.auto)"), "가장자리 자동 스크롤");
 // 선생님 앱: 한 번에 받아 드라이브에는 한 번만 쓰고 wire에 넘김
 const f = H.indexOf("const onFixMany = async (list)"); assert.ok(f > 0, "onFixMany");
