@@ -71,13 +71,16 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
 
   const SI = R("student/index.html");
   const nl = SI.slice(SI.indexOf("function newLessonId("), SI.indexOf("function applyPortal("));
-  const C = { seenLocal: () => C.seen, URLSearchParams }; vm.createContext(C); vm.runInContext(nl, C);
+  const C = { seenLocal: () => C.seen, URLSearchParams, data: null }; vm.createContext(C); vm.runInContext(nl, C);
   const L = [{ id: "c" }, { id: "b" }, { id: "a" }];
   C.seen = {}; assert.strictEqual(C.newLessonId(new URLSearchParams(""), L), "", "?new가 없으면 아무것도 안 함");
   let p = new URLSearchParams("new=1"); assert.strictEqual(C.newLessonId(p, L), "c", "안 읽은 가장 최근 노트"); assert.ok(!p.has("new"), "한 번 쓰면 지움(다시 안 열림)");
   C.seen = { c: 1 }; assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), L), "b", "읽은 건 건너뜀");
   C.seen = { c: 1, b: 1, a: 1 }; assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), L), "c", "다 읽었으면 가장 최근 노트");
   C.seen = {}; assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), [{ id: "x", seen_at: "t" }, { id: "y" }]), "y", "서버 읽음(seen_at)도 반영");
+  // (12/14 사용자 '수강생 앱 알림도 해당 노트로 바로') 서버가 마지막으로 알린 노트가 있으면 그 노트(읽었어도)
+  C.data = { last_push: "a" }; C.seen = { a: 1 }; assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), L), "a", "알린 그 노트");
+  C.data = { last_push: "zz" }; C.seen = {}; assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), L), "c", "목록에 없으면 안 읽은 최근 노트"); C.data = null;
   assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), []), "", "노트 없으면 목록");
   assert.ok(SI.includes('const want = params.get("l") || newLessonId(params, data.lessons);'), "applyPortal이 새 노트 주소를 처리");
   assert.ok(SI.includes('const cj = params.has("new") ? null : portalCacheGet();'), "새 노트 알림은 지난 캐시를 쓰지 않음(캐시엔 새 노트가 없음)");
