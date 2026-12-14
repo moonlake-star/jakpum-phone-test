@@ -17,7 +17,7 @@ assert.ok(mk({}, null, {}).vb.hidden, "가사 없는 곡은 버튼 없음");
 assert.ok(T.includes("if (st.lyrEd && !st.lyrNote) st.setLyrNote(true, true);"));
 console.log("ok lyr-view");
 // (12/14 사용자 '가사 타이밍 교정 모드에서는 음표가 선택이 안 되게 · 가사만 터치로 이동')
-{ const pd = T.slice(T.indexOf('    cvEl.addEventListener("pointerdown", (e) => {\n      vGlide = null;')), a = pd.indexOf("if (pts.size === 1 && st.lyrEd && !onHd) { const d0 = drag = { lyr: true"), tw = pd.indexOf("if (pts.size === 2)");
+{ const pd = T.slice(T.indexOf('    cvEl.addEventListener("pointerdown", (e) => {\n      vGlide = null;')), a = pd.indexOf("if (pts.size === 1 && (st.lyrEd || st.backV) && !onHd) { const d0 = drag = { lyr: true"), tw = pd.indexOf("if (pts.size === 2)");
   assert.ok(a > 0 && tw > 0 && tw < a, "두 손가락 확대는 그대로"); for (const s of ["st.penTool", "hitBar(l0)", "hitNote(st", "o.onAdd", "st.onBarDrag"]) assert.ok(a < pd.indexOf(s), "음표·꾹 누르기보다 먼저 끝냄: " + s);
   assert.ok(/st\.qHit && !st\.lyrEd/.test(pd) && /st\.cutHit && !st\.lyrEd/.test(pd), "앞뒤 음 단추·✂ 안 눌림");
   const en = T.indexOf('if (d.lyr && !d.mode) { if (e.type === "pointerup")'); assert.ok(en > 0 && en < T.indexOf("const onFlag_ = "), "톡 = 재생/멈춤만(음·피드백 번호 안 고름)");
