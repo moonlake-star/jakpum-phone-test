@@ -14,6 +14,6 @@ const wait = () => new Promise((r) => setTimeout(r, 20));
   assert.strictEqual(mem.tune_lyr_font, "jua"); m.set("없는것"); assert.strictEqual(m.id(), "jua");
   m = mk(mem); assert.strictEqual(m.id(), "jua", "다음에 열어도 기억"); m = mk({ tune_lyr_font: "zzz" }); assert.strictEqual(m.id(), "dasi");
   m = mk({ tune_lyr_font: "pen" }, true); m.ok(cv); await wait(); delete cv._lyFont; m.ok(cv); await wait(); assert.strictEqual(m.ok(cv).id, "dasi", "못 받으면 기본 글꼴 그대로");
-  assert.ok(m.F.length === 8 && new Set(m.F.map((f) => f[0])).size === 8 && m.F.filter((f) => f[5] === "감성").length === 4); assert.ok(T.includes('data-a="f">가사 글꼴<'));
+  assert.ok(m.F.length === 5 && new Set(m.F.map((f) => f[0])).size === 5 && m.F.filter((f) => f[5] === "감성").length === 3); assert.ok(T.includes('data-a="f">가사 글꼴<'));
   console.log("ok lyr-font");
 })().catch((e) => { console.error(e); process.exit(1); });

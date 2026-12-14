@@ -11,19 +11,19 @@
   const LYR_FONT_URL = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? new URL("fonts/lyrics-dasi-sijaghae.woff2", s).href : ""; } catch (e) { return ""; } })();
   let _lyrF = 0;   // 0 = 아직 · 1 = 받는 중 · 2 = 됨 · 3 = 실패
   // (12/14 사용자 '가사 글꼴을 선택할 수 있으면') [번호, 이름, 글꼴, 굵기, 크기 배율] — 모두 OFL 무료(Google Fonts). 고른 것만 받고, 받는 동안·못 받으면 기본 손글씨. 고른 글꼴은 이 기기에 기억
-  //  (같은 날 사용자 '감성과 가독성 테마로 상업무료 8개 정도') 앞 4개 = 감성 · 뒤 4개 = 가독성
-  const LYR_FONTS = [["dasi", "기본 손글씨", "JkLyr", 400, 1.3, "감성"], ["pen", "나눔펜", "Nanum Pen Script", 400, 1.35, "감성"], ["gamja", "감자꽃", "Gamja Flower", 400, 1.22, "감성"], ["batang", "고운바탕", "Gowun Batang", 700, 1.03, "감성"],
-    ["jua", "주아", "Jua", 400, 1.1, "가독성"], ["dohyeon", "도현", "Do Hyeon", 400, 1.14, "가독성"], ["dodum", "고운돋움", "Gowun Dodum", 400, 1.03, "가독성"], ["noto", "본고딕", "Noto Sans KR", 700, 1, "가독성"]];
+  //  (같은 날 사용자 '감성과 가독성 테마·상업무료' → '가사용인 걸 감안해서 다이어트') 작은 화면에서 흘러가며 읽는 글자라 가늘거나 서로 비슷한 것(감자꽃·고운돋움·도현)은 뺌
+  const LYR_FONTS = [["dasi", "기본 손글씨", "JkLyr", 400, 1.3, "감성"], ["pen", "나눔펜", "Nanum Pen Script", 400, 1.35, "감성"], ["batang", "고운바탕", "Gowun Batang", 700, 1.03, "감성"], ["jua", "주아", "Jua", 400, 1.1, "가독성"], ["noto", "본고딕", "Noto Sans KR", 700, 1, "가독성"]];
   const DASI = { id: "dasi", ff: "'JkLyr', system-ui, sans-serif", wt: "400", k: 1.3 }, _lyCss = {}; let _lyId = null;
   function lyrFontId() { if (_lyId == null) { let v = ""; try { v = localStorage.getItem("tune_lyr_font") || ""; } catch (e) {} _lyId = LYR_FONTS.some((f) => f[0] === v) ? v : "dasi"; } return _lyId; }
   function setLyrFont(id) { if (!LYR_FONTS.some((f) => f[0] === id)) return; _lyId = id; try { localStorage.setItem("tune_lyr_font", id); } catch (e) {} }
   function lyrCss(f) { return _lyCss[f[0]] || (_lyCss[f[0]] = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${f[2].replace(/ /g, "+")}${f[3] === 700 ? ":wght@700" : ""}&display=swap`; l.onload = ok; l.onerror = () => { l.remove(); delete _lyCss[f[0]]; no(new Error("font")); }; document.head.appendChild(l); })); }
+  function lyrTk(cv) { const L = cv.lyr.lines || [], n = Date.now(); if (cv._lyTk && cv._lyTk.L === L && n - cv._lyTk.at < 1000) return cv._lyTk.v; const v = [...new Set(JSON.stringify(L))].sort().join(""); cv._lyTk = { L, at: n, v }; return v; }   // 가사에 쓰인 글자(1초마다)
   function lyrFontOk(cv) {
     if (_lyrF === 0) { _lyrF = 3; try { if (LYR_FONT_URL && typeof FontFace === "function" && document.fonts) { _lyrF = 1; new FontFace("JkLyr", `url(${LYR_FONT_URL})`).load().then((f) => { document.fonts.add(f); _lyrF = 2; }, () => { _lyrF = 3; }); } } catch (e) { _lyrF = 3; } }
     const id = lyrFontId(), base = _lyrF === 2 ? DASI : null; if (id === "dasi" || !cv || !cv.lyr) return base;
     // 한글 글꼴은 글자 묶음별로 나뉘어 있어, 이 곡 가사 글자를 다 받은 뒤에 한꺼번에 바꿈(글자 폭이 중간에 달라지지 않게)
-    let q = cv._lyFont; if (!q || q.id !== id || q.ly !== cv.lyr) { const f = LYR_FONTS.find((x) => x[0] === id); q = cv._lyFont = { id, ly: cv.lyr, ok: null };
-      try { const tx = [...new Set(JSON.stringify(cv.lyr.lines || "") + "가A")].join(""); lyrCss(f).then(() => document.fonts.load(`${f[3]} 30px "${f[2]}"`, tx)).then((r) => { if (r && r.length) q.ok = { id, ff: `'${f[2]}', 'JkLyr', system-ui, sans-serif`, wt: String(f[3]), k: f[4] }; }, () => {}); } catch (e) {} }
+    let q = cv._lyFont; const tk = lyrTk(cv); if (!q || q.id !== id || q.tk !== tk) { const f = LYR_FONTS.find((x) => x[0] === id); q = cv._lyFont = { id, tk, ok: q && q.id === id ? q.ok : null };   // 글만 고쳤으면 지금 글꼴을 두고 새 글자만 더 받음
+      try { const tx = tk + "가A"; lyrCss(f).then(() => document.fonts.load(`${f[3]} 30px "${f[2]}"`, tx)).then((r) => { if (r && r.length) q.ok = { id, ff: `'${f[2]}', 'JkLyr', system-ui, sans-serif`, wt: String(f[3]), k: f[4] }; }, () => {}); } catch (e) {} }
     return q.ok || base;
   }
   const BAR_GAP = 0.5;
@@ -2353,14 +2353,15 @@
       if (vb && has) { vb.hidden = false; 
         // (12/14 사용자 '글자 켬 없애고 가사 버튼을 누르면 보기/안 보기 · 가사 수정 팝업 · 버튼에서 온오프 인식') 켬 = 초록 · 끔 = 회색 취소선 · 수정 중 = 주황 '수정 끝'. 고칠 수 없는 화면(수강생·공유)은 고를 게 하나뿐이라 바로 켜고 끔
         const tog = () => { if (st.backV || st.backE) st.setBack(false); st.setLyrNote(!st.lyrNote, true); };
-        vb.onclick = (e) => { e.stopPropagation(); const lb = wrap.querySelector(".tfLyrB"), old = wrap.querySelector(".tfLyrMn"); if (old) { old.remove(); return; } if (st.lyrEd && lb) { lb.click(); return; } if (!lb) { tog(); return; }
+        vb.onclick = (e) => { e.stopPropagation(); const lb = wrap.querySelector(".tfLyrB"), old = wrap.querySelector(".tfLyrMn"); if (old) { if (old._shut) old._shut(); else old.remove(); return; } if (st.lyrEd && lb) { lb.click(); return; } if (!lb) { tog(); return; }
           const m = document.createElement("div"); m.className = "tfLyrMn"; m.innerHTML = `<div role="menu"><button type="button" role="menuitem" data-a="v">${st.lyrNote ? "가사 안 보기" : "가사 보기"}</button><button type="button" role="menuitem" data-a="e">가사 수정</button><button type="button" role="menuitem" data-a="f">가사 글꼴</button></div>`;
+          const ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => m.remove()) : { close: () => m.remove() }, shut = m._shut = () => { ly.close(); if (vb.focus) vb.focus(); };   // 뒤로 가기 = 이 팝업만 닫힘
           m.addEventListener("pointerdown", (x) => x.stopPropagation()); m.onclick = (x) => { x.stopPropagation(); const b = x.target.closest("button");
             // 글꼴 목록: 이름이 그 글꼴 모양 · 톡 = 아래 가사에 바로 적용(목록은 그대로 두고 비교) · 목록 밖 톡 = 닫기
-            if (b && b.dataset.a === "f") { const d = m.firstElementChild; d.className = "tfLyF"; d.setAttribute("aria-label", "가사 글꼴"); if (!st.lyrNote) st.setLyrNote(true, true);
-              d.innerHTML = LYR_FONTS.map((f, i) => `${i && LYR_FONTS[i - 1][5] === f[5] ? "" : `<b class="tfLyG">${f[5]}</b>`}<button type="button" role="menuitemradio" aria-checked="${f[0] === lyrFontId()}" data-f="${f[0]}" style="font-family:'${f[2]}',system-ui;font-weight:${f[3]};font-size:${Math.round(17 * f[4])}px">${f[1]}</button>`).join(""); LYR_FONTS.slice(1).forEach((f) => lyrCss(f).catch(() => {})); place(); return; }
-            if (b && b.dataset.f) { setLyrFont(b.dataset.f); m.querySelectorAll("[data-f]").forEach((y) => y.setAttribute("aria-checked", String(y === b))); return; }
-            m.remove(); if (!b) return; if (b.dataset.a === "v") tog(); else lb.click(); };
+            if (b && b.dataset.a === "f") { const d = m.firstElementChild; d.className = "tfLyF"; d.setAttribute("aria-label", "가사 글꼴"); 
+              d.innerHTML = LYR_FONTS.map((f, i) => `${i && LYR_FONTS[i - 1][5] === f[5] ? "" : `<b class="tfLyG">${f[5]}</b>`}<button type="button" role="menuitemradio" aria-checked="${f[0] === lyrFontId()}" data-f="${f[0]}" style="font-family:'${f[2]}',system-ui;font-weight:${f[3]};font-size:${Math.round(17 * f[4])}px">${f[1]}</button>`).join(""); LYR_FONTS.slice(1).forEach((f) => lyrCss(f).catch(() => {})); place(); const on = d.querySelector("[aria-checked=true]"); if (on && on.focus) on.focus(); return; }
+            if (b && b.dataset.f) { if (st.backV || st.backE) st.setBack(false); if (!st.lyrNote) st.setLyrNote(true, true); setLyrFont(b.dataset.f); m.querySelectorAll("[data-f]").forEach((y) => y.setAttribute("aria-checked", String(y === b))); return; }
+            shut(); if (!b) return; if (b.dataset.a === "v") tog(); else lb.click(); };
           wrap.appendChild(m); const place = () => { const r = vb.getBoundingClientRect(), w = wrap.getBoundingClientRect(), d = m.firstElementChild, dw = d.offsetWidth; d.style.top = `${r.bottom - w.top + 6}px`; d.style.left = `${Math.max(8, Math.min(w.width - dw - 8, r.left - w.left + r.width / 2 - dw / 2))}px`; }; place(); }; } }
     // (12/11 사용자 '하나씩 제보·수동 수정은 너무 힘듦 → 획기적 방식' · 글자 시작 찍기) 강사: '가사위치'를 켜고 블록 위 글자를 좌우로 끌면 그 글자 시작이 바뀜(곧바로 저장 = 이 클립 고침 + 정답 자료)
     //  글자만 톡 = 그 글자 0.8초 앞부터 재생(들어 보고 맞추기) · 앞뒤 글자를 넘지 않음 · 4초 되돌리기 · 끄면 원래 손짓(밀기·확대)
