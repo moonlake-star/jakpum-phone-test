@@ -110,7 +110,7 @@
   function lateBd(cv, q, cs, bd) { const L = cv.lyr && cv.lyr.late; if (!L || typeof L !== "object" || !Array.isArray(bd) || (q && q[3] === "m")) return bd; const n = cs.length, r = bd.slice(), end = bd[n];
     for (let i = 0; i < n; i++) { const p = i ? "0" : "1", v = L[p + sndKind(cs[i])], d = +(v != null ? v : L[p]) || 0; r[i] = Math.max(i ? r[i - 1] + 0.01 : -1e9, Math.min(bd[i] + Math.max(0, Math.min(0.2, d)), Math.max(bd[i], end - 0.04 * (n - i)))); } return r; }
   // 자동이 처음 놓은 글자 자리(배움 자료): 사람이 처음 고치기 전에 한 번
-  function lyrBase(cv) { const S = sylTimes(cv) || [], ly = cv.lyr, seen = new Set(), words = []; for (const x of S) { const wd = x.wd; if (seen.has(wd) || wd.m) continue; seen.add(wd); const li = ly.lines.indexOf(wd.ln); if (li < 0 || !Array.isArray(wd.ln[2])) continue; words.push([li, wd.ln[2].indexOf(wd.q), String(wd.q[1]), wd.bd.slice(0, wd.n).map(v => Math.round(v * 1000) / 1000)]); }
+  function lyrBase(cv) { const S = sylTimes(cv) || [], ly = cv.lyr, seen = new Set(), words = []; for (const x of S) { const wd = x.wd; if (seen.has(wd) || wd.m) continue; seen.add(wd); const li = ly.lines.indexOf(wd.ln); if (li < 0 || !Array.isArray(wd.ln[2])) continue; words.push([li, wd.ln[2].indexOf(wd.q), String(wd.q[1]), wd.b0.slice(0, wd.n).map(v => Math.round(v * 1000) / 1000)]); }
     return { v: ly.v || null, alt: !!ly.alt, late: ly.late || null, at: new Date().toISOString(), words }; }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
@@ -118,7 +118,7 @@
     const LN = lyrLines(cv), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
       ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd0 = sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length)), bd = ly.late ? lateBd(cv, q, cs, bd0) : bd0;
-        const wd = Object.defineProperty({ q: q._o || q, ln: ln._o || ln, bd, n: cs.length, m: q[3] === "m" }, "it", { value: [] });   // (12/11 사용자 '글자 시작 찍기') 강사가 손으로 맞춘 낱말(넷째 칸 "m")은 그린 자리 = 글자 시작 그대로
+        const wd = Object.defineProperty({ q: q._o || q, ln: ln._o || ln, bd, b0: bd0, n: cs.length, m: q[3] === "m" }, "it", { value: [] });   // (12/11 사용자 '글자 시작 찍기') 강사가 손으로 맞춘 낱말(넷째 칸 "m")은 그린 자리 = 글자 시작 그대로
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; const x_ = { t: bd[i], e: bd[i + 1], s: ch, wd, ci: i }; wd.it.push(x_); S.push(x_); }); }); });
     // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
