@@ -47,6 +47,10 @@ const med = (a, b, k) => { const v = cv._bk.pts.filter((p) => p[0] >= a && p[0] 
   const cutT = (a, b) => { const i = T.indexOf(a), k = T.indexOf(b, i); assert.ok(i > 0 && k > i, a); return T.slice(i, k); }, sr = 8000, n = sr * 12, x = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin(2 * Math.PI * 329.6 * i / sr));
   const api = new Function("Tune", "mkPv", cutT("function pvBins(", "// (11/03 13:08 사용자 승인) 타이밍·길이 미리듣기") + cutT("function pvRawPaste(", "\nfunction pvAdvPlan").replace(/const PVP = [\s\S]*/, "") + cutT("const PV_LK = ", "function pvExactAdv") + cutT("function mkBackCv(", "async function mkBackApply") + "; const PV_C2HZ = (c) => 440 * 2 ** ((c - 6900) / 1200), PVP = { state: 'fail' }; return { mkBackMake, mkBackCv };");
   const A = api(Tune, { adv: [], advG: {} }), src = { sampleRate: sr, length: n, getChannelData: () => x }, y = await A.mkBackMake(src, A.mkBackCv(cv._bk), [{ t0: 1, t1: 2, midi: 66 }], () => false);
-  let out = 0, inn = 0; for (let i = 0; i < n; i++) { const d = Math.abs(y[i] - x[i]), t = i / sr; if (t < 0.7 || t > 2.3) out = Math.max(out, d); else inn = Math.max(inn, d); } assert.equal(out, 0); assert.ok(inn > 0.05, "고친 자리는 바뀜 " + inn);
+  let out = 0, inn = 0; for (let i = 0; i < n; i++) { const d = Math.abs(y[i] - x[i]), t = i / sr; if (t < 0.91 || t > 2.09) out = Math.max(out, d); else inn = Math.max(inn, d); } assert.equal(out, 0); assert.ok(inn > 0.05, "고친 자리는 바뀜 " + inn);
+  // 늦게 온 음정선·저장 순서·화음 파일 없음
+  assert.ok(T.includes("gone = () => mkJob !== j || mkDuet !== duet0") && T.includes("if (gone()) return; const cv = JSON.parse(s);") && T.includes("if (gone()) return; const sumEl"));
+  assert.ok(T.includes("while (j._wq && w_ !== j._wq)") && T.includes("const p = (j._wq || Promise.resolve()).then(() => mkSync())") && !/\bmkQ\.then/.test(T)); assert.ok(T.includes("duet.back_fixes && !mkDuet.back) { mkDuet = null;"));
+  assert.ok(read("tune.js").includes("const O = (k && cv._bkO) || cv.back"), "보정 전 = 부른 화음 선");
   console.log("back-edit ok"); process.exit(0);
 })().catch((e) => { console.error(e, warn); process.exit(1); });

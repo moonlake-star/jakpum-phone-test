@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=913469a4cf"></script>
+<script src="../tune.js?v=f13b98311e"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -7140,18 +7140,22 @@ async function mkBackMake(src, cv, all, stop) {   // → 고친 코러스(Float3
     if (stop()) return null;
     for (let k = 0; k < n; k++) { const w = k < X ? k / X : k > n - X ? (n - k) / X : 1; out[i0 + k] = x0[i0 + k] * (1 - w) + (y[k] ?? 0) * w; } }
   if (cv.bad_raw) pvRawPaste({ numberOfChannels: 1, length: len, sampleRate: sr, getChannelData: () => out }, src, pvBadSpans(cv), sr);
+  // 고친 음 밖은 부른 그대로(서버 duet.keep_outside와 같게): 앞뒤 0.03초까지 새 소리, 0.05초 동안 원래 소리로 이음
+  const on = all.filter((f) => !f.cut && !f.off && f.midi != null), G_ = 0.03, R_ = 0.05, w = new Float32Array(len);
+  for (const f of on) { const a = Math.max(0, Math.floor((f.t0 - G_ - R_) * sr)), b = Math.min(len, Math.ceil((f.t1 + G_ + R_) * sr)); for (let i = a; i < b; i++) { const t = i / sr, d = Math.max(f.t0 - G_ - t, t - f.t1 - G_, 0), v = Math.max(0, 1 - d / R_); if (v > w[i]) w[i] = v; } }
+  for (let i = 0; i < len; i++) if (w[i] < 1) out[i] = x0[i] * (1 - w[i]) + out[i] * w[i];
   return out;
 }
 async function mkBackApply() {
   const D = mkDuet; if (!D || !D.cv || !D.ready) return; const R = await D.ready.catch(() => null); if (!R || mkDuet !== D) return;
   const all = (D.fixes() || []).map((f) => ({ ...f })), on = all.filter((f) => !f.cut && !f.off && f.midi != null), sig = JSON.stringify(all), fr = D.cv.fix_ref || [];
-  if (D.sig === sig) return; D.sig = sig;
+  if (D.sig === sig) return; D.sig = sig; const no = (D.no = (D.no || 0) + 1), key = "BK" + no;
   const set = (b) => { D.ready.then((r_) => { r_.bkE = b; }); let ch = false; for (const [n, t] of Object.entries(mkTracks)) if (/^p[1-3]$/.test(n) && t.bk && t.bk !== b) { t.bk = b; ch = true; } if (ch) { mkPhone = null; if (mkPlaying) for (const [n, t] of Object.entries(mkTracks)) if (/^p[1-3]$/.test(n)) mkSwapTracks(t); } };
   if (!on.length) return set(R.bk);
   if (R.bkS && on.length === fr.length && on.every((f) => fr.some((x) => Math.abs(x.t0 - f.t0) < 0.006 && Math.abs(x.t1 - f.t1) < 0.006 && Math.abs(x.midi - f.midi) < 0.006))) return set(R.bkS);   // 완성본에 든 고침 그대로 = 서버 소리
-  const pr = (async () => { try { await pvPraatLoad(); } catch {} const y = await mkBackMake(R.bk, mkBackCv(D.cv), all, () => D.sig !== sig || mkDuet !== D); if (!y) return;
-    const b = mkCtx.createBuffer(1, y.length, R.bk.sampleRate); b.getChannelData(0).set(y); set(b); })().catch((e) => { if (D.sig === sig) D.sig = null; console.warn("화음 미리듣기", e); toast("고친 화음 소리를 만들지 못했어요 · 고친 내용은 저장돼 있어요"); }).finally(() => { PVP.pend.delete("BK" + sig); if (!PVP.pend.size) PVP.flush(); });
-  PVP.pend.set("BK" + sig, pr); PVP.jobs.push(pr); return pr;
+  const pr = (async () => { try { await pvPraatLoad(); } catch {} const y = await mkBackMake(R.bk, mkBackCv(D.cv), all, () => D.no !== no || mkDuet !== D); if (!y || D.no !== no || mkDuet !== D) return;
+    const b = mkCtx.createBuffer(1, y.length, R.bk.sampleRate); b.getChannelData(0).set(y); set(b); })().catch((e) => { if (D.no !== no) return; D.sig = null; console.warn("화음 미리듣기", e); toast("고친 화음 소리를 만들지 못했어요 · 고친 내용은 저장돼 있어요"); }).finally(() => { PVP.pend.delete(key); if (!PVP.pend.size) PVP.flush(); });
+  PVP.pend.set(key, pr); PVP.jobs.push(pr); return pr;
 }
 // (11/12 10:52 사용자 '들어볼 때 끊김은 당연히 없어야') 재생 중에 소리가 바뀌면 멈췄다 다시 틀지 않고, 같은 자리에서 새 소리를 30ms 겹쳐 이어 받음
 function pvReadyAt(at, span) {   // 고친 소리(대기 없는 미리듣기) 조각 중 [at, at+span]초에 걸친 것이 다 만들어졌나 — 만드는 중인 일이 없으면 true
@@ -7245,7 +7249,7 @@ async function mkLoad(name, fileId) {
 const mkBackFx = (r) => (r && r.backing && Array.isArray(r.backing.target_fixes) ? r.backing.target_fixes : []);   // 선생님이 고친 화음 음(원래 녹음 시간)
 const mkFxKeys = (r) => (r.target_fixes || []).filter(x => !x.cut).map(x => JSON.stringify(x)).concat(mkBackFx(r).filter(x => !x.cut).map(x => "bk" + JSON.stringify(x)));
 // 고침 지문: 완성본 요청 때 저장(baked_sig) → 지금 고침과 다르면 '반영 전'
-function mkEditsSig(r) { const o = { f: (r.target_fixes || []).filter((x) => !x.cut), t: r.time_edits || [], n: r.note_edits || null, o: r.octave_marks || [], e: r.engine || null }, bk = mkBackFx(r).filter((x) => !x.cut); if (bk.length) o.b = bk;   // 화음 고침이 없으면 예전 지문 그대로
+function mkEditsSig(r) { const o = { f: (r.target_fixes || []).filter((x) => !x.cut), t: r.time_edits || [], n: r.note_edits || null, o: r.octave_marks || [], e: r.engine || null }, bk = ((r.backing || {}).target_fixes || []).filter((x) => !x.cut); if (bk.length) o.b = bk;   // 화음 고침이 없으면 예전 지문 그대로
   return JSON.stringify(o).split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36); }
 let mkLastGain = {}, mkPhone = null;   // 마지막으로 정한 트랙별 크기(폰에서 바로 만들 때 같은 배합으로) · 폰에서 만든 완성본
 function mkApply() {
@@ -8111,7 +8115,9 @@ async function openMkJob(j, backTo) {
   const mdl = pi.model || {};
   const boundBox = !pi.boundary_used ? "" : `<p class="muted" style="margin:6px 0 0;font-size:.8rem">🎯 ${mdl.n ? `애매한 음은 이 수강생의 확인된 습관으로 판단 — 학습 모형 v${pi.model_v || "?"}, 확인된 음 ${mdl.n}개(신뢰 ${Math.round((mdl.trust || 0) * 100)}%)` : "아직 확인된 습관 자료가 없어 기본 보정(키·스케일·멜로디)이에요 — 아래 ‘음정 판단 확인’이 쌓이면 이 수강생에 맞춰져요"}${pi.guard ? " · ⚠️ 습관 반영이 너무 많이 바꿔서 이번엔 기본 방식으로 만들었어요" : ""}${pi.melody_notes ? ` · MIDI 멜로디 사용(${pi.melody_notes}음)` : ""}</p>`;
   mkDuetFail(r);
-  { const l_ = by("vocal_lead_p0.mp3"), p_ = by("vocal_dry_p0.mp3"); mkDuet = r.result?.pitch?.duet?.state === "harmony" && l_ && p_ ? { p0: p_.id, lead: l_.id, back: r.result.pitch.duet.back_fixes ? by("vocal_back_p3.mp3")?.id || null : null } : null; }   // (12/14) 화음 곡 = 메인만 보정
+  if (r.result?.pitch?.duet?.back_fixes && !by("vocal_back_p3.mp3")) { try { j.files = await list(j.folder.id); } catch {} }
+  { const l_ = by("vocal_lead_p0.mp3"), p_ = by("vocal_dry_p0.mp3"); mkDuet = r.result?.pitch?.duet?.state === "harmony" && l_ && p_ ? { p0: p_.id, lead: l_.id, back: r.result.pitch.duet.back_fixes ? by("vocal_back_p3.mp3")?.id || null : null } : null;   // (12/14) 화음 곡 = 메인만 보정
+    if (mkDuet && r.result.pitch.duet.back_fixes && !mkDuet.back) { mkDuet = null; toast("고친 화음 소리 파일을 못 찾았어요 · 완성본을 다시 만들면 화음을 고칠 수 있어요"); } }   // 원래 화음을 대신 빼면 소리가 겹침
   const hasP = !!by("vocal_dry_p0.mp3"), hasB = !!by("before_vocal.mp3") || !!by("before.mp3");
   let curveF = null, tuneOk = false;   // (11/02 15:29 고침) 블록 안 const라 아래 음정선 불러오기에서 ReferenceError → 메이크업 화면 음정선이 늘 검은 칸이던 원인
   const revNow = Math.round((r.wet_gain ?? (r.result?.wet_gain != null ? (r.result.wet_v2 ? r.result.wet_gain : r.result.wet_gain * 2) : REV_DEF * REV_UNIT)) / REV_UNIT);   // (11/27 사용자 '리버브 40을 기본값으로') 옛 완성본(기본 20% 시절, wet_v2 없음)의 기본 울림은 두 배로 읽음 · 선생님이 정한 값(r.wet_gain)은 그대로   // (11/09 21:23 사용자) 기본 30% → 20% · (21:34) 저장값을 바꿨으면(r.wet_gain) 그 값부터 — 실시간 리버브라 바로 들림
@@ -8272,9 +8278,10 @@ async function openMkJob(j, backTo) {
   let tuneWired = false;   // (11/02) 12초 안에 못 받으면 이유를 칸에 적음(빈 검은 칸으로 두지 않음)
   if (tuneOk) setTimeout(() => { if (!tuneWired && $("mkTune")) tunePending($("mkTune"), "음정선을 아직 못 받았어요 · 화면을 다시 열어 주세요"); }, 12000);
   // (11/02 15:35 사용자) 오늘의 베스트와 같은 최신 화면: 작은 그래프는 보기만 + 톡 하면 전체화면(재생·이동·주석 고치기는 거기서)
-  if (tuneOk) readBlob(curveF.id, true).then(b => b.text()).then(async s => { const cv = JSON.parse(s); if (!cv?.pts || !$("mkTune")) throw new Error("음정선 형식");
+  const duet0 = mkDuet, gone = () => mkJob !== j || mkDuet !== duet0;   // 음정선이 늦게 왔을 때 이미 다른 곡 화면이면 아무것도 잇지 않음
+  if (tuneOk) readBlob(curveF.id, true).then(b => b.text()).then(async s => { if (gone()) return; const cv = JSON.parse(s); if (!cv?.pts || !$("mkTune")) throw new Error("음정선 형식");
     tuneWired = true;
-    const tc = await tnLoad(j).catch(() => null), sumEl = $("mkTnSum"), paintSum = () => { if (sumEl) sumEl.innerHTML = tnSumHTML(tc); }; paintSum();
+    const tc = await tnLoad(j).catch(() => null); if (gone()) return; const sumEl = $("mkTnSum"), paintSum = () => { if (sumEl) sumEl.innerHTML = tnSumHTML(tc); }; paintSum();
     const tnDo = async (f) => { if (!tc) return; try { f(); paintSum(); await tnSave(j, tc); toast("주석을 저장했어요 · 수강생에게는 ‘전달하기’ 때 반영돼요"); } catch (e) { toast("주석 저장 실패: " + e.message); } };
     const tnOpts = tc ? { notes: () => tc.doc.notes,
       onNote: (n) => Tune.sheet(n, { onSave: (u) => tnDo(() => { tnKeepAi(n); Object.assign(n, u); }), onDelete: () => tnDo(() => tnRemove(tc, n)) }),
@@ -8315,11 +8322,10 @@ async function openMkJob(j, backTo) {
     // (11/06 사용자) 전체화면을 나올 때 '저장됨/저장 못 함' 알림용: 고침 저장이 몇 개 진행 중인지 · 마지막 저장이 실패했는지(r 전체를 쓰므로 다음 저장이 되면 실패는 풀림)
     let mkBusy = 0, mkFail = false;
     // (11/06 18:02) 저장은 한 줄로 세움: 앞 저장이 끝난 뒤 다음 저장(빠르게 ↶↶ 눌러도 늦게 시작한 옛 상태가 나중에 덮어쓰지 않게) · 쓸 때마다 그 순간의 r 전체
-    let mkQ = Promise.resolve();
     // (11/18) 서버가 반영하는 동안 앱이 저장하면 서버가 쓴 상태·진행·결과를 옛 값으로 되돌리던 것 → 저장 직전 드라이브의 서버 칸을 받아 와 유지(완성본 반영을 요청할 때만 앱 값으로)
     const MK_SRV = ["status", "progress", "result", "done_at", "render_count", "level_v", "error", "net_retries", "started_at", "song", "rendered_sig"];
     const mkSync = async () => { if (r._queueing || !j.reqId) return; try { const cur = await readJSON(j.reqId); if (cur && typeof cur === "object") for (const k of MK_SRV) { if (k in cur) r[k] = cur[k]; else delete r[k]; } } catch {} };
-    const mkWrite = () => { mkBusy++; const p = mkQ.then(() => mkSync()).then(() => writeJSON(j.folder.id, MKREQ, r, j.reqId)).then(() => { mkFail = false; if (!r._queueing) try { mkAuto(); } catch {} }, (e) => { mkFail = true; throw e; }).finally(() => { mkBusy--; }); mkQ = p.catch(() => {}); return p; };
+    const mkWrite = () => { mkBusy++; const p = (j._wq || Promise.resolve()).then(() => mkSync()).then(() => writeJSON(j.folder.id, MKREQ, r, j.reqId)).then(() => { mkFail = false; if (!r._queueing) try { mkAuto(); } catch {} }, (e) => { mkFail = true; throw e; }).finally(() => { mkBusy--; }); j._wq = p.catch(() => {}); return p; };
     const onFix = async (f0_) => { const f = tmS ? { ...f0_, t0: r4(toO(f0_.t0)), t1: r4(toO(f0_.t1)) } : f0_;
       const cur = fxDropT(r.target_fixes, f.t0, f.t1); if (f.midi != null || f.off) cur.push(f); r.target_fixes = cur.sort((a, b) => a.t0 - b.t0); try { offApply(); } catch {}
       mkPv.fixes = pvF(); try { pvApplyAll(); } catch (e) { console.warn("미리듣기", e); }
@@ -8396,7 +8402,7 @@ async function openMkJob(j, backTo) {
     // (12/14 사용자 '화음 음 직접 고치기') 화음 버튼을 켠 동안의 저장: r.backing.target_fixes(원래 녹음 시간 = 화면 시간 — 화음은 타이밍을 안 옮김) · 소리·핑크 줄도 바로
     const backOn = !!(mkDuet && Tune.hasBack && Tune.hasBack(cv)); let bcv = null;
     const backSet = (list, quiet) => { const l = (list || []).slice().sort((a, b) => a.t0 - b.t0); if (l.length) r.backing = { target_fixes: l }; else delete r.backing; if (!backOn) return; if (!quiet) bcv = Tune.backFix(cv, l); try { mkBackApply()?.catch?.(() => {}); } catch (e) { console.warn("화음 미리듣기", e); } };
-    const backSave = async () => { try { await mkWrite(); paintFixN(); } catch (e) { toast("화음 저장 실패: " + errMsg(e)); } };
+    const backSave = async () => { if (r.baked_sig == null && r.render_count) r.baked_sig = sigOpen;   /* 기준 지문이 없던 완성본: 고치기 전 상태를 남겨 다시 열어도 '아직 반영 안 됨'을 앎 */ try { await mkWrite(); paintFixN(); } catch (e) { toast("화음 저장 실패: " + errMsg(e)); } };
     const backPut = (cur, f) => { const l = fxDropT(cur, f.t0, f.t1); if (f.midi != null && !f.off) l.push(f); return l; };
     const backO = !backOn ? null : {
       onFix: (f) => { backSet(backPut(mkBackFx(r), f), true); return backSave(); },
@@ -8457,9 +8463,10 @@ async function openMkJob(j, backTo) {
     return q; };
   const mkBusyRender = () => ["queued", "working"].includes(r.status);
   const mkSyncO = async () => { if (!j.reqId) return; try { const cur = await readJSON(j.reqId); if (cur && typeof cur === "object") for (const k of ["status", "progress", "result", "done_at", "render_count", "level_v", "error", "net_retries", "started_at", "song", "rendered_sig", "duet_fail"]) { if (k in cur) r[k] = cur[k]; else delete r[k]; } mkDuetFail(r); } catch {} };
-  const mkQueueBg = async (why) => { if (mkBusyRender()) return false; const q = mkBuildQ();
+  const mkQueueBg = async (why) => { if (mkBusyRender() || j._qing) return false; j._qing = true; try { let w_; while (j._wq && w_ !== j._wq) { w_ = j._wq; await w_; } } finally { j._qing = false; }   // 아직 저장 중인 고침이 끝난 뒤 요청(늦은 저장이 요청을 덮어쓰지 않게)
+    if (mkBusyRender()) return false; const q = mkBuildQ();
     for (const k of ["status", "progress", "error", "requested_at", "baked_sig", "preset", "settings", "wet_gain", "pitch_level", "pitch_key", "pitch_boundary", ...Object.keys(MK_NEWQ)]) { if (k in q) r[k] = q[k]; else delete r[k]; }
-    r._queueing = true; try { await writeJSON(j.folder.id, MKREQ, r, j.reqId); kick(); paintFixN(); mkPoll(); if (why) toast(why); return true; } catch (e) { toast("완성본 반영 요청 실패: " + errMsg(e)); return false; } finally { delete r._queueing; } };
+    r._queueing = true; try { const p_ = writeJSON(j.folder.id, MKREQ, r, j.reqId); j._wq = p_.catch(() => {}); await p_; kick(); paintFixN(); mkPoll(); if (why) toast(why); return true; } catch (e) { toast("완성본 반영 요청 실패: " + errMsg(e)); return false; } finally { delete r._queueing; } };
   let mkAutoT = 0; const mkEditDirty = () => (r.baked_sig != null ? mkEditsSig(r) !== r.baked_sig : mkEditsSig(r) !== sigOpen) || (revBaked != null && r.wet_gain != null && Math.abs(r.wet_gain - revBaked) > 1e-4);
   mkAuto = () => {};   // (11/18 11:48 시안 A) 자동 반영 없음 — '고음질 완성본 만들기' 버튼으로
   let mkPollT = 0; const mkPoll = () => { clearTimeout(mkPollT); if (!mkBusyRender()) return; mkPollT = setTimeout(async () => { if (mkJob !== j) return; const was = r.status; await mkSyncO(); paintFixN();

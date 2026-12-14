@@ -1294,7 +1294,7 @@
       g.stroke();
     };
     if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → 선만 → '회색으로 · 선 35% · 블롭 다시 살리고 20%') → '핑크로 라인과 블롭 · 외곽선 없이' · 보기만 — 고르기·끌기 대상 아님
-      const O = cv._bkO || cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
+      const O = (k && cv._bkO) || cv.back /* 보정 전(p0)은 부른 그대로의 화음 */, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
       const mn_ = !!cv._lyOf;   /* 화음 보기에서 뒤에 깔리는 건 메인 = 회색(핑크는 늘 화음) */ g.fillStyle = mn_ ? TC("rgba(205,211,220,.20)", "rgba(20,24,34,.20)") : TC("rgba(255,120,180,.12)", "rgba(225,40,125,.12)");
       for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0;
         g.beginPath(); g.roundRect(X0, Y0, W_, H_, Math.min(5, W_ / 2, H_ / 2)); g.fill(); }
