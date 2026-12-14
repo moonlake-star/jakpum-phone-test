@@ -1,6 +1,6 @@
 /* 보컬 드래곤 — 효과음·배경음(WebAudio로 만들어 냄, 음원 파일 없음 → 라이선스 걱정 없음)
    마이크로 새어 들어가 충전되지 않게: ① 큰 소리는 숨 쉬는 구간(판정 멈춤)에만 ② 그 구간이 끝나기 전에 모두 줄임(hush)
-   ③ 소리 내는 동안에는 음높이 없는 짧은 소리만 아주 작게 ④ 음악은 처음 화면에서만(12/13 사용자) · 전투는 효과음만. 충전음은 이어폰 모드에서만. 무음이어도 화면만으로 할 수 있음 */
+   ③ 소리 내는 동안에는 음높이 없는 짧은 소리만 아주 작게 ④ 음악은 처음 화면에서만(12/13 사용자) · 전투는 효과음만. 충전음은 이어폰 모드에서만. (12/14) 소리 내는 동안 스피커면 작은 소리까지 모두 끔 · 이어폰인지는 연습 천재가 알려 줌(host.ear). 무음이어도 화면만으로 할 수 있음 */
 (function (G) {
   "use strict";
   const VD = G.VDef = G.VDef || {}, rnd = (a, b) => a + Math.random() * (b - a);
@@ -37,7 +37,7 @@
     let singing = false, chain = 0, chainT = 0;
     const api = {
       set(k, v) { o[k] = v; if (k === "vol") ramp(out, v, .05); if (k === "ear") api.sing(singing); },
-      sing(v) { singing = v; ramp(sfx, v && !o.ear ? 0 : 1, v ? .06 : .02); ramp(bgm, bgmOn ? (v && !o.ear ? 0 : v ? .22 : .5) : 0, .15); ramp(hum, v && o.ear ? .5 : 0, .1); },   // 소리 낼 차례: 스피커에서는 거의 조용히
+      sing(v) { singing = v; ramp(sfx, v && !o.ear ? 0 : 1, v ? .06 : .02); ramp(bgm, bgmOn ? (v && !o.ear ? 0 : v ? .22 : .5) : 0, .15); ramp(hum, v && o.ear ? .5 : 0, .1); ramp(low, v && !o.ear ? 0 : .34, .04); },   // (12/14 사용자 '여의주 차오르는 소리가 스피커로 나오면 음정 인식이 흐트러지네') 소리 낼 차례: 스피커에서는 모두 끔(작은 소리도)
       hush() { if (!o.ear) ramp(sfx, 0, .1); },
       bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .08; step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
       charge(E, un) { if (!o.ear || !singing) return; humOn(); hums.forEach((h, i) => { h.g.gain.setTargetAtTime(E > i * 24 ? .06 + E / 1600 : 0, now(), .12); h.s.frequency.setTargetAtTime(55 * [1, 1.5, 2, 3][i] * (1 + E / 420 + (un ? Math.sin(now() * 40) * .03 : 0)), now(), .05); }); },

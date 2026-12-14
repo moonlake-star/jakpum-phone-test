@@ -421,8 +421,8 @@ summary{cursor:pointer;color:var(--ink2)}
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
 <script src="../play.js?v=6faf58ac6d"></script>
-<script src="../star-voice.js?v=ed8746a850"></script>
-<script src="../vocal-defense.js?v=76c2d4ae51"></script>
+<script src="../star-voice.js?v=0c84a0b713"></script>
+<script src="../vocal-defense.js?v=715c26036f"></script>
 <script>
 (() => {
 'use strict';
@@ -926,12 +926,19 @@ const D = () => DF.normal;
 P.earphone = false; P.earKnown = false; P.earDet = false; P.earSess = null; P.sfxUntil = 0; P.onCfg = () => {};
 /* (11/11 사용자) 듣는 기기: 자동 감지는 폰마다 잘 안 될 때가 많아서 직접 고를 수 있게. 이어폰이면 피아노가 나는 동안에도 마이크를 쉬지 않고 계속 재요 */
 function applyOut() { const o = P.earSess || CFG.out || 'auto'; P.earphone = o === 'ear' ? true : o === 'spk' ? false : P.earDet; }
+/* (12/14 사용자 '스피커로 나오면 목소리 음정 인식이 흐트러지네 · 스피커 모드에선 안 나게') 보컬 게임용: 갤럭시 크롬은 소리 나가는 기기 이름을 잘 안 알려 줘서 마이크 목록(블루투스·유선)도 함께 봄. 모르면 스피커로 봄(조용한 쪽이 안전) */
+P.earIn = P.earOut = false; const EAR_IN = /bluetooth|wired|usb|airpods|buds|블루투스|유선|이어폰/i, earSaid = () => P.earSess || CFG.out || 'auto', gameEar = () => (earSaid() === 'ear' && !(P.earGone && !P.earSess)) || (earSaid() !== 'ear' && earSaid() !== 'spk' && (P.earOut || P.earIn));
+const setEar = v => { P.earSess = v ? 'ear' : 'spk'; P.earGone = false; applyOut(); renderSettings(); };
 const EAR_RE = /head(phone|set)|ear(phone|bud|pod)|airpods|buds|bluetooth|bt[ -]|이어폰|헤드폰|헤드셋|블루투스|wired/i;
 async function detectEar() {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
     const ds = await navigator.mediaDevices.enumerateDevices(), outs = ds.filter(d => d.kind === 'audiooutput' && d.label);
-    P.earKnown = outs.length > 0; P.earDet = outs.some(d => EAR_RE.test(d.label)); applyOut(); renderSettings();
+    const on0 = P.earOut || P.earIn, was = gameEar(); P.earKnown = outs.length > 0; P.earDet = outs.some(d => EAR_RE.test(d.label)); const df = outs.find(d => d.deviceId === 'default'), sure = df && !/^(default|기본.{0,3})$/i.test(df.label);   // 지금 쓰는 기기 이름을 알면 그것만 믿음(PC는 목록에 이어폰이 있어도, 폰은 블루투스 마이크가 남아 있어도)
+    P.earOut = sure ? EAR_RE.test(df.label) : P.earDet; P.earIn = !sure && /Android/i.test(navigator.userAgent) && ds.some(d => d.kind === 'audioinput' && EAR_IN.test(d.label));
+    const on1 = P.earOut || P.earIn; if (on1) P.earGone = false; else if (on0) P.earGone = true;   // 뺀 것이 확인되면 설정이 '이어폰'이어도 게임은 조용히
+    if (on0 !== on1 && P.earSess === (on0 ? 'ear' : 'spk')) P.earSess = null;   // 뽑거나 새로 꽂으면 직접 고른 값보다 지금 상태
+    applyOut(); renderSettings(); if (was !== gameEar()) window.dispatchEvent(new Event('vn-ear'));
   } catch (e) {}
 }
 try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', detectEar); } catch (e) {}
@@ -1215,7 +1222,7 @@ document.addEventListener('click', e => { if (e.target && e.target.id === 'buzzT
 /* (12/13 사용자 '구현해') 🌟 스페이스 스타 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });
-  StarVoice.open({ actx, yin, oct: octFix, octReset, sens: () => P.sens / .012, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint,
+  StarVoice.open({ ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, sens: () => P.sens / .012, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-star]')) starOpen(); });
@@ -1223,7 +1230,7 @@ document.addEventListener('click', e => { if (e.target && e.target.closest && e.
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);
-  VocalDefense.open({ actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
+  VocalDefense.open({ ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600)).finally(() => { vdBusy = false; });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-vdef]')) vdefOpen(); });
