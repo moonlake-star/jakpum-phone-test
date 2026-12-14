@@ -1246,6 +1246,13 @@
         smoothPath(g, Q); }
       g.stroke();
     };
+    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인') 보기만 — 고르기·끌기 대상 아님
+      const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save(); g.lineWidth = 1; g.fillStyle = TC("rgba(205,211,220,.20)", "rgba(84,92,106,.24)"); g.strokeStyle = TC("rgba(205,211,220,.35)", "rgba(84,92,106,.40)");
+      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0; g.fillRect(X0, Y0, W_, H_); g.strokeRect(X0, Y0, W_, H_); }
+      g.strokeStyle = TC("rgba(205,211,220,.80)", "rgba(78,86,100,.75)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+      const H = hiOf(O), f_ = H ? O.hi.fps : 0; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
+      if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { const c = H[i]; if (c == null) { fl(); continue; } if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xs(i / f_), y(c), i / f_]); pc = c; }
+      fl(); g.stroke(); g.restore(); }
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
       // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
