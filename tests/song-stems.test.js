@@ -41,3 +41,14 @@ console.log("song lib ok");
   assert.deepStrictEqual({ ...cx.ytTitle("Adele - Hello (Cover)") }, { title: "Hello (Cover)", artist: "Adele" }, "앞 칸이 가수인 보통 꼴은 그대로");
   assert.ok(T.includes('youtube.com/oembed?format=json&url=') && T.includes("ytParse?.(y)?.url || y")); console.log("yt autofill ok"); }
 assert.ok(T.includes('x.name === "노트북_신호.json"') && T.includes("m <= 15 ?") && T.includes("songHomePaint();"), "(11/07) 곡 서랍에 서버 상태");
+// (12/14 사용자 '제목 표시도 고쳐') 커버 채널 제목 'Kiss Me - Sixpence None The Richer (Boyce Avenue … cover) on Spotify & Apple' → 앞 칸이 곡
+{ const a = T.indexOf("function ytTitle"), b = T.indexOf("async function ytInfo"); const cx = {}; require("vm").createContext(cx); require("vm").runInContext(T.slice(a, b), cx);
+  assert.deepStrictEqual({ ...cx.ytTitle("Kiss Me - Sixpence None The Richer (Boyce Avenue ft. First To Eleven acoustic cover) on Spotify & Apple", "Boyce Avenue") }, { title: "Kiss Me", artist: "Sixpence None The Richer", cover_by: "Boyce Avenue ft. First To Eleven" });
+  assert.deepStrictEqual({ ...cx.ytTitle("Chicago - Michael Jackson (Boyce Avenue piano acoustic cover) on Spotify & Apple", "Boyce Avenue") }, { title: "Chicago", artist: "Michael Jackson", cover_by: "Boyce Avenue" });
+  assert.deepStrictEqual({ ...cx.ytTitle("Adele - Hello (Cover)", "Kim") }, { title: "Hello (Cover)", artist: "Adele" }, "채널이 커버 이름과 다르면 옛 규칙 그대로");
+  const c = T.indexOf("function mkTitleLooksAuto"), d = T.indexOf("function mkAutoTitle"); const cy = {}; require("vm").createContext(cy); require("vm").runInContext(T.slice(c, d), cy);
+  const raw = "Sixpence None The Richer - Kiss Me (Boyce Avenue ft. First To Eleven acoustic cover) on Spotify & Apple";
+  assert.ok(cy.mkTitleLooksAuto("Sixpence None The Richer - Boyce Avenue ft. First To Eleve", raw) && cy.mkTitleLooksAuto("Chicago - boyceAvenuen", "Chicago - Michael Jackson (Boyce Avenue piano acoustic cover)"));
+  assert.ok(!cy.mkTitleLooksAuto("윤지 발표곡", raw) && cy.mkTitleLooksAuto("", raw), "직접 쓴 제목은 그대로");
+  assert.ok(/x\.title_auto = redo \? 2 : -1/.test(T) && /x\.yt_title = raw\.title/.test(T), "한 번만 · 원래 제목은 서버 가사 찾기용");
+  console.log("yt cover-channel title ok"); }
