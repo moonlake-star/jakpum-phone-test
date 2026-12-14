@@ -36,5 +36,11 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   const g = (t) => 2 * Math.sin(2 * Math.PI * 200 * t), x = gen(g), x2 = gen(g), y = gen(g), y2 = gen(g), q = new C.Limiter(sr); new C.Limiter(sr).process(x, x2); for (let i = 0; i < n; i += 128) q.process(y.subarray(i, i + 128), y2.subarray(i, i + 128)); near(x[40000], y[40000], 1e-6);
   // 화면 규칙: mp3는 '교체', '빼기' 아님 · 가사 글꼴은 보컬 그래프 + 무료 6가지
   const app = fs.readFileSync(path.join(__dirname, "../cover/app.mjs"), "utf8"), dr = fs.readFileSync(path.join(__dirname, "../cover/draw.mjs"), "utf8"); assert(/data-a="mus">교체</.test(app) && !/musDel/.test(app)); const F = /export const FONTS = \{(.*)\};/.exec(dr)[1]; assert.strictEqual((F.match(/: \[/g) || []).length, 7); assert(F.startsWith(' dasi: ["보컬 그래프"') && F.includes("주아")); assert(dr.includes('"감사합니다"'));
+  // (12/14) 사진: 기본 5초 · 켄 번스가 화면을 늘 꽉 채우고 움직임 · 노래 길이 맞추기
+  assert.strictEqual(C.PIC, 5); const pc = (id, kb) => ({ id, m: id, a: 0, b: C.PIC, ox: 0, img: 1, kb });
+  for (let k = 0; k < 4; k++) for (const [w, h] of [[4000, 3000], [3000, 4000], [1920, 1080], [5000, 1000]]) for (const [W, H] of [[1920, 1080], [1080, 1920], [1080, 1080]]) for (const pan of [-1, 0, 1]) { let a, z = 0; for (let i = 0; i <= 50; i++) { const b = C.kenBurns([k, i / 50, .14], w, h, W, H, pan); assert(b[0] <= 1e-6 && b[1] <= 1e-6 && b[0] + b[2] >= W - 1e-6 && b[1] + b[3] >= H - 1e-6); assert(Math.abs(b[2] / b[3] - w / h) < 1e-6); if (a) z = Math.max(z, Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2])); a = b; } assert(z > .5 && z < 40, "천천히 움직임 " + z); }
+  { const S3 = { ...S([pc("p", 0), pc("q", 1), { id: "v", m: "v", a: 0, b: 20, ox: 0 }]), mus: { dur: 100, from: 10 } }, n = C.picFit(S3); S3.clips.forEach((c) => { if (c.img) c.b = n; }); near(C.plan(S3).vend, 90, .03); }
+  { const S4 = S(Array.from({ length: 10 }, (_, i) => pc("p" + i, i)), 9), n = C.picFit(S4); S4.clips.forEach((c) => { c.b = n; }); near(C.plan(S4).vend, 9, .06); }   // 짧은 노래에 사진이 많아도 다 나옴
+  assert(fs.readFileSync(path.join(__dirname, "../cover/index.html"), "utf8").includes("영상/사진 넣기"));
   console.log("cover-core ok");
 })().catch((e) => { console.error(e); process.exit(1); });

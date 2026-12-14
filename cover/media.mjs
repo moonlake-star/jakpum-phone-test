@@ -1,6 +1,6 @@
 // 노래 영상 — 파일 보관(폰 안에만) · 장면 조각 · 저장(인코딩)
 import * as MB from "./vendor/mediabunny.min.mjs";
-import { layersAt, clipGain, Limiter, TAIL } from "./core.mjs";
+import { layersAt, clipGain, kbOf, Limiter, TAIL, PICMAX } from "./core.mjs";
 import { compose } from "./draw.mjs";
 const SR = 48000, FPS = 30;
 
@@ -30,6 +30,16 @@ export async function probe(file) {
     const a = await inp.getPrimaryAudioTrack(); return { dur: Math.floor((await inp.computeDuration([v])) * 100) / 100, w: await v.getDisplayWidth(), h: await v.getDisplayHeight(), aud: !!a && await a.canDecode() };
   } catch { return { err: "영상을 읽지 못했습니다" }; } finally { inp.dispose(); }
 }
+export const isPic = (f) => /^image\//.test(f.type) || (!f.type && /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name));
+/* 사진: 바로 세워서 알맞은 크기로 줄여 둠(요즘 폰 사진은 5천만 화소라 그대로 쓰면 느림) */
+export async function photo(file) {
+  let b; try {
+    b = await createImageBitmap(file); const k = Math.min(1, 2240 / Math.min(b.width, b.height), 4096 / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); const o = await new Promise((r) => c.toBlob(r, "image/jpeg", .93)); if (!o) throw new Error("blob");
+    return { file: new File([o], file.name, { type: "image/jpeg" }), kind: "img", dur: PICMAX, w: c.width, h: c.height, aud: false };
+  } catch { return { err: /hei[cf]/i.test(file.type + file.name) ? "크롬이 열지 못하는 사진(HEIC)입니다. JPG로 바꿔 넣어 주세요" : "사진을 읽지 못했습니다" }; } finally { b?.close(); }
+}
+export async function picThumb(file) { const b = await createImageBitmap(file), k = 150 / Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); b.close(); return { t: 0, c }; }
 export async function tags(file) { const inp = input(file); try { return await inp.getMetadataTags(); } catch { return null; } finally { inp.dispose(); } }
 /* 장면 조각: 빨리 풀리는 자리(키프레임)만 골라 작은 그림으로 */
 export async function thumbs(file, times, put, alive, exact = false) {
@@ -67,6 +77,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); if (V.song) out.setMetadataTags({ title: V.song[0], artist: V.sg || V.song[1] });
   const run = new Map(), F = Math.round(P.end * FPS), N = Math.round(P.end * SR), lim = new Limiter(SR), au = new Map(); let wrote = 0;
   const reader = async (q) => {   // 이 영상에서 쓸 장면만 차례로
+    if (q.c.img) { const b = await createImageBitmap(file(q.c.m)), s = { displayWidth: b.width, displayHeight: b.height, draw: (g, x, y, w, h) => g.drawImage(b, x, y, w, h) }; return { at: async () => s, end: async () => b.close() }; }
     const inp = input(file(q.c.m)), v = await inp.getPrimaryVideoTrack(), n0 = Math.ceil(q.s * FPS - 1e-6), n1 = Math.ceil(Math.min(q.e, P.C) * FPS - 1e-6), T = []; for (let n = n0; n < n1; n++) T.push(q.c.a + n / FPS - q.s);
     const it = new MB.VideoSampleSink(v).samplesAtTimestamps(T); let cur = null, n = n0;
     return { async at(m) { while (n <= m) { const r = await it.next(); n++; if (r.done) break; if (r.value) { cur?.close(); cur = r.value; } } return cur; }, async end() { await it.return?.(); cur?.close(); cur = null; inp.dispose(); } };
@@ -74,7 +85,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   const audio = async (n) => {   // n표본을 섞어 리미터를 지나 저장. 리미터가 늦는 만큼은 맨 앞에서 버림
     const s0 = audio.p || 0, L = new Float32Array(n), R = new Float32Array(n);
     if (music) { const a = music.getChannelData(0), b = music.getChannelData(Math.min(1, music.numberOfChannels - 1)), o = Math.round(S.mus.from * SR) + s0; for (let i = 0; i < n && o + i < a.length; i++) { L[i] = a[o + i]; R[i] = b[o + i]; } const e = N - s0; if (e < n + 1440) for (let i = Math.max(0, e - 1440); i < n; i++) { const k = Math.max(0, (e - i) / 1440); L[i] *= k; R[i] *= k; } }   // 파일 맨 끝 0.03초만 정리('딱' 소리 방지)
-    if (S.snd.on) for (const q of P) {
+    if (S.snd.on) for (const q of P) { if (q.c.img) continue;
       const a = Math.max(s0, Math.round(q.s * SR)), b = Math.min(s0 + n, Math.round(Math.min(q.e, P.C) * SR)); if (b <= a) { if (au.get(q) && s0 > q.e * SR) { await au.get(q).end(); au.set(q, null); } continue; }
       if (!au.has(q)) au.set(q, await clipAudio(file(q.c.m), q.c.a + a / SR - q.s)); const r = au.get(q); if (r) await r.add(L, R, a - s0, b - a, q.c.a + a / SR - q.s, (i) => clipGain(P, q, (a + i) / SR, S.snd));
     }
@@ -87,7 +98,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
     await out.start();
     for (let n = 0; n < F; n++) {
       if (stop()) throw new Error("stop"); const t = n / FPS; if (n % FPS === 0) await audio(SR);
-      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
+      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
       for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
       compose(g, W, H, t, V, ls); await vs.add(t, 1 / FPS); if (n % 6 === 0) { onP(n / F, cv); await new Promise((r) => setTimeout(r)); }
     }
