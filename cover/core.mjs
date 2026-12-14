@@ -42,12 +42,14 @@ export function clipGain(P, q, t, snd) {
 /* 검은 화면 진하기: 맨 앞 3초 밝아짐 · 맨 끝 3초 어두워짐(노래 소리는 줄이지 않음) */
 export const blackAt = (P, t) => t >= P.C ? 1 : 1 - Math.min(ease(t / P.fade), ease((P.C - t) / P.fade));
 
-/* 가사: 줄 시작만 있으므로 줄 안 차오름은 글자 수에 비례해 나눔 */
+/* 가사 한 줄 = [시작, 글, 낱말 시작들, 끝] (뒤 둘은 노래에 맞춘 것만). 줄 시작만 있으면 줄 안 차오름은 글자 수에 비례해 나눔 */
 export function lyricLines(S) {
   if (!S.ly) return [];
-  const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1] }));
+  const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0 }));
   L.forEach((l, i) => {
-    const n = L[i + 1], ch = [...l.x.replace(/ /g, "")].length || 1; l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;
+    const n = L[i + 1], ch = [...l.x.replace(/ /g, "")].length || 1;
+    if (l.ws) { l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z || l.ws.at(-1) + .8)); l.w = l.x.split(" ").map((w, k) => [l.ws[k], w, Math.min(l.ws[k + 1] ?? l.e, l.ws[k] + Math.max(.4, [...w].length * .6))]); return; }   // 노래 소리에 맞춘 낱말 시각
+    l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;
     l.w = l.x.split(" ").map((w) => { const d = (l.e - l.t) * [...w].length / ch, r = [t, w, t + d]; t += d; return r; });
   });
   return L;
@@ -108,6 +110,25 @@ export function songFromTags(tags, fileName) {
   const t = junk(tags && tags.title), a = junk(tags && tags.artist);
   if (t) { const p = split(t); return p && (!a || norm(p[1]) === norm(a)) ? p.map(cleanTitleKeep) : [cleanTitleKeep(t), a]; }
   const p = split(String(fileName || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_/g, " ").replace(/^\d{1,3}[.)]\s*/, "")); if (p && junk(p[0]) && junk(p[1])) return p.map(cleanTitleKeep);
+  const n = cleanTitle(nameOf(fileName)); return junk(n) && (/[가-힣]/.test(n) || /\p{L}.*\p{L}.*\p{L}/u.test(n)) ? [n, ""] : null;
+}
+/* 파일 이름에서 곡과 상관없는 말 빼기: 빗속에서_MR(1).mp3 → 빗속에서 */
+export const nameOf = (f) => String(f || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_+]+/g, " ").replace(/^\d{1,3}[.)\s-]+(?=\D)/, "").replace(/\b\d{6,14}\b|\b\d{2,3}\s*kbps\b/gi, " ").replace(/(^|\s)((?:녹음|최종|완성본?|믹스|믹싱|마스터링?|반주|보컬|커버|원곡|노래방|남자키|여자키|mix|master|final|vocal|vox|bounce|demo|key|mr|audio|song|노래)+\d*|[+-]\d{1,2}(?:키|key)?|ver\.?\s*\d*)(?=\s|$)/gi, " ").replace(/\s+/g, " ").trim();
+/* 제목만 알거나 '이문세 빗속에서'처럼 붙어 있을 때 가수 유추: 이름에 가수가 들어 있으면 그 사람, 아니면 제목이 똑같은 곡 중 길이가 비슷하고 많이 나오는 가수. 못 찾으면 null */
+export function pickSong(list, text, dur) {
+  const t = norm(text), W = new Map(); let hit = null;
+  for (const it of Array.isArray(list) ? list : []) {
+    const ti = cleanTitle(it?.trackName), n = norm(ti), ar = String(it?.artistName || "").trim(), a = norm(ar); if (!n || !a) continue;
+    const ps = [a, ...ar.split(/[,&\/()（）]|\s(?:feat\.?|ft\.?|with|x)\s/i).map(norm)].filter((x) => x.length > 1);
+    if (n.length > 1 && t !== n && ps.some((p) => t === p + n || t === n + p)) { const s = n.length; if (!hit || s > hit.s) hit = { s, v: [ti, ar] }; }
+    if (!names(it.trackName).has(t)) continue; const k = norm(ar.replace(/[(（].*$/, "")) || a, w = W.get(k) || { n: 0, ar: ar.replace(/\s*[(（].*$/, "") || ar }; w.n += dur > 0 && it.duration > 0 && Math.abs(it.duration - dur) <= 30 ? 3 : 1; if (hg(text) && hg(ar)) w.n += .5; W.set(k, w);
+  }
+  if (hit) return hit.v; const b = [...W.values()].sort((x, y) => y.n - x.n)[0]; return b ? [cleanTitle(text), b.ar] : null;
+}
+async function ask(q, F) { const c = new AbortController(), tm = setTimeout(() => c.abort(), 9000); try { const r = await F("https://lrclib.net/api/search?" + new URLSearchParams(q), { signal: c.signal }); return r.ok ? await r.json() : []; } catch { return []; } finally { clearTimeout(tm); } }
+export async function guessSong(text, dur, F = fetch) {
+  const out = []; for (const q of [{ track_name: text }, { q: text }]) { out.push(...await ask(q, F)); const g = pickSong(out, text, dur); if (g) return g; }
+  const w = text.split(" "); if (w.length > 1) for (const [a, t] of [[w[0], w.slice(1).join(" ")], [w[w.length - 1], w.slice(0, -1).join(" ")]]) { const g = pickSong(await ask({ track_name: t }, F), t, dur); if (g && artistMatch(g[1], a) >= 0) return [t, a]; }   // '아이유 밤편지'처럼 가수 표기가 다른 글자(IU)일 때
   return null;
 }
 const cleanTitleKeep = (t) => cleanTitle(t);

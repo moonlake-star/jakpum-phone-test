@@ -3,7 +3,7 @@ import { cl, ease, blackAt, TAIL, kenBurns } from "./core.mjs";
 const fl = (t, a, d) => ease((t - a) / d), TF = (w, z) => `${w} ${z}px "Gowun Batang",serif`;
 
 /* 가사 글꼴: 맨 앞이 보컬 그래프 글꼴(기본) · 나머지 6가지는 OFL(상업적으로도 무료). [이름, 글꼴, 굵기, 크기 배율, 테두리 굵기] */
-export const FONTS = { dasi: ["보컬 그래프", "JkLyr", 400, 1, .04], jua: ["주아", "Jua", 400, .92, 0], dohyeon: ["도현", "Do Hyeon", 400, .95, 0], dodum: ["고운돋움", "Gowun Dodum", 400, .86, .03], batang: ["고운바탕", "Gowun Batang", 700, .86, 0], pen: ["나눔펜", "Nanum Pen Script", 400, 1.22, .02], gamja: ["감자꽃", "Gamja Flower", 400, 1.08, .03] };
+export const FONTS = { dasi: ["보컬 그래프", "JkLyr", 400, 1, .04], jua: ["주아", "Jua", 400, .92, 0], dohyeon: ["도현", "Do Hyeon", 400, .95, 0], dodum: ["고운돋움", "Gowun Dodum", 400, .86, .03], batang: ["고운바탕", "Gowun Batang", 700, .86, 0], pen: ["나눔펜", "Nanum Pen Script", 400, 1.22, .02], yeonsung: ["연성", "Yeon Sung", 400, 1, 0], gamja: ["감자꽃", "Gamja Flower", 400, 1.08, .03] };
 
 /* V = {P 시간표, L 가사 줄, ce 제목 끝, song, sg}. layers = [{al, w, h, pan, draw(g,x,y,w,h)}] */
 export function compose(g, W, H, t, V, layers) {
