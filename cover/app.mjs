@@ -106,8 +106,8 @@ function tl(hold) {
 function tools() {
   const c = S.clips[sel], b = (a, i, t, o = "") => `<button data-a="${a}" ${o}>${ic(i)}${t}</button>`, left = P.mend - P.vend, m = c && M.get(c.m), [rw, rh] = RT[S.ratio];
   $("#tools").innerHTML = c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간")}${b("move:-1", "l", "앞으로", sel ? "" : "disabled")}${b("move:1", "r", "뒤로", sel < S.clips.length - 1 ? "" : "disabled")}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
-    : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>" : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
-  $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#redo").disabled = !RD.length; step(); $("#pname").textContent = S.song ? S.song[0] : S.mus ? S.mus.title : "새 영상";
+    : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>"  : ["find", "send", "fit"].includes(lyS) || (["raw", "login"].includes(lyS) && S.ly && S.mus && !GD.hasToken()) ? '<div class="lyst" role="status"></div>' : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
+  $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#redo").disabled = !RD.length; step(); lyst(); $("#pname").textContent = S.song ? S.song[0] : S.mus ? S.mus.title : "새 영상";
 }
 /* 처음 두 단계: 음악을 고르면 제목·가수를 알아내고, 영상/사진을 고르는 동안 가사를 찾아 노래에 맞춤 */
 function step() {
@@ -116,26 +116,38 @@ function step() {
   lyst();
 }
 /* 가사 상태 한 줄 */
-let lyS = ""; const LYS = { find: "가사를 찾는 중", send: "노래를 보내는 중", fit: "가사를 노래에 맞추는 중", who: "가수를 알 수 없습니다. 원곡가수를 넣으면 가사를 찾습니다", none: "맞는 가사를 찾지 못했습니다", off: "인터넷에 연결되면 가사를 찾습니다", raw: "가사를 찾았습니다", done: "가사를 노래에 맞췄습니다" };
-function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.querySelectorAll(".lyst").forEach((e) => { e.className = "lyst" + (run ? " run" : ""); const b = lyS === "raw" && S.mus && !GD.hasToken(); e.innerHTML = b ? `<button class="sec" data-a="fitLy">구글 로그인하고 가사 맞추기</button>` : esc(LYS[lyS] || ""); }); }
+let lyS = ""; const LYS = { find: "가사를 찾는 중", send: "노래를 보내는 중", fit: "가사를 노래에 맞추는 중", who: "가수를 알 수 없습니다. 원곡가수를 넣으면 가사를 찾습니다", none: "맞는 가사를 찾지 못했습니다", off: "인터넷에 연결되면 가사를 찾습니다", raw: "가사를 찾았습니다", login: "로그인하면 이어서 맞춥니다", done: "가사를 노래에 맞췄습니다" };
+function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.querySelectorAll(".lyst").forEach((e) => { e.className = "lyst" + (run ? " run" : ""); const b = (lyS === "raw" || lyS === "login") && S.mus && !GD.hasToken(); e.innerHTML = b ? `<button class="sec" data-a="fitLy">구글 로그인하고 가사 맞추기</button>` : esc(LYS[lyS] || ""); }); }
 const setLy = (s) => { lyS = s; lyst(); if (scr === "edit" && S.clips.length) tools(); if (shName === "ly") sheet("ly"); };
+/* 자동으로 들어온 제목·가사는 지난 기록에도 넣음 → 영상 편집을 되돌려도 사라지지 않음 */
+const past = (f) => { for (const a of [H, RD]) a.forEach((t, i) => { const x = JSON.parse(t); if (x.mus?.m === S.mus?.m) { f(x); a[i] = JSON.stringify(x); } }); };
+const putLy = (ly) => { const old = JSON.stringify(S.ly || null); S.ly = ly; past((x) => { if (!x.ly || x.ly.raw || JSON.stringify(x.ly) === old) x.ly = ly; }); };
+const lySig = () => JSON.stringify([S.song, S.ly?.lines || 0]);
 async function autoLy() {
-  const pj = PJ, q = S.song, my = ++lyTry, m = S.mus; if (!m) return setLy(""); if (!q || !q[0]) return setLy("who"); setLy("find");
-  if (!q[1]) { const g = await guessSong(q[0], m.dur); if (my !== lyTry || pj !== PJ || S.mus?.m !== m.m) return; if (!g || q[1]) return setLy("who"); q[0] = g[0]; q[1] = g[1]; keepPJ(); calc(); fonts(); const a = $("#na"), b = $("#nb"); if (a && b && document.activeElement !== a && document.activeElement !== b) { a.value = q[0]; b.value = q[1]; } tools(); }
-  const r = await fetchLyrics(q[0], q[1], m.dur); if (my !== lyTry || pj !== PJ || S.mus?.m !== m.m) return;
-  if (r) { S.ly = { title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }; keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "none" : "off"); if (r !== undefined) fitLy();
+  const pj = PJ, my = ++lyTry, m = S.mus; let q = S.song ? [...S.song] : null; if (!m) return setLy(""); if (!q || !q[0]) return setLy("who"); setLy("find");
+  const same = () => my === lyTry && pj === PJ && S.mus?.m === m.m && S.song?.[0] === q[0] && (S.song[1] || "") === (q[1] || "");
+  if (!q[1]) { const g = await guessSong(q[0], m.dur); if (!same()) return; if (!g) return setLy("who"); const o = q[0]; q = g; S.song = [...g]; past((x) => { if (x.song?.[0] === o && !x.song[1]) x.song = [...g]; }); keepPJ(); calc(); fonts(); const a = $("#na"), b = $("#nb"); if (a && b && document.activeElement !== a && document.activeElement !== b) { a.value = q[0]; b.value = q[1]; } tools(); }
+  const r = await fetchLyrics(q[0], q[1], m.dur); if (!same()) return;
+  if (r) { putLy({ title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }); keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "none" : "off"); if (r !== undefined) fitLy();
 }
+/* 곡이나 음악이 바뀌면: 하던 검색·맞춤은 버리고 다시 찾음(직접 고친 가사는 그대로) */
+const reLy = () => { lyTry++; if (PJ) PJ.job = null; if (!S.ly) return autoLy(); if (S.ly.raw) { S.ly = null; calc(); return autoLy(); } setLy(""); };
 /* 노트북에 맡기기: 줄 글만 보내고 낱말마다 시각을 받아 옴 */
+const UPS = new Set();   // 지금 올리는 중인 것
 async function fitLy(force) {
-  const pj = PJ, m = S.mus, f = m && F.get(m.m), q = S.song; if (!f || !q) return; if (!GD.hasToken()) return lyst(); const id = uid(), job = pj.job = { id, m: m.m, at: Date.now(), force: !!force, up: 1 }; setLy("send");
-  try { await GD.send(id, f, { title: q[0], artist: q[1], dur: m.dur, lines: S.ly ? S.ly.lines.map((l) => l[1]) : null }); if (pj.job !== job) return; delete job.up; putPJ(); if (PJ === pj) { setLy("fit"); waitLy(); } } catch (e) { if (pj.job !== job) return; pj.job = null; if (PJ === pj) { setLy(S.ly ? "raw" : "none"); if (force) toast(e.message === "no folder" ? "보컬노트 원장 계정으로 로그인해야 합니다." : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); } }
+  const pj = PJ, m = S.mus, f = m && F.get(m.m), q = S.song; if (!f || !q) return; if (!GD.hasToken()) return lyst(); const id = uid(), job = pj.job = { id, m: m.m, at: Date.now(), force: !!force, up: 1, sig: lySig() }; UPS.add(id); setLy("send"); let err = null;
+  try { await GD.send(id, f, { title: q[0], artist: q[1], dur: m.dur, lines: S.ly ? S.ly.lines.map((l) => l[1]) : null }); } catch (e) { err = e; } UPS.delete(id);
+  if (PJ?.job?.id === id) { if (!err) { delete PJ.job.up; putPJ(); return waitLy(); } PJ.job = null; setLy(S.ly ? "raw" : "none"); if (force) toast(err.message === "no folder" ? "보컬노트 원장 계정으로 로그인해야 합니다." : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); return; }
+  if (PJ?.id !== pj.id) { const p = await DB.get("proj", pj.id).catch(() => null); if (p?.job?.id === id && PJ?.id !== pj.id) { if (err) p.job = null; else delete p.job.up; await DB.put("proj", p).catch(() => {}); } }   // 다른 영상을 연 사이에 다 올라감
 }
 let wt = 0; async function waitLy() {
-  clearTimeout(wt); const pj = PJ, j = pj?.job; if (!j || j.up) return; if (S.mus?.m !== j.m || Date.now() - j.at > 864e5) { pj.job = null; return setLy(S.ly?.raw ? "raw" : ""); } if (lyS !== "fit") setLy("fit"); if (!GD.hasToken()) return setLy(S.ly ? "raw" : "");
-  let r = null; if (!document.hidden) try { r = await GD.result(j.id); } catch { /* 다음에 다시 */ } if (PJ !== pj || pj.job !== j) return; if (!r) { wt = setTimeout(waitLy, Date.now() - j.at > 9e5 ? 3e4 : 5e3); return; }
-  pj.job = null; const late = !j.force && S.ly && !S.ly.raw; if (late) { keepPJ(); return setLy(""); }   // 그사이 직접 고친 가사는 그대로 둠
-  if (r.lines?.length) { const lines = r.lines.filter((l) => l[1] && isFinite(l[0])); if (j.force) snap(); S.ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines }; setLy("done"); fonts(); toast("가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); }
-  else { if (S.ly?.raw && !S.ly.fit) S.ly = null; setLy(S.ly ? "" : "none"); if (j.force || !S.ly) toast("이 노래에서는 가사를 맞추지 못했습니다."); if (scr === "edit") re(); keepPJ(); }
+  clearTimeout(wt); const pj = PJ, j = pj?.job; if (!j) return; if (S.mus?.m !== j.m || Date.now() - j.at > 864e5) { pj.job = null; return setLy(S.ly?.raw ? "raw" : ""); }
+  if (j.up) { if (UPS.has(j.id)) return setLy("send"); pj.job = null; setLy(S.ly?.raw ? "raw" : ""); return fitLy(j.force); }   // 올리다 앱이 꺼진 것은 다시 보냄
+  if (!GD.hasToken()) return setLy("login"); if (lyS !== "fit") setLy("fit");
+  let r = null; if (!document.hidden) try { r = await GD.result(j.id); } catch { /* 다음에 다시 */ } if (PJ !== pj || pj.job !== j) return; if (S.mus?.m !== j.m) { pj.job = null; return; } if (!r) { wt = setTimeout(waitLy, Date.now() - j.at > 9e5 ? 3e4 : 5e3); return; }
+  pj.job = null; if (j.sig && j.sig !== lySig()) { keepPJ(); setLy(""); return toast("그사이 가사를 고쳐서 고친 가사를 그대로 두었습니다."); }
+  if (r.lines?.length) { const lines = r.lines.filter((l) => l[1] && isFinite(l[0])), ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); toast("가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); }
+  else { if (S.ly?.raw && !S.ly.fit) putLy(null); setLy(S.ly ? "" : "none"); if (j.force || !S.ly) toast("이 노래에서는 가사를 맞추지 못했습니다."); if (scr === "edit") re(); keepPJ(); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) waitLy(); });
 
@@ -247,12 +259,12 @@ async function save(size) {
 const A = {
   helloGo() { SG = $("#hn").value.trim(); LS.set("singer", SG); A.fresh(); }, setOk() { const v = $("#sn").value.trim(); if (!v) return toast("이름을 넣어 주세요."); SG = v; LS.set("singer", v); sheet(""); toast("앞으로 저장하는 영상에 들어갑니다."); },
   async inst() { const e = inst; inst = null; sheet(""); await e.prompt(); },
-  home() { sel = -1; show("home"); putPJ().then(home); }, fresh() { putPJ(); tidy(); PJ = { id: uid(), sg: "" }; S = fresh(); H = []; RD = []; T = 0; sel = -1; pps = 26; lyS = ""; lyTry++; loadMus(""); show("edit"); fonts(); if (GD.known() && !GD.hasToken()) GD.login().then(lyst); }, async fitLy() { if (!GD.hasToken() && !await GD.login()) return toast("구글 로그인이 되지 않았습니다. 한 번 더 눌러 주세요."); sheet(""); fitLy(1); }, async open(id) { const p = await DB.get("proj", id); if (p) openPJ(p); },
+  home() { sel = -1; show("home"); putPJ().then(home); }, fresh() { putPJ(); tidy(); PJ = { id: uid(), sg: "" }; S = fresh(); H = []; RD = []; T = 0; sel = -1; pps = 26; lyS = ""; lyTry++; loadMus(""); show("edit"); fonts(); if (GD.known() && !GD.hasToken()) GD.login().then(lyst); }, async fitLy() { if (!GD.hasToken() && !await GD.login()) return toast("구글 로그인이 되지 않았습니다. 한 번 더 눌러 주세요."); sheet(""); if (PJ?.job && !PJ.job.up && PJ.job.m === S.mus?.m) return waitLy(); fitLy(1); }, async open(id) { const p = await DB.get("proj", id); if (p) openPJ(p); },
   async gone(id) { sheet(""); const p = await DB.get("proj", id); if (PJ?.id === id) { clearTimeout(kt); PJ = null; S = fresh(); H = []; calc(); } await DB.del("proj", id); const rest = new Set((await DB.all("proj")).flatMap((q) => [...q.S.clips.map((c) => c.m), q.S.mus?.m])); for (const m of new Set([...(p?.S.clips || []).map((c) => c.m), p?.S.mus?.m])) if (m && !rest.has(m)) { F.delete(m); TH.delete(m); unurl(m); await drop("m-" + m); await DB.del("media", m); } home(); },
-  songOk() { const v = [$("#st").value.trim(), $("#sa").value.trim()]; if (!v[0]) return toast("제목을 넣어 주세요."); ed(() => S.song = v); sheet(""); T = Math.min(3.4, P.C); all(); fonts(); }, songDel() { ed(() => S.song = null); sheet(""); },
+  songOk() { const v = [$("#st").value.trim(), $("#sa").value.trim()]; if (!v[0]) return toast("제목을 넣어 주세요."); const ch = v.join("\n") !== (S.song || []).join("\n"); ed(() => S.song = v); sheet(""); T = Math.min(3.4, P.C); if (ch) reLy(); all(); fonts(); }, songDel() { ed(() => S.song = null); if (lyS === "find") { lyTry++; setLy(""); } sheet(""); },
   close() { if (saving && !saving.done) return; if (shName === "tap") { play(false); if (S.ly && !S.ly.lines.length) { paste = tapQ.join("\n"); S.ly = null; } tapQ = []; all(); keepPJ(); } if (shName === "save") saving = null; if (lyQ === "wait") lyTry++; lyQ = "idle"; R0 = []; sheet(""); },
   async play() { await play(!playing); if (shName === "sync" || shName === "tap") sheet(shName); },
-  redo() { if (RD.length) A.undo(RD, H); }, undo(from, to) { if (!Array.isArray(from)) { from = H; to = RD; } if (!from.length) return; play(false); to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); sel = -1; loadMus(S.mus ? S.mus.m : "").then(() => { re(); fonts(); }); re(); keepPJ(); },
+  redo() { if (RD.length) A.undo(RD, H); }, undo(from, to) { if (!Array.isArray(from)) { from = H; to = RD; } if (!from.length) return; play(false); const k = () => JSON.stringify([S.mus?.m, S.song]), k0 = k(); to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); sel = -1; if (k() !== k0) { lyTry++; if (PJ) PJ.job = null; if (S.mus && (!S.ly || S.ly.raw) && S.song) autoLy(); else setLy(""); } loadMus(S.mus ? S.mus.m : "").then(() => { re(); fonts(); }); re(); keepPJ(); },
   pick() { play(false); $("#fv").click(); }, mus() { play(false); $("#fm").click(); },
   clip(i) { play(false); sel = sel === +i ? -1 : +i; const q = P[sel]; if (q && (T < q.s || T > q.e)) T = Math.min(q.s + q.x + .3, P.C - .1); all(); }, async xf(i) { const q = P[i]; sel = -1; T = Math.max(0, q.s - 1); all(); await play(true); stopAt = q.s + q.x + 1; },
   len(v) { ed(() => { const c = S.clips[sel]; c.a = 0; c.b = +v; }); },
@@ -301,17 +313,23 @@ cv.addEventListener("pointermove", (e) => { if (pd && S.clips[sel]) { const d = 
 /* 시간 막대 */
 const TL = $("#tl");
 TL.addEventListener("scroll", () => { if (playing || drag || scr !== "edit" || saving) return; T = cl(TL.scrollLeft / pps, 0, P.end); frame(); }, { passive: true });
-TL.addEventListener("pointerdown", (e) => { if (playing) { play(false); if (shName === "tap" || shName === "sync") sheet(shName); } const h = e.target.closest(".hd"); if (h && sel >= 0) { e.preventDefault(); TL.setPointerCapture(e.pointerId); snap(); const c = S.clips[sel]; drag = { k: h.dataset.h, x: e.clientX, v: c[h.dataset.h] }; } else if (!tp.size) grab(e.clientX); if (!h) tp.set(e.pointerId, e.clientX); if (tp.size === 2) { const [a, b] = [...tp.values()]; drag = null; pz = { d: Math.max(30, Math.abs(a - b)), p: pps, r: 0 }; for (const i of tp.keys()) try { TL.setPointerCapture(i); } catch { /* 이미 뗌 */ } } });
-const tp = new Map(); let pz = null, fl = 0; const grab = (x) => { cancelAnimationFrame(fl); drag = { pan: 1, x, s: TL.scrollLeft, v: 0, lx: x, lt: performance.now() }; };
+TL.addEventListener("pointerdown", (e) => {
+  if (e.isPrimary) { tp.clear(); pz = null; }   // 화면이 새로 그려져 놓친 손가락 비우기
+  if (playing) { play(false); if (shName === "tap" || shName === "sync") sheet(shName); } const h = e.target.closest(".hd"); tp.set(e.pointerId, e.clientX);
+  if (tp.size === 1) { if (h && sel >= 0) { e.preventDefault(); TL.setPointerCapture(e.pointerId); snap(); const c = S.clips[sel]; drag = { k: h.dataset.h, x: e.clientX, v: c[h.dataset.h], a: c.a, b: c.b, id: e.pointerId }; } else grab(e.clientX, e.pointerId); return; }
+  if (tp.size !== 2) return; if (drag?.k) { const c = S.clips[sel]; c.a = drag.a; c.b = drag.b; H.pop(); $("#trk").style.transform = ""; all(); } drag = null;   // 손잡이를 잡은 채 두 손가락을 대면 자르기는 없던 일로
+  const [a, b] = [...tp.values()]; pz = { d: Math.max(30, Math.abs(a - b)), p: pps, k: 1, r: 0 }; for (const i of tp.keys()) try { TL.setPointerCapture(i); } catch { /* 이미 뗌 */ }
+});
+const tp = new Map(); let pz = null, fl = 0; const grab = (x, id) => { cancelAnimationFrame(fl); drag = { pan: 1, id, x, s: TL.scrollLeft, v: 0, lx: x, lt: performance.now() }; };
 /* 두 손가락 사이가 벌어진 만큼 빨간 줄 자리를 가운데로 늘이고 줄임 */
 function zoom() { pz.r = 0; pps = cl(pz.p * pz.k, P.end ? Math.min(2.5, TL.clientWidth * .9 / P.end) : 2.5, 90); tl(); }
 TL.addEventListener("pointermove", (e) => {
   if (tp.has(e.pointerId)) tp.set(e.pointerId, e.clientX); if (pz) { if (tp.size < 2) return; const [a, b] = [...tp.values()]; pz.k = Math.max(30, Math.abs(a - b)) / pz.d; if (!pz.r) pz.r = requestAnimationFrame(() => pz && zoom()); return; }
-  if (!drag) return; if (drag.pan) { const d = drag.x - e.clientX, n = performance.now(); if (!drag.mv && Math.abs(d) < 6) return; if (!drag.mv) { drag.mv = 1; try { TL.setPointerCapture(e.pointerId); } catch { /* 뗌 */ } } if (n > drag.lt) { drag.v = drag.v * .6 + (drag.lx - e.clientX) / (n - drag.lt) * .4; drag.lx = e.clientX; drag.lt = n; } TL.scrollLeft = drag.s + d; T = cl(TL.scrollLeft / pps, 0, P.end); frame(); return; }
+  if (!drag || drag.id !== e.pointerId) return; if (drag.pan) { const d = drag.x - e.clientX, n = performance.now(); if (!drag.mv && Math.abs(d) < 6) return; if (!drag.mv) { drag.mv = 1; try { TL.setPointerCapture(e.pointerId); } catch { /* 뗌 */ } } if (n > drag.lt) { drag.v = drag.v * .6 + (drag.lx - e.clientX) / (n - drag.lt) * .4; drag.lx = e.clientX; drag.lt = n; } TL.scrollLeft = drag.s + d; T = cl(TL.scrollLeft / pps, 0, P.end); frame(); return; }
   const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (e.clientX - drag.x) / pps); if (o === c[drag.k]) return; calc(); tl(true); if (drag.k === "a") $("#trk").style.transform = `translateX(${(c.a - drag.v) * pps}px)`;
   const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.e - .05, 0, P.C - .01); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이";
 });
-const up = (e) => { tp.delete(e.pointerId); if (pz) { if (pz.r) { cancelAnimationFrame(pz.r); zoom(); } if (tp.size < 2) { pz = null; const x = [...tp.values()][0]; if (x !== undefined) { grab(x); drag.mv = 1; } frame(); } return; } if (!drag) return; const d = drag; drag = null; if (d.pan) { if (d.mv) { let v = performance.now() - d.lt < 60 ? d.v : 0, lt = performance.now(); const go = (n) => { const dt = n - lt; lt = n; if (Math.abs(v) < .03 || drag || pz || playing || scr !== "edit") return; TL.scrollLeft += v * dt; v *= Math.pow(.996, dt); fl = requestAnimationFrame(go); }; fl = requestAnimationFrame(go); const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
+const up = (e) => { tp.delete(e.pointerId); if (pz) { if (pz.r) { cancelAnimationFrame(pz.r); zoom(); } if (tp.size < 2) { pz = null; const [i, x] = [...tp][0] || []; if (x !== undefined) { grab(x, i); drag.mv = 1; } frame(); } return; } if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.pan) { if (d.mv) { let v = e.type === "pointerup" && performance.now() - d.lt < 60 ? d.v : 0, lt = performance.now(); const go = (n) => { const dt = n - lt; lt = n; if (Math.abs(v) < .03 || drag || pz || playing || scr !== "edit") return; TL.scrollLeft += v * dt; v *= Math.pow(.996, dt); fl = requestAnimationFrame(go); }; fl = requestAnimationFrame(go); const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
 TL.addEventListener("pointerup", up); TL.addEventListener("pointercancel", up);
 /* 구간 막대: 손잡이를 꾹 누르면 그 자리 6초가 크게 펴짐 */
 const SR = $("#s-range"); let rd = null;
