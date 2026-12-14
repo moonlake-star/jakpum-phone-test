@@ -275,7 +275,8 @@
       SFX = { ac: AC, dry, rev, out }; } catch (e) { SFX = null; }
     return SFX;
   }
-  function sfxCut() { if (!SFX) return; try { SFX.out.gain.setTargetAtTime(0, SFX.ac.currentTime, 0.02); } catch (e) {} SFX = null; }   // (12/12 코덱스) 창을 닫으면 예약된 효과음·잔향까지 끊음
+  let GOS = null;
+  function sfxCut() { if (GOS) { GOS.stop(); GOS = null; } if (!SFX) return; try { SFX.out.gain.setTargetAtTime(0, SFX.ac.currentTime, 0.02); } catch (e) {} SFX = null; }   // (12/12 코덱스) 창을 닫으면 예약된 효과음·잔향까지 끊음
   function sOsc(B, type, f0, f1, t, len, v, wet) {
     const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
@@ -801,7 +802,8 @@
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3", "dif4", "dif5"); if (F.dif) fa.classList.add("dif" + F.dif); } };
-    const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); gl("begin", "fall", fallSnap); fallFoeIn(); };
+    const goSnd = () => { if (!G.GameSnd) return; try { sfxBus(); if (AC) GOS = G.GameSnd.play(AC, "sonicGo", 0.8 * SFX_G); } catch (e) {} };   // (12/14 사용자) 시작 단추 '레이저 발사'(0.6초) — 첫 음은 1.5초 뒤라 안 겹침
+    const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); goSnd(); gl("begin", "fall", fallSnap); fallFoeIn(); };
     const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { ...trAvg(R), d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
       return `<div class="plIntroS">STAGE 1${F.dif ? " · " + D.name : ""}</div><b>🚀 스페이스소닉</b>
@@ -877,7 +879,7 @@
         fallLater(() => { area.classList.remove("plShake", "plShake2"); void area.offsetWidth; area.classList.add("plShake2"); buzz([400]);
           if (!reduceFx) { for (let i = 0; i < 4; i++) FX.rings.push({ x: cx, y: cy, r: 20, vr: 200 + 110 * i, w: 8 - i, life: 1, max: 1, col: i % 2 ? "#ffd700" : "#ff3b3b" }); fxBurst(cx, cy, 4, 1.4, ["#ff3b3b", "#ff9d3b", "#ffd700", "#ffffff"]); } }, 1580);
       } else {
-        sfx("spawn", o.stage); buzz(40);
+        if (F.fi || !GOS) sfx("spawn", o.stage); buzz(40);   // 첫 몬스터는 시작 효과음이 대신함
         if (!reduceFx) { for (let i = 0; i < 3; i++) FX.rings.push({ x: cx, y: cy, r: 70 + 20 * i, vr: -130 - 30 * i, w: 3, life: 0.5, max: 0.5, col: ["#b46bff", "#4fc3ff", "#ffffff"][i] });
           fallLater(() => fxBurst(cx, cy, 2, 0.6, ["#b46bff", "#4fc3ff", "#ffffff"]), 450); }
         const T = MOB_TR[o.tr]; if (T) { fallLater(() => fallFloat(area, `${foeIcon(o)} ${T.tag}`, "trait"), 350);   // 등장할 때마다 특성 한 줄

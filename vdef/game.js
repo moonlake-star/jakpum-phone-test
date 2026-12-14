@@ -129,15 +129,17 @@
     /* ── 화면 2: 편한 음 ── */
     async function begin() {
       inSub(); snd.bgm(null); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
-      const my = loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load") fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; scene.setDragon(set.dragon);
+      const my = loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load") fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; if (d.visibilityState === "hidden") { fault("화면을 벗어나서 멈췄어요"); return; } scene.setDragon(set.dragon);
       const s = read(); if (s.note && s.note.day === dk() && Number.isFinite(s.note.base)) { base = s.note.base; note = s.note.v === 2 ? s.note.note || base : VD.suggest(base, C.tune.range); confirm(); } else calibrate();
     }
     function calFail() {   // 용 고르기까지 돌려보내지 않고 그 자리에서 다시
       micOff(); cal = null; mode = "calfail"; panel(`<p class="se" style="font-size:1.5em">아직 편한 음을 못 쟀어요</p><p class="er" role="alert">${esc(err)}</p><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button><button type="button" class="go" data-v="recal">다시 재기</button></div>`, "vMid"); err = "";
     }
+    let roarT = 0;   // 시작 포효가 끝난 뒤 마이크를 켬(포효가 편한 음으로 잡히지 않게)
+    async function hushRoar(m) { const rest = roarT - G.performance.now(), my = gen; if (rest > 0) await new Promise((ok) => G.setTimeout(ok, rest)); return !!cur && my === gen && mode === m; }
     async function calibrate(msg) {
       mode = "calwait"; snd.bgm(null); cal = null; panel(`<p class="se" style="font-size:1.5em">편안한 소리로 “아—”</p><p>3초쯤 내 주세요. 힘주지 않은 제일 편한 높이면 돼요.</p><div class="mt"><i></i></div><p class="sub" data-h>${esc(msg || "마이크를 켜는 중이에요")}</p><div class="rw"><button type="button" class="ln" data-v="sub">뒤로</button></div>`, "vMid");
-      micOff(); if (!(await micOn()) || mode !== "calwait") return; mode = "calib"; learn = true; cal = { m: [], start: null, t0: trk.time, dt: C.tune.analysis.hopMs / 1000 }; const h = pan.querySelector("[data-h]"); if (h && !msg) h.textContent = "듣고 있어요 · 작은 소리도 괜찮아요";
+      micOff(); if (!(await hushRoar("calwait"))) return; if (!(await micOn()) || mode !== "calwait") return; mode = "calib"; learn = true; cal = { m: [], start: null, t0: trk.time, dt: C.tune.analysis.hopMs / 1000 }; const h = pan.querySelector("[data-h]"); if (h && !msg) h.textContent = "듣고 있어요 · 작은 소리도 괜찮아요";
     }
     function calStep(f) {
       if (!cal) return; if (f.midi != null) { if (cal.start == null) { cal.start = f.t; learn = false; const h = pan.querySelector("[data-h]"); if (h) { h.textContent = "잘 들려요! 그대로 편하게 이어 주세요"; h.style.cssText = "color:#aef7d2;font-size:1.2em;font-weight:700"; } } cal.m.push(f.midi); } const b = pan.querySelector(".mt i"), el = cal.start == null ? 0 : f.t - cal.start; if (b) b.style.width = cl(cal.m.length * cal.dt / (C.calibration.seconds * .8) * 100, 0, 100) + "%";
@@ -162,7 +164,7 @@
       graph = VD.createGraph($(".gw canvas"), { kind: dg.graph, window: dg.window(C), range: dg.range(C) + pw() * 50, pair: pw(), tol: tolNow(), color: dg.colors.line }); root.style.setProperty("--c1", dg.colors.glow); place();
     }
     async function play() {
-      inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; toneT = 0; t0 = Date.now(); notes = []; base = base == null ? note : base; write((s) => { s.note = { day: dk(), base, note, v: 2 }; });
+      inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await hushRoar("playwait"))) return; if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; toneT = 0; t0 = Date.now(); notes = []; base = base == null ? note : base; write((s) => { s.note = { day: dk(), base, note, v: 2 }; });
       const s = read(), ref = s.ref && s.ref[set.dragon]; eng = VD.createEngine({ cfg: C, diff: set.diff, dragon: dg, context: { note, mic: mic.label, reference: ref || null } }); start0 = note; scene.clear(); buildHud(); snd.bgm(null); prompt(1);
     }
     let start0 = 0, waveNo = 1;
@@ -253,7 +255,7 @@
       if (a.dr) { if (a.dr !== set.dragon) pick(a.dr); } else if (a.df) { set.diff = a.df; keepSet(); select(); }
       else if (a.o) { set[a.o] = !set[a.o]; keepSet(); if (a.o === "ear") snd.set("ear", set.ear); if (a.o === "hap") { hap.set(set.hap); hap.pulse(3); } if (a.o === "calm") scene.setCalm(set.calm); if (mode === "select") select(); else if (mode === "confirm") confirm(); else if (paused) showPause(); }
       else if (a.n) { note += +a.n; confirm(); cue(note, pw() ? 1.4 : 1); }
-      else if (a.v === "back") top.close(); else if (a.v === "start") begin(); else if (a.v === "sub") { dropPause(); if (sub) sub.close(); else leaveToSelect(); } else if (a.v === "recal") calibrate(); else if (a.v === "play") play(); else if (a.v === "pause") pause(); else if (a.v === "resume") resume(); else if (a.v === "grow") growth(); else if (a.v === "list") select();
+      else if (a.v === "back") top.close(); else if (a.v === "start") { snd.sing(false); roarT = G.performance.now() + snd.go() + 200; begin(); } else if (a.v === "sub") { dropPause(); if (sub) sub.close(); else leaveToSelect(); } else if (a.v === "recal") calibrate(); else if (a.v === "play") play(); else if (a.v === "pause") pause(); else if (a.v === "resume") resume(); else if (a.v === "grow") growth(); else if (a.v === "list") select();
       else if (a.v === "again") { if (mode === "play" && !logged) gl("quit"); dropPause(); micOff(); seq = []; paused = false; eng = null; hud.innerHTML = ""; scene.clear(); snd.sing(false); confirm(); } else if (a.v === "badges" && host.badges) host.badges();
       else if (a.v === "ref" && lastRef) { const r = lastRef, ok = write((s) => { s.ref = Object.assign({}, s.ref, { red: { ref: r.ref, note: r.note, mic: r.mic, day: dk(), by: host.teacher ? "teacher" : "lesson" } }); }); b.textContent = ok ? `저장했어요 · ${nn(r.note)} 근처, 같은 마이크일 때 기준으로 써요` : "저장하지 못했어요"; b.disabled = true; }
     });

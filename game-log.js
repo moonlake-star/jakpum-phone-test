@@ -11,6 +11,7 @@
 (function (G) {
   "use strict";
   const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
+  const SDIF = ["쉬움", "보통", "어려움"];   // 별을 부르는 소리 난이도(star-voice.js DIFF)
   const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "별을 부르는 소리", vdef: "보컬 드래곤" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
   const DIF = ["쉬움", "보통", "어려움", "전설", "신화", "초월"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움", "달인"];
@@ -57,7 +58,7 @@
   const num = (v) => Math.round(N(v)).toLocaleString("ko-KR");
   const plays = (days) => (Array.isArray(days) ? days : []).flatMap((d) => (Array.isArray(d && d.g) ? d.g : []).filter((p) => p && NAME[p.g]).map((p) => Object.assign({ day: d.day }, p)));
   const secs = (days) => plays(days).reduce((a, p) => a + N(p.s), 0);
-  const label = (p) => p.g === "vdef" ? `${NAME.vdef} ${DRG[p.l] || ""}·${VDIF[N(p.d)] || VDIF[0]}` : p.g === "fall" ? `${NAME.fall} ‘${DIF[N(p.d)] || DIF[0]}’` : p.g === "quiz" && LV[p.l] ? `${NAME.quiz} ${LV[p.l]}` : NAME[p.g];
+  const label = (p) => p.g === "vdef" ? `${NAME.vdef} ${DRG[p.l] || ""}·${VDIF[N(p.d)] || VDIF[0]}` : p.g === "fall" ? `${NAME.fall} ‘${DIF[N(p.d)] || DIF[0]}’` : p.g === "star" && p.d != null ? `${NAME.star} ‘${SDIF[N(p.d)] || SDIF[0]}’` : p.g === "quiz" && LV[p.l] ? `${NAME.quiz} ${LV[p.l]}` : NAME[p.g];
   const lean = (p) => Math.abs(N(p.m)) >= 5 ? ` (${num(Math.abs(N(p.m)))}센트 ${N(p.m) > 0 ? "높은" : "낮은"} 쪽으로 치우침)` : "";
   const ear = (p) => { const a = [["x1", "작은 차이"], ["x2", "정확히 맞추기"], ["x3", "큰 도약"]].filter(([k]) => p[k] != null).map(([k, n]) => `${n} ${num(p[k])}`); return a.length ? ` · 몬스터별 오차(센트): ${a.join(" / ")}` : ""; };   // 스페이스소닉 👾·👻·🛸
   function score(p) {   // 성적 한 토막
@@ -66,16 +67,16 @@
     if (p.g === "drone") return `${N(p.v)}/${p.e ? 10 : N(p.i)} 맞힘${N(p.b) ? ` · 가장 작게 ${N(p.b)}센트` : ""}`;
     if (p.g === "auto") return p.e ? `${N(p.v)}센트까지 구분` : `${N(p.i)}문제`;
     if (p.g === "vdef") return `${p.w ? "수호 성공" : `${N(p.sg) || 1}웨이브까지`} · 정화 ${N(p.v)}/${N(p.n)}${p.b != null ? ` · 최장 유지 ${(N(p.b) / 10).toFixed(1)}초` : ""}${p.a != null ? ` · 음정 정확도 ${N(p.a)}%` : ""}${p.l === "blue" && p.p != null ? ` · 비브라토 ${(N(p.p) / 10).toFixed(1)}Hz 규칙성 ${N(p.h)}%` : ""}${p.l === "red" && p.i != null ? ` · 길게 이음 ${N(p.i)}번${p.h != null ? ` · 단단함 ${N(p.h)}%` : ""}` : ""}${N(p.c) >= 3 ? ` · 최고 연쇄 ${N(p.c)}` : ""}${p.r != null ? ` · 남은 체력 ${N(p.r)}%` : ""}${N(p.sh) > 20 ? ` · 편한 음 ${["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][N(p.sh) % 12]}${Math.floor(N(p.sh) / 12) - 1}` : ""}`;
-    if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9}${N(p.v) ? `(소리 내며 ${N(p.i)} · 쉬면서 ${Math.max(0, N(p.v) - N(p.i))})` : ""} · ${N(p.n) > 9 ? `높은 ${N(p.sh)} · 가운데 ${N(p.sm)} · 낮은 ${N(p.sl)}${N(p.c) >= 3 ? ` · 최고 ${N(p.c)}연속` : ""}${p.r != null ? ` · ${p.w ? "끝까지 비행" : "도중 착륙"} · HP ${N(p.r)} · 부딪힘 ${N(p.h)}번` : ""}` : `높은 ${N(p.sh)}/3 · 가운데 ${N(p.sm)}/4 · 낮은 ${N(p.sl)}/2`}`;
+    if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9}${N(p.v) ? `(소리 내며 ${N(p.i)} · 쉬면서 ${Math.max(0, N(p.v) - N(p.i))})` : ""} · ${N(p.n) > 9 ? `높은 ${N(p.sh)} · 가운데 ${N(p.sm)} · 낮은 ${N(p.sl)}${N(p.c) >= 3 ? ` · 최고 ${N(p.c)}연속` : ""}${p.r != null ? ` · ${p.w ? "끝까지 비행" : "도중 착륙"} · HP ${N(p.r)} · 부딪힘 ${N(p.h)}번` : ""}${p.k != null ? ` · 레이저 격파 ${N(p.k)}` : ""}${p.p != null ? ` · 고르게 낸 소리 ${(N(p.p) / 10).toFixed(1)}초` : ""}` : `높은 ${N(p.sh)}/3 · 가운데 ${N(p.sm)}/4 · 낮은 ${N(p.sl)}/2`}`;
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
   const line = (p) => `${label(p)} — ${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
-  const key = (p) => p.g + (p.g === "fall" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
+  const key = (p) => p.g + (p.g === "fall" || p.g === "star" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
   function groups(days) {   // 종목·난이도별: 판 수·시간·처음→최근·최고(끝까지 한 판만)
     const m = new Map(); plays(days).sort((a, b) => a.t - b.t).forEach((p) => { const k = key(p); if (!m.has(k)) m.set(k, { p, n: 0, s: 0, done: [] }); const o = m.get(k); o.n++; o.s += N(p.s); if (p.e) o.done.push(p); });
     return [...m.values()].map((o) => { const low = o.p.g === "auto" || o.p.g === "slide", v = o.done.map((p) => N(p.v)), u = low ? "센트" : o.p.g === "fall" ? "점" : o.p.g === "vdef" ? "마리" : "개";
       const er = o.done.filter((p) => N(p.h));   // 스페이스소닉은 배율·클리어에 따라 점수가 크게 달라 '평균 오차'로 변화를 봄
-      return { name: label(o.p), e0: er.length ? N(er[0].a) : null, e1: er.length ? N(er[er.length - 1].a) : null, en: er.length, n: o.n, s: o.s, u, low, done: v.length, wins: o.done.filter((p) => p.w).length, first: v[0], last: v[v.length - 1], best: v.length ? (low ? Math.min(...v) : Math.max(...v)) : null, g: o.p.g }; }).sort((a, b) => b.s - a.s);
+      return { name: label(o.p.g === "star" ? Object.assign({}, o.p, { d: N(o.p.d) }) : o.p), e0: er.length ? N(er[0].a) : null, e1: er.length ? N(er[er.length - 1].a) : null, en: er.length, n: o.n, s: o.s, u, low, done: v.length, wins: o.done.filter((p) => p.w).length, first: v[0], last: v[v.length - 1], best: v.length ? (low ? Math.min(...v) : Math.max(...v)) : null, g: o.p.g }; }).sort((a, b) => b.s - a.s);
   }
   function card(days) {
     const all = plays(days), hm = (t) => { const d = new Date(N(t) * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, md = (d) => `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}`;
