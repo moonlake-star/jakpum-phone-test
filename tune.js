@@ -1279,9 +1279,12 @@
         smoothPath(g, Q); }
       g.stroke();
     };
-    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → '서브 라인은 블롭 생략하고 라인 투명도도 50퍼로') 선만 · 보기만 — 고르기·끌기 대상 아님
+    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → 선만 → '회색으로 · 선 35% · 블롭 다시 살리고 20%') 밝은 화면은 블롭이 건반 줄과 같은 색으로 보여 더 진한 회색 + 얇은 테두리 · 보기만 — 고르기·끌기 대상 아님
       const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
-      g.strokeStyle = TC("rgba(205,211,220,.50)", "rgba(78,86,100,.50)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+      g.lineWidth = 1; g.fillStyle = TC("rgba(205,211,220,.20)", "rgba(20,24,34,.20)"); g.strokeStyle = "rgba(40,46,58,.35)";
+      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0;
+        g.beginPath(); g.roundRect(X0, Y0, W_, H_, Math.min(5, W_ / 2, H_ / 2)); g.fill(); if (LT) g.stroke(); }
+      g.strokeStyle = TC("rgba(205,211,220,.35)", "rgba(78,86,100,.35)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const H = hiOf(O), f_ = H ? O.hi.fps : 0; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
       if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { const c = H[i]; if (c == null) { fl(); continue; } if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xs(i / f_), y(c), i / f_]); pc = c; }
       fl(); g.stroke(); g.restore(); }
