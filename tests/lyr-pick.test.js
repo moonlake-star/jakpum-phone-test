@@ -57,7 +57,7 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
   // (12/14 사용자 '정답 저 버튼과 기능은 모두 삭제 · 가 글자 버튼은 가사위치로')
   assert.ok(!/lyrGt|tfGt|gtMove|🎯 정답/.test(T) && !/lyrGt|LYR_GT|가사정답\.json/i.test(H), "정답 찍기 버튼·기능 없음");
   assert.ok(/class="tfLyrB"[^>]*>가사위치<\/button>/.test(T) && !T.includes(">가 글자<"), "버튼 이름 = 가사위치");
-  assert.ok(H.includes("async function lyrFind(job, name)"), "가사위치 저장·새 가사 자리가 쓰는 파일 찾기는 남음");
+  assert.ok(H.includes("async function lyrFind(job, name)"), "가사위치 저장이 쓰는 파일 찾기는 남음");
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });
 
