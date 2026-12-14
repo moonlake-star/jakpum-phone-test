@@ -835,16 +835,17 @@ function getToken(interactive) {
 // (11/03 10:18 사용자) 아이패드에서 구글 로그인 창(팝업)이 안 열림 → 창 없이 '페이지 이동' 방식 로그인도 둠
 // 구글 클라우드 OAuth 클라이언트의 '승인된 리디렉션 URI'에 이 주소(…/teacher/)가 있어야 함
 const IOS_APP = !!navigator.standalone;
-function loginRedirect() {
+function loginRedirect(silent) {   // silent: (12/14 사용자 '1시간 넘은 뒤 알림이 페이지와 연결 안 되는 건 치명적') 알림으로 열렸는데 출입증이 끝났으면 누르지 않아도 — 페이지 이동은 '화면 누르기'가 필요 없음, prompt=none이라 구글 화면 없이 바로 돌아옴
   try { if (hasDeepLink()) LS.set("vn_rd_q", { s: location.search, at: Date.now() }); } catch {}   // (12/14) 알림으로 열었다가 로그인 이동 → 돌아오면 그 화면으로(구글이 주소 뒤 ?go=…를 지움)
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth"), hint = LS.get("vn_hint");
-  u.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + location.pathname, response_type: "token", scope: SCOPE,
-    include_granted_scopes: "true", state: "vn_rd", ...(hint ? { login_hint: hint } : { prompt: "select_account" }) }).toString();
+  u.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ""), response_type: "token", scope: SCOPE,
+    include_granted_scopes: "true", state: "vn_rd", ...(hint ? { login_hint: hint } : { prompt: "select_account" }), ...(silent && hint ? { prompt: "none" } : {}) }).toString();
   location.href = u.toString();
 }
 (function takeRedirectToken() {   // 페이지 이동 로그인에서 돌아왔을 때: 주소 뒤 #access_token=… 을 출입증으로 저장하고 주소에서 지움
-  if (!location.hash.includes("access_token=")) return;
+  if (!/(^|[#&])(access_token|error)=/.test(location.hash)) return;
   const h = new URLSearchParams(location.hash.slice(1)); if (h.get("state") !== "vn_rd") return;
+  if (h.get("error")) { try { LS.set("vn_rd_fail", Date.now()); } catch {} }   // (12/14) 조용한 재로그인이 안 됨(구글이 확인을 원함) → 이번엔 '한 번 누르기'로(10분 동안 다시 시도 안 함)
   const t = h.get("access_token"), ex = +h.get("expires_in") || 3600;
   if (t) LS.set("vn_tok", { t, exp: Date.now() + (ex - 120) * 1000 });
   let q = location.search; try { const r = LS.get("vn_rd_q"); LS.set("vn_rd_q", null); if (r && r.s && !q && Date.now() - r.at < 15 * 60 * 1000) q = r.s; } catch {}   // (12/14) 로그인 가기 전 알림 주소 되살리기(15분 안)
@@ -10916,7 +10917,10 @@ if (savedToken()) {
     else listNow(); }
   start();
 }
-else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.get("vn_cfg"); show("vList"); try { paintList(LS.get("vn_list"), true); } catch {} resumeOnTap(); }
+else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.get("vn_cfg"); show("vList"); try { paintList(LS.get("vn_list"), true); } catch {}
+  // (12/14 사용자 '1시간 넘은 뒤 알림이 페이지와 연결 안 되는 건 치명적 — 꼭 해결') 알림으로 열렸고 출입증이 끝났으면: 누르기를 기다리지 않고 바로 조용한 재로그인(페이지 이동) → 돌아오면 그 화면
+  if (hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔔 알림 화면 여는 중…"; document.body.appendChild(bar); loginRedirect(true); }
+  else resumeOnTap(); }
 else document.documentElement.classList.remove("bootHide");   // (12/09 사용자 '삼성 브라우저에서 보컬노트 글자만 뜨고 진행 안 됨') 그릴 저장본이 없으면 로그인 칸을 가리지 않음
 let goBack = () => renderList();
 $("btnBack").onclick = () => goBack();
