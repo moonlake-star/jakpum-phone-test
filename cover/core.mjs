@@ -92,7 +92,7 @@ export function pickLyrics(list, title, artist, dur) {
     if (!it || it.instrumental || !it.syncedLyrics || !sameTitle(it.trackName, title)) continue;
     const am = artistMatch(it.artistName, artist); if (am < 0) continue;
     const df = dur > 0 && it.duration > 0 ? Math.abs(it.duration - dur) : 99, fit = df <= 6; if (!fit && am < 1) continue;
-    const lines = parseLrc(it.syncedLyrics); if (lines.length < 4) continue;
+    const lines = parseLrc(it.syncedLyrics); if (lines.filter((l) => String(l[1]).trim()).length < 4) continue;
     const sc = (fit ? 0 : 1000) + (am ? 0 : 100) + df; if (!best || sc < best.sc) best = { sc, fit, lines, title: it.trackName, artist: it.artistName };
   }
   return best;
