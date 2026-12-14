@@ -53,7 +53,7 @@
       fog = Array.from({ length: 7 }, (_, i) => ({ x: rnd(W), y: g.ground - rnd(-.04, .16) * H, s: rnd(.5, .95) * H, v: rnd(-.02, -.006) * H, f: i % 4, a: rnd(.05, .13) }));
     }
     function resize(w, h, d) { W = w; H = h; dpr = d || dpr; dprNow = Math.min(dpr, cap); canvas.width = Math.round(W * dprNow); canvas.height = Math.round(H * dprNow); layout(); }
-    function ePos(e) { const s = SIZE[e.kind] * H, big = BIG[e.kind], x = g.defX + e.x * (g.endX - g.defX) + (big ? s * .3 : 0), hov = Math.sin(T * (e.kind === "swift" ? 4.6 : 2.2) + e.seed) * H * .012, y = g.ground - s * (big ? .4 : .42) - (big ? 0 : (e.lane + 1) * .5 * H * .25), k = sm(.22 - e.x, 0, .22); return { x, y: mix(y, g.oy - (big ? s * .12 : 0), k * .75) + hov, s }; }
+    function ePos(e) { const s = SIZE[e.kind] * H, big = BIG[e.kind], x = g.defX + e.x * (g.endX - g.defX) + (big ? s * .3 : 0), hov = Math.sin(T * (e.kind === "swift" ? 4.6 : 2.2) + e.seed) * H * .012, y = g.ground - s * (big ? .4 : .42) - (e.lane + 1) * .5 * H * (big ? (e.kind === "boss" ? 0 : .12) : .4), k = sm(.22 - e.x, 0, .22); return { x, y: mix(y, g.oy - (big ? s * .12 : 0), k * .75) + hov, s }; }
 
     /* ── 알갱이 만들기 ── */
     const add = (o) => { if (P.length < 620 * q) P.push(Object.assign({ t: 0, vx: 0, vy: 0, g: 0, dr: 0, r: 0, vr: 0 }, o)); };
