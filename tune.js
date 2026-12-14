@@ -1368,7 +1368,7 @@
         // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배
         const HW = lyrFontOk(cv), K = (HW ? HW.k : 1) * 1.2,   /* (12/10 사용자 '위아래 모두 120%') */ fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
         const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? HW.ff : "system-ui, sans-serif"), WT = HW ? HW.wt : "800", WT2 = HW ? HW.wt : "600";
-        const ink = (s_, x, yy, size) => { if (HW) { g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
+        const ink = (s_, x, yy, size) => { if (HW && (HW.id === "dasi" || HW.id === "dodum")) {   /* (12/14 사용자 '기본 손글씨·고운돋움 외의 글꼴은 테두리 강화 빼자') */ g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
         if (st) st._lyrBox = { x: L + 6, y: by, w: w - L - 12, h: bh, mid: (y1 + y2) / 2 + 2, cur, nxt };   // 가사 모드에서 톡 = 글 고치기
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
