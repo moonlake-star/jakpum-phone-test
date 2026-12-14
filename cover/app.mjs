@@ -1,5 +1,5 @@
 // 노래 영상 — 화면과 조작
-import { guessSong, plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX } from "./core.mjs";
+import { guessSong, plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX } from "./core.mjs";
 import { compose, title, loadFonts, FONTS } from "./draw.mjs";
 import * as GD from "./drive.mjs";
 import { DB, keep, drop, fetchFile, sweep, probe, photo, picThumb, isPic, tags, thumbs, render } from "./media.mjs";
@@ -84,13 +84,14 @@ let rt; const refilm = () => { clearTimeout(rt); rt = setTimeout(() => { if (scr
 let tq = Promise.resolve(); function mkThumbs(id) { if (TH.has(id)) return; TH.set(id, []); if (M.get(id).kind === "img") { const go = TH.get(id), f = F.get(id); tq = tq.then(() => picThumb(f)).then((x) => { go.push(x); refilm(); }).catch(() => {}); return; } const d = M.get(id).dur, n = Math.round(cl(d / 3, 8, 36)); const go = TH.get(id), f = F.get(id); tq = tq.then(() => thumbs(f, Array.from({ length: n }, (_, i) => d * (i + .5) / n), (x) => { go.push(x); refilm(); }, () => TH.get(id) === go)); }
 function film(c, id, a, b, w, h) { const d = D(), m = M.get(id); c.width = Math.max(1, Math.min(6000, w * d)); c.height = h * d; c.style.width = w + "px"; const g = c.getContext("2d"), W = c.width, HH = c.height, tw0 = HH * cl(m.w / m.h, .6, 1.6), n = Math.max(1, Math.ceil(W / tw0)), tw = W / n; g.fillStyle = "#2b2e36"; g.fillRect(0, 0, W, HH); for (let i = 0; i < n; i++) { const t = near(id, a + (b - a) * (i + .5) / n); if (!t) continue; const s = Math.max(tw / t.width, HH / t.height); g.save(); g.beginPath(); g.rect(i * tw, 0, tw + 1, HH); g.clip(); g.drawImage(t, i * tw + (tw - t.width * s) / 2, (HH - t.height * s) / 2, t.width * s, t.height * s); g.restore(); } }
 
+const dn = (q) => q.c.img ? q.c.b - q.c.a : q.len;   // 막대에 그리는 길이(사진은 다음 것과 겹치는 꼬리를 빼고 정한 초만큼)
 function tl(hold) {
   const hw = $("#tl").clientWidth / 2 || 180, E = P.end, X = (t) => hw + t * pps; let h = ""; const st = pps < 4 ? 60 : pps < 9 ? 20 : pps < 16 ? 10 : pps < 40 ? 5 : 2, tail = P.C > 0 ? P.C + TAIL : 0;
   for (let t = 0; t <= E; t += st) h += `<span class="tick" style="left:${X(t)}px">${mm(t)}</span>`;
-  const box = P.map((q) => q.s >= P.C ? [q.s + TAIL, q.len, 1] : [q.s, Math.min(q.e, P.C) - q.s, 0]);
+  const box = P.map((q) => q.s >= P.C ? [q.s + TAIL, dn(q), 1] : [q.s, Math.min(q.s + dn(q), P.C) - q.s, 0]);
   P.forEach((q, j) => { const [s, n, off] = box[j]; h += `<button class="clip${off ? " off" : ""}" data-a="clip:${q.i}" aria-label="${q.i + 1}번 영상" style="left:${X(s)}px;width:${Math.max(6, n * pps)}px;z-index:${q.i === sel ? 3 : 2}"><canvas></canvas><em style="left:${(q.x ? q.x * pps : 0) + 8}px">${off ? "노래가 먼저 끝남" : +n.toFixed(1) + "초"}</em></button>`; });
-  P.forEach((q, j) => { if (q.x && !box[j][2] && sel < 0) h += `<button class="xf" data-a="xf:${q.i}" aria-label="겹치는 곳 미리보기" style="left:${X(q.s)}px;width:${q.x * pps}px"><svg viewBox="0 0 10 10" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 0L10 10M0 10L10 0"/></svg>${pps > 14 ? `<b>${+q.x.toFixed(1)}초</b>` : ""}</button>`; });
-  if (P[sel]) { const [s, n] = box[sel]; h += `<div class="sel" style="left:${X(s)}px;width:${n * pps}px"></div><div class="hd" data-h="a" style="left:${X(s) - 31}px"></div><div class="hd" data-h="b" style="left:${X(s + n) - 13}px"></div>`; }
+  P.forEach((q, j) => { if (q.x && !box[j][2] && sel < 0 && q.x * pps >= 24) h += `<button class="xf" data-a="xf:${q.i}" aria-label="겹치는 곳 미리보기" style="left:${X(q.s)}px;width:${q.x * pps}px"><svg viewBox="0 0 10 10" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 0L10 10M0 10L10 0"/></svg>${pps > 14 ? `<b>${+q.x.toFixed(1)}초</b>` : ""}</button>`; });
+  if (P[sel]) { const [s, n] = box[sel]; h += `<div class="sel" style="left:${X(s)}px;width:${n * pps}px"></div><div class="hd" data-h="a" style="left:${X(s) - 35}px"></div><div class="hd" data-h="b" style="left:${X(s + n) - 9}px"></div>`; }
   if (tail) h += `<div class="tail" style="left:${X(P.C)}px;width:${TAIL * pps}px">${pps > 10 ? "감사합니다" : ""}</div>`;
   if (S.clips.length) {
     const ml = S.mus ? Math.min(E, P.mend) : 0;
@@ -106,7 +107,7 @@ function tl(hold) {
 function tools() {
   const c = S.clips[sel], b = (a, i, t, o = "") => `<button data-a="${a}" ${o}>${ic(i)}${t}</button>`, left = P.mend - P.vend, m = c && M.get(c.m), [rw, rh] = RT[S.ratio];
   $("#tools").innerHTML = c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간")}${b("move:-1", "l", "앞으로", sel ? "" : "disabled")}${b("move:1", "r", "뒤로", sel < S.clips.length - 1 ? "" : "disabled")}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
-    : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>"  : ["find", "send", "fit"].includes(lyS) || (["raw", "login"].includes(lyS) && S.ly && S.mus && !GD.hasToken()) ? '<div class="lyst" role="status"></div>' : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
+    : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>"  : ["find", "send", "fit"].includes(lyS) || (["raw", "login", "seek"].includes(lyS) && S.mus && !GD.hasToken()) ? '<div class="lyst" role="status"></div>' : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
   $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#redo").disabled = !RD.length; step(); lyst(); $("#pname").textContent = S.song ? S.song[0] : S.mus ? S.mus.title : "새 영상";
 }
 /* 처음 두 단계: 음악을 고르면 제목·가수를 알아내고, 영상/사진을 고르는 동안 가사를 찾아 노래에 맞춤 */
@@ -116,8 +117,8 @@ function step() {
   lyst();
 }
 /* 가사 상태 한 줄 */
-let lyS = ""; const LYS = { find: "가사를 찾는 중", send: "노래를 보내는 중", fit: "가사를 노래에 맞추는 중", who: "가수를 알 수 없습니다. 원곡가수를 넣으면 가사를 찾습니다", none: "맞는 가사를 찾지 못했습니다", off: "인터넷에 연결되면 가사를 찾습니다", raw: "가사를 찾았습니다", login: "로그인하면 이어서 맞춥니다", done: "가사를 노래에 맞췄습니다" };
-function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.querySelectorAll(".lyst").forEach((e) => { e.className = "lyst" + (run ? " run" : ""); const b = (lyS === "raw" || lyS === "login") && S.mus && !GD.hasToken(); e.innerHTML = b ? `<button class="sec" data-a="fitLy">구글 로그인하고 가사 맞추기</button>` : esc(LYS[lyS] || ""); }); }
+let lyS = ""; const LYS = { find: "가사를 찾는 중", send: "노래를 보내는 중", fit: "가사를 노래에 맞추는 중 (보통 1~2분)", who: "가수를 알 수 없습니다. 원곡가수를 넣으면 가사를 찾습니다", none: "맞는 가사를 찾지 못했습니다", off: "인터넷에 연결되면 가사를 찾습니다", raw: "가사를 찾았습니다", login: "로그인하면 이어서 맞춥니다", seek: "로그인하면 노래를 듣고 가사를 찾습니다", done: "가사를 노래에 맞췄습니다" };
+function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.querySelectorAll(".lyst").forEach((e) => { e.className = "lyst" + (run ? " run" : ""); const b = ["raw", "login", "seek"].includes(lyS) && S.mus && !GD.hasToken(); e.innerHTML = b ? `<button class="sec" data-a="fitLy">${lyS === "seek" ? "구글 로그인하고 가사 찾기" : "구글 로그인하고 가사 맞추기"}</button>` : esc(LYS[lyS] || ""); }); }
 const setLy = (s) => { lyS = s; lyst(); if (scr === "edit" && S.clips.length) tools(); if (shName === "ly") sheet("ly"); };
 /* 자동으로 들어온 제목·가사는 지난 기록에도 넣음 → 영상 편집을 되돌려도 사라지지 않음 */
 const past = (f) => { for (const a of [H, RD]) a.forEach((t, i) => { const x = JSON.parse(t); if (x.mus?.m === S.mus?.m) { f(x); a[i] = JSON.stringify(x); } }); };
@@ -128,7 +129,7 @@ async function autoLy() {
   const same = () => my === lyTry && pj === PJ && S.mus?.m === m.m && S.song?.[0] === q[0] && (S.song[1] || "") === (q[1] || "");
   if (!q[1]) { const g = await guessSong(q[0], m.dur); if (!same()) return; if (!g) return setLy("who"); const o = q[0]; q = g; S.song = [...g]; past((x) => { if (x.song?.[0] === o && !x.song[1]) x.song = [...g]; }); keepPJ(); calc(); fonts(); const a = $("#na"), b = $("#nb"); if (a && b && document.activeElement !== a && document.activeElement !== b) { a.value = q[0]; b.value = q[1]; } tools(); }
   const r = await fetchLyrics(q[0], q[1], m.dur); if (!same()) return;
-  if (r) { putLy({ title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }); keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "none" : "off"); if (r !== undefined) fitLy();
+  if (r) { putLy({ title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }); keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "seek" : "off"); if (r !== undefined) fitLy();   // 못 찾았어도(번안곡 등) 노트북이 제목이 같은 가사들을 노래 소리로 확인해 넣음
 }
 /* 곡이나 음악이 바뀌면: 하던 검색·맞춤은 버리고 다시 찾음(직접 고친 가사는 그대로) */
 const reLy = () => { lyTry++; if (PJ) PJ.job = null; if (!S.ly) return autoLy(); if (S.ly.raw) { S.ly = null; calc(); return autoLy(); } setLy(""); };
@@ -165,7 +166,7 @@ const card = (c, i) => { const d = () => demoCard($(c), $(i)?.value.trim()); d()
 function hello() { $("#s-hello").innerHTML = `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px;padding:0 18px"><canvas id="hc" width="752" height="423" style="width:100%;border-radius:18px"></canvas><p style="margin:-8px 0 0;text-align:center;font-size:17px;line-height:1.6;color:var(--m)">제목과 가수는 자동으로 인식해요<br>직접 입력 수정도 가능해요</p><label for="hn" style="display:grid;gap:12px;font-size:24px;font-weight:800;text-align:center">커버싱어 이름<input id="hn" type="text" maxlength="30" autocomplete="off" placeholder="노래한 사람" class="big"></label></div><div class="foot"><button class="pri" id="hg" data-a="helloGo" disabled>시작하기</button></div>`; card("#hc", "#hn"); }
 async function openPJ(p) {
   busy("여는 중"); await putPJ(); const got = new Map(); try { for (const id of new Set([...p.S.clips.map((c) => c.m), ...(p.S.mus ? [p.S.mus.m] : [])])) if (!F.has(id)) { const m = await DB.get("media", id); got.set(id, [m, m && await fetchFile(id, m.name, m.type)]); } } catch { busy(); return toast("파일을 읽지 못했습니다. 잠시 뒤 다시 열어 주세요."); }   // 잠깐 못 읽은 것을 '없음'으로 저장하지 않음
-  tidy(); PJ = p; S = { ...fresh(), ...p.S }; H = []; RD = []; lyS = S.ly?.raw ? "raw" : ""; T = 0; sel = -1; let lost = 0; const ids = new Set([...S.clips.map((c) => c.m), ...(S.mus ? [S.mus.m] : [])]);
+  tidy(); PJ = p; S = JSON.parse(nfc(JSON.stringify({ ...fresh(), ...p.S }))); H = []; RD = []; lyS = S.ly?.raw ? "raw" : ""; T = 0; sel = -1; let lost = 0; const ids = new Set([...S.clips.map((c) => c.m), ...(S.mus ? [S.mus.m] : [])]);
   for (const id of ids) { const [m, f] = got.get(id) || []; if (m) M.set(id, m); if (f) F.set(id, f); else if (!F.has(id)) lost++; }
   S.clips = S.clips.filter((c) => F.has(c.m)); if (S.mus && !F.has(S.mus.m)) S.mus = null; if (S.mus) await loadMus(S.mus.m); else loadMus("");
   busy(); show("edit"); fit(); for (const c of S.clips) mkThumbs(c.m); fonts(); if (lost) toast("폰에 남아 있지 않은 파일 " + lost + "개를 뺐습니다.");
@@ -185,7 +186,7 @@ $("#fv").addEventListener("change", async (e) => {
 $("#fm").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return; busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
   if (!await loadMus(id)) { MUS = old; F.delete(id); busy(); return toast("이 파일은 열 수 없습니다."); } busy();
-  const so = songFromTags(tg, f.name), mus = { m: id, file: f.name, title: so ? so[0] : f.name.replace(/\.[^.]+$/, ""), dur: MUS.buf.duration, from: 0 }, same = S.mus && sameSong(S.mus, S.song, mus, so), had = !!S.ly, rep = !!S.mus; sheet("");
+  const so = songFromTags(tg, f.name), mus = { m: id, file: nfc(f.name), title: so ? so[0] : nfc(f.name).replace(/\.[^.]+$/, ""), dur: MUS.buf.duration, from: 0 }, same = S.mus && sameSong(S.mus, S.song, mus, so), had = !!S.ly, rep = !!S.mus; sheet("");
   ed(() => { if (same) mus.from = Math.min(S.mus.from, mus.dur - 1); S.mus = mus; if (rep && !same) { S.ly = null; S.song = so; } else if (!S.song) S.song = so; if (S.song && !S.song[0]) S.song = null; if (same && S.ly) S.ly.lines = S.ly.lines.map((l) => [l[0], l[1]]); });
   fit(); fonts(); if (rep) toast(same ? "노래를 바꿨습니다. 제목과 가사는 그대로입니다." : had ? "다른 노래라 가사를 비웠습니다. 되돌릴 수 있습니다." : "노래를 바꿨습니다."); if (PJ && !same) PJ.job = null; if (!S.ly) autoLy(); else fitLy();
 });
@@ -222,7 +223,7 @@ const SH = {
   mus() { const m = S.mus; return ["음악", true, `<div class="rowb"><span><b>${esc(m.title)}</b><small>${esc(m.file)} · ${mm(m.dur)}</small></span><button class="sec" data-a="mus">교체</button></div><label for="mf">노래에서 시작할 곳 <b id="mfv" style="color:var(--t);font-size:20px">${m1(m.from)}</b><input id="mf" type="range" min="0" max="${Math.max(1, m.dur - 10)}" step="0.5" value="${m.from}"></label>`]; },
   ly() {
     if (S.ly && lyQ === "idle") return ["가사 자막", true, `<div class="rowb">${ic("ly")}<span><b>${esc(S.ly.title || "직접 넣은 가사")}</b><small>${esc(S.ly.artist)} ${S.ly.lines.length}줄</small></span><button class="sec" data-a="lyDel">빼기</button></div>${S.ly.rest?.length ? `<button class="pri" data-a="tapMore" ${BIG}>남은 ${S.ly.rest.length}줄 이어서 맞추기</button>` : ""}<button class="${S.ly.rest?.length ? "sec" : "pri"}" data-a="fitLy" ${BIG} ${["send", "fit"].includes(lyS) || !S.mus ? "disabled" : ""}>${["send", "fit"].includes(lyS) ? LYS[lyS] : "노래에 자동으로 맞추기"}</button><button class="sec" data-a="sheet:sync" ${BIG}>직접 맞추기</button><button class="sec" data-a="sheet:font" ${BIG}>글꼴 바꾸기</button>`];
-    const q = S.song || ["", ""], w = lyQ === "wait"; return ["가사 자막", true, `<label for="lt">제목<input id="lt" type="text" value="${esc(R0[0] ?? q[0])}"></label><label for="la">원곡가수 (리메이크면 그 가수)<input id="la" type="text" value="${esc(R0[1] ?? q[1])}"></label><button class="pri" data-a="lyFind" ${BIG} ${w ? "disabled" : ""}>${w ? "찾는 중" : "가사 자막 만들기"}</button>${lyQ === "none" || lyQ === "off" ? `<p>${lyQ === "off" ? "인터넷에 연결되지 않았습니다." : "맞는 가사를 찾지 못했습니다."}</p><button class="sec" data-a="sheet:paste">직접 붙여 넣기</button>` : ""}`];
+    const q = S.song || ["", ""], w = lyQ === "wait"; return ["가사 자막", true, `<label for="lt">제목<input id="lt" type="text" value="${esc(R0[0] ?? q[0])}"></label><label for="la">원곡가수 (리메이크면 그 가수)<input id="la" type="text" value="${esc(R0[1] ?? q[1])}"></label><button class="pri" data-a="lyFind" ${BIG} ${w ? "disabled" : ""}>${w ? "찾는 중" : "가사 자막 만들기"}</button>${lyQ === "none" || lyQ === "off" ? `<p>${lyQ === "off" ? "인터넷에 연결되지 않았습니다." : "맞는 가사를 찾지 못했습니다."}</p>${lyQ === "none" && S.mus && !GD.hasToken() ? `<button class="pri" data-a="fitLy" ${BIG}>구글 로그인하고 노래로 가사 찾기</button>` : ""}<button class="sec" data-a="sheet:paste">직접 붙여 넣기</button>` : ""}`];
   },
   font() { return ["가사 글꼴", true, `<div class="fonts">${Object.entries(FONTS).map(([k, f]) => `<button data-a="font:${k}" aria-pressed="${S.font === k}" style="font:${f[2]} ${Math.round(23 * f[3])}px '${f[1]}',sans-serif">${f[0]}</button>`).join("")}</div>`]; },
   sync() { lyI = cl(lyI, 0, L.length - 1); return ["가사 맞추기", true, `<div class="rowb" style="padding:8px"><button data-a="lyI:-1" aria-label="앞 줄">${ic("l")}</button><span style="text-align:center"><b style="font-size:19px">${esc(L[lyI].x)}</b></span><button data-a="lyI:1" aria-label="다음 줄">${ic("r")}</button></div><button class="pri" data-a="lyHere" ${HUGE}>이 줄, 지금 시작</button><button class="sec" data-a="play">${playing ? "멈춤" : "재생"}</button><p style="text-align:center">뒤에 나오는 줄도 같이 맞춰집니다.</p>`]; },
@@ -281,7 +282,7 @@ const A = {
   sheet(n, arg) { if (n === "ly") lyQ = "idle"; if (n === "paste") R0 = [$("#lt")?.value, $("#la")?.value]; play(false); if (n === "save") { saving = null; sel = -1; all(); } if (n === "sync" && L.length) lyI = L.reduce((b, l, i) => Math.abs(l.t - T) < Math.abs(L[b].t - T) ? i : b, 0); sheet(n, arg); },
   async lyFind() {
     const q = [$("#lt").value.trim(), $("#la").value.trim()]; if (!q[0]) return toast("제목을 넣어 주세요."); if (!q[1]) return toast("가수도 넣어야 다른 곡 가사가 들어가지 않습니다."); R0 = q; lyQ = "wait"; const my = ++lyTry; sheet("ly"); const r = await fetchLyrics(q[0], q[1], S.mus ? S.mus.dur : 0); if (my !== lyTry) return;
-    if (!r) { lyQ = r === null ? "none" : "off"; ed(() => S.song = q); fonts(); if (shName === "ly") sheet("ly"); return; }
+    if (!r) { ed(() => S.song = q); fonts(); if (r === null && S.mus && PJ) { PJ.job = null; lyQ = "idle"; R0 = []; lyS = "seek"; if (!GD.hasToken()) { lyQ = "none"; all(); if (shName === "ly") sheet("ly"); return; } sheet(""); toast("노래를 듣고 가사를 찾는 중입니다."); return fitLy(1); } lyQ = r === null ? "none" : "off"; if (shName === "ly") sheet("ly"); return; }
     lyQ = "idle"; R0 = []; ed(() => { S.song = q; S.ly = { title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }; }); fonts(); if (S.mus && GD.hasToken()) { sheet(""); toast("가사를 찾았습니다. 노래에 맞추는 중입니다."); fitLy(); } else if (r.fit) { sheet(""); toast("가사 자막을 넣었습니다."); } else { lyI = 0; T = cl(L[0].t - 1, 0, P.C); all(); sheet("sync"); toast("노래 길이가 원곡과 다릅니다. 첫 줄 시작을 맞춰 주세요."); }
   },
   font(k) { LS.set("font", k); const l = L[0]; ed(() => S.font = k); if (l && !L.some((l) => T >= l.t - 1 && T < l.e + 2)) { T = cl(L[0].t + .6, 0, P.C); all(); } fonts(); },
@@ -316,18 +317,30 @@ TL.addEventListener("scroll", () => { if (playing || drag || scr !== "edit" || s
 TL.addEventListener("pointerdown", (e) => {
   if (e.isPrimary) { tp.clear(); pz = null; }   // 화면이 새로 그려져 놓친 손가락 비우기
   if (playing) { play(false); if (shName === "tap" || shName === "sync") sheet(shName); } const h = e.target.closest(".hd"); tp.set(e.pointerId, e.clientX);
-  if (tp.size === 1) { if (h && sel >= 0) { e.preventDefault(); TL.setPointerCapture(e.pointerId); snap(); const c = S.clips[sel]; drag = { k: h.dataset.h, x: e.clientX, v: c[h.dataset.h], a: c.a, b: c.b, id: e.pointerId }; } else grab(e.clientX, e.pointerId); return; }
+  if (tp.size === 1) { if (h && sel >= 0) { e.preventDefault(); TL.setPointerCapture(e.pointerId); snap(); const c = S.clips[sel]; drag = { k: h.dataset.h, x: e.clientX, v: c[h.dataset.h], a: c.a, b: c.b, id: e.pointerId, sh: 0, cx: e.clientX }; } else grab(e.clientX, e.pointerId); return; }
   if (tp.size !== 2) return; if (drag?.k) { const c = S.clips[sel]; c.a = drag.a; c.b = drag.b; H.pop(); $("#trk").style.transform = ""; all(); } drag = null;   // 손잡이를 잡은 채 두 손가락을 대면 자르기는 없던 일로
   const [a, b] = [...tp.values()]; pz = { d: Math.max(30, Math.abs(a - b)), p: pps, k: 1, r: 0 }; for (const i of tp.keys()) try { TL.setPointerCapture(i); } catch { /* 이미 뗌 */ }
 });
 const tp = new Map(); let pz = null, fl = 0; const grab = (x, id) => { cancelAnimationFrame(fl); drag = { pan: 1, id, x, s: TL.scrollLeft, v: 0, lx: x, lt: performance.now() }; };
 /* 두 손가락 사이가 벌어진 만큼 빨간 줄 자리를 가운데로 늘이고 줄임 */
 function zoom() { pz.r = 0; pps = cl(pz.p * pz.k, P.end ? Math.min(2.5, TL.clientWidth * .9 / P.end) : 2.5, 90); tl(); }
+/* 손잡이로 길이 바꾸기. sh: 화면 끝에서 저절로 밀린 만큼 */
+function trim() {
+  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (drag.cx - drag.x + drag.sh) / pps); if (o !== c[drag.k]) { calc(); tl(true); }
+  $("#trk").style.transform = `translateX(${(drag.k === "a" ? (c.a - drag.v) * pps : 0) - drag.sh}px)`; if (o === c[drag.k]) return false;
+  const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.s + dn(q) - .05, 0, Math.max(0, P.C - .01)); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이"; return true;
+}
+/* 손가락이 화면 끝에 닿으면 그쪽으로 계속 밀림(끝에 가까울수록 빠르게) */
+let eg = 0; function edge() {
+  if (eg) return; let lt = performance.now(); const go = (n) => {
+    eg = 0; if (!drag?.k) return; const r = TL.getBoundingClientRect(), Z = 48, l = r.left + Z - drag.cx, m = drag.cx - (r.right - Z), f = m > 0 ? Math.min(1, m / Z) : l > 0 ? -Math.min(1, l / Z) : 0; if (!f || (f > 0 && drag.k === "b" && P[sel].s + dn(P[sel]) >= P.mend)) return;
+    const d = f * cl(pps * 12, 120, 420) * Math.min(.05, (n - lt) / 1000); lt = n; drag.sh += d; const c = S.clips[sel], want = drag.v + (drag.cx - drag.x + drag.sh) / pps; trim(); if (Math.abs(want - c[drag.k]) > .11) drag.sh -= d; eg = requestAnimationFrame(go);
+  }; eg = requestAnimationFrame(go);
+}
 TL.addEventListener("pointermove", (e) => {
   if (tp.has(e.pointerId)) tp.set(e.pointerId, e.clientX); if (pz) { if (tp.size < 2) return; const [a, b] = [...tp.values()]; pz.k = Math.max(30, Math.abs(a - b)) / pz.d; if (!pz.r) pz.r = requestAnimationFrame(() => pz && zoom()); return; }
   if (!drag || drag.id !== e.pointerId) return; if (drag.pan) { const d = drag.x - e.clientX, n = performance.now(); if (!drag.mv && Math.abs(d) < 6) return; if (!drag.mv) { drag.mv = 1; try { TL.setPointerCapture(e.pointerId); } catch { /* 뗌 */ } } if (n > drag.lt) { drag.v = drag.v * .6 + (drag.lx - e.clientX) / (n - drag.lt) * .4; drag.lx = e.clientX; drag.lt = n; } TL.scrollLeft = drag.s + d; T = cl(TL.scrollLeft / pps, 0, P.end); frame(); return; }
-  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (e.clientX - drag.x) / pps); if (o === c[drag.k]) return; calc(); tl(true); if (drag.k === "a") $("#trk").style.transform = `translateX(${(c.a - drag.v) * pps}px)`;
-  const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.e - .05, 0, P.C - .01); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이";
+  drag.cx = e.clientX; trim(); edge();
 });
 const up = (e) => { tp.delete(e.pointerId); if (pz) { if (pz.r) { cancelAnimationFrame(pz.r); zoom(); } if (tp.size < 2) { pz = null; const [i, x] = [...tp][0] || []; if (x !== undefined) { grab(x, i); drag.mv = 1; } frame(); } return; } if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.pan) { if (d.mv) { let v = e.type === "pointerup" && performance.now() - d.lt < 60 ? d.v : 0, lt = performance.now(); const go = (n) => { const dt = n - lt; lt = n; if (Math.abs(v) < .03 || drag || pz || playing || scr !== "edit") return; TL.scrollLeft += v * dt; v *= Math.pow(.996, dt); fl = requestAnimationFrame(go); }; fl = requestAnimationFrame(go); const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
 TL.addEventListener("pointerup", up); TL.addEventListener("pointercancel", up);

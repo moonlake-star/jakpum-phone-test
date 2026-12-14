@@ -41,7 +41,7 @@ export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi") {
 }
 
 /* 글자를 하나씩 스며 나오게 */
-function letters(g, x, y, z, w, tx, sp, alphaAt, rise) { g.font = TF(w, z); const C = [...tx], ws = C.map((c) => g.measureText(c).width + z * sp), tw = ws.reduce((a, b) => a + b, 0) - z * sp; let X = x - tw / 2; C.forEach((c, i) => { const a = alphaAt(i, C.length); if (a > .003) { g.globalAlpha = a; g.fillText(c, X, y + rise(a)); } X += ws[i]; }); }
+function letters(g, x, y, z, w, tx, sp, alphaAt, rise) { g.font = TF(w, z); const C = [...tx.normalize("NFC")], ws = C.map((c) => g.measureText(c).width + z * sp), tw = ws.reduce((a, b) => a + b, 0) - z * sp; let X = x - tw / 2; C.forEach((c, i) => { const a = alphaAt(i, C.length); if (a > .003) { g.globalAlpha = a; g.fillText(c, X, y + rise(a)); } X += ws[i]; }); }
 
 /* 곡 제목 화면 */
 export function title(g, W, HH, t, end, so, sg, low) {
