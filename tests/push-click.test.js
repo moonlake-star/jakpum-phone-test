@@ -90,5 +90,9 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
     const L4 = { LS, URLSearchParams, Date, history: { state: null, replaceState: (a, b, u) => (L4.last = u) }, location: { hash: "#error=interaction_required&state=vn_rd", search: "", pathname: "/teacher/" } };
     LS.set("vn_rd_q", { s: "?go=stu&sid=S1", at: Date.now() }); vm.createContext(L4); vm.runInContext(tk, L4);
     assert.ok(L4.last === "/teacher/?go=stu&sid=S1" && ls.vn_rd_fail > 0, "실패해도 알림 주소 유지 · 반복 이동 막기"); }
+  // (12/14 사용자 사진: 메이크업 완성 알림 → 연습천재가 그대로 덮음) 알림 화면을 열기 전에 위에 떠 있는 것을 모두 닫음 · 그 곡의 메이크업 화면까지
+  { const od = T.slice(T.indexOf("function deepClear()"), T.indexOf("function deepLink()"));
+    assert.ok(od.includes("Brand.dropLayers()") && od.includes('#tuneFs .tfX') && /async function openDeep\(u\) \{\n  deepClear\(\);/.test(od), "알림 화면 전에 위 화면 닫기");
+    assert.ok(od.includes('if (q.get("mk")) {') && od.includes("openMkJob(j, () => openStudent(sid, \"mk\"))"), "메이크업 완성 → 그 곡의 메이크업 화면"); }
 console.log("push-click ok");
 })().catch((e) => { console.error(e); process.exit(1); });

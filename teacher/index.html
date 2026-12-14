@@ -1772,7 +1772,15 @@ async function openBrief(sid) {
 //   ./?brief=SID(브리핑 펼침) · ./?go=stu&sid=SID[&tab=lesson|subs|growth|mk][&act=pay] · ./?go=lesson&sid=SID&lesson=<레슨 폴더 id> · ./?go=cal · ./?go=songs · ./?go=home(목록)
 //   앱이 이미 열려 있으면 서비스워커가 새로고침 없이 이 주소를 보내 줌(postMessage 'vn-open')
 function hasDeepLink(u) { try { const q = new URL(u || location.href).searchParams; return q.has("brief") || q.has("go"); } catch { return false; } }
+// (12/14 사용자 '알림을 누르면 해당 곡 페이지로 — 전수조사해서 다 연결' · 사진: 메이크업 완성 알림 → 연습천재가 그대로 덮고 있었음)
+//   알림 화면을 열기 전에 위에 떠 있는 것(연습천재·음정선 전체화면·시트·작은 창)을 모두 닫는다 — 아래에서 화면이 바뀌어도 안 보이던 것
+function deepClear() {
+  try { const x = document.querySelector("#tuneFs .tfX"); if (x) x.click(); } catch {}
+  try { if (typeof Brand !== "undefined" && Brand.dropLayers) Brand.dropLayers(); } catch {}
+  try { document.querySelectorAll(".attSheet, #dkSh, #dkPr, #stuMenu").forEach(el => el.remove()); } catch {}
+}
 async function openDeep(u) {
+  deepClear();
   const q = new URL(u, location.href).searchParams, go = q.get("go"), sid = q.get("brief") || q.get("sid"), st = sid && cfg?.students?.[sid];
   if (q.has("brief")) { if (st) return openBrief(sid); return; }
   if (go === "cal") return openCal();
@@ -1780,6 +1788,9 @@ async function openDeep(u) {
   if (go === "songs") return openSongs();
   if ((go === "stu" || go === "lesson") && st) {
     await openStudent(sid, go === "lesson" ? "lesson" : (q.get("tab") || "lesson"));
+    if (q.get("mk")) { const mid = q.get("mk"); let j = (st._jobs || []).find(y => y.reqId === mid);   // (12/14) 메이크업 완성 알림 → 그 곡의 메이크업 화면(목록이 옛것이면 새로 받아서)
+      if (!j) { try { const d = await studentData(sid, null); attach(d); j = (st._jobs || []).find(y => y.reqId === mid); } catch {} }
+      if (j && typeof openMkJob === "function") return openMkJob(j, () => openStudent(sid, "mk")); }
     if (q.get("act") === "pay") { const b = typeof document !== "undefined" && document.getElementById("payBtn"); if (b) b.click(); }   // 재결제 알림 → 결제 기록 창까지
     if (go === "lesson") { const lid = q.get("lesson"); let i = (st._rows || []).findIndex(r => r?.l?.id === lid);
       if (i < 0) { try { const d = await studentData(sid, null); attach(d); i = (st._rows || []).findIndex(r => r?.l?.id === lid); } catch {} }

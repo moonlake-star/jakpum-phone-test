@@ -54,6 +54,9 @@ self.addEventListener('notificationclick', (e) => {
   // (12/14 점검) focus()가 거부돼도(아이폰 등) 새 창으로 이어서 열고, 앱 범위가 아닌 창은 건드리지 않음
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
     for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ type: 'vn-open', url }); try { return await c.focus(); } catch (err) { break; } }
+    // (12/14) 같은 앱의 다른 화면(연습 천재 단독 화면 등 — 이 범위 밖)에 있으면 그 화면이 알림 주소로 넘어가게 알리고, 새 창도 엶(안드로이드는 열린 앱을 앞으로)
+    const root = new URL('../', self.registration.scope).href;
+    for (const c of cs) if (c.url.startsWith(root)) { try { c.postMessage({ type: 'vn-open', url }); } catch (err) {} }
     return self.clients.openWindow(url);
   }));
 });
