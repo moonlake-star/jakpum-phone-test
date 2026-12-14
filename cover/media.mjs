@@ -30,14 +30,20 @@ export async function probe(file) {
     const a = await inp.getPrimaryAudioTrack(); return { dur: Math.floor((await inp.computeDuration([v])) * 100) / 100, w: await v.getDisplayWidth(), h: await v.getDisplayHeight(), aud: !!a && await a.canDecode() };
   } catch { return { err: "영상을 읽지 못했습니다" }; } finally { inp.dispose(); }
 }
-export const isPic = (f) => /^image\//.test(f.type) || (!f.type && /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name));
+export const isPic = (f) => /^image\//.test(f.type) || (!/^(video|audio)\//.test(f.type) && /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name));
+/* 크롬이 못 여는 HEIC는 앱이 직접 풀기. 사진 한 장마다 작업자를 새로 띄워 메모리를 바로 비움 */
+const SHORT = 2240, LONG = 4096, isHeic = async (f) => /hei[cf]/i.test(f.type + f.name) || /^ftyp(hei[cxms]|hev[cxms]|mif1|msf1)/.test(new TextDecoder("latin1").decode(await f.slice(4, 12).arrayBuffer()));
+async function heic(file) {
+  const buf = await file.arrayBuffer(), w = new Worker(new URL("heic.js", import.meta.url), { type: "module" });
+  try { return await new Promise((ok, no) => { const t = setTimeout(() => no(new Error("heic time")), 6e4); w.onmessage = ({ data }) => { clearTimeout(t); data.b ? ok(data.b) : no(new Error(data.err)); }; w.onerror = () => { clearTimeout(t); no(new Error("heic worker")); }; w.postMessage({ buf, short: SHORT, long: LONG }, [buf]); }); } finally { w.terminate(); }
+}
 /* 사진: 바로 세워서 알맞은 크기로 줄여 둠(요즘 폰 사진은 5천만 화소라 그대로 쓰면 느림) */
 export async function photo(file) {
   let b; try {
-    b = await createImageBitmap(file); const k = Math.min(1, 2240 / Math.min(b.width, b.height), 4096 / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+    b = await createImageBitmap(file).catch(async (e) => { if (await isHeic(file)) return heic(file); throw e; }); const k = Math.min(1, SHORT / Math.min(b.width, b.height), LONG / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
     const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); const o = await new Promise((r) => c.toBlob(r, "image/jpeg", .93)); if (!o) throw new Error("blob");
     return { file: new File([o], file.name, { type: "image/jpeg" }), kind: "img", dur: PICMAX, w: c.width, h: c.height, aud: false };
-  } catch { return { err: /hei[cf]/i.test(file.type + file.name) ? "크롬이 열지 못하는 사진(HEIC)입니다. JPG로 바꿔 넣어 주세요" : "사진을 읽지 못했습니다" }; } finally { b?.close(); }
+  } catch (e) { return { err: e?.message === "big" ? "사진이 너무 큽니다(6천만 화소까지). 작은 사진으로 넣어 주세요" : "사진을 읽지 못했습니다" }; } finally { b?.close(); }
 }
 export async function picThumb(file) { const b = await createImageBitmap(file), k = 150 / Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); b.close(); return { t: 0, c }; }
 export async function tags(file) { const inp = input(file); try { return await inp.getMetadataTags(); } catch { return null; } finally { inp.dispose(); } }
