@@ -2335,7 +2335,7 @@
         const ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { if (histEl) { histEl.remove(); histEl = null; } }) : { close: closeHist };
         histEl.addEventListener("click", (e) => { if (e.target === histEl || e.target.closest(".tfHistX")) { ly.close(); return; } const b = e.target.closest("[data-i]"); if (b) step(+b.dataset.i); });
         paintHist(); const cur = histEl.querySelector(".cur"); if (cur) cur.scrollIntoView({ block: "nearest" }); };
-      const step = async (i) => { hist.t = 0; const p0 = hist.ptr; try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
+      const step = async (i) => { if (st.lyrEd) { tip("가사위치 맞추는 중엔 음표가 잠겨 있어요"); return; } hist.t = 0;   /* (12/14 코덱스 P1) 되돌리기·Ctrl+Z도 음표를 바꾸지 않게 */ const p0 = hist.ptr; try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
         const from = hist.ptr, snap0 = histSnap(); if (!(await hist.go(i))) return;
         if (st.onAdv && G.TuneAdv) { st._adv = null; try { G.TuneAdv.preview(cv, G.TuneAdv.state(st).ne); } catch {} }
         st.sel = null; tip(i < from ? `↶ ${hist.L[from]} 취소` : `↷ ${hist.L[i]} 다시`);

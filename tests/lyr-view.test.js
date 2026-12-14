@@ -22,4 +22,5 @@ console.log("ok lyr-view");
   assert.ok(/st\.qHit && !st\.lyrEd/.test(pd) && /st\.cutHit && !st\.lyrEd/.test(pd), "앞뒤 음 단추·✂ 안 눌림");
   const en = T.indexOf('if (d.lyr && !d.mode) { if (e.type === "pointerup") tapPlay(e); return; }'); assert.ok(en > 0 && en < T.indexOf("고르기·새 주석") + 1e9 && en < T.indexOf("const onFlag_ = "), "톡 = 재생/멈춤만(음·피드백 번호 안 고름)");
   assert.ok(T.includes("if (st.lyrEd || !st.advOn || typeof o.onFix") && T.includes("!cutSel && !st.lyrEd && st.advOn") && T.includes("#tuneFs.lyrEdOn .tfPop{display:none!important}"), "우클릭·✂ 그림·피드백 상자도 잠김"); }
+assert.ok(T.includes("const step = async (i) => { if (st.lyrEd) {"), "되돌리기도 음표를 안 바꿈");
 console.log("ok lyr-view 2");
