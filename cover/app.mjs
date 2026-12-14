@@ -106,7 +106,7 @@ function tl(hold) {
 }
 function tools() {
   const c = S.clips[sel], b = (a, i, t, o = "") => `<button data-a="${a}" ${o}>${ic(i)}${t}</button>`, left = P.mend - P.vend, m = c && M.get(c.m), [rw, rh] = RT[S.ratio];
-  $("#tools").innerHTML = c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간")}${b("move:-1", "l", "앞으로", sel ? "" : "disabled")}${b("move:1", "r", "뒤로", sel < S.clips.length - 1 ? "" : "disabled")}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
+  $("#tools").innerHTML = c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간")}${b("move:-1", "l", "순서", `aria-label="앞 순서로"${sel ? "" : " disabled"}`)}${b("move:1", "r", "순서", `aria-label="뒤 순서로"${sel < S.clips.length - 1 ? "" : " disabled"}`)}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
     : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>"  : ["find", "send", "fit"].includes(lyS) || (["raw", "login", "seek"].includes(lyS) && S.mus && !GD.hasToken()) ? '<div class="lyst" role="status"></div>' : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
   $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#redo").disabled = !RD.length; step(); lyst(); $("#pname").textContent = S.song ? S.song[0] : S.mus ? S.mus.title : "새 영상";
 }
