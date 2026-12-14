@@ -25,6 +25,6 @@ cv.lyr.dash = [{ t: 0.32, off: 1 }]; assert.deepStrictEqual(lyrDashes(cv, S).D, 
 const H = fs.readFileSync(path.join(__dirname, "..", "teacher", "index.html"), "utf8"); assert.ok(H.includes("m.dash = Tune.dashOp(m.dash") && H.includes("doc.lyr.dash = Tune.dashOp("));
 assert.strictEqual(T.split("if (st.lyrEd) { g.lineWidth").length - 1, 2, "고치는 중엔 글자·- 테두리 주황");
 // 끌 때 저장한 글자 수
-(async () => { const t = lyrTally(); t.add("c0.1.0", true); t.add("c0.1.0", undefined); t.add("c0.1.1", true); t.add("d0.32", true); t.add("c2.0.0", true); t.add("c2.0.0", true, true); await t.wait(); assert.strictEqual(t.text(), "가사 2글자 · ‘-’ 1개 저장했어요");
+(async () => { const t = lyrTally(); t.add("c0.1.0", true); t.add("c0.1.0", undefined); t.add("c0.1.1", true); t.add("d0.32", true); t.add("c2.0.0", true); t.add("c2.0.0", true, true); await t.wait(); assert.strictEqual(t.text(), "가사 2글자 · ‘~’ 1개 저장했어요");
   const f = lyrTally(); f.add("c0.0.0", false); f.add("t3", true); await f.wait(); assert.strictEqual(f.text(), "가사 고친 글 1줄 저장했어요 · 1번은 저장하지 못했어요"); const z = lyrTally(); assert.ok(!z.used());
   console.log("lyr dash ok"); })().catch(e => { console.error(e); process.exit(1); });

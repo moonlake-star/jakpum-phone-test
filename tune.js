@@ -194,7 +194,7 @@
   // (12/14 사용자 '가사 교정 버튼을 끄면 팝업으로 몇 글자를 저장했다') 고치는 동안의 저장을 세어 둠: 같은 글자를 여러 번 옮겨도 1글자 · 되돌리면 뺌 · 저장 실패는 따로
   function lyrTally() { const M = new Map(), W = []; let bad = 0; const n = (c) => [...M].filter(([k, v]) => k[0] === c && v > 0).length;
     return { add(key, p, un) { M.set(key, (M.get(key) || 0) + (un ? -1 : 1)); W.push(Promise.resolve(p).then(r => { if (r === false) throw 0; }).catch(() => { bad++; M.set(key, (M.get(key) || 0) + (un ? 1 : -1)); })); }, used: () => W.length > 0, wait: () => Promise.all(W),
-      text() { const a = [n("c") ? `${n("c")}글자` : "", n("d") ? `‘-’ ${n("d")}개` : "", n("t") ? `고친 글 ${n("t")}줄` : ""].filter(Boolean); return (a.length ? `가사 ${a.join(" · ")} 저장했어요` : bad ? "" : [...M.values()].some(v => v < 0) ? "되돌린 가사를 저장했어요" : "바뀐 글자가 없어요") + (bad ? `${a.length ? " · " : ""}${bad}번은 저장하지 못했어요` : ""); } }; }
+      text() { const a = [n("c") ? `${n("c")}글자` : "", n("d") ? `‘~’ ${n("d")}개` : "", n("t") ? `고친 글 ${n("t")}줄` : ""].filter(Boolean); return (a.length ? `가사 ${a.join(" · ")} 저장했어요` : bad ? "" : [...M.values()].some(v => v < 0) ? "되돌린 가사를 저장했어요" : "바뀐 글자가 없어요") + (bad ? `${a.length ? " · " : ""}${bad}번은 저장하지 못했어요` : ""); } }; }
   // 점(0.04초)마다 촘촘한 원음선(cv.hi)이 그 점보다 얼마나 더 높이 올라가는지(센트) — 말풍선이 뾰족한 꼭대기에 안 닿게
   function hiTop(cv) { const H = hiOf(cv), P = cv.pts || []; if (!H || !cv.hi) return null; if (cv._hiTop && cv._hiTop.P === P) return cv._hiTop.M; const M = new Map(), f = cv.hi.fps; for (const p of P) { if (p[1] == null) continue; let m = 0; for (let i = Math.floor((p[0] - 0.04) * f); i <= Math.ceil((p[0] + 0.04) * f); i++) { const v = H[i]; if (v != null && v - p[1] > m && v - p[1] <= 150) m = v - p[1]; } if (m) M.set(p, m); }
     Object.defineProperty(cv, "_hiTop", { value: { P, M }, configurable: true, writable: true, enumerable: false }); return M; }
@@ -1048,11 +1048,11 @@
           { // (12/12 사용자 시안 E) 글자 뒤 바탕 · (12/14 사용자) 밝은 화면 50% · 어두운 화면 75%(비치니 그림자 없음)
             g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore(); }   // (12/14 사용자 '가사교정 버튼을 누르면 블롭 가사의 테두리 색이 변하게') 고치는 중 = 주황 테두리 · 영어 음절은 알약 모양
           g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); }
-        // 이어 부른 음의 '-'(글자와 겹치면 안 그림)
+        // 이어 부른 음의 '~'(12/14 사용자 "'~' 로 바꿔" · 글자와 겹치면 안 그림)
         { const dk_ = hk_ + "|" + JSON.stringify(cv.lyr.dash || 0), DC = st._dc && st._dc.S === SY_ && st._dc.k === dk_ && !st.sel ? st._dc : (st._dc = { S: SY_, k: dk_, ...lyrDashes(cv, SY_) }), DB = []; g.font = "bold 22px " + ff_; const tw = Math.max(10, g.measureText("-").width);
           for (const d of DC.D) { if (d.t < tL) continue; if (d.t > tR) break; const r_ = 11, sp_ = spot(xs(d.t) + tw / 2, r_, r_, 0); if (!sp_) continue; const [cx_, cy_] = sp_, ys_ = cy_ + 8; if (Math.abs(cx_ - xs(d.t) - tw / 2) > 24.5) continue; BX.push([cx_, cy_, r_, r_]);
             g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
-            g.fillStyle = d.man && st.lyrEd ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillRect(cx_ - 5, cy_ - 1.25, 10, 2.5); DB.push({ x: cx_, y: cy_, r: r_, d }); PL.push([cx_ - r_, cx_ + r_, ys_, 22, null, 2]); }
+            g.strokeStyle = d.man && st.lyrEd ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.lineWidth = 2.4; g.lineCap = "round"; g.beginPath(); g.moveTo(cx_ - 6, cy_ + 1.6); g.bezierCurveTo(cx_ - 3, cy_ - 5.6, cx_ + 3, cy_ + 5.6, cx_ + 6, cy_ - 1.6); g.stroke(); g.lineCap = "butt"; DB.push({ x: cx_, y: cy_, r: r_, d }); PL.push([cx_ - r_, cx_ + r_, ys_, 22, null, 2]); }
           st._dashBx = DB; st._lyrBx = PL; }
         g.restore(); g.textAlign = "center"; }
       // (11/03 15:35 사용자) 부른 음 선은 있는데 정음 막대가 없는 곳(ㅅ·ㅊ·ㅎ 뒤 모음, 꺾기·짧은 음 등 자동 보정이 일부러 안 건드린 곳)도 고칠 수 있게
@@ -2265,7 +2265,7 @@
     { const lb = wrap.querySelector(".tfLyrB"), hasLy = !!(cv && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length);
       if (lb && hasLy) { lb.hidden = false; let hint = null; st._lyH = lyrHist();
         const paintL = () => { const on = !!st.lyrEd; wrap.classList.toggle("lyrEdOn", on); lb.classList.toggle("on", on); lb.setAttribute("aria-pressed", on ? "true" : "false");
-          if (on && !hint) { hint = document.createElement("div"); hint.className = "tfLyrH"; hint.textContent = "글자 끌기 = 위치 · 블록 톡 = ‘-’ · 아래 가사 톡 = 글 고치기"; wrap.querySelector(".tfCvBox").appendChild(hint); }
+          if (on && !hint) { hint = document.createElement("div"); hint.className = "tfLyrH"; hint.textContent = "글자 끌기 = 위치 · 블록 톡 = ‘~’ · 아래 가사 톡 = 글 고치기"; wrap.querySelector(".tfCvBox").appendChild(hint); }
           if (!on && hint) { hint.remove(); hint = null; } if (!on) { const x_ = wrap.querySelector(".tfLyrT"); if (x_) x_.remove(); } };
         lb.onclick = (e) => { e.stopPropagation(); st.lyrEd = st.lyrEd ? null : {}; if (st.lyrEd && !st.lyrNote) st.setLyrNote(true, true);
           // (12/14 사용자 '교정 모드에서는 음표가 선택이 안 되게 · 가사만 터치로 이동') 고르던 음·구간·창을 닫고 시작
@@ -2595,11 +2595,11 @@
     // (12/14 사용자 '아래에 가사 창을 누르면 가사를 타이핑해서 수정할 수 있는 조그마한 창') 윗줄·아랫줄 중 누른 줄을 고침 · 창은 위쪽(자판에 안 가리게) · 저장 4초 안 되돌리기
     // (12/14 사용자 '가사 수정 모드에서 "-"를 블롭 위에 간단히') 글자 없는 블록 톡 = '-' 넣기 · '-' 톡 = 빼기
     const dashAt = (p) => { if (!st.lyrEd || typeof o.onLyrSave !== "function" || !cv.lyr) return false; const S = sylTimes(cv) || [], set = (t, m, msg) => { const L = Array.isArray(cv.lyr.dash) ? cv.lyr.dash : [], w = L.find(d => Math.abs(+d.t - t) < DASH_NEAR), back = w ? (w.off ? "off" : "add") : "del";
-        const go = (k, un, at_) => { const t_ = at_ ?? t; cv.lyr.dash = dashOp(cv.lyr.dash, t_, k); const p_ = Promise.resolve(o.onLyrSave({ dash: { t: Math.round(t_ * 1000) / 1000, m: k, ...(un ? { undo: true } : {}), at: new Date().toISOString() } })); if (st._tally) st._tally.add("d" + t.toFixed(2), p_, un); p_.catch(() => {}); }; go(m); lastTap = 0; const he = st._lyH.push({ s: m === "add" ? "‘-’ 넣기" : "‘-’ 빼기", un: () => go(back, true, w ? +w.t : t), re: () => go(m) }); undo(msg, () => { if (st._lyH.isTop(he)) st._lyH.go(-1); }); return true; };
+        const go = (k, un, at_) => { const t_ = at_ ?? t; cv.lyr.dash = dashOp(cv.lyr.dash, t_, k); const p_ = Promise.resolve(o.onLyrSave({ dash: { t: Math.round(t_ * 1000) / 1000, m: k, ...(un ? { undo: true } : {}), at: new Date().toISOString() } })); if (st._tally) st._tally.add("d" + t.toFixed(2), p_, un); p_.catch(() => {}); }; go(m); lastTap = 0; const he = st._lyH.push({ s: m === "add" ? "‘~’ 넣기" : "‘~’ 빼기", un: () => go(back, true, w ? +w.t : t), re: () => go(m) }); undo(msg, () => { if (st._lyH.isTop(he)) st._lyH.go(-1); }); return true; };
       const h = (st._dashBx || []).filter(q => Math.hypot(p.x - q.x, p.y - q.y) <= 20).sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0];
-      if (h) { const auto = melis(cv, S, sungRuns(cv)).some(d => Math.abs(d.t - h.d.t) < DASH_NEAR); return set(h.d.t, auto ? "off" : "del", "‘-’를 뺐어요"); }
+      if (h) { const auto = melis(cv, S, sungRuns(cv)).some(d => Math.abs(d.t - h.d.t) < DASH_NEAR); return set(h.d.t, auto ? "off" : "del", "‘~’를 뺐어요"); }
       const b = hitT(p) || hitBar(p); if (!b) return false; const r = sungRuns(cv).find(q => Math.abs(q.c - b.c) < 1 && q.a <= b.t0 + 0.02 && q.b >= b.t0 - 0.02), t = r ? r.a : b.t0;
-      if (S.some(x => !x.ns && ((x.v != null && Math.abs(x.v - t) < 0.15) || Math.abs(x.t - t) < 0.12)) || lyrDashes(cv, S).D.some(d => Math.abs(d.t - t) < DASH_NEAR)) return false; return set(t, "add", "‘-’를 넣었어요"); };
+      if (S.some(x => !x.ns && ((x.v != null && Math.abs(x.v - t) < 0.15) || Math.abs(x.t - t) < 0.12)) || lyrDashes(cv, S).D.some(d => Math.abs(d.t - t) < DASH_NEAR)) return false; return set(t, "add", "‘~’를 넣었어요"); };
     const lyrTextAt = (p) => { const b = st._lyrBox; if (!b || typeof o.onLyrText !== "function" || p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) return false;
       const l_ = p.y > b.mid && b.nxt ? b.nxt : b.cur || b.nxt, ln = l_ && (l_._o || l_); if (!ln || !Array.isArray(ln[2]) || !ln[2].length) return false; lyrText(ln); return true; };
     const lyrText = (ln) => { const old = wrap.querySelector(".tfLyrT"); if (old) old.remove(); pauseNow(); lastTap = 0; const d = document.createElement("div"); d.className = "tfLyrT"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "가사 고치기");
