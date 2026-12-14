@@ -45,7 +45,7 @@ async function play(on) {
   if (S.mus && MUS.buf && MUS.id === S.mus.m) { const o = S.mus.from + T; if (o < MUS.buf.duration) { ms = ac.createBufferSource(); ms.buffer = MUS.buf; ms.connect(mg); ms.start(w, o); } } playing = true; pbtn();
 }
 const raw = () => ac.currentTime - t0 - Math.min(.5, ac.outputLatency || 0), clock = () => Math.max(from, raw());   // 소리가 귀에 닿는 시각
-const pbtn = () => { $("#pp").innerHTML = ic(playing ? "pause" : "play"); $("#pp").setAttribute("aria-label", playing ? "멈춤" : "재생"); };
+const pbtn = () => { $("#pp").innerHTML = ic(playing ? "pause" : "play"); $("#pp").setAttribute("aria-label", playing ? "멈춤" : "재생"); const b = $("#mp"); if (b) b.textContent = playing ? "멈춤" : "들어 보기"; };
 
 /* ── 미리보기 영상: 지금 보이는 것과 2초 안에 나올 것만 열어 둠 ── */
 const VD = new Map();
@@ -220,7 +220,7 @@ const SH = {
   set() { return ["설정", false, `<canvas id="sc" width="752" height="423" style="width:100%;border-radius:14px"></canvas><label for="sn">커버가수 이름<input id="sn" type="text" maxlength="30" autocomplete="off" value="${esc(SG)}"></label><p>앞으로 저장하는 영상에 이 이름이 들어갑니다.</p><button class="pri" data-a="setOk" ${BIG}>이름 바꾸기</button>${inst ? '<button class="sec" data-a="inst">홈 화면에 앱으로 넣기</button>' : ""}`]; },
   gone(id) { return ["지우기", false, `<p style="font-size:16px">편집하던 내용이 지워집니다. 이미 저장한 영상은 폰에 그대로 있습니다.</p><div class="grid2"><button class="sec" data-a="close">그만두기</button><button class="pri" data-a="gone:${id}">지우기</button></div>`]; },
   song() { const o = S.song || ["", ""]; return ["곡 제목", true, `<label for="st">제목<input id="st" type="text" value="${esc(o[0])}"></label><label for="sa">원곡가수 (리메이크면 그 가수)<input id="sa" type="text" value="${esc(o[1])}"></label><div class="grid2"><button class="sec" data-a="songDel" ${S.song ? "" : "disabled"}>제목 빼기</button><button class="pri" data-a="songOk">넣기</button></div>`]; },
-  mus() { const m = S.mus; return ["음악", true, `<div class="rowb"><span><b>${esc(m.title)}</b><small>${esc(m.file)} · ${mm(m.dur)}</small></span><button class="sec" data-a="mus">교체</button></div><label for="mf">노래에서 시작할 곳 <b id="mfv" style="color:var(--t);font-size:20px">${m1(m.from)}</b><input id="mf" type="range" min="0" max="${Math.max(1, m.dur - 10)}" step="0.5" value="${m.from}"></label>`]; },
+  mus() { const m = S.mus; return ["음악", true, `<div class="rowb"><span><b>${esc(m.title)}</b><small>${esc(m.file)} · ${mm(m.dur)}</small></span><button class="sec" data-a="mus">교체</button></div><p id="mfv" style="margin:4px 0 0;text-align:center;font-size:19px;font-weight:800;color:var(--t)"></p><div class="wave"><canvas></canvas><i class="cut"></i><i class="now"></i><input id="mf" type="range" min="0" max="${m.dur}" step="0.1" value="${m.from}" aria-label="노래를 시작할 곳"></div><p style="margin:0;text-align:center">노란 손잡이를 끌면 그 앞부분은 빠집니다.</p><div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px"><button class="sec" data-a="mfBy:-0.5">0.5초 앞</button><button class="pri" data-a="mfPlay" id="mp" style="min-height:56px"></button><button class="sec" data-a="mfBy:0.5">0.5초 뒤</button></div>`]; },
   ly() {
     if (S.ly && lyQ === "idle") return ["가사 자막", true, `<div class="rowb">${ic("ly")}<span><b>${esc(S.ly.title || "직접 넣은 가사")}</b><small>${esc(S.ly.artist)} ${S.ly.lines.length}줄</small></span><button class="sec" data-a="lyDel">빼기</button></div>${S.ly.rest?.length ? `<button class="pri" data-a="tapMore" ${BIG}>남은 ${S.ly.rest.length}줄 이어서 맞추기</button>` : ""}<button class="${S.ly.rest?.length ? "sec" : "pri"}" data-a="fitLy" ${BIG} ${["send", "fit"].includes(lyS) || !S.mus ? "disabled" : ""}>${["send", "fit"].includes(lyS) ? LYS[lyS] : "노래에 자동으로 맞추기"}</button><button class="sec" data-a="sheet:sync" ${BIG}>직접 맞추기</button><button class="sec" data-a="sheet:font" ${BIG}>글꼴 바꾸기</button>`];
     const q = S.song || ["", ""], w = lyQ === "wait"; return ["가사 자막", true, `<label for="lt">제목<input id="lt" type="text" value="${esc(R0[0] ?? q[0])}"></label><label for="la">원곡가수 (리메이크면 그 가수)<input id="la" type="text" value="${esc(R0[1] ?? q[1])}"></label><button class="pri" data-a="lyFind" ${BIG} ${w ? "disabled" : ""}>${w ? "찾는 중" : "가사 자막 만들기"}</button>${lyQ === "none" || lyQ === "off" ? `<p>${lyQ === "off" ? "인터넷에 연결되지 않았습니다." : "맞는 가사를 찾지 못했습니다."}</p>${lyQ === "none" && S.mus && !GD.hasToken() ? `<button class="pri" data-a="fitLy" ${BIG}>구글 로그인하고 노래로 가사 찾기</button>` : ""}<button class="sec" data-a="sheet:paste">직접 붙여 넣기</button>` : ""}`];
@@ -239,7 +239,18 @@ const SH = {
   },
 };
 let R0 = [];
-function sheet(n, arg = "") { shName = n; shArg = arg; queueMicrotask(hsync); const e = $("#sheet"); if (!n) { e.className = ""; $("#dim").classList.remove("on"); return; } if (n === "sync" && !L.length || n === "mus" && !S.mus || n === "len" && !S.clips[sel]?.img) return sheet(n === "sync" ? "ly" : ""); const [t, low, b] = SH[n](arg), y = e.scrollTop; e.className = "on" + (low ? " low" : ""); e.setAttribute("aria-label", t); $("#dim").classList.add("on"); $("#dim").style.background = low ? "transparent" : ""; e.innerHTML = `<header><strong>${t}</strong>${saving && !saving.done ? "" : `<button data-a="close" aria-label="닫기">${ic("x")}</button>`}</header>${b}`; e.scrollTop = y; if (n === "set") card("#sc", "#sn"); }
+function sheet(n, arg = "") { shName = n; shArg = arg; queueMicrotask(hsync); const e = $("#sheet"); if (!n) { e.className = ""; $("#dim").classList.remove("on"); return; } if (n === "sync" && !L.length || n === "mus" && !S.mus || n === "len" && !S.clips[sel]?.img) return sheet(n === "sync" ? "ly" : ""); const [t, low, b] = SH[n](arg), y = e.scrollTop; e.className = "on" + (low ? " low" : ""); e.setAttribute("aria-label", t); $("#dim").classList.add("on"); $("#dim").style.background = low ? "transparent" : ""; e.innerHTML = `<header><strong>${t}</strong>${saving && !saving.done ? "" : `<button data-a="close" aria-label="닫기">${ic("x")}</button>`}</header>${b}`; e.scrollTop = y; if (n === "set") card("#sc", "#sn"); if (n === "mus") { wave(); pbtn(); } }
+/* 음악 창: 노래 전체 모양 위에서 시작할 곳 고르기(빠지는 앞부분은 어둡게, 듣는 자리는 흰 줄) */
+const mfMax = () => Math.max(0, S.mus.dur - 10), mfSet = (v) => { S.mus.from = Math.round(cl(v, 0, mfMax()) * 10) / 10; };
+function wave() {
+  const c = $(".wave canvas"); if (!c) return; const w = c.clientWidth || 300, g = c.getContext("2d"), d = D(); c.width = w * d; c.height = 72 * d; g.scale(d, d); g.fillStyle = "#39b3a0"; const k = MUS.pk;
+  if (k) for (let x = 0; x < w; x += 4) { let v = 0; for (let i = Math.floor(x / w * k.length), e = (x + 4) / w * k.length; i < e; i++) if (k[i] > v) v = k[i]; g.fillRect(x, 36 - v * 32, 2.5, v * 64 + 2); }
+  waveAt();
+}
+function waveAt() {
+  const c = $(".wave canvas"); if (shName !== "mus" || !c || !S.mus) return; const w = c.clientWidth, X = (t) => cl(t / S.mus.dur, 0, 1) * w, f = S.mus.from, i = $("#mf"); if (+i.value !== f) i.value = f;
+  $(".wave .cut").style.width = X(f) + "px"; const n = $(".wave .now"); n.style.left = 13 + X(f + T) + "px"; n.style.display = T > 0 && T < P.C ? "" : "none"; $("#mfv").textContent = f ? `노래 ${m1(f)}부터 나와요` : "노래 처음부터 나와요";
+}
 
 /* ── 저장 ── */
 const fname = () => ((S.song ? S.song[0] : S.mus ? S.mus.title : "노래 영상") + (sgOf() ? " - Covered By " + sgOf() : "")).replace(/[\\/:*?"<>|\n]/g, " ").slice(0, 90) + ".mp4";
@@ -264,6 +275,7 @@ const A = {
   async gone(id) { sheet(""); const p = await DB.get("proj", id); if (PJ?.id === id) { clearTimeout(kt); PJ = null; S = fresh(); H = []; calc(); } await DB.del("proj", id); const rest = new Set((await DB.all("proj")).flatMap((q) => [...q.S.clips.map((c) => c.m), q.S.mus?.m])); for (const m of new Set([...(p?.S.clips || []).map((c) => c.m), p?.S.mus?.m])) if (m && !rest.has(m)) { F.delete(m); TH.delete(m); unurl(m); await drop("m-" + m); await DB.del("media", m); } home(); },
   songOk() { const v = [$("#st").value.trim(), $("#sa").value.trim()]; if (!v[0]) return toast("제목을 넣어 주세요."); const ch = v.join("\n") !== (S.song || []).join("\n"); ed(() => S.song = v); sheet(""); T = Math.min(3.4, P.C); if (ch) reLy(); all(); fonts(); }, songDel() { ed(() => S.song = null); if (lyS === "find") { lyTry++; setLy(""); } sheet(""); },
   close() { if (saving && !saving.done) return; if (shName === "tap") { play(false); if (S.ly && !S.ly.lines.length) { paste = tapQ.join("\n"); S.ly = null; } tapQ = []; all(); keepPJ(); } if (shName === "save") saving = null; if (lyQ === "wait") lyTry++; lyQ = "idle"; R0 = []; sheet(""); },
+  mfPlay() { if (playing) return play(false); T = 0; all(); play(true); }, async mfBy(v) { const o = S.mus.from; await play(false); ed(() => mfSet(o + +v)); T = 0; all(); waveAt(); play(true); },
   async play() { await play(!playing); if (shName === "sync" || shName === "tap") sheet(shName); },
   redo() { if (RD.length) A.undo(RD, H); }, undo(from, to) { if (!Array.isArray(from)) { from = H; to = RD; } if (!from.length) return; play(false); const k = () => JSON.stringify([S.mus?.m, S.song]), k0 = k(); to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); sel = -1; if (k() !== k0) { lyTry++; if (PJ) PJ.job = null; if (S.mus && (!S.ly || S.ly.raw) && S.song) autoLy(); else setLy(""); } loadMus(S.mus ? S.mus.m : "").then(() => { re(); fonts(); }); re(); keepPJ(); },
   pick() { play(false); $("#fv").click(); }, mus() { play(false); $("#fm").click(); },
@@ -298,8 +310,8 @@ const A = {
   down() { down(saving.file); }, async share() { try { await navigator.share({ files: [saving.file], title: saving.file.name }); } catch { /* 닫음 */ } },
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; const a = b.dataset.a.split(":"), n = a.shift(); if (n === "sheet") A.sheet(a[0], a.slice(1).join(":")); else A[n](a.join(":")); queueMicrotask(hsync); });
-let mf = 0; document.addEventListener("input", (e) => { const i = e.target.id; if (i === "hn") { $("#hg").disabled = !e.target.value.trim(); card("#hc", "#hn"); } if (i === "sn") card("#sc", "#sn"); if (i === "pt") paste = e.target.value; if (i === "mf") { if (!mf) { mf = 1; snap(); } S.mus.from = +e.target.value; $("#mfv").textContent = m1(S.mus.from); all(); } });
-document.addEventListener("change", (e) => { if (e.target.id === "na" || e.target.id === "nb") { const v = [$("#na").value.trim(), $("#nb").value.trim()]; if (v.join("\n") === (S.song || []).join("\n")) return; S.song = v[0] ? v : null; S.ly = null; if (PJ) PJ.job = null; calc(); tools(); keepPJ(); fonts(); autoLy(); } if (e.target.id === "mf") { mf = 0; keepPJ(); T = 0; all(); play(true); } });
+let mf = 0; document.addEventListener("input", (e) => { const i = e.target.id; if (i === "hn") { $("#hg").disabled = !e.target.value.trim(); card("#hc", "#hn"); } if (i === "sn") card("#sc", "#sn"); if (i === "pt") paste = e.target.value; if (i === "mf") { if (!mf) { mf = 1; snap(); play(false); } mfSet(+e.target.value); T = 0; all(); waveAt(); } });
+document.addEventListener("change", (e) => { if (e.target.id === "na" || e.target.id === "nb") { const v = [$("#na").value.trim(), $("#nb").value.trim()]; if (v.join("\n") === (S.song || []).join("\n")) return; S.song = v[0] ? v : null; S.ly = null; if (PJ) PJ.job = null; calc(); tools(); keepPJ(); fonts(); autoLy(); } if (e.target.id === "mf") { mf = 0; keepPJ(); T = 0; all(); waveAt(); play(true); } });
 /* 뒤로 가기: 맨 위에 떠 있는 것 하나만 닫음 */
 const back = () => { if (saving && !saving.done) { toast("저장하는 중입니다."); return true; } if (shName) { A.close(); return true; } if (scr === "range") { A.rBack(); return true; } if (scr === "edit" && sel >= 0) { sel = -1; all(); return true; } if (scr === "edit") { A.home(); return true; } return false; };
 /* 열린 단계 수만큼 방문 기록을 맞춰 두어 연달아 눌러도 한 단계씩 닫힘 */
@@ -359,7 +371,7 @@ SR.addEventListener("pointermove", rmv); for (const n of ["pointerup", "pointerc
 
 function loop() {
   if (scr === "range" && R) { const v = $("#rv"); if (v && !v.paused && !v.seeking) { R.t = cl(v.currentTime, 0, rd0()); rdraw(); } }
-  if (playing && scr === "edit") { T = Math.min(P.end, clock()); if ((stopAt && T >= stopAt) || T >= P.end) { stopAt = 0; play(false); if (shName === "sync" || shName === "tap") sheet(shName); } TL.scrollLeft = T * pps; frame(); } if (depth() !== hk) hsync(); requestAnimationFrame(loop);
+  if (playing && scr === "edit") { T = Math.min(P.end, clock()); if ((stopAt && T >= stopAt) || T >= P.end) { stopAt = 0; play(false); if (shName === "sync" || shName === "tap") sheet(shName); } TL.scrollLeft = T * pps; frame(); waveAt(); } if (depth() !== hk) hsync(); requestAnimationFrame(loop);
 }
 let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $("#vw").clientHeight; if (w !== rw && !saving) { rw = w; if (scr === "edit") { if (playing) frame(); else all(); } if (scr === "range") { rfilm(); rdraw(); } } }).observe($("#vw")); addEventListener("resize", () => { if (scr === "range") { rfilm(); rdraw(); } });
 
