@@ -17,3 +17,6 @@ assert.ok(T.includes("OFF_.some(f => +P[i][0] >= f.t0 - 0.001") && T.includes("c
 // 치찰음으로 시작하는 글자 = 그 모양 위
 { const U = [{ k: "s", t0: 27.04, t1: 27.23 }, { k: "b", t0: 29, t1: 30 }], f = (s, t) => sibOf(U, { s, t }); assert.strictEqual(f("sor-", 27.14), U[0]); assert.strictEqual(f("서", 27.2), U[0]); assert.strictEqual(f("내", 27.2), null); assert.strictEqual(f("row", 27.2), null); assert.strictEqual(f("shows", 29.5), null); }
 console.log("lyr dip ok");
+// (12/14 사용자 '이렇게 하지는 말자') 잠깐 내려간 글자를 위로 띄우고 점선으로 잇는 배치는 끔 — 글자는 그 음 바로 위
+{ const T_ = require("fs").readFileSync(require("path").join(__dirname, "..", "tune.js"), "utf8");
+  if (!T_.includes("{ const dc = null; /* (12/14 사용자 '이렇게 하지는 말자')")) throw new Error("띄움·점선 배치가 다시 켜짐"); console.log("lyr dip off ok"); }
