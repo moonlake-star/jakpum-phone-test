@@ -42,7 +42,7 @@ assert.ok(T.includes('st.onBarDragX(0, ed, true); if (e.pointerType !== "mouse")
 console.log("arrow buzz ok");
 // (11/06 18:02 사용자) ↶↷ 누르면 바로(저장 안 기다림) · 소리 없이 고름 · 저장은 한 줄로
 assert.ok(T.includes("if (!(st && st._quiet)) { try { sndFor(m, 1000); } catch {} }") && T.includes("st._quiet = true;") && !T.includes("try { await o.histSet(H.S[i]); }"));
-assert.ok(H.includes("mkQ = p.catch(() => {});"));
+assert.ok(H.includes("j._wq = p.catch(() => {});"));
 console.log("undo fast ok");
 // (11/06 18:13 사용자) 세로 버튼 줄 좌우 끝 맞춤 · 폰 가로에서 안내 글 숨김(음정선 안 밀리게)
 assert.ok(T.includes("#tuneFs .port .tfAbRow{width:100%;justify-content:space-between}") && T.includes("#tuneFs .port .tfNav button{flex:1;min-width:0!important}") && T.includes("@media (max-height:560px){#tuneFs .tfBox:not(.port) .tfHint"));
@@ -94,7 +94,7 @@ console.log("playhead cut ok");
 assert.ok(T.includes('class="tfAdvOne"') && !T.includes('data-md2="0"') && T.includes("try { o.onAdd(ra, rb); } catch {} return; } }") && H.includes("onAdd: (tt, t1) => Tune.sheet({ t0: Math.round(tt * 10) / 10, t1: Math.round((t1 ?? tt) * 10) / 10"));
 console.log("adv one / range note ok");
 // (11/06 22:54 사용자 시안 ①②③ + 22:59 세로 눈금) 기본 모드 한 창 · 음 이름 칸 끌기 · 초록 구간
-assert.ok(T.includes('const bu = !!(tOn && !uni);') && T.includes('G.TuneAdv.scrub("위치"') && T.includes("(st.advOn || st.buMode) && st.sel") && T.includes('nb.classList.add("tfNScr")') && T.includes("st.onBarDrag(nd.fine ? Math.round(dy / 2) / 100 : Math.round(dy / 24), false)") && T.includes('MC = gr_ ? "#7fd99a" : "#ff6ec7"') && T.includes("data-mnote"));
+assert.ok(T.includes('bu = !!((tOn || raw) && !uni);') && T.includes('G.TuneAdv.scrub("위치"') && T.includes("(st.advOn || st.buMode) && st.sel") && T.includes('nb.classList.add("tfNScr")') && T.includes("st.onBarDrag(nd.fine ? Math.round(dy / 2) / 100 : Math.round(dy / 24), false)") && T.includes('MC = gr_ ? "#7fd99a" : "#ff6ec7"') && T.includes("data-mnote"));
 console.log("basic unify ok");
 
 assert.ok(T.includes("const n_ = nd = { id: e.pointerId, y: e.clientY, fine: true, ax: false };") && T.includes("n_.fine = false; buzz(40);"), "(11/07) 음 이름 칸: 바로 밀면 미세, 꾹 뒤 반음");
