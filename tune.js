@@ -105,13 +105,20 @@
       L[j] = Object.assign([nw[0] !== +ws[0][0] ? Math.max(+l[0], nw[0]) : l[0], l[1], ws.map((w, k) => nw[k] === +w[0] ? w : Object.assign([nw[k], w[1], ...w.slice(2)], { _o: w })), ...l.slice(3)], { _o: l }); }   // _o = 원본(글자 찍기가 원본을 고침)
     ly._ll = { key, L }; return L;
   }
+  // (12/14 사용자 '새 곡에도 0.05초 늦추기' · '고친 걸 배워서 더 자동으로') 서버가 새 가사에 적어 준 늦추기 값(lyr.late: 첫 글자 "1"·안 글자 "0" + 첫소리 종류)을 자동 자리에 더함 · 손으로 맞춘 낱말("m")은 그대로
+  const sndKind = (ch) => { const c = String(ch || "").charCodeAt(0); if (c >= 0xAC00 && c <= 0xD7A3) return "k" + "ptnptnnptssvpthhhhs"[Math.floor((c - 0xAC00) / 588)]; const e = String(ch || "").toLowerCase(); return /^[aeiou]$/.test(e) ? "ev" : /^[lmnrwy]$/.test(e) ? "en" : /^[bdgj]$/.test(e) ? "ep" : /^[fshvzx]$/.test(e) ? "es" : /^[ptkcq]$/.test(e) ? "eh" : ""; };
+  function lateBd(cv, q, cs, bd) { const L = cv.lyr && cv.lyr.late; if (!L || typeof L !== "object" || !Array.isArray(bd) || (q && q[3] === "m")) return bd; const n = cs.length, r = bd.slice(), end = bd[n];
+    for (let i = 0; i < n; i++) { const p = i ? "0" : "1", v = L[p + sndKind(cs[i])], d = +(v != null ? v : L[p]) || 0; r[i] = Math.max(i ? r[i - 1] + 0.01 : -1e9, Math.min(bd[i] + Math.max(0, Math.min(0.2, d)), Math.max(bd[i], end - 0.04 * (n - i)))); } return r; }
+  // 자동이 처음 놓은 글자 자리(배움 자료): 사람이 처음 고치기 전에 한 번
+  function lyrBase(cv) { const S = sylTimes(cv) || [], ly = cv.lyr, seen = new Set(), words = []; for (const x of S) { const wd = x.wd; if (seen.has(wd) || wd.m) continue; seen.add(wd); const li = ly.lines.indexOf(wd.ln); if (li < 0 || !Array.isArray(wd.ln[2])) continue; words.push([li, wd.ln[2].indexOf(wd.q), String(wd.q[1]), wd.b0.slice(0, wd.n).map(v => Math.round(v * 1000) / 1000)]); }
+    return { v: ly.v || null, alt: !!ly.alt, late: ly.late || null, at: new Date().toISOString(), words }; }
   function sylTimes(cv) {
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines) || !ly.lines.length) return null;
     lyrOnsets(cv); const key = lySig(ly) + "|" + cv._lyRev; if (ly._st && ly._st.key === key) return ly._st.S;
     const LN = lyrLines(cv), S = [];
     LN.forEach((ln, j) => { const ws = Array.isArray(ln[2]) && ln[2].length ? ln[2] : null; if (!ws) return;
-      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd = sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length));
-        const wd = Object.defineProperty({ q: q._o || q, ln: ln._o || ln, bd, n: cs.length, m: q[3] === "m" }, "it", { value: [] });   // (12/11 사용자 '글자 시작 찍기') 강사가 손으로 맞춘 낱말(넷째 칸 "m")은 그린 자리 = 글자 시작 그대로
+      ws.forEach((q, k) => { const a = +q[0]; if (!isFinite(a)) return; const nx = ws[k + 1] ? ws[k + 1][0] : ln[1], [d, d0] = wordLen(cv, LN, j, ln, ws, k, a, nx), cs = [...String(q[1])], bd0 = sylBd(q, Math.max(1, cs.length), a + d) || charBoundsX(cv, a, a + d0, a + d, Math.max(1, cs.length)), bd = ly.late ? lateBd(cv, q, cs, bd0) : bd0;
+        const wd = Object.defineProperty({ q: q._o || q, ln: ln._o || ln, bd, b0: bd0, n: cs.length, m: q[3] === "m" }, "it", { value: [] });   // (12/11 사용자 '글자 시작 찍기') 강사가 손으로 맞춘 낱말(넷째 칸 "m")은 그린 자리 = 글자 시작 그대로
         let first = true; cs.forEach((ch, i) => { if (/\s/.test(ch)) return; if (!first && !/[\p{L}\p{N}]/u.test(ch)) { S[S.length - 1].s += ch; return; } first = false; const x_ = { t: bd[i], e: bd[i + 1], s: ch, wd, ci: i }; wd.it.push(x_); S.push(x_); }); }); });
     // (12/11 사용자 '어·도가 제 위치보다 왼쪽') 블록 위 글자 자리(v): 앞 소리에서 이어 부르며 음이 바뀌는 글자는 음정선이 새 음에 닿는 곳(0.25초 안, 새 정음 ±60센트)
     //  소리 끊긴 뒤 시작하는 글자는 그대로 t(자음·숨부터 들림) · 아래 가사창 차오름(t)은 그대로
@@ -1209,7 +1216,8 @@
             const an = wa ? wa(k, ws.length) : null, yy0 = yy; if (an) { yy = yy0 + an[0]; g.globalAlpha = alpha * an[1]; if (BL) g.filter = an[2] > 0.05 ? `blur(${an[2].toFixed(2)}px)` : "none"; }
             g.fillStyle = TC("#eceff3", "#1c2027"); ink(s_, x, yy, size);
             if (sung && t >= q[0]) { const n = Math.max(1, [...s_].length), [d, d0] = wordLen(cv, LN, LN.indexOf(ln), ln, ws, k, +q[0], nx);
-              const ch = charProg(cv, q[0], q[0] + d, n, t, q[0] + d0, sylBd(q, n, q[0] + d));   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
+              const b_ = cv.lyr.late ? lateBd(cv, q, [...s_], sylBd(q, n, q[0] + d) || charBoundsX(cv, q[0], q[0] + d0, q[0] + d, n)) : sylBd(q, n, q[0] + d);
+              const ch = charProg(cv, cv.lyr.late ? b_[0] : q[0], q[0] + d, n, t, q[0] + d0, b_);   // (12/10 사용자 '그대만을이 미리 지나갔다 멈췄다 다시') 글자 경계 = 그 낱말 안 실제 음 시작(없으면 고르게)
               const cs = [...s_], ci2 = Math.min(n, Math.floor(ch)), wPre = g.measureText(cs.slice(0, ci2).join("")).width, wCh = ci2 < n ? g.measureText(cs[ci2]).width : 0, fw = Math.min(ww, wPre + wCh * (ch - ci2));
               g.save(); g.beginPath(); g.rect(x, yy - size, fw, size * 2); g.clip(); g.fillStyle = TC("#ffaa00", "#e07800"); ink(s_, x, yy, size); g.restore(); }   // 부른 곳은 따뜻하게 살짝 번짐
             if (an) yy = yy0; x += ww + sp; });
@@ -2171,12 +2179,13 @@
           st.lyrEd = { q: ld.q, ci: ld.ci }; try { cvEl.setPointerCapture(e.pointerId); } catch {} }, true);
         wrap.addEventListener("pointermove", (e) => { if (!ld || e.pointerId !== ld.id) return; e.stopPropagation(); const r = cvEl.getBoundingClientRect(), dx = e.clientX - r.left - ld.x0, p_ = pxs(); if (!p_) return;
           if (!ld.moved && Math.abs(dx) < 4) return; ld.moved = true; const tn = Math.max(ld.lo, Math.min(ld.hi, ld.t0 + dx / p_)); if (ld.hi < ld.lo) return;
+          if (!st._lyrBase) st._lyrBase = lyrBase(cv);   // 배움 자료(자동이 처음 놓은 자리)
           const rs = lyrMove(cv, ld.q, ld.ci, tn); if (rs) { if (!ld.before) ld.before = rs.before; ld.tn = tn; ld.rs = rs; } }, true);
         const lup = (e) => { if (!ld || e.pointerId !== ld.id) return; e.stopPropagation(); const d = ld; ld = null;
           if (!d.moved) { try { seek(Math.max(0, d.t0 - 0.8), false); } catch {} return; }
           if (!d.rs) return; const ws_ = (cv.lyr.lines[d.rs.li] || [])[2] || [], rec = { li: d.rs.li, wi: d.rs.wi, w: d.rs.w, ci: d.ci, old: Math.round(d.t0 * 100) / 100, t: d.rs.c[d.ci], c: d.rs.c, a0: +d.before.q[0], pw: ws_[d.rs.wi - 1] ? String(ws_[d.rs.wi - 1][1]) : null, nw: ws_[d.rs.wi + 1] ? String(ws_[d.rs.wi + 1][1]) : null, at: new Date().toISOString() };   /* (코덱스 [51] P1) 다시 만든 가사에서 같은 낱말을 하나로 찾도록 편집 전 시작·앞뒤 낱말 */
-          Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec })).catch(() => {});
-          undo(`‘${d.s}’ 시작을 ${rec.old.toFixed(2)} → ${rec.t.toFixed(2)}초로 옮겼어요`, () => { lyrRestore(cv, d.q, d.before); Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), rec: { ...rec, undo: true } })).catch(() => {}); }); };
+          Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), base: st._lyrBase, rec })).catch(() => {});
+          undo(`‘${d.s}’ 시작을 ${rec.old.toFixed(2)} → ${rec.t.toFixed(2)}초로 옮겼어요`, () => { lyrRestore(cv, d.q, d.before); Promise.resolve(o.onLyrSave({ lines: lyrClean(cv), base: st._lyrBase, rec: { ...rec, undo: true } })).catch(() => {}); }); };
         wrap.addEventListener("pointerup", lup, true); wrap.addEventListener("pointercancel", (e) => { if (ld && e.pointerId === ld.id) { e.stopPropagation(); if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; } }, true); } }
     { const kb = wrap.querySelector(".tfKey"), kn = cv && cv.key && cv.key.name ? String(cv.key.name).replace(/\s+/g, "") : "";
       if (kb && kn) { kb.hidden = false; kb.addEventListener("pointerdown", (e) => e.stopPropagation()); kb.textContent = kn;   /* (11/23) 좁은 위 줄에서 키 이름이 잘리지 않게 🎼 뺌 */ kb.onclick = (e) => { e.stopPropagation(); const t = document.createElement("div"); t.className = "tfKeyTip"; t.textContent = `이 곡의 키 ${cv.key.name} · 악보·원곡이 없는 음은 이 키의 음 중 가장 가까운 음으로 맞춰요 · 바꾸려면 곡 화면 ‘정음 기준’에서`; wrap.appendChild(t); setTimeout(() => t.remove(), 4200); }; } }
@@ -2484,8 +2493,8 @@
     const lyrText = (ln) => { const old = wrap.querySelector(".tfLyrT"); if (old) old.remove(); pauseNow(); lastTap = 0; const d = document.createElement("div"); d.className = "tfLyrT"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "가사 고치기");
       d.innerHTML = `<input type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="가사 한 줄"><div class="r"><button type="button" data-c="0">취소</button><button type="button" data-c="1">저장</button></div>`;
       const ip = d.querySelector("input"), ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => d.remove()) : { close: () => d.remove() }; ip.value = ln[2].map(q => String(q[1])).join(" ");
-      const save = () => { const tx = ip.value; if (!tx.trim()) { ip.focus(); return; } ly.close(); const r = lyrRetext(cv, ln, tx); if (!r) return; const now = JSON.parse(JSON.stringify(ln));
-        const put = (back) => Promise.resolve(o.onLyrText({ li: r.li, from: back ? r.to : r.from, to: back ? r.from : r.to, t0: r.t0, line: JSON.parse(JSON.stringify(ln)), prev: back ? now : r.before, at: new Date().toISOString(), ...(back ? { undo: true } : {}) })).catch(() => {}); put(false);
+      const save = () => { const tx = ip.value; if (!tx.trim()) { ip.focus(); return; } ly.close(); if (!st._lyrBase) st._lyrBase = lyrBase(cv); const r = lyrRetext(cv, ln, tx); if (!r) return; const now = JSON.parse(JSON.stringify(ln));
+        const put = (back) => Promise.resolve(o.onLyrText({ li: r.li, from: back ? r.to : r.from, to: back ? r.from : r.to, t0: r.t0, line: JSON.parse(JSON.stringify(ln)), prev: back ? now : r.before, base: st._lyrBase, at: new Date().toISOString(), ...(back ? { undo: true } : {}) })).catch(() => {}); put(false);
         undo("가사를 고쳤어요", () => { ln.length = 0; ln.push(...JSON.parse(JSON.stringify(r.before))); cv.lyr._st = null; cv.lyr._ll = null; put(true); }); };
       ["pointerdown", "pointerup", "click"].forEach(v => d.addEventListener(v, (e) => e.stopPropagation())); d.querySelectorAll("button").forEach(b => b.onclick = () => (b.dataset.c === "1" ? save() : ly.close()));
       ip.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") ly.close(); });
@@ -2908,5 +2917,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, sylTimes };
+  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylTimes };
 })(typeof window !== "undefined" ? window : globalThis);
