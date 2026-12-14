@@ -32,7 +32,7 @@
   //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
   // (12/11 사용자 '가끔 가사가 좀 앞서 붙음') 줄 마지막 낱말은 줄 끝(마지막 낱말 + 최대 1.6초)까지만 보던 탓에 길게 끄는 끝 낱말 글자가 앞에 몰렸음
   //  → 마지막 낱말은 그 뒤로 소리가 이어지는 동안(0.35초 넘게 끊기기 전까지 · 다음 줄 시작 앞까지 · 8초 안) 늘려 봄(줄이지는 않음) · 아래 가사창과 블록 위 글자가 같이 씀
-  // (12/11 노트북 [49] 실측 · 사용자 '노래 끝난 뒤 말소리에 가사') 노래 끝 E = 안정 정음(같은 목표 음 ±50센트 0.4초 이상)이 있는 마지막 소리 조각의 끝 — E+0.3초 뒤 조각은 말소리(글자 안 놓음·끝 낱말 안 늘림)
+  // (12/11 윈드 서버 [49] 실측 · 사용자 '노래 끝난 뒤 말소리에 가사') 노래 끝 E = 안정 정음(같은 목표 음 ±50센트 0.4초 이상)이 있는 마지막 소리 조각의 끝 — E+0.3초 뒤 조각은 말소리(글자 안 놓음·끝 낱말 안 늘림)
   function songEnd(cv) {
     if (cv._sE !== undefined) return cv._sE; const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); let E = null;
     if (kt && P.length) { let f0 = -1, last = -1e9, stab = false, rs = null, rt = null;
@@ -1289,7 +1289,7 @@
       g.strokeStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const runs = []; let cur = null, prev = null, pv = 0;
       for (const p of vis) { if (p[kk] == null || p[1] == null || (BAD.length && inBad(p[0]))) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13 || (p[0] - prev > 0.06 && Math.abs(p[1] - pv) > 250)) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; pv = p[1]; }   // (12/02 코덱스·안티그라비티 공통) 소리 끊긴 틈 양쪽 높이가 2.5반음 넘게 다르면 잇지 않음(없는 가시·경사 방지)
-      // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(노트북 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
+      // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(윈드 서버 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
       const md5 = (a_) => { const v = a_.map(q => q[1]).sort((x, y_) => x - y_); return v[v.length >> 1]; };
       for (const r of runs) for (let side = 0; side < 2; side++) for (let n = 0; n < 2 && r.length > 5; n++) {
         const e = side ? r[r.length - 1] : r[0], inner = side ? r.slice(-7, -2) : r.slice(2, 7), e2 = side ? r[r.length - 2] : r[1];
@@ -1353,7 +1353,7 @@
       else if (msg) { g.save(); g.font = (full ? "bold 16px" : "bold 13px") + " system-ui, sans-serif"; g.textAlign = "center"; const mx = L + (w - L) / 2, my = T + HP / 2, tw = g.measureText(msg).width;
         g.fillStyle = "rgba(17,20,26,.88)"; g.fillRect(mx - tw / 2 - 10, my - 15, tw + 20, 30); g.fillStyle = "#ffe066"; g.fillText(msg, mx, my); g.restore(); }
     }
-    // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (노트북이 보컬에 맞춘 낱말 시각)
+    // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (윈드 서버가 보컬에 맞춘 낱말 시각)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && lyrLines(cv).length) {
       // (12/10 사용자 '다음 줄이 미리 올라와 대기 · 윗줄은 끝나자마자 사라지지 않게 · 위아래 빈 텀 없이 · 흰 상자는 깜빡이지 않게')
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기

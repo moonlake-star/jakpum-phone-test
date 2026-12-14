@@ -1,4 +1,4 @@
-// (11/20) 바로 처리 → 집 노트북 깨우기: 가짜 Drive 로만 검증.
+// (11/20) 바로 처리 → 윈드 서버 깨우기: 가짜 Drive 로만 검증.
 const fs = require("fs"), assert = require("assert");
 const src = require("./_teacher.js")();
 const code = src.match(/\/\/#kick-begin\n([\s\S]*?)\/\/#kick-end/)[1];
@@ -11,7 +11,7 @@ function io(files, opt = {}) {
   return d;
 }
 (async () => {
-  // 1) 노트북 켜짐(상태 1분 전) → 같은 폴더에 깨우기 파일 새로 씀
+  // 1) 윈드 서버 켜짐(상태 1분 전) → 같은 폴더에 깨우기 파일 새로 씀
   { const d = io({ [M.WSTAT_NAME]: { id: "S", parent: "SYS", modifiedTime: new Date(NOW - 60000).toISOString() } });
     const r = await M.wakeLaptop(d, NOW);
     assert.deepEqual(r, { ok: true, why: "on" });
@@ -20,7 +20,7 @@ function io(files, opt = {}) {
   // 2) 이미 있으면 같은 파일을 고쳐 씀(파일이 늘지 않음)
   { const d = io({ [M.WSTAT_NAME]: { id: "S", parent: "SYS", modifiedTime: new Date(NOW - 1000).toISOString() }, [M.WAKE_NAME]: { id: "W", parent: "SYS" } });
     await M.wakeLaptop(d, NOW); assert.equal(d.writes[0].id, "W"); }
-  // 3) 노트북 꺼짐(상태 10분 전) → ok 아님·이유 off(그래도 깨우기는 남겨 켜지면 바로)
+  // 3) 윈드 서버 꺼짐(상태 10분 전) → ok 아님·이유 off(그래도 깨우기는 남겨 켜지면 바로)
   { const d = io({ [M.WSTAT_NAME]: { id: "S", parent: "SYS", modifiedTime: new Date(NOW - 10 * 60000).toISOString() } });
     assert.deepEqual(await M.wakeLaptop(d, NOW), { ok: false, why: "off" }); assert.equal(d.writes.length, 1); }
   // 4) 상태 파일이 안 보이는 계정(강사) → none(예전 연결로)

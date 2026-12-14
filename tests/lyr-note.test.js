@@ -151,7 +151,7 @@ console.log("lyr-note OK");
 { const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let k = 0; k < 6; k++) for (let t = 1.9 + k * 0.5; t < 2.2 + k * 0.5; t += 0.02) P.push([+t.toFixed(2), 6500, 6500]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 5, [[0, "가"], [1.9, "나"], [2.4, "다"]]]] } }, S = sylTimes(c);
   assert.ok(!S.find(x => x.s === "나").ns && !S.find(x => x.s === "다").ns, "짧은 음 이어지는 곳은 노래"); }
-// (노트북 [49] 보강안) 노래 끝 = 안정 정음이 있는 마지막 조각 끝 · 그 0.3초 뒤 조각(정음 붙은 말소리 포함) 위엔 글자 없음 · 끝 낱말도 노래 끝까지만
+// (윈드 서버 [49] 보강안) 노래 끝 = 안정 정음이 있는 마지막 조각 끝 · 그 0.3초 뒤 조각(정음 붙은 말소리 포함) 위엔 글자 없음 · 끝 낱말도 노래 끝까지만
 { const P = []; for (let t = 0; t < 1.5; t += 0.02) P.push([+t.toFixed(2), 6700, 6700]); for (let t = 1.9; t < 2.2; t += 0.02) P.push([+t.toFixed(2), 5000, 5000]); for (let t = 2.4; t < 3.2; t += 0.02) P.push([+t.toFixed(2), 5600 + (t * 300) % 200, null]);
   const c = { pts: P, target: true, levels: [], lyr: { lines: [[0, 1.5, [[0, "가나"]]], [5, 6, [[5, "라"]]]] } }, na = sylTimes(c).find(x => x.s === "나");
   assert.ok(na.e < 1.9, "끝 낱말은 노래 끝 뒤 말소리로 안 늘어남 " + na.e);
