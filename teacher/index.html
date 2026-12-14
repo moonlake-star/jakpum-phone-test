@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=3543942346"></script>
+<script src="../tune.js?v=bf1ce52dd0"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8871,7 +8871,7 @@ function lyrSave(job, curveF, u) {
   // (코덱스 [51] P1) ① 손 값 파일을 먼저(읽기 실패면 덮지 않고 멈춤) ② 음정선은 최신 파일을 다시 읽어 '고친 낱말 하나만' 합침(서버·다른 탭이 바꾼 다른 가사를 지우지 않음)
   const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !u?.lines || !u.rec) return; const fs = (job.files ||= []), by = (n) => fs.find(x => x.name === n);
     const r = u.rec, ln = u.lines[r.li], wq = ln && Array.isArray(ln[2]) ? ln[2][r.wi] : null; if (!wq || String(wq[1]) !== r.w) throw new Error("낱말을 못 찾음");
-    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; if (!Array.isArray(m.words)) m.words = []; if (!Array.isArray(m.log)) m.log = [];
+    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; if (!Array.isArray(m.words)) m.words = []; if (!Array.isArray(m.log)) m.log = []; if (!m.base && u.base && !m.words.length) m.base = u.base;   // 자동이 처음 놓은 자리(서버가 사람 교정과 견줘 배움)
     const ow = m.words.find(x => x.li === r.li && x.wi === r.wi && x.w === r.w); m.words = m.words.filter(x => x !== ow);
     if (wq[3] === "m") m.words.push({ li: r.li, wi: r.wi, w: r.w, a: wq[0], c: wq[2], a0: ow?.a0 ?? r.a0, pw: r.pw, nw: r.nw, at: r.at });
     { const tx = (Array.isArray(m.text) ? m.text : []).find(x => x.li === r.li && Array.isArray(x.words) && x.words[r.wi] && String(x.words[r.wi][1]) === r.w); if (tx) tx.words[r.wi] = JSON.parse(JSON.stringify(wq)); }   // 글을 고친 줄이면 그 기록의 글자 시각도 같이
@@ -8895,7 +8895,7 @@ function lyrTextSave(job, curveF, u) {
     const fresh = async () => { const doc = await readJSON(curveF.id), L = doc && typeof doc === "object" && Array.isArray(doc.pts) && doc.lyr && Array.isArray(doc.lyr.lines) ? doc.lyr.lines : null; if (!L) throw new Error("음정선 형식");
       if (!L[u.li] || txt(L[u.li]) !== u.from || (u.prev && JSON.stringify(L[u.li][2]) !== JSON.stringify(u.prev[2]))) throw new Error("그 사이 가사가 바뀌었어요 · 화면을 다시 열어 주세요"); return doc; };
     let doc = await fresh();
-    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; for (const k of ["words", "log", "text"]) if (!Array.isArray(m[k])) m[k] = []; const m0 = JSON.parse(JSON.stringify(m));
+    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; for (const k of ["words", "log", "text"]) if (!Array.isArray(m[k])) m[k] = []; const m0 = JSON.parse(JSON.stringify(m)); if (!m.base && u.base && !m.words.length) m.base = u.base;
     const pv = m.text.find(x => x.li === u.li && x.to === u.from), from = pv ? pv.from : u.from, t0 = pv ? pv.t0 : u.t0, ws = JSON.parse(JSON.stringify(u.line[2])); m.text = m.text.filter(x => x !== pv);
     if (from !== u.to) m.text.push({ li: u.li, from, to: u.to, t0, words: ws, at: u.at });
     const od = m.words.filter(x => x.li === u.li); m.words = m.words.filter(x => x.li !== u.li);   // 그 줄의 낱말 기록은 새 순번으로
