@@ -13,5 +13,5 @@ d = mk([6900, 6200, 6300]); assert.strictEqual(d(1), null, "내려간 채 머무
 // 원음으로 둔 음의 높이 = 부른 높이
 assert.strictEqual(sylCent({ pts: [[0, 6200, 6900, 6900], [0.1, 6210, 6900, 6900]], _fixes: [{ t0: 0, t1: 0.2, off: true }] }, { t: 0, e: 0.4 }), 6210);
 assert.strictEqual(sylCent({ pts: [[0, 6200, 6900, 6900]] }, { t: 0, e: 0.4 }), 6900);
-assert.ok(T.includes("OFF_.some(f => +P[i][0] >= f.t0 - 0.001") && T.includes("ys_ -= UP_;"));
+assert.ok(T.includes("OFF_.some(f => +P[i][0] >= f.t0 - 0.001") && T.includes("r_ - UP_"));
 console.log("lyr dip ok");
