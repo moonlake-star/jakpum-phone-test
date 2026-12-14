@@ -13,9 +13,9 @@
      음만 잠깐 놓친 때(크기는 그대로)는 조용함이 아님 → 노래 중 잘못 쏘지 않음 */
   VD.stopSense = function (T) { let pk = 0; return { reset() { pk = 0; }, step(f) { pk = Math.max(f.lv, pk * Math.exp(-f.dt / T.peakFade)); return f.lv < pk * (f.midi == null ? T.drop : T.drop / 2); } }; };
 
-  function createTracker({ sr, yin, oct, gate, cfg, learn }) {
+  function createTracker({ sr, yin, oct, gate, cfg, learn, floor0 }) {
     const A = cfg.tune.analysis, win = sr > 30000 ? 2048 : 1024, hop = Math.round(sr * A.hopMs / 1000), size = Math.ceil(sr * 1.2), ring = new Float32Array(size), buf = new Float32Array(win);
-    let n = 0, next = win, open = false, noise = [], floor = 0, dropped = 0;
+    let n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
     const [lo, hi] = cfg.analysis.pitchRangeHz, conf = cfg.analysis.confidenceThresholdProposal;
     function frame(end) {
       let s = 0, clip = 0; for (let i = 0; i < win; i++) { const x = ring[(end - win + i) % size]; buf[i] = x; s += x * x; if (x > .985 || x < -.985) clip++; }
@@ -78,8 +78,8 @@
     const r = () => { const out = []; for (let s = Math.round(sr * .005); s + w + L * 1.06 < n; s += Math.round(sr * .02)) { let best = 0; for (let l = Math.floor(L * .94); l <= L * 1.06; l++) { let a = 0, p = 0, q = 0; for (let i = s; i < s + w; i++) { a += y[i] * y[i + l]; p += y[i] * y[i]; q += y[i + l] * y[i + l]; } best = Math.max(best, a / Math.sqrt(p * q || 1)); } out.push(best); } if (!out.length) return null; const z = cl(med(out), .001, .999); return 10 * Math.log10(z / (1 - z)); };
     const full = r(); bq(1, 900); bq(1, 900); bq(0, 3500); bq(0, 3500); return { full, band: r() };   // (코덱스) 전체도 짧은 구간마다 음높이를 따라가며 재서 비브라토를 새는 소리로 오해하지 않게
   }
-  /* 단단함 0~1(추정): 숨이 섞이면 전체·높은 띠의 또렷함이 같이 떨어짐. 못 재면 null(벌점 없음) */
-  const firmness = (f, T) => !f || f.band == null ? null : (cl((f.full - T.firmHnr[0]) / (T.firmHnr[1] - T.firmHnr[0]), 0, 1) + cl((f.band - T.firmBand[0]) / (T.firmBand[1] - T.firmBand[0]), 0, 1)) / 2;
+  /* 단단함 0~1(추정): 숨이 섞이면 배음 또렷함(CPP)과 높은 띠의 또렷함이 떨어짐. 못 재면 null(벌점 없음) */
+  const firmness = (f, T) => !f || f.band == null ? null : T.firmMix * cl((f.cpp - T.firmCpp[0]) / (T.firmCpp[1] - T.firmCpp[0]), 0, 1) + (1 - T.firmMix) * cl((f.band - T.firmBand[0]) / (T.firmBand[1] - T.firmBand[0]), 0, 1);
   const FEATS = ["cpp", "hnr", "tilt", "h1h2"];
   function reference(list, T) {   // 특징 여러 개의 가운데값과 평소 흔들림 폭
     const v = list.filter(Boolean); if (v.length < T.minReliable) return null; const r = { n: v.length, mid: {}, spread: {} };
@@ -91,9 +91,15 @@
   }
   /* 편한 음 재기: 유효 소리의 가운데값. 많이 흔들리거나 짧으면 다시 */
   function calibrate(midis, dt, C) { const t = midis.length * dt; if (t < C.needVoicedSeconds) return { ok: false, why: "short", t }; const m = med(midis), near = midis.filter((x) => Math.abs(x - m) <= C.maxSpreadSemitones); if (near.length < midis.length * .7) return { ok: false, why: "spread", t }; return { ok: true, midi: med(near), note: Math.round(med(near)), t }; }
-  /* 제시음: 잰 편한 음에서 노래하기 좋은 높이로 조금 올림. 성별은 묻지도 추측하지도 않고 잰 높이만 봄 */
-  const suggest = (base, R) => { const x = R.lift.find((l) => base <= l[0]); return base + (x ? x[1] : 0); };
-  Object.assign(VD, { suggest, createTracker, vibrato, vibScore, timbre, firmness, reference, similarity, calibrate, FEATS });
+  const sexOf = (base) => base == null ? null : base >= VD.config.tune.notes.sexAt ? "f" : "m";
+  /* 제시음 범위: 편한 음보다 위쪽. 청룡은 위 음(gap)까지 들어가게 */
+  function noteRange(base, diff, gap, N) { const [a, b] = N.up[diff], hi = Math.min(base + b, N.cap[sexOf(base)][diff]), lo = Math.min(base + a, hi - N.span - (gap || 0)); return [lo, hi]; }
+  /* 웨이브별 제시음: 첫 음은 음역의 아래쪽 절반(몸풀기), 다음부터는 앞 음과 2~7반음 떨어진, 아직 안 나온 음. 청룡은 위 음까지 음역 안(up) */
+  function notePlan([lo, hi], n, up, rnd, last) {
+    const all = []; for (let m = lo; m <= hi - (up || 0); m++) all.push(m); const pick = (a) => a[Math.floor(rnd() * a.length)], mid = lo + (hi - (up || 0) - lo) / 2, out = [pick(all.filter((m) => m <= mid && m !== last))];
+    while (out.length < n) { const p = out[out.length - 1], far = all.filter((m) => Math.abs(m - p) >= 2 && Math.abs(m - p) <= 7), fresh = far.filter((m) => !out.includes(m)); out.push(pick(fresh.length ? fresh : far)); } return out;
+  }
+  Object.assign(VD, { notePlan, noteRange, sexOf, calibrate, createTracker, vibrato, vibScore, timbre, firmness, reference, similarity, FEATS });
 
   /* ── 마이크: AudioWorklet로 PCM을 받아 화면 끊김과 따로 감(안 되면 AnalyserNode로) ── */
   const WK = "registerProcessor('vd-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(960);this.n=0}process(i){const x=i[0]&&i[0][0];if(x){for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===960){this.port.postMessage(this.b);this.b=new Float32Array(960);this.n=0}}}return true}})";

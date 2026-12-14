@@ -142,24 +142,27 @@
   };
   const tune = {
     analysis: { hopMs: 20, winMs: 43, gateOff: .55, minGate: .003, staleMs: 700, lagMs: 260, resumeIgnoreMs: 120 },   // hop 10ms 제안 → 20ms(폰 계산량, 비브라토 8Hz도 한 주기 6점)
-    calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },
     voice: { confirmMs: 80, goldSmoothMs: 120 },   // 무음 뒤 이만큼 이어져야 '다시 소리 냄'으로 봄(한 장면 잡음이 무음 유예를 되돌리지 않게)
     /* 청룡 (12/14 사용자) 제시음 두 개를 오감: 난이도마다 반음·2·3·4반음(width), 빨리 오갈수록 빨리 참(rateRef Hz일 때 1배, rateMul 범위) */
     blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.5, 10], rateRef: 5, rateMul: [.3, 2], fitMul: [.4, 1.3], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
       slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.5, 12] },
-    red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .5, failsBeforeRest: 3, waitHintSeconds: 4,
+    red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .5, waitHintSeconds: 4,
       spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
-      firmHnr: [9, 18], firmBand: [5, 18], firmPass: { easy: .3, normal: .4, hard: .5 }, firmWarn: .5, firmWeight: .7 },
+      
+      /* (12/14 사용자 '단단한 톤 감지를 올려야') 실제 가수가 숨 섞어 부른 모음 1,620개 ↔ 또렷·단단하게 부른 모음으로 맞춤. 예전 식은 숨 섞인 소리를 68~82% 통과시킴 → 배음 또렷함(CPP)을 주로 봄: 쉬움·보통·어려움에서 숨 섞인 소리 통과 약 37·28·18% */
+      firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, firmPass: { easy: .45, normal: .55, hard: .65 }, firmWarn: .55, firmWeight: .7, hissRatio: .35 },
     attack: { windup: .05, startDelay: .1, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5 },
     release: { auto: true, quietSeconds: .08, maxSeconds: .25, drop: .2, peakFade: .5 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
-    range: { lift: [[45, 5], [50, 4], [57, 3], [62, 2]], down: 2, up: 7 },   // 편한 음(말하듯 낸 소리)은 대개 자기 음역의 아래쪽 → 낮을수록 조금 더 올려 제시. [이 음 이하, 올릴 반음]
-    prompt: { toneSeconds: 1.8, againSeconds: 1.4, countStep: .45, jump: .15, jumpStop: .12 },
+    calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },
+    /* (12/14 사용자) 편한 음(말하듯 낸 소리) → 남녀 자동 판별(sexAt 이상이면 여자) → 제시음 범위. up = 편한 음에서 위로 [가장 낮은, 가장 높은] 반음, cap = 부르기 무리 없는 위쪽 끝, span = 최소 너비(편한 음이 높으면 아래로 넓힘) */
+    notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72 } } },
+    prompt: { toneSeconds: 1.8, againSeconds: 1.4, jump: .15, jumpStop: .12 },
     records: { keep: 60 }
   };
   const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === "object") freeze(v); }); return Object.freeze(o); };
   VD.config = freeze(Object.assign({}, balance, { tune, difficulty: Object.assign({}, balance.difficulty, { master: Object.assign({}, balance.difficulty.hard) }) }));   // 달인 = 청룡 4반음용(몬스터는 어려움과 같음)
-  VD.VERSION = "1.1.0";
+  VD.VERSION = "1.2.0";
   VD.DIFFS = [["easy", "쉬움"], ["normal", "보통"], ["hard", "어려움"], ["master", "달인"]];
   VD.ENEMY_NAME = { wisp: "먹구름 요괴", swift: "질풍 요괴", armored: "흑갑 요괴", giant: "거대 마령", boss: "암흑룡" };
 })(typeof window !== "undefined" ? window : this);

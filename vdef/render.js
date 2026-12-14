@@ -24,7 +24,7 @@
   VD.createScene = function (canvas, { base, ver, still }) {
     const X = canvas.getContext("2d", { alpha: false }), art = {}, P = [], shots = [], arcs = [], nums = [], later = [];
     let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], fpsT = 0, T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [];
-    let shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, howl = 0, howlT = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null;
+    let fullT = 0, shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, howl = 0, howlT = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null;
 
     /* ── 소재 ── */
     function img(n) { if (art[n]) return art[n].p; const im = new G.Image(), a = art[n] = { im, ok: false }; return a.p = new Promise((ok, no) => { im.onload = () => { a.ok = true; ok(im); }; im.onerror = () => { delete art[n]; no(new Error("그림을 못 받았어요: " + n)); }; im.src = `${base}art/${n}.webp?v=${ver}`; }); }
@@ -99,7 +99,10 @@
       else if (ev.type === "beam") { if (ev.on) { bump(.03); light(L.c1, .35, .3); ring(g.ox, g.oy, H * .7, L.c1, .5); } else roar = .3; }
       else if (ev.type === "pulse") { ring(g.ox, g.oy, H * (.28 + ev.n * .08), L.c1, .4); sparks(g.ox, g.oy, 10 + ev.n * 5, L.c1, H * .7); eyeUp = 1; if (ev.n === 3) { light(L.c1, .25, .3); bump(.012); ring(g.ox, g.oy, H * .75, "#ffe2a0", .6); } }
       else if (ev.type === "weak") { wob = 1; for (let i = 0; i < 5; i++) add({ k: "mote", x: g.ox + rnd(-.5, .5) * g.or, y: g.oy, vx: rnd(-.1, .1) * H, vy: -rnd(.05, .2) * H, life: .6, s: H * .012, c: "#9fb4dd" }); }
-      else if (ev.type === "full") { ring(g.ox, g.oy, H * .8, L.c3, .7); ring(g.ox, g.oy, H * .55, L.c2, .5, 1, .1); sparks(g.ox, g.oy, 34, L.c3, H * .9); light(L.c1, .2, .4); eyeUp = 1; }
+      else if (ev.type === "full") {   // (12/14 사용자 '100% 다 차면 이펙트가 지금보다 컸으면') 폭발 + 번개 + 여러 겹 고리 + 화면 울림
+        light("#ffffff", .5, .45); bump(.05); if (!calm) zoom = .07; eyeUp = 2.5; boom(g.ox, g.oy, H * 1.15, L.pal); add({ k: "flare", x: g.ox, y: g.oy, s: H * 1.7, c: L.c1, life: .6 });
+        [[1.9, "#ffffff", .8, 0], [1.5, L.c1, .75, .07], [1.15, L.c2, .7, .15], [2.3, L.c3, .95, .24]].forEach(([s, c, l, w]) => ring(g.ox, g.oy, H * s, c, l, 1, w)); sparks(g.ox, g.oy, calm ? 40 : 110, L.c3, H * 1.7); sparks(g.ox, g.oy, calm ? 20 : 60, L.c1, H * 1.1);
+        for (let i = 0; i < (calm ? 3 : 9); i++) { const a = i / 9 * TAU + rnd(.4); after(i * .04, () => arc(g.ox, g.oy, g.ox + Math.cos(a) * H * rnd(.5, .85), g.oy + Math.sin(a) * H * rnd(.4, .7), 3)); } after(.28, () => { light(L.c1, .3, .35); bump(.03); boom(g.ox, g.oy, H * .8, L.pal); }); }
       else if (ev.type === "won") for (let i = 0; i < 9; i++) after(i * .21, () => { const x = rnd(g.defX, W), y = rnd(.12, .55) * H; boom(x, y, H * rnd(.3, .5), i % 2 ? L.pal : "violet"); ring(x, y, H * .5, L.c1, .6); sparks(x, y, 26, i % 2 ? L.c1 : "#ffa6ea", H * .9); });
     }
 
@@ -131,7 +134,7 @@
       X.globalCompositeOperation = "lighter"; spr(hoop(E >= 100 ? "#ffffff" : L.c1), x, y, r * 2.34, r * 2.34, .12 + e * .5);
       if (id === "blue" && E > 5) { const n = 1 + Math.floor(e * 4.2); X.strokeStyle = L.c3; for (let i = 0; i < n; i++) { X.globalAlpha = .25 + e * .5; X.lineWidth = Math.max(1, r * .035); X.beginPath(); X.ellipse(x, y, r * (1.22 + i * .13), r * (.34 + i * .07), -.5 + i * .55 + Math.sin(T + i) * .1, T * (3 + i * .5), T * (3 + i * .5) + 4.2); X.stroke(); } if (E > 60 && rnd() < .12) arc(x + rnd(-1, 1) * r, y - r, x + rnd(-1.6, 1.6) * r, y + r * rnd(-1.6, 1), 1.2); }
       if (id === "red") for (let i = 0; i < 3; i++) { const lit = E >= (i + 1) * 33 - 1, a = -2.2 + i * .62, px = x + Math.cos(a) * g.or * 1.75, py = y + Math.sin(a) * g.or * 1.75, z = H * (lit ? .07 : .03); spr(glow(lit ? "#ff7a2c" : "#8a6a6a"), px, py, z * 1.5, z * 1.5, lit ? 1 : .4); if (lit && sh) cell(sh, 6 + (T * 14 + i * 5) % 8, px, py - z * .2, z * 2.2, 0, .9); }
-      if (E >= 100) rays(x, y, r * (4.2 + Math.sin(T * 7) * .3), L.c3);
+      if (E >= 99.5) { rays(x, y, r * (5.6 + Math.sin(T * 7) * .6), L.c3); spr(soft(L.c1), x, y, r * 6.4, r * 6.4, .5 + Math.sin(T * 9) * .14); }
       X.globalAlpha = 1; X.globalCompositeOperation = "source-over";
     }
     function dragon(im, al) { const s = g.s, amp = H * .011, N = 22, sh = im.height / N, hw = calm ? howl * .3 : howl, hx = hurt * Math.sin(T * 60) * H * .008 - wind * H * .03 + hw * H * .045 + hw * Math.sin(T * 95) * H * .006; X.globalAlpha = al; for (let i = 0; i < N; i++) { const y = i * sh, k = cl(1 - y / 811, 0, 1), dx = Math.sin(T * 1.25 + k * 2.2) * amp * k + hx * k, dy = Math.sin(T * 1.25 + .6) * amp * .45 * k, hh = Math.min(sh + 1.5, im.height - y); X.drawImage(im, 0, y, im.width, hh, g.x0 + dx, g.y0 + y * s + dy, im.width * s, hh * s + .6); } X.globalAlpha = 1; }   // 갈기·뿔 쪽일수록 크게 흔들려 숨 쉬는 느낌
@@ -201,7 +204,8 @@
       const ia = A(id + "_a"), ib = A(id + "_b"), rk = ib ? sm(roar, 0, .16) : 0; X.globalCompositeOperation = "lighter"; spr(soft(L.c1), g.ox + g.or, g.oy - g.or, H * 1.25, H * 1.1, .12 + orbE / 100 * .25); X.globalCompositeOperation = "source-over"; if (ia && rk < 1) dragon(ia, 1); if (rk > 0) dragon(ib, rk);
       X.globalCompositeOperation = "lighter"; if (hurt > 0) spr(soft("#ff2a4a"), g.ox, g.oy - H * .12, H * 1.3, H * 1.2, hurt * .5); spr(soft(L.eye), g.ex, g.ey, H * .2, H * .13, .35 + .15 * Math.sin(T * 2) + eyeUp * .9 + rk * .6); if (eyeUp > 0 || rk > .2) spr(glow("#ffffff"), g.ex, g.ey, H * .32, H * .016, Math.min(.9, eyeUp + rk * .5)); if (rk > 0) spr(soft(L.c1), g.mx, g.my, H * .6, H * .45, rk * .55); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1;
       /* 여의주 → 그 앞의 발톱 */
-      const un = st.unstable || 0, e = orbE / 100, R = g.or * (.34 + .72 * Math.pow(e, .8)) * (1 + Math.sin(T * 3.1) * .012) * (1 - wind * .25); orb(g.ox + (un * .9 + wob) * Math.sin(T * 47) * H * .006, g.oy + un * Math.cos(T * 39) * H * .005, R, orbE, un * cl(e * 2, 0, 1));
+      const full = orbE > 99.5; if (full && !st.beam) { fullT -= dt; if (fullT <= 0) { fullT = calm ? .7 : .3; ring(g.ox, g.oy, H * .75, L.c3, .5); sparks(g.ox, g.oy, calm ? 6 : 14, L.c1, H * .9); if (!calm) { const a = rnd(TAU); arc(g.ox, g.oy, g.ox + Math.cos(a) * H * .45, g.oy + Math.sin(a) * H * .4, 2); bump(.006); } } }
+      const un = st.unstable || 0, e = orbE / 100, R = g.or * (full ? 1.18 + Math.sin(T * 8) * .05 : .34 + .72 * Math.pow(e, .8)) * (1 + Math.sin(T * 3.1) * .012) * (1 - wind * .25); orb(g.ox + (un * .9 + wob) * Math.sin(T * 47) * H * .006, g.oy + un * Math.cos(T * 39) * H * .005, R, orbE, un * cl(e * 2, 0, 1));
       if (st.charging && rnd() < .7) { const a = rnd(TAU), r = H * rnd(.16, .34); add({ k: "suck", x: g.ox + Math.cos(a) * r, y: g.oy + Math.sin(a) * r, life: rnd(.35, .6), s: H * rnd(.006, .013), c: rnd() < .5 ? L.c1 : L.c3 }); }
       if (un > .3 && e > .1 && rnd() < .5) add({ k: "mote", x: g.ox + rnd(-1, 1) * R, y: g.oy + rnd(-1, 1) * R, vx: rnd(-.25, .25) * H, vy: rnd(-.3, .05) * H, life: .5, s: H * .012, c: L.c1 });
       for (const [n, a] of [["_ac", rk < 1 ? 1 : 0], ["_bc", rk]]) { const im = A(id + n); if (im && a > 0) { X.globalAlpha = a; X.drawImage(im, g.x0, g.y0, im.width * g.s, im.height * g.s); } }

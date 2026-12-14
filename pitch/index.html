@@ -421,8 +421,8 @@ summary{cursor:pointer;color:var(--ink2)}
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
 <script src="../play.js?v=6faf58ac6d"></script>
-<script src="../star-voice.js?v=0c84a0b713"></script>
-<script src="../vocal-defense.js?v=715c26036f"></script>
+<script src="../star-voice.js?v=f5c32dadd3"></script>
+<script src="../vocal-defense.js?v=e6c563c0bd"></script>
 <script>
 (() => {
 'use strict';
@@ -1230,7 +1230,7 @@ document.addEventListener('click', e => { if (e.target && e.target.closest && e.
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);
-  VocalDefense.open({ ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
+  VocalDefense.open({ cut: pianoCut, ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600)).finally(() => { vdBusy = false; });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-vdef]')) vdefOpen(); });
