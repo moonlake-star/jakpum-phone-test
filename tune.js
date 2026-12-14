@@ -75,7 +75,7 @@
   }
   // (12/11 사용자 '노래 끝난 뒤 얘기하는 부분에 가사가 들러붙음') 줄 시각 안(앞뒤 0.3초)에 정음(노래로 본 음)이 하나도 없는 줄 = 말소리·잡음에 붙은 것 → 아래 가사창·블록 위 글자 모두에서 뺌
   //  정음 열이 없는 옛 자료는 그대로 · 가사·점 수가 바뀌면 다시 계산
-  function lyrLines(cv) {
+  function lyrLines(cv) { if (cv && cv._lyOf) cv = cv._lyOf;   // 화음 보기에서도 아래 가사창은 메인 노래 줄 그대로
     const ly = cv && cv.lyr; if (!ly || !Array.isArray(ly.lines)) return [];
     const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv), key = lySig(ly) + "|" + P.length + "|" + kt; if (ly._ll && ly._ll.key === key) return ly._ll.L;
     const at = (x) => { let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < x) lo = m + 1; else hi = m; } return lo; };
@@ -698,7 +698,7 @@
   // (12/14 사용자 '메인음과 화음 구분이 어려운 음은 별도 색으로 · 자동 보정 안 함') 서버 amb [[시작, 끝]](원래 보컬 시간) → 화면 시간
   function ambOf(cv) { const A = (cv && cv.amb) || []; if (!A.length) return A; if (!cv._ambS || cv._ambS.src !== A || cv._ambS.tm !== cv.tmap) { const q = { bad: A, tmap: cv.tmap }; Object.defineProperty(cv, "_ambS", { value: { src: A, tm: cv.tmap, v: badOf(q) }, configurable: true, writable: true }); } return cv._ambS.v; }
   // 화음 버튼을 켰을 때 보는 자료: 코러스가 앞(색), 메인이 뒤(회색)
-  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; return q; }
+  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; Object.defineProperty(q, "_lyOf", { value: cv, enumerable: false }); return q; }
   function hasBack(cv) { return !!(cv && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length > 2); }
   function badOf(cv) {
     const B = (cv && cv.bad) || []; if (!B.length) return B; if (cv._badS && cv._badS.src === B) return cv._badS.v;
@@ -1276,10 +1276,9 @@
         smoothPath(g, Q); }
       g.stroke();
     };
-    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인') 보기만 — 고르기·끌기 대상 아님
-      const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save(); g.lineWidth = 1; g.fillStyle = TC("rgba(205,211,220,.20)", "rgba(84,92,106,.24)"); g.strokeStyle = TC("rgba(205,211,220,.35)", "rgba(84,92,106,.40)");
-      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0; g.fillRect(X0, Y0, W_, H_); g.strokeRect(X0, Y0, W_, H_); }
-      g.strokeStyle = TC("rgba(205,211,220,.80)", "rgba(78,86,100,.75)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+    if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → '서브 라인은 블롭 생략하고 라인 투명도도 50퍼로') 선만 · 보기만 — 고르기·끌기 대상 아님
+      const O = cv.back, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
+      g.strokeStyle = TC("rgba(205,211,220,.50)", "rgba(78,86,100,.50)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const H = hiOf(O), f_ = H ? O.hi.fps : 0; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
       if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { const c = H[i]; if (c == null) { fl(); continue; } if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xs(i / f_), y(c), i / f_]); pc = c; }
       fl(); g.stroke(); g.restore(); }
