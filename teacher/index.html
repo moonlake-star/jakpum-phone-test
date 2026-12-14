@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=cb347d7f62"></script>
+<script src="../tune.js?v=3543942346"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8891,9 +8891,11 @@ function lyrSave(job, curveF, u) {
 function lyrTextSave(job, curveF, u) {
   const txt = (L) => (Array.isArray(L) && Array.isArray(L[2]) ? L[2] : []).map(w => String(w && w[1] || "")).join(" ");
   const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !u || !Array.isArray(u.line) || txt(u.line) !== u.to) return; const fs = (job.files ||= []);
-    const doc = await readJSON(curveF.id), L = doc && typeof doc === "object" && Array.isArray(doc.pts) && doc.lyr && Array.isArray(doc.lyr.lines) ? doc.lyr.lines : null; if (!L) throw new Error("음정선 형식");
-    if (!L[u.li] || txt(L[u.li]) !== u.from) throw new Error("그 사이 가사가 새로 만들어졌어요 · 화면을 다시 열어 주세요");
-    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; for (const k of ["words", "log", "text"]) if (!Array.isArray(m[k])) m[k] = [];
+    // (코덱스 P1) 쓰기 직전마다 최신 파일을 다시 읽어 그 줄(글 + 글자 시각)이 화면에서 본 그대로일 때만 — 다른 탭·서버가 고친 값을 지우지 않음
+    const fresh = async () => { const doc = await readJSON(curveF.id), L = doc && typeof doc === "object" && Array.isArray(doc.pts) && doc.lyr && Array.isArray(doc.lyr.lines) ? doc.lyr.lines : null; if (!L) throw new Error("음정선 형식");
+      if (!L[u.li] || txt(L[u.li]) !== u.from || (u.prev && JSON.stringify(L[u.li][2]) !== JSON.stringify(u.prev[2]))) throw new Error("그 사이 가사가 바뀌었어요 · 화면을 다시 열어 주세요"); return doc; };
+    let doc = await fresh();
+    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; for (const k of ["words", "log", "text"]) if (!Array.isArray(m[k])) m[k] = []; const m0 = JSON.parse(JSON.stringify(m));
     const pv = m.text.find(x => x.li === u.li && x.to === u.from), from = pv ? pv.from : u.from, t0 = pv ? pv.t0 : u.t0, ws = JSON.parse(JSON.stringify(u.line[2])); m.text = m.text.filter(x => x !== pv);
     if (from !== u.to) m.text.push({ li: u.li, from, to: u.to, t0, words: ws, at: u.at });
     const od = m.words.filter(x => x.li === u.li); m.words = m.words.filter(x => x.li !== u.li);   // 그 줄의 낱말 기록은 새 순번으로
@@ -8901,7 +8903,8 @@ function lyrTextSave(job, curveF, u) {
     if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
     const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN });
     if (!(await lyrFind(job, LYR_BAK))) { const bid = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id: bid, name: LYR_BAK }); }
-    L[u.li] = JSON.parse(JSON.stringify(u.line)); doc.lyr.manual_at = new Date().toISOString(); await writeJSON(folder, "pitch_curve.json", doc, curveF.id); };
+    try { doc = await fresh(); doc.lyr.lines[u.li] = JSON.parse(JSON.stringify(u.line)); doc.lyr.manual_at = new Date().toISOString(); await writeJSON(folder, "pitch_curve.json", doc, curveF.id); }
+    catch (e) { try { await writeJSON(folder, LYR_MAN, m0, id); } catch {} throw e; } };   // 음정선에 못 쓰면 손 기록도 원래대로
   lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.undo ? "가사를 되돌렸어요" : "가사를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("가사 저장 실패: " + errMsg(e)));
   return lyrSaveQ;
 }

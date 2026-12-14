@@ -70,6 +70,9 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
     const job = { folder: { id: "F" }, files: [{ id: "mf", name: "가사글자시각.json" }] }; await tx(job, { id: "cf" }, { ...r, line: l, at: "x" });
     assert.strictEqual(DB.cf.lyr.lines[0][2][0][1], "가너"); assert.deepStrictEqual([DB.mf.text[0].from, DB.mf.text[0].to, DB.mf.words.length, DB.mf.words.find(x => x.w === "다라").a0], ["가나 다라", "가너 다라", 2, 1.7]);
     const bk = JSON.parse(JSON.stringify(r.before)); await tx(job, { id: "cf" }, { li: 0, from: r.to, to: r.from, t0: 0, line: bk, at: "y", undo: true }); assert.ok(DB.mf.text.length === 0 && DB.cf.lyr.lines[0][2][0][1] === "가나", "되돌리면 기록도 없앰");
+    { const keep = JSON.stringify(DB.cf); DB.cf.lyr.lines[0][2][0][2] = [0.1, 0.9]; const b5 = JSON.stringify(DB); await tx(job, { id: "cf" }, { ...r, prev: r.before, line: l, at: "w" }); assert.strictEqual(JSON.stringify(DB), b5, "다른 탭이 글자 시각을 고쳤으면 안 덮음"); DB.cf = JSON.parse(keep); }
+    c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "가나나나나나나나나 다라"); { const f2 = l[2].flatMap(x => x[2] || [x[0]]); assert.ok(f2.every((x, i) => !i || x > f2[i - 1]), "좁아도 차례 유지 " + f2); }
+    l = [0, 3.4, [[0, "가너", [0, 0.8], "m"], [2, "다라", [2, 2.6], "m"]]];
     DB.cf.lyr.lines[0][2][0][1] = "파하"; const b4 = JSON.stringify(DB); await tx(job, { id: "cf" }, { ...r, line: l, at: "z" }); assert.strictEqual(JSON.stringify(DB), b4, "그 사이 가사가 바뀌었으면 아무것도 안 씀"); }
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -146,7 +146,7 @@
     const D = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => i ? (j ? 0 : i) : j));
     for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + (A[i - 1].ch === B[j - 1].ch ? 0 : 1), D[i - 1][j] + 1, D[i][j - 1] + 1);
     for (let i = n, j = m; i > 0 && j > 0;) { const s = A[i - 1].ch === B[j - 1].ch ? 0 : 1; if (D[i][j] === D[i - 1][j - 1] + s) { i--; j--; B[j].t = A[i].t; B[j].a = s ? -1 : i; } else if (D[i][j] === D[i - 1][j] + 1) i--; else j--; }
-    const pl = ly.lines[li - 1], pe = pl && Array.isArray(pl[2]) && pl[2].length ? +pl[2][pl[2].length - 1][0] + 0.1 : 0, nl = ly.lines[li + 1], cap = nl && isFinite(+nl[0]) && +nl[0] > +ln[0] ? +nl[0] - 0.05 : Infinity;
+    const pl = ly.lines[li - 1], pq = pl && Array.isArray(pl[2]) && pl[2].length ? pl[2][pl[2].length - 1] : null, pe = pq ? (Array.isArray(pq[2]) && pq[2].length ? +pq[2][pq[2].length - 1] : +pq[0]) + 0.1 : 0, nl = ly.lines[li + 1], cap = nl && isFinite(+nl[0]) && +nl[0] > +ln[0] ? +nl[0] - 0.05 : Infinity;
     for (let j = 0; j < m;) { if (B[j].t != null) { j++; continue; } let e = j; while (e < m && B[e].t == null) e++; const c = e - j, p = j ? B[j - 1].t : null, x = e < m ? B[e].t : null;
       if (p == null && x != null && x - pe < 0.08 * c) { const x2 = e + 1 < m && B[e + 1].t != null ? B[e + 1].t : x + 0.3; for (let r = 0; r <= c; r++) B[j + r].t = x + (x2 - x) * r / (c + 1); B[e].a = -1; j = e; continue; }   // 맨 앞에 넣었는데 앞자리가 없으면 첫 글자 자리를 나눠 씀
       for (let r = 0; r < c; r++) { let v; if (p != null && x != null) v = p + (x - p) * (r + 1) / (c + 1); else if (x != null) { const s0 = Math.max(Math.min(pe, x), x - 0.2 * c); v = s0 + (x - s0) * r / c; } else { const p_ = p == null ? +ln[0] : p, en = Math.min(cap, Math.max(+ln[1] || 0, p_ + 0.2 * (c + 1))); v = p_ + (en - p_) * (r + 1) / (c + 1); } B[j + r].t = v; } j = e; }
@@ -154,6 +154,7 @@
       if (a0 && a0.i === 0 && a0.n === cs.length && f.every((x, i) => x.a === f[0].a + i)) { W.push(JSON.parse(JSON.stringify(ln[2][a0.k]))); continue; }
       const c = f.map(x => Math.round(x.t * 100) / 100), lo = W.length ? (Array.isArray(W[W.length - 1][2]) ? W[W.length - 1][2].slice(-1)[0] : +W[W.length - 1][0]) + 0.01 : -1e9; c[0] = Math.max(c[0], lo); for (let i = 1; i < c.length; i++) if (!(c[i] >= c[i - 1] + 0.01)) c[i] = c[i - 1] + 0.01;
       W.push([Math.round(c[0] * 100) / 100, nw[k], c.map(x => Math.round(x * 100) / 100), "m"]); }
+    for (let k = W.length - 1, lim = cap; k >= 0; k--) { const q = W[k]; if (q[3] === "m" && Array.isArray(q[2])) { for (let i = q[2].length - 1; i >= 0; i--) { if (q[2][i] > lim - 0.01) q[2][i] = Math.round((lim - 0.01) * 100) / 100; lim = q[2][i]; } q[0] = q[2][0]; } else lim = +q[0]; }   // (코덱스 P2) 좁은 곳에 여러 글자를 넣어도 다음 낱말·다음 줄을 넘지 않게
     const before = JSON.parse(JSON.stringify(ln)); ln[2] = W; ln[0] = W[0][0]; const lt = W[W.length - 1], le = Array.isArray(lt[2]) ? lt[2][lt[2].length - 1] : +lt[0]; if (!(+ln[1] > le + 0.05)) ln[1] = Math.round((le + 0.3) * 100) / 100; ly._st = null; ly._ll = null;
     return { li, from, to: nw.join(" "), t0: +before[0], before };
   }
@@ -2483,8 +2484,8 @@
     const lyrText = (ln) => { const old = wrap.querySelector(".tfLyrT"); if (old) old.remove(); pauseNow(); lastTap = 0; const d = document.createElement("div"); d.className = "tfLyrT"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "가사 고치기");
       d.innerHTML = `<input type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="가사 한 줄"><div class="r"><button type="button" data-c="0">취소</button><button type="button" data-c="1">저장</button></div>`;
       const ip = d.querySelector("input"), ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => d.remove()) : { close: () => d.remove() }; ip.value = ln[2].map(q => String(q[1])).join(" ");
-      const save = () => { const tx = ip.value; if (!tx.trim()) { ip.focus(); return; } ly.close(); const r = lyrRetext(cv, ln, tx); if (!r) return;
-        const put = (back) => Promise.resolve(o.onLyrText({ li: r.li, from: back ? r.to : r.from, to: back ? r.from : r.to, t0: r.t0, line: JSON.parse(JSON.stringify(ln)), at: new Date().toISOString(), ...(back ? { undo: true } : {}) })).catch(() => {}); put(false);
+      const save = () => { const tx = ip.value; if (!tx.trim()) { ip.focus(); return; } ly.close(); const r = lyrRetext(cv, ln, tx); if (!r) return; const now = JSON.parse(JSON.stringify(ln));
+        const put = (back) => Promise.resolve(o.onLyrText({ li: r.li, from: back ? r.to : r.from, to: back ? r.from : r.to, t0: r.t0, line: JSON.parse(JSON.stringify(ln)), prev: back ? now : r.before, at: new Date().toISOString(), ...(back ? { undo: true } : {}) })).catch(() => {}); put(false);
         undo("가사를 고쳤어요", () => { ln.length = 0; ln.push(...JSON.parse(JSON.stringify(r.before))); cv.lyr._st = null; cv.lyr._ll = null; put(true); }); };
       ["pointerdown", "pointerup", "click"].forEach(v => d.addEventListener(v, (e) => e.stopPropagation())); d.querySelectorAll("button").forEach(b => b.onclick = () => (b.dataset.c === "1" ? save() : ly.close()));
       ip.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") ly.close(); });
