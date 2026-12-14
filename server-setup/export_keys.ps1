@@ -1,4 +1,4 @@
-﻿# 옛 노트북에서 실행: 새 노트북에 옮길 '열쇠 폴더(jakpum_keys_pack)'를 만든다. 이 폴더는 비밀이므로 USB로만 옮기고, 끝나면 지운다.
+﻿# 옛 윈드 서버에서 실행: 새 윈드 서버에 옮길 '열쇠 폴더(jakpum_keys_pack)'를 만든다. 이 폴더는 비밀이므로 USB로만 옮기고, 끝나면 지운다.
 $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $h = $env:USERPROFILE
@@ -28,9 +28,9 @@ try {
     $res = $inp | & git credential fill 2>$null
     $keep = $res | Where-Object { $_ -match "^(username|password)=" }
     if ($keep) { ($keep -join "`n") | Set-Content -Path (Join-Path $out "github_cred.txt") -Encoding UTF8; Write-Host "찾음: GitHub 로그인" }
-    else { Write-Host "못 찾음: GitHub 로그인(새 노트북에서 한 번 로그인하면 됩니다)" }
-} catch { Write-Host "GitHub 로그인 정보를 못 읽음(새 노트북에서 한 번 로그인하면 됩니다)" }
+    else { Write-Host "못 찾음: GitHub 로그인(새 윈드 서버에서 한 번 로그인하면 됩니다)" }
+} catch { Write-Host "GitHub 로그인 정보를 못 읽음(새 윈드 서버에서 한 번 로그인하면 됩니다)" }
 Write-Host ""
 Write-Host ("만든 폴더: " + $out)
-Write-Host "이 폴더 전체를 USB에 복사해 새 노트북으로 옮기세요. 새 노트북 설정이 끝나면 USB의 폴더는 지우세요."
+Write-Host "이 폴더 전체를 USB에 복사해 새 윈드 서버로 옮기세요. 새 윈드 서버 설정이 끝나면 USB의 폴더는 지우세요."
 Start-Process explorer.exe $out

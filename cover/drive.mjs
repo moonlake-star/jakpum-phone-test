@@ -1,5 +1,5 @@
-// 노래 영상 — 가사를 노래에 맞추는 일을 집 노트북(보컬노트 엔진)에 맡기기. 선생님 앱과 같은 주소라 그 로그인을 함께 씀
-// 노래 파일만 본인 구글 드라이브 '_시스템/노래영상_가사'에 올리고, 노트북이 끝내면 휴지통으로 보냄. 영상·사진은 올리지 않음
+// 노래 영상 — 가사를 노래에 맞추는 일을 윈드 서버(보컬노트 엔진)에 맡기기. 선생님 앱과 같은 주소라 그 로그인을 함께 씀
+// 노래 파일만 본인 구글 드라이브 '_시스템/노래영상_가사'에 올리고, 윈드 서버가 끝내면 휴지통으로 보냄. 영상·사진은 올리지 않음
 const ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com", SCOPE = "https://www.googleapis.com/auth/drive", API = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files", FOLDER = "노래영상_가사", DIR = "application/vnd.google-apps.folder";
 const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 이번만 */ } };
 export const hasToken = () => { const t = get("vn_tok"); return t && t.t && t.exp > Date.now() ? t.t : ""; };
@@ -17,7 +17,7 @@ let dir = ""; async function folder() {
   throw new Error("no folder");
 }
 async function put(name, blob) { const d = await folder(), r = await api(UP + "?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "application/octet-stream" }, body: JSON.stringify({ name, parents: [d] }) }), x = await fetch(r.headers.get("Location"), { method: "PUT", body: blob }); if (!x.ok) throw new Error("upload " + x.status); }
-/* 노래 먼저, 요청서를 나중에 올림(노트북은 요청서를 보고 시작) */
+/* 노래 먼저, 요청서를 나중에 올림(윈드 서버는 요청서를 보고 시작) */
 export async function send(id, file, req) { await put(id + ".audio", file); await put(id + ".json", new Blob([JSON.stringify({ ...req, id })], { type: "application/json" })); }
 /* 끝났으면 결과, 아직이면 null */
 export async function result(id) { const f = (await find(`name='${id}.out.json' and '${await folder()}' in parents`))[0]; return f ? await (await api(`${API}/${f.id}?alt=media`)).json() : null; }

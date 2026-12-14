@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """서버 모니터 — CPU·GPU·RAM·네트워크·팬 속도를 작은 창으로 보고, 팬 속도를 그래프로 조절한다.
-HP OMEN 노트북 전용(팬 읽기·조절은 OmenMon 프로그램을 불러 씀). 관리자 권한으로 실행(바탕화면 '서버모니터' 아이콘이 알아서 함).
+HP OMEN 윈드 서버 전용(팬 읽기·조절은 OmenMon 프로그램을 불러 씀). 관리자 권한으로 실행(바탕화면 '서버모니터' 아이콘이 알아서 함).
 팬을 못 읽거나 조절이 안 되면 숫자만 '-'로 보이고 나머지는 정상 동작한다. 기본값은 항상 'HP 자동'이다."""
 import json, os, re, subprocess, sys, threading, time, traceback
 from collections import deque

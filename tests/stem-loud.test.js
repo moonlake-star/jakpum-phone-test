@@ -35,10 +35,10 @@ const T = require("./_teacher.js")(), S = fs.readFileSync(path.join(__dirname, "
 { const fs2 = require("fs"), T2 = require("./_teacher.js")(), S2 = fs2.readFileSync(__dirname + "/../student/index.html", "utf8");
   for (const src of [T2, S2]) require("assert").ok(src.includes('function musicCtx(AC) {') && src.includes('latencyHint: "playback"') && src.includes("ctx ||= musicCtx(AC);"));
   require("assert").ok(T2.includes("mkCtx ??= musicCtx()") && T2.includes('loudCtx = new AC({ latencyHint: "playback" })') && !/mkCtx \?\?= new AudioContext\(\)/.test(T2)); }
-// (11/23 노트북 Codex P1) 오디오 태그 재생 경로도 같은 기준: 디코드해 크기만 재고 태그 볼륨(1 이하)으로 줄임
+// (11/23 윈드 서버 Codex P1) 오디오 태그 재생 경로도 같은 기준: 디코드해 크기만 재고 태그 볼륨(1 이하)으로 줄임
 { const T3 = require("./_teacher.js")(), S3 = require("fs").readFileSync(__dirname + "/../student/index.html", "utf8");
   for (const src of [T3, S3]) require("assert").ok(src.includes("const hv = () => { if (mode !== \"html\" || !au) return;") && src.includes("EN = { m: sm, v: sv }; hv();") && src.includes("setMrVol(v) { mrVol = clamp(v); if (au) { au.mr.volume = mrVol / 100; hv(); }")); }
-// (11/24 노트북 폰 재현: 앱이 원래 크기로 나옴 → '크게 듣기'(jk_stemBoost=0)가 크기 맞춤을 통째로 끄고 있었음) 꺼도 큰 곡은 항상 줄임
+// (11/24 윈드 서버 폰 재현: 앱이 원래 크기로 나옴 → '크게 듣기'(jk_stemBoost=0)가 크기 맞춤을 통째로 끄고 있었음) 꺼도 큰 곡은 항상 줄임
 { const T4 = require("./_teacher.js")();
   require("assert").ok(!T4.includes("return on && EN && G.Loud ? G.Loud.gain") && (T4.match(/return on \? x : Math\.min\(1, x\);/g) || []).length === 2); }
 // (11/24 Codex P1) 봉우리 계산은 보컬 배율별로 기억(슬라이더마다 곡 전체 다시 훑지 않음) · 메이크업 작업 바꾸면 앞 계산 버림

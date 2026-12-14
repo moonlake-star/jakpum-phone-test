@@ -122,7 +122,7 @@ let lyS = ""; const LYS = { find: "가사를 찾는 중", send: "노래를 보�
 const past3 = () => { try { return JSON.parse(LS.get("fit") || "[]"); } catch { return []; } };
 function lyMsg() {
   const j = PJ?.job; if (!j || !["send", "fit"].includes(lyS)) return LYS[lyS] || ""; const s = (Date.now() - j.at) / 1000, e = j.est || fitEst(S.mus?.dur || 240, past3());
-  return s < e ? `${LYS[lyS]} · 약 ${minSec(e - s)} 남음` : s < 600 ? `예상보다 오래 걸리고 있습니다 · ${minSec(s)}째` : "아직 기다리는 중입니다 · 집 노트북이 켜져 있어야 합니다";
+  return s < e ? `${LYS[lyS]} · 약 ${minSec(e - s)} 남음` : s < 600 ? `예상보다 오래 걸리고 있습니다 · ${minSec(s)}째` : "아직 기다리는 중입니다 · 윈드 서버가 켜져 있어야 합니다";
 }
 setInterval(() => { if (document.hidden || !["send", "fit"].includes(lyS)) return; const t = lyMsg(); document.querySelectorAll(".lyst.run, .lyt").forEach((e) => { if (e.textContent !== t) e.textContent = t; }); }, 500);
 function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.querySelectorAll(".lyst").forEach((e) => { e.className = "lyst" + (run ? " run" : ""); const b = ["raw", "login", "seek"].includes(lyS) && S.mus && !GD.hasToken(); e.innerHTML = b ? `<button class="sec" data-a="fitLy">${lyS === "seek" ? "구글 로그인하고 가사 찾기" : "구글 로그인하고 가사 맞추기"}</button>` : esc(lyMsg()); }); }
@@ -136,11 +136,11 @@ async function autoLy() {
   const same = () => my === lyTry && pj === PJ && S.mus?.m === m.m && S.song?.[0] === q[0] && (S.song[1] || "") === (q[1] || "");
   if (!q[1]) { const g = await guessSong(q[0], m.dur); if (!same()) return; if (!g) return setLy("who"); const o = q[0]; q = g; S.song = [...g]; past((x) => { if (x.song?.[0] === o && !x.song[1]) x.song = [...g]; }); keepPJ(); calc(); fonts(); const a = $("#na"), b = $("#nb"); if (a && b && document.activeElement !== a && document.activeElement !== b) { a.value = q[0]; b.value = q[1]; } tools(); }
   const r = await fetchLyrics(q[0], q[1], m.dur); if (!same()) return;
-  if (r) { putLy({ title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }); keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "seek" : "off"); if (r !== undefined) fitLy();   // 못 찾았어도(번안곡 등) 노트북이 제목이 같은 가사들을 노래 소리로 확인해 넣음
+  if (r) { putLy({ title: q[0], artist: q[1], lines: r.lines, raw: 1, fit: r.fit }); keepPJ(); fonts(); if (scr === "edit") all(); setLy("raw"); } else setLy(r === null ? "seek" : "off"); if (r !== undefined) fitLy();   // 못 찾았어도(번안곡 등) 윈드 서버가 제목이 같은 가사들을 노래 소리로 확인해 넣음
 }
 /* 곡이나 음악이 바뀌면: 하던 검색·맞춤은 버리고 다시 찾음(직접 고친 가사는 그대로) */
 const reLy = () => { lyTry++; if (PJ) PJ.job = null; if (!S.ly) return autoLy(); if (S.ly.raw) { S.ly = null; calc(); return autoLy(); } setLy(""); };
-/* 노트북에 맡기기: 줄 글만 보내고 낱말마다 시각을 받아 옴 */
+/* 윈드 서버에 맡기기: 줄 글만 보내고 낱말마다 시각을 받아 옴 */
 const UPS = new Set();   // 지금 올리는 중인 것
 async function fitLy(force) {
   const pj = PJ, m = S.mus, f = m && F.get(m.m), q = S.song; if (!f || !q) return; if (!GD.hasToken()) return lyst(); const id = uid(), job = pj.job = { id, m: m.m, at: Date.now(), force: !!force, up: 1, sig: lySig(), est: fitEst(m.dur, past3()) }; UPS.add(id); setLy("send"); let err = null;

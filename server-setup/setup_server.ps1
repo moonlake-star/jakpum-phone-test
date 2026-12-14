@@ -1,7 +1,7 @@
-﻿# 작품 보컬노트 · 새 노트북 서버 자동 설정 (2026-11-18)
+﻿# 작품 보컬노트 · 새 윈드 서버 자동 설정 (2026-11-18)
 # 한 번 실행하면: Windows 11 서버용 설정 → 필요한 프로그램 설치 → Windows 업데이트(드라이버 포함) → 자동 재시작 →
 #                 재시작 뒤 이어서: 코드 받기 → 파이썬 도구 설치 → 일꾼 자동 시작 등록 → 시험 → 결과 보고
-# 이 파일에는 비밀번호·키·토큰이 없습니다(공개 저장소에 올라가 있음). 비밀값은 '열쇠 폴더'(옛 노트북에서 USB로 복사)에서만 가져옵니다.
+# 이 파일에는 비밀번호·키·토큰이 없습니다(공개 저장소에 올라가 있음). 비밀값은 '열쇠 폴더'(옛 윈드 서버에서 USB로 복사)에서만 가져옵니다.
 # 여러 번 실행해도 안전합니다(이미 된 것은 건너뜀).
 param([ValidateSet("A", "B")][string]$Stage = "A")
 
@@ -108,7 +108,7 @@ function Find-Python {
 }
 
 function Find-KeyPack {
-    # 옛 노트북에서 만든 '열쇠 폴더'(jakpum_keys_pack)를 USB·다운로드·바탕화면에서 찾음
+    # 옛 윈드 서버에서 만든 '열쇠 폴더'(jakpum_keys_pack)를 USB·다운로드·바탕화면에서 찾음
     $dirs = New-Object System.Collections.ArrayList
     if ($PSCommandPath) { [void]$dirs.Add((Split-Path -Parent $PSCommandPath)) }
     foreach ($d in (Get-PSDrive -PSProvider FileSystem)) { [void]$dirs.Add($d.Root) }
@@ -167,7 +167,7 @@ if ($Stage -eq "A") {
     if (-not $pack) {
         Write-Host ""
         Write-Host "[입력 2/2] '열쇠 폴더'(jakpum_keys_pack)를 못 찾았습니다."
-        Write-Host "           옛 노트북에서 만든 USB를 지금 꽂고 Enter를 누르세요. 아직 없으면 그냥 Enter(나중에 이 파일을 다시 실행하면 됩니다)."
+        Write-Host "           옛 윈드 서버에서 만든 USB를 지금 꽂고 Enter를 누르세요. 아직 없으면 그냥 Enter(나중에 이 파일을 다시 실행하면 됩니다)."
         [void](Read-Host "USB를 꽂았으면 Enter")
         $pack = Find-KeyPack
     }
@@ -604,7 +604,7 @@ Read-Host "Enter로 닫기"
     $s.Save()
 }
 
-# ---- 시험(이 노트북이 일꾼 노릇을 할 수 있는지) ----
+# ---- 시험(이 윈드 서버가 일꾼 노릇을 할 수 있는지) ----
 $testSummary = "시험을 돌리지 못함"
 if ($py -and (Test-Path (Join-Path $Src "app\tests")) -and ($state.bTries -le 1 -or -not (Test-Path (Join-Path $Base "tests_done.flag")))) {
     Try-Step "서버 시험 실행(수 분 걸립니다)" {
