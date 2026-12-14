@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=0e64f91084"></script>
+<script src="../tune.js?v=edc00dd6d2"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8875,7 +8875,7 @@ function lyrDashSave(job, curveF, d) {
     const m0 = JSON.parse(JSON.stringify(m)); m.dash = Tune.dashOp(m.dash, d.t, d.m); if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
     const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN });
     doc.lyr.dash = Tune.dashOp(doc.lyr.dash, d.t, d.m); try { await writeJSON(folder, "pitch_curve.json", doc, curveF.id); } catch (e) { try { await writeJSON(folder, LYR_MAN, m0, id); } catch {} throw e; } };   // 음정선에 못 쓰면 손 기록도 원래대로
-  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(d.undo ? "‘-’를 되돌렸어요" : "‘-’를 저장했어요 · 수강생·공유 화면에도 반영돼요") || true, (e) => { toast("‘-’ 저장 실패: " + errMsg(e)); return false; });
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(d.undo ? "‘~’를 되돌렸어요" : "‘~’를 저장했어요 · 수강생·공유 화면에도 반영돼요") || true, (e) => { toast("‘~’ 저장 실패: " + errMsg(e)); return false; });
   return lyrSaveQ;
 }
 function lyrSave(job, curveF, u) {
