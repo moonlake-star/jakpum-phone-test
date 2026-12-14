@@ -70,11 +70,20 @@
       return T + v;
     });
   }
+  // (12/14) 음 높이 선이 바뀌는 자리(원래 시간) — 서버 duet._pitch_spans와 같게. 이어짐은 tr_pos에 따라 앞 음·뒤 음 안까지
+  const PK = ["drift", "vib", "vs", "tilt", "tilt_in", "tilt_out", "tr_ms"];
+  function pitchSpans(cv, ne) { const g = (ne && ne.global) || {}; return ((ne && ne.notes) || []).filter(n => PK.some(k => k in n)).map(n => { const w = (n.tr_ms || 0) / 1000; return !w ? [n.t0, n.t1] : n.tr_pos === "a" ? [Math.min(n.t0, n.t1 - w), n.t1 + 0.16] : n.tr_pos === "b" ? [n.t0, n.t1 + w + 0.04] : [Math.min(n.t0, n.t1 - w / 2), n.t1 + w / 2 + 0.16]; })
+    .concat(g.flat != null ? flatRuns(cv) : [], (g.draw || []).map(d => [d.t0, d.t1])); }
+  function flatRuns(cv) {   // 정음 덩어리(서버 note_edits._target_runs): 같은 정음이 이어지고 0.12초 이상
+    const kt = cv.target ? 2 + (cv.levels || []).length : 0, P = cv.pts || [], R = []; if (!kt) return R;
+    for (let i = 0; i < P.length;) { if (P[i][kt] == null) { i++; continue; } let j = i; while (j + 1 < P.length && P[j + 1][kt] === P[i][kt] && P[j + 1][0] - P[j][0] < 0.06) j++; if (P[j][0] - P[i][0] >= 0.12 - 1 / (cv.fps || 25)) R.push([P[i][0], P[j][0]]); i = j + 1; }
+    return R; }
   function preview(cv, ne) {
     const k = corrCol(cv); if (!k || !cv.pts) return;
     const base = cv._advBase || (cv._advBase = cv.pts.map(p => p[k]));
     cv.pts.forEach((p, i) => { p[k] = base[i]; });
     const g = (ne && ne.global) || {}, notes = ((ne && ne.notes) || []).slice();
+    if (g.flat != null && cv._raw) for (const [a, b] of flatRuns(cv)) if (!notes.some(n => n.t0 <= a + 0.05 && n.t1 >= b - 0.05)) notes.push({ t0: a, t1: b, drift: g.flat });   // 화음: 안 고친 음도 전체 흐름(메인은 서버 소리·선으로 봄)
     const idx = (a, b) => { const out = []; cv.pts.forEach((p, i) => { if (p[0] >= a && p[0] <= b && p[k] != null) out.push(i); }); return out; };
     for (const n of notes) {
       if (!["drift", "vib", "vs", "tilt", "tilt_in", "tilt_out"].some(x => x in n) && g.flat == null) continue;
@@ -519,5 +528,5 @@
       else if (key === "tr_ms") { if (v) n.tr_ms = v; else delete n.tr_ms; delete n.tr_shape; }
       else n[key] = v; });
     return { get, set }; }
-  G.TuneAdv = { bendGet, bendSet, v4Param, groupVol, groupSet, groupGain, scrub, panel, resetNote, globalSheet, engineBox, toolsBox, resetDetail, preview, state, uvList, relabel, uvSheet, UV_NAME, flush, addDraw, drawAt, removeDraw, flatNote, cleanStroke, undoLast: (st, cv) => undo(state(st), st, cv), _t: { shapeNote, notesFromCurve, midiBytes, clean, N_DEF } };
+  G.TuneAdv = { bendGet, bendSet, v4Param, groupVol, groupSet, groupGain, scrub, panel, resetNote, globalSheet, engineBox, toolsBox, resetDetail, preview, pitchSpans, state, uvList, relabel, uvSheet, UV_NAME, flush, addDraw, drawAt, removeDraw, flatNote, cleanStroke, undoLast: (st, cv) => undo(state(st), st, cv), _t: { shapeNote, notesFromCurve, midiBytes, clean, N_DEF } };
 })(typeof window !== "undefined" ? window : globalThis);

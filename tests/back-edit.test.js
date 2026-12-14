@@ -54,6 +54,9 @@ const med = (a, b, k) => { const v = cv._bk.pts.filter((p) => p[0] >= a && p[0] 
     const rms = (y, a, b) => { let e = 0; for (let i = Math.round(a * sr); i < b * sr; i++) e += y[i] * y[i]; return Math.sqrt(e / ((b - a) * sr)); }, E = { te: [{ t0: 2.4, t1: 3.4, nt0: 2.7, nt1: 3.7 }], ne: { notes: [{ t0: 2.4, t1: 3.4, gain_db: -12 }], global: {} } };
     const a1 = await full.mkBackMake(s2, full.mkBackCv(cv._bk), [], () => false, { te: E.te }), a2 = await full.mkBackMake(s2, full.mkBackCv(cv._bk), [], () => false, E);
     assert.ok(rms(a1, 2.42, 2.6) < 0.03 && rms(a1, 3.45, 3.65) > 0.15, "옮긴 자리 " + rms(a1, 2.42, 2.6) + " " + rms(a1, 3.45, 3.65)); assert.ok(Math.abs(20 * Math.log10(rms(a2, 2.85, 3.6) / rms(a1, 2.85, 3.6)) + 12) < 0.5, "볼륨은 옮긴 자리에"); for (let i = 0; i < 1.9 * sr; i++) assert.ok(a2[i] === X2[i] || Math.abs(a2[i] - X2[i]) < 1e-6);
+    // 어택(서버와 같은 식) · 시간표가 조금만 달라도 다른 소리(캐시)
+    const soft = await full.mkBackMake(s2, full.mkBackCv(cv._bk), [], () => false, { ne: { notes: [{ t0: 2.4, t1: 3.4, attack: -1 }], global: {} } }), hard = await full.mkBackMake(s2, full.mkBackCv(cv._bk), [], () => false, { ne: { notes: [{ t0: 2.4, t1: 3.4, attack: 1 }], global: {} } });
+    assert.ok(rms(soft, 2.41, 2.45) < 0.4 * rms(X2, 2.41, 2.45) && rms(hard, 2.41, 2.44) > 1.3 * rms(X2, 2.41, 2.44) && Math.abs(rms(hard, 2.8, 3.2) - rms(X2, 2.8, 3.2)) < 1e-3, "어택");
     assert.equal(full.mkBackKey({ target_fixes: [{ midi: 60, t1: 2, t0: 1, _x: 3 }, { t0: 3, t1: 4, midi: 60, cut: true }] }), full.mkBackKey({ target_fixes: [{ t0: 1, t1: 2, midi: 60 }], note_edits: {} })); assert.notEqual(full.mkBackKey({ time_edits: E.te }), full.mkBackKey({})); }
   // 늦게 온 음정선·저장 순서·화음 파일 없음
   assert.ok(T.includes("gone = () => mkJob !== j || mkDuet !== duet0") && T.includes("if (gone()) return; const cv = JSON.parse(s);") && T.includes("if (gone()) return; const sumEl"));

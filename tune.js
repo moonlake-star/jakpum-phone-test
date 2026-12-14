@@ -1199,8 +1199,8 @@
             dn.forEach((q, i) => { const yy = bot0 + i * 24; if (yy < T + HP - 8) tag(yy, q[1], q[2]); }); } } }
       if (st) st.cutHit = null;
       // (11/13 18:45 사용자) 고급 모드에선 음을 안 골라도 세로줄이 음표 위에 있으면 ✂ — 톡 = 그 음을 골라 바로 나눔
-      const cutSel = full && st && st.sel && st.cutAtNow && t > st.sel.t0 + 0.04 && t < st.sel.t1 - 0.04;
-      const cutFree = full && st && !cutSel && !st.lyrEd && st.advOn && !st.msel && !st.mMode && (st.tbars || []).find(x => t > x.t0 + 0.04 && t < x.t1 - 0.04 && !(st.sel && selHit(st.sel, x)));   // (11/18 18:20 사용자) 다른 음을 골라 둔 상태여도 세로줄이 걸친 음이면 ✂
+      const tq_ = full && st && cv._tedits && cv._tedits.length ? unT(cv, t) : t, cutSel = full && st && st.sel && st.cutAtNow && tq_ > st.sel.t0 + 0.04 && tq_ < st.sel.t1 - 0.04;
+      const cutFree = full && st && !cutSel && !st.lyrEd && st.advOn && !st.msel && !st.mMode && (st.tbars || []).find(x => tq_ > x.t0 + 0.04 && tq_ < x.t1 - 0.04 && !(st.sel && selHit(st.sel, x)));   // (11/18 18:20 사용자) 다른 음을 골라 둔 상태여도 세로줄이 걸친 음이면 ✂
       if ((cutSel || cutFree) && st.map && !st.dragging && (!st.isPaused || st.isPaused())) {   // (11/06 22:20 사용자) 고른 음 위에 세로줄이 오면 줄 위에 ✂ — 톡 = 그 자리에서 나누기
         const sb = cutSel ? (st.tbars || []).find(x => Math.abs(x.t0 - st.sel.t0) < 0.02) : cutFree, mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         // (11/13 18:45 사용자 '쪼개기 버튼 조금만 더 아래로') 길이 손잡이(음표 끝 동그라미) 줄보다 조금 아래 — 손잡이 가까이면 더 아래
@@ -1371,7 +1371,7 @@
         // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배
         const HW = lyrFontOk(cv), K = (HW ? HW.k : 1) * 1.2,   /* (12/10 사용자 '위아래 모두 120%') */ fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
         const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? HW.ff : "system-ui, sans-serif"), WT = HW ? HW.wt : "800", WT2 = HW ? HW.wt : "600";
-        const ink = (s_, x, yy, size) => { if (HW) { g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
+        const ink = (s_, x, yy, size) => { if (HW && (HW.id === "dasi" || HW.id === "dodum")) {   /* (12/14 사용자 '기본 손글씨·고운돋움 외의 글꼴은 테두리 강화 빼자') */ g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
         if (st) st._lyrBox = { x: L + 6, y: by, w: w - L - 12, h: bh, mid: (y1 + y2) / 2 + 2, cur, nxt };   // 가사 모드에서 톡 = 글 고치기
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
         g.save(); g.beginPath(); g.rect(L + 6, by, w - L - 12, bh); g.clip();
@@ -1628,6 +1628,7 @@
     for (const [o_, n_] of out.sort((x, y) => x[0] - y[0] || x[1] - y[1])) { const k = Math.round(o_ * 1e4); if (seen.has(k)) continue; seen.add(k); res.push([r4(o_), r4(n_)]); }
     return res;
   }
+  const unT = (cv, t) => { const M = cv && cv._tedits && cv._tedits.length ? tmapOf(cv._tedits, cv.pts && cv.pts.length ? +cv.pts[cv.pts.length - 1][0] + 2 : 600) : null; return M && M.length > 2 ? mapT(t, M, true) : t; };   // 화면 시각 → 음의 원래 자리(옮기는 중인 음 위에서 나누기)
   function mapT(t, tm, inv) {   // 시간표로 원래 → 새(inv면 새 → 원래). 시간표가 없으면 그대로
     if (!tm || tm.length < 2) return t; const A = inv ? 1 : 0, B = inv ? 0 : 1;
     if (t <= tm[0][A]) return t - tm[0][A] + tm[0][B];
@@ -1644,7 +1645,7 @@
   function v4On() { return true; }   // (11/24 사용자 'V3·V4 고르기 필요 없음') 늘 V4
   function v4Set(on) { try { localStorage.setItem("tune_fix_v", on ? "4" : "3"); } catch {} }
   function fixSheet(host, cv, b, onFix, getT, st) {
-    const kt = tgCol(cv), m0 = Math.round(b.c) / 100, tNow = typeof getT === "function" ? +getT() || 0 : -1; let m = m0;
+    const kt = tgCol(cv), m0 = Math.round(b.c) / 100, tNow = typeof getT === "function" ? unT(cv, +getT() || 0) : -1; let m = m0;
     const fixed = (cv._fixes || []).find(x => selHit(x, b)), isCut = !!(fixed && fixed.cut), atHead = tNow > b.t0 + 0.08 && tNow < b.t1 - 0.08, canCut = atHead || b.t1 - b.t0 >= 0.3;   // (11/03 02:20 사용자) ✂는 늘 보이게: 세로줄이 막대 안이면 그 자리, 아니면 막대 가운데에서 나눔
     const T0 = +b.t0.toFixed(2), T1 = +b.t1.toFixed(2);
     // (11/05 사용자) 합치기: 나눈 조각이 붙어 있으면(앞뒤 0.06초 안) 하나로 다시 붙임 — 오른쪽 조각 먼저, 없으면 왼쪽
@@ -1658,6 +1659,7 @@
     // (11/03 13:08 사용자 시안 승인) 모드 [🎵 음정 | ⏱ 타이밍]: 타이밍 = ◀일찍·늦게▶(톡 0.02초, 꾹 계속) · 길이 −/+ · ↺ · 막대 가운데 끌기 = 옮기기, 끝 끌기 = 길이
     const tOn = !!(st && typeof st.onTime === "function"), tMode = tOn && st.fixMode === "t"; let tTm = null, tSave = () => {}, advBox = null, v4Paint = () => {};
     const uni = !!(tOn && st.advOn && st.onAdv && G.TuneAdv && G.TuneAdv.panel);   // (11/05 사용자 시안 승인) 보정 모드 = 탭 없는 한 창: 음정·타이밍·고급을 위에서 아래로, 창은 안 닫힘   // (닫을 때 쓰므로 먼저 둠)
+    const rLab = (cv._raw ? "이 화음 음을 부른 그대로로" : "이 음 자동 보정으로") + "(선생님 고침 지움, 확인 창)";
     const raw = !!cv._raw, bu = !!((tOn || raw) && !uni);   // (11/06 22:54 사용자 시안 ① 승인) 기본 모드(전체화면)도 고급과 같은 한 창: ▼ 음 ▲ ✂ ↺ + 위치·길이 끌기 칸 · 탭 없음
     if (st) st.bu = bu;
     if (bu) { d.classList.add("tfUni", "tfBu");
@@ -1668,7 +1670,7 @@
     const v4 = uni && !!(G.TuneAdv && G.TuneAdv.v4Param) && v4On();
     if (st) st.v4 = v4;
     if (v4) { d.classList.add("tfUni", "tfV4");
-      d.innerHTML = `<div class="tfFixBox tfV4Box"><span class="tfFixSt tfV4St" aria-live="polite"></span><div class="tfV4R" data-v4a>${["tin", "bin", "lin", "fine", "lout", "bout", "tout"].map(k => `<i data-slot="${k}"></i>`).join("")}</div><div class="tfV4R" data-v4b><i data-slot="tilt"></i><i data-slot="vib"></i><i data-slot="gain"></i><i data-slot="atk"></i><i data-slot="fmt"></i>${typeof cv.onOctave === "function" ? `<button type="button" class="tfV4B tfOct" data-oct aria-label="인식 옥타브 바로잡기(소리는 그대로)"><i>8va</i><small>옥타브</small></button>` : ""}${raw ? `<button type="button" class="tfV4B tfRaw" data-fit aria-label="화음을 이 음에 딱 맞춤"><i>🧲</i><small>맞춤</small></button>` : `<button type="button" class="tfV4B tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)"><i>🎤</i><small>원음</small></button>`}<button type="button" class="tfV4B tfOrg" data-r aria-label="${raw ? "이 화음 음을 부른 그대로로" : "이 음 자동 보정으로"}(선생님 고침 지움, 확인 창)"><i>↺</i><small>되돌리기</small></button></div>
+      d.innerHTML = `<div class="tfFixBox tfV4Box"><span class="tfFixSt tfV4St" aria-live="polite"></span><div class="tfV4R" data-v4a>${["tin", "bin", "lin", "fine", "lout", "bout", "tout"].map(k => `<i data-slot="${k}"></i>`).join("")}</div><div class="tfV4R" data-v4b><i data-slot="tilt"></i><i data-slot="vib"></i><i data-slot="gain"></i><i data-slot="atk"></i><i data-slot="fmt"></i>${typeof cv.onOctave === "function" ? `<button type="button" class="tfV4B tfOct" data-oct aria-label="인식 옥타브 바로잡기(소리는 그대로)"><i>8va</i><small>옥타브</small></button>` : ""}${raw ? `<button type="button" class="tfV4B tfRaw" data-fit aria-label="화음을 이 음에 딱 맞춤"><i>🧲</i><small>맞춤</small></button>` : `<button type="button" class="tfV4B tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)"><i>🎤</i><small>원음</small></button>`}<button type="button" class="tfV4B tfOrg" data-r aria-label="${rLab}"><i>↺</i><small>되돌리기</small></button></div>
         <span class="tfFixN tfV4Hid" data-p hidden></span>${mgNb ? `<button type="button" class="tfV4Mg" data-merge aria-label="옆 조각과 하나로 합치기">⇔ 합치기</button>` : ""}</div>`; }
     else if (uni) { d.classList.add("tfUni");
       d.innerHTML = `<div class="tfFixBox"><div class="tfUniTop"><div class="tfStRow"><span class="tfFixSt"></span><button type="button" class="tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)">🎤 원음</button><button type="button" class="tfOrg" data-r aria-label="이 음 자동 보정으로(선생님 고침 지움, 확인 창)">↺ 되돌리기</button>${G.TuneAdv && G.TuneAdv.v4Param ? `<button type="button" class="tfV4Sw" data-vsw aria-label="새 고치기 팝업(V4)으로">V4</button>` : ""}</div>
@@ -1758,7 +1760,7 @@
     const doCut = (tAt) => {   // 세로줄 자리에서 나누기 → 두 조각(같은 음, 노란 테두리 없음) · 조각을 눌러 따로 고침
       clearTimeout(tm); tm = null;
       // (11/13 14:17 사용자 '쪼개기 했는데 세로줄보다 오른쪽에서 나뉨') 창을 연 순간의 세로줄 자리(tNow)가 아니라 ✂를 누른 지금 자리로
-      const tc = typeof getT === "function" ? +getT() || 0 : -1, here = tc > b.t0 + 0.04 && tc < b.t1 - 0.04;
+      const tc = typeof getT === "function" ? unT(cv, +getT() || 0) : -1, here = tc > b.t0 + 0.04 && tc < b.t1 - 0.04;
       // (11/16 사용자 '회색이었던 노트는 쪼개기가 안 될 때가 있음') 회색(정음 없는) 막대는 정음 칸이 비어 있어 나눠도 막대가 그대로 한 덩어리였고,
       //   '나누기만 함(cut)' 표시라 서버·미리듣기도 무시 → 회색 막대를 나누면 그 음으로 정한 두 조각(cut 아님)으로 만들고 정음 칸도 채움(서버에 정음 없던 곳 = _orig null)
       const gh = !!b.ghost;
@@ -1774,7 +1776,7 @@
           if (st && typeof st.onTime === "function") try { fxSave(st.onTime, { t0: te.t0, t1: te.t1, nt0: te.t0, nt1: te.t1, reset: true }); fxSave(st.onTime, A); fxSave(st.onTime, B_); } catch {} } }
       fixSheet(host, cv, { t0: ts, t1: T1, c: Math.round(m * 100), ...(gh ? { ghost: true } : {}) }, onFix, getT, st); };   // (11/16 17:48 사용자 '회색 음 1/3 자르고 2/3 또 자르면 1/3이 붙어버림') 오른쪽 조각도 회색 그대로(예전엔 회색 표시가 빠져 두 번째 자르기가 첫 경계를 지웠음)
     if (cut) cut.onclick = () => doCut();
-    if (st) st.cutAtNow = (tt) => { if (tt > b.t0 + 0.04 && tt < b.t1 - 0.04) { buzz(30); doCut(tt); } };   // (11/06 22:20 사용자) 세로줄 위 ✂ 톡 = 그 자리에서 나누기   // (11/03 08:14 사용자) 나누면 오른쪽 조각이 바로 골라진 채로(창은 그대로, 뒤로 가기 기록도 그대로)
+    if (st) st.cutAtNow = (tt) => { tt = unT(cv, tt); if (tt > b.t0 + 0.04 && tt < b.t1 - 0.04) { buzz(30); doCut(tt); } };   // (11/06 22:20 사용자) 세로줄 위 ✂ 톡 = 그 자리에서 나누기   // (11/03 08:14 사용자) 나누면 오른쪽 조각이 바로 골라진 채로(창은 그대로, 뒤로 가기 기록도 그대로)
     const mrg = d.querySelector("[data-merge]");
     if (mrg) mrg.onclick = () => {   // (11/05 사용자) 합치기: 나눈 조각 둘 → 한 음. 둘 다 '나누기만 한' 조각이고 음을 안 바꿨으면 고침 기록을 지워 서버가 처음 고른 한 음으로, 아니면 지금 고른 음으로 한 덩어리 고침
       clearTimeout(tm); tm = null;
@@ -2190,13 +2192,13 @@
     const H = c0 && c0.S[c0.ptr] === cur ? { S: c0.S.slice(), L: c0.L.slice(), ptr: c0.ptr, t: 0 } : { S: [cur], L: ["처음 상태(전체화면 열 때)"], ptr: 0, t: 0 };
     H.base = cur; H.keep = (disk) => histKeep(key, H, disk);
     const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
-    const rec = (label) => { let post; try { post = o.histGet(); } catch { return; } if (post === H.S[H.ptr]) return; const now = performance.now();
+    const rec = (label, who) => { if ((who || 0) !== (H.who || 0)) { H.t = 0; H.who = who || 0; } let post; try { post = o.histGet(); } catch { return; } if (post === H.S[H.ptr]) return; const now = performance.now();
       if (H.ptr > 0 && H.ptr === H.S.length - 1 && now - H.t < 500) { if (post === H.S[H.ptr - 1]) { H.S.pop(); H.L.pop(); H.ptr--; } else { H.S[H.ptr] = post; H.L[H.ptr] = label; } }
       else { H.S.length = H.ptr + 1; H.L.length = H.ptr + 1; H.S.push(post); H.L.push(label); H.ptr++; if (H.S.length > 101) { H.S.shift(); H.L.shift(); H.ptr--; } }
       H.t = now; H.keep(); onChange(); };
-    const wrapF = (fn, lab, rg) => (typeof fn === "function" ? (...a) => { const r = fn(...a); let l = ""; try { l = lab(...a); } catch {}
+    const wrapF = (fn, lab, rg, who) => (typeof fn === "function" ? (...a) => { const r = fn(...a); let l = ""; try { l = lab(...a); } catch {}
       try { const q = rg && rg(...a); if (q && Number.isFinite(q[0]) && Number.isFinite(q[1])) { H.last = { t0: Math.min(q[0], q[1]), t1: Math.max(q[0], q[1]), at: performance.now() }; } } catch {}   // (11/07 09:16) '방금 고친 곳 듣기'용
-      rec(l || "고침"); return r; } : fn);
+      rec(l || "고침", who); return r; } : fn), wrapB = (f, l, r) => wrapF(f, l, r, 1);   // wrapB = 화음(메인 고침과 한 칸으로 합치지 않음)
     const fr = (f) => [Math.min(f.t0, f.nt0 ?? f.t0), Math.max(f.t1 ?? f.t0, f.nt1 ?? f.t1 ?? f.t0)];
     H.o = Object.assign({}, o, {
       onFix: wrapF(o.onFix, (f) => `${mmss(f.t0)} · ${f.off ? "🎤 보정 안 함" : f.midi == null ? "음 자동 보정으로" : "음 → " + noteName(Math.round(f.midi))}`, fr),
@@ -2205,10 +2207,10 @@
       onAdv: wrapF(o.onAdv, () => "디테일 보정", () => (H.selGet ? H.selGet() : null)),
       onResetRange: wrapF(o.onResetRange, (a, b) => `${mmss(a)}~${mmss(b)} · 원본으로`, (a, b) => [a, b]) });
     if (o.back) { const B = o.back; H.o.back = Object.assign({}, B, {
-      onFix: wrapF(B.onFix, (f) => `${mmss(f.t0)} · 화음 ${f.midi == null ? "부른 그대로로" : "음 → " + noteName(Math.round(f.midi))}`, fr),
-      onFixMany: wrapF(B.onFixMany, (l) => `${mmss(l[0].t0)}~ · 화음 ${l.length}음 맞춤`, (l) => [Math.min(...l.map(x => x.t0)), Math.max(...l.map(x => x.t1 ?? x.t0))]),
-      onTime: wrapF(B.onTime, (f) => `${mmss(f.t0)} · 화음 타이밍${f.reset ? " 원본으로" : ""}`, fr), onAdv: wrapF(B.onAdv, () => "화음 디테일 보정", () => (H.selGet ? H.selGet() : null)),
-      onResetRange: wrapF(B.onResetRange, (a, b) => `${mmss(a)}~${mmss(b)} · 화음 부른 그대로로`, (a, b) => [a, b]) }); }
+      onFix: wrapB(B.onFix, (f) => `${mmss(f.t0)} · 화음 ${f.midi == null ? "부른 그대로로" : "음 → " + noteName(Math.round(f.midi))}`, fr),
+      onFixMany: wrapB(B.onFixMany, (l) => `${mmss(l[0].t0)}~ · 화음 ${l.length}음 맞춤`, (l) => [Math.min(...l.map(x => x.t0)), Math.max(...l.map(x => x.t1 ?? x.t0))]),
+      onTime: wrapB(B.onTime, (f) => `${mmss(f.t0)} · 화음 타이밍${f.reset ? " 원본으로" : ""}`, fr), onAdv: wrapB(B.onAdv, () => "화음 디테일 보정", () => (H.selGet ? H.selGet() : null)),
+      onResetRange: wrapB(B.onResetRange, (a, b) => `${mmss(a)}~${mmss(b)} · 화음 부른 그대로로`, (a, b) => [a, b]) }); }
     H.go = async (i) => { if (i < 0 || i >= H.S.length || i === H.ptr) return false; H.ptr = i; H.keep(); onChange();   // (11/06 18:02) 화면 상태는 histSet이 바로 바꾸고, 인터넷 저장은 기다리지 않음(예전엔 저장 끝날 때까지 ~1초 기다린 뒤 음을 골랐음)
       try { const p = o.histSet(H.S[i]); if (p && typeof p.then === "function") p.catch((e) => console.warn("되돌리기", e)); } catch (e) { console.warn("되돌리기", e); } return true; };
     H.canU = () => H.ptr > 0; H.canR = () => H.ptr < H.S.length - 1; H.rec = rec;   // (12/13) 화면 밖에서 바뀐 고침(옥타브 표시 등)도 기록
@@ -2595,6 +2597,7 @@
         paintHist(); const cur = histEl.querySelector(".cur"); if (cur) cur.scrollIntoView({ block: "nearest" }); };
       st.tip = tip;
       const step = async (i, note) => { if (st.backV) st.setBack(false);
+        if (st._adv && st._adv.tm && G.TuneAdv) { const p_ = hist.ptr; hist.t = 0; try { G.TuneAdv.flush(st); } catch {} hist.t = 0; if (!note && hist.ptr !== p_ && i < p_) i = hist.ptr - 1; }   // 0.4초 모으던 디테일 저장을 먼저 한 칸으로 남김(되돌린 뒤 늦게 저장돼 되살아나지 않게)
         if (o.back || st.backE) { try { if (sheetClose) { const p_ = hist.ptr; hist.t = 0; sheetClose(); hist.t = 0; if (hist.ptr !== p_ && i < p_) i = hist.ptr - 1; } const bk = (k) => { const h = JSON.parse(hist.S[k]); return JSON.stringify([h.bk || [], h.bt || [], h.bn || null]); }; if (hist.S[i] != null && i !== hist.ptr) st.setBack(bk(i) !== bk(hist.ptr)); } catch (e) { console.warn("화음 되돌리기", e); } }   // 바뀌는 쪽(메인·화음)을 보여 주며 되돌림   // 화음을 보는 중 되돌리기 = 메인으로 돌아와 바뀐 음을 보여 줌
         hist.t = 0; const p0 = hist.ptr; if (lyOn() && !note) { const d = i < p0 ? -1 : 1; document.getElementById("tuneUndo")?.remove(); if (st._lyDrag) return; const s = st._lyH.go(d); tip(s === null ? "되돌릴 가사 고침이 없어요" : s === false ? "그 사이 가사가 바뀌어 되돌릴 수 없어요" : d < 0 ? `↶ ${s} 취소` : `↷ ${s} 다시`); histUI(); return; }   /* (12/14) 가사 고치는 중 ↶ ↷·Ctrl+Z = 가사 고침만 한 칸씩(음표는 안 바뀜 · 구간을 골라 쓰는 동안은 음표) */ try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
         const from = hist.ptr, snap0 = histSnap(); if (!(await hist.go(i))) return;
@@ -2609,7 +2612,7 @@
         cf.addEventListener("pointerdown", (e) => e.stopPropagation());
         const ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => cf.remove()) : { close: () => cf.remove() };
         cf.addEventListener("click", (e) => { if (e.target === cf) ly.close(); });
-        cf.querySelectorAll("[data-cf]").forEach(x => x.onclick = async (e) => { e.stopPropagation(); ly.close(); const k = x.dataset.cf; if (k === "0") return;
+        cf.querySelectorAll("[data-cf]").forEach(x => x.onclick = async (e) => { e.stopPropagation(); ly.close(); const k = x.dataset.cf; if (k === "0") return; hist.t = 0; try { G.TuneAdv && G.TuneAdv.flush(st); } catch {} hist.t = 0;
           let now_ = hist.S[hist.ptr]; try { if (typeof o.histGet === "function") now_ = o.histGet(); } catch {} if (now_ === o.histEmpty) { tip("이미 처음 상태예요"); return; }
           hist.S.length = hist.ptr + 1; hist.L.length = hist.ptr + 1; hist.S.push(o.histEmpty); hist.L.push("🗑 모든 고침 지움"); hist.keep(); await step(hist.S.length - 1, true);
           if (k === "2" && canMk) { tip("🗑 모든 고침 지움 · 완성본 새로 만드는 중"); try { close(); } catch {} setTimeout(() => { try { o.remake(); } catch (e2) { console.warn("다시 만들기", e2); } }, 250); }

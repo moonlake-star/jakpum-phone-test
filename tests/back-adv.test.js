@@ -37,5 +37,12 @@ const med = (a, b, k) => { const v = cv._bk.pts.filter((p) => p[0] >= a && p[0] 
   P("tilt").set(40); hit(".tfBackB"); assert.ok(!st().backE && st().onAdv && r.bn.notes[0].tilt === 40, "바로 메인으로 나와도 화음에 저장"); await W(500); assert.equal(r.main.length, 0, "메인에 섞이지 않음"); assert.ok(cv._bkO.tmap && cv._bkO.tmap.length > 2, "뒤 화음도 옮긴 자리"); assert.ok(!cv.pts.some((p) => p[1] != null && p[2] !== p[3] && Math.abs(p[2] - p[3]) > 1));
   hit(".tfBackB"); await W(150); assert.equal(P("tilt").get(), 40, "다시 열어도 남음"); assert.equal(cvNow()._tedits.length, 1);
   $(".advGlB").click(); await W(50); const g = doc.getElementById("advG"); assert.ok(g && /화음 보정 설정/.test(g.textContent) && !/자동 보정 강도/.test(g.textContent) && /포먼트/.test(g.textContent)); assert.ok(st().backE);
+  g.remove(); doc.querySelectorAll("#advG").forEach((x) => x.remove());
+  // (코덱스 12/14) 고친 직후 되돌리기: 늦은 저장이 되살리지 않음 · 메인에 안 섞임
+  { const n0 = r.bn.notes[0].tilt; await W(600); P("tilt").set(-80); hit('[data-ur="-1"]'); await W(700); assert.equal(r.bn.notes[0].tilt, n0, "되돌린 값 그대로 " + JSON.stringify(r.bn)); assert.equal(r.main.length, 0); }
+  // 전체 흐름: 안 고친 화음 음에도 · 닿는 자리
+  { const q = { fps: 25, levels: [3], target: true, _raw: true, pts: Array.from({ length: 50 }, (_, i) => [i / 25, 6000 + 40 * Math.sin(i / 5), 6000 + 40 * Math.sin(i / 5), i > 4 && i < 45 ? 6000 : null]) }, A = w.TuneAdv; A.preview(q, { notes: [], global: { flat: 0 } });
+    assert.ok(Math.abs(q.pts[20][2] - 6000) < Math.abs(q.pts[20][1] - 6000) * 0.8 || q.pts.some((p) => Math.abs(p[2] - p[1]) > 10), "전체 흐름"); assert.equal(q.pts[48][2], q.pts[48][1]);
+    assert.ok(A.pitchSpans(q, { notes: [], global: { flat: 0 } }).length === 1); const sp = A.pitchSpans(q, { notes: [{ t0: 1, t1: 2, tr_ms: 800, tr_pos: "b" }], global: {} })[0]; assert.ok(sp[1] >= 2.8); }
   assert.deepEqual(warn, []); console.log("back-adv ok"); process.exit(0);
 })().catch((e) => { console.error(e, warn); process.exit(1); });
