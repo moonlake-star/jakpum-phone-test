@@ -234,7 +234,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
         <div><div class="svDif" role="group" aria-label="난이도">${DIFF.map((q, k) => `<button type="button" data-dif="${k}" aria-pressed="${k === dif}">${q.n}</button>`).join("")}</div><p class="sub" style="margin-top:3px">${DIFF[dif].tip}</p></div>
         <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
         <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>${ear() ? "노래할 때도 나요" : "노래할 땐 진동만"}</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
-        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><button type="button" class="svEar" data-sv="ear" aria-pressed="${ear()}"><span>🎧 이어폰을 끼면 음정이 더 정확해요</span><b>지금 ${ear() ? "이어폰" : "스피커"}</b></button></div></div>`);
+        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><button type="button" class="svEar" data-sv="ear" aria-pressed="${ear()}"><span>🎧${ear() ? "" : " 이어폰을 끼면 음정이 더 정확해요"}</span><b>${ear() ? "이어폰이 연결되었습니다" : "스피커 모드"}</b></button></div></div>`);
       if (note) { $(".err").textContent = note; note = ""; }
     }
     const inSub = () => { if (!sub) sub = layer(() => { sub = null; leave(); }); };
