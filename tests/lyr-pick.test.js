@@ -32,7 +32,7 @@ assert.deepStrictEqual(fresh.lyr.lines[0], [0, 3.4, [[0, "가나다"]]], "되돌
 lyrMove(fresh, w2, 1, 0); const c = w2[2]; for (let i = 1; i < c.length; i++) assert.ok(c[i] > c[i - 1], "순서 " + c);
 // 화면: 강사만 '가사위치' 버튼(저장 함수가 있을 때) · 끌기는 화면 이동보다 먼저 잡음
 assert.ok(/typeof o\.onLyrSave === "function" \? `<button type="button" class="tfLyrB"/.test(T), "저장 함수 있을 때만 버튼");
-assert.ok(T.includes('wrap.addEventListener("pointerdown", (e) => { if (ld && e.pointerId !== ld.id) { if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; return; }'), "두 번째 손가락 = 글자 옮기기 취소(확대가 저장되지 않음)");
+assert.ok(T.includes('wrap.addEventListener("pointerdown", (e) => { if (ld && e.pointerId !== ld.id) { st._lyDrag = false; if (ld.before) lyrRestore(cv, ld.q, ld.before); ld = null; return; }'), "두 번째 손가락 = 글자 옮기기 취소(확대가 저장되지 않음)");
 const H = require("./_teacher.js")();
 assert.ok(H.includes("onLyrSave: (u) => lyrSave(j, curveF, u)"), "강사 음표 고치기 화면에 저장 연결");
 assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MAN = "가사글자시각.json"'), "처음 한 번 원래 가사 보관 · 손 값 파일");
