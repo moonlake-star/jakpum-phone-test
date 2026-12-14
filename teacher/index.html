@@ -866,7 +866,7 @@ let resumeMode = false;
 function resumeOnTap() {
   resumeMode = true;   // 출입증이 끝난 채로 열었을 때: 지난 목록 위에 안내 띠, 첫 터치로 이어서 연결(그 터치는 다른 버튼으로 가지 않게 막음)
   const bar = document.createElement("div"); bar.id = "resumeBar";
-  bar.innerHTML = "🔄 화면을 한 번 누르면 이어서 연결돼요";
+  bar.innerHTML = hasDeepLink() ? "🔔 화면을 한 번 누르면 알림 화면이 열려요" : "🔄 화면을 한 번 누르면 이어서 연결돼요";   // (12/14) 출입증이 끝난 채 알림으로 열림: 구글 정책상 한 번 누름은 꼭 필요 — 무엇이 열리는지 알림
   document.body.appendChild(bar);
   const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true);
     bar.textContent = "연결 중…";
@@ -886,6 +886,7 @@ async function start() {
     if (new URLSearchParams(location.search).has("shared")) await openShared(); else { const vw = hasDeepLink() || start._done ? null : BOOT_VIEW, rl = renderList(); start._done = true;   // (12/07) 곡서랍·캘린더에서 새로고침 → 목록을 뒤에서 받는 동안 바로 그 화면(알림으로 연 브리핑은 그대로 우선)
       const w = typeof vw === "string" ? { v: vw } : vw || {};
       if (w.v === "songs") openSongs(); else if (w.v === "cal") openCal(); else if (w.v === "jam" && typeof openJam === "function") openJam(); else if (w.v === "stu" && w.sid && cfg.students?.[w.sid]) openStudent(w.sid, w.tab || undefined);
+      if (hasDeepLink()) deepLink();   // (12/14 사용자 '알림을 눌러도 바로 그 화면이 안 열림') 목록을 다 받을 때까지 기다리지 않고 설정만 읽으면 바로 그 화면 — 목록은 뒤에서(보이지 않으면 덮어 그리지 않음)
       await rl; deepLink(); }
   } catch (e) { $("loginMsg").textContent = e.message; show("vLogin"); }
 }
@@ -1794,7 +1795,7 @@ function deepLink() {
 const briefLink = deepLink;   // 예전 이름
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {   // 앱이 열려 있을 때 알림을 누름 → 새로고침 없이 그 화면
   const d = e.data || {}; if (d.type !== "vn-open" || !d.url) return;
-  if (!cfg?.students) { location.href = d.url; return; }
+  if (!cfg?.students || !savedToken()) { location.href = d.url; return; }   // (12/14) 출입증이 끝난 채 열려 있던 앱: 그 주소로 다시 열어 '한 번 누르면 알림 화면' 흐름으로(예전엔 조용히 실패)
   if (hasDeepLink(d.url)) openDeep(d.url).catch(() => {}); else renderList();   // (12/14) 주소 없는 알림도 목록으로(예전엔 열린 앱이 다른 화면이면 그대로였음)
 });
 async function openStudent(sid, tab) {
