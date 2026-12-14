@@ -43,7 +43,7 @@ export async function photo(file) {
     b = await createImageBitmap(file).catch(async (e) => { if (await isHeic(file)) return heic(file); throw e; }); const k = Math.min(1, SHORT / Math.min(b.width, b.height), LONG / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
     const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); const o = await new Promise((r) => c.toBlob(r, "image/jpeg", .93)); if (!o) throw new Error("blob");
     return { file: new File([o], file.name, { type: "image/jpeg" }), kind: "img", dur: PICMAX, w: c.width, h: c.height, aud: false };
-  } catch { return { err: "사진을 읽지 못했습니다" }; } finally { b?.close(); }
+  } catch (e) { return { err: e?.message === "big" ? "사진이 너무 큽니다(6천만 화소까지). 작은 사진으로 넣어 주세요" : "사진을 읽지 못했습니다" }; } finally { b?.close(); }
 }
 export async function picThumb(file) { const b = await createImageBitmap(file), k = 150 / Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height); b.close(); return { t: 0, c }; }
 export async function tags(file) { const inp = input(file); try { return await inp.getMetadataTags(); } catch { return null; } finally { inp.dispose(); } }
