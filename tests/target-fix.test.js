@@ -4,7 +4,7 @@ const tune = fs.readFileSync(__dirname + "/../tune.js", "utf8"), src = require("
 assert.ok(tune.includes("function tone(m)") && tune.includes("st.kbDown = m; tone(m)") && tune.includes("if (d.kb) { toneOff();"), "건반 소리");
 assert.ok(tune.includes("function fixSheet(") && tune.includes("typeof o.onFix === \"function\" && isPaused() && st.tbars"), "정음 고치기");
 assert.ok(tune.includes("noteName,") && tune.includes("cv._fixes"), "고친 곳 표시");
-assert.ok(src.includes("cv._fixes = dF();") && src.includes("onFix, onFixMany, histGet, histSet, onTime, ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange:") && src.includes("voice: voiceTone, wave: () => mkTracks.mr?.buf") && src.includes('id="mkFixN"'));
+assert.ok(src.includes("cv._fixes = dF();") && src.includes("onFix, onFixMany, histGet, histSet, onTime, ...(backO ? { back: backO } : {}), ...(canAdv() ? { onAdv, advGet, engGet, engSet, engPlay } : {}), onResetRange:") && src.includes("voice: voiceTone, wave: () => mkTracks.mr?.buf") && src.includes('id="mkFixN"'));
 // 같은 구간은 바꿔 끼움
 const onFixBody = src.match(/const onFix = async \(f0_\) => \{[^\n]*\n[^\n]*\n/)[0];   // (11/03) 타이밍 고친 곡은 원래 시간으로 바꿔 저장
 assert.ok(/fxDropT\(r\.target_fixes, f\.t0, f\.t1\)/.test(onFixBody) && onFixBody.includes("if (f.midi != null || f.off) cur.push(f)"));

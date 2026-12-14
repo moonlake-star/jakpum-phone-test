@@ -37,11 +37,15 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
   const T = require("./_teacher.js")();
   const msg = T.slice(T.indexOf('navigator.serviceWorker.addEventListener("message"'), T.indexOf("async function openStudent(sid, tab) {"));
   const calls = []; let handler;
-  const ctx = { navigator: { serviceWorker: { addEventListener: (_, f) => (handler = f) } }, cfg: { students: { S1: {} } }, hasDeepLink: (u) => /[?&](go|brief)=/.test(u), openDeep: async (u) => calls.push(["deep", u]), renderList: () => calls.push(["home"]), location: { href: "" } };
+  const ctx = { savedToken: () => "T", navigator: { serviceWorker: { addEventListener: (_, f) => (handler = f) } }, cfg: { students: { S1: {} } }, hasDeepLink: (u) => /[?&](go|brief)=/.test(u), openDeep: async (u) => calls.push(["deep", u]), renderList: () => calls.push(["home"]), location: { href: "" } };
   vm.createContext(ctx); vm.runInContext(msg, ctx);
   handler({ data: { type: "vn-open", url: "https://x/teacher/?go=cal" } }); handler({ data: { type: "vn-open", url: "https://x/teacher/" } }); handler({ data: { type: "other", url: "x" } });
   assert.deepStrictEqual(J(calls), [["deep", "https://x/teacher/?go=cal"], ["home"]], "주소 있으면 그 화면, 없으면 목록(예전엔 아무 일도 안 일어남)");
   ctx.cfg = null; handler({ data: { type: "vn-open", url: "https://x/teacher/?go=songs" } }); assert.strictEqual(ctx.location.href, "https://x/teacher/?go=songs", "로그인 전 화면이면 그 주소로 다시 열기");
+  // (12/14 사용자 '여전히 안 됨') 출입증이 끝난 채 열려 있던 앱: 조용히 실패하지 않고 그 주소로 다시 열기('한 번 누르면 알림 화면')
+  ctx.cfg = { students: { S1: {} } }; ctx.savedToken = () => null; ctx.location = {}; handler({ data: { type: "vn-open", url: "https://x/teacher/?go=stu&sid=S1" } });
+  assert.strictEqual(ctx.location.href, "https://x/teacher/?go=stu&sid=S1", "출입증 끝난 앱도 그 주소로");
+  assert.ok(T.includes('if (hasDeepLink()) deepLink();   // (12/14') && T.includes("🔔 화면을 한 번 누르면 알림 화면이 열려요"), "목록 다 받기 전에 바로 그 화면 · 출입증 끝났으면 무엇이 열리는지 안내");
   const ls = {}; const LS = { get: (k) => ls[k] ?? null, set: (k, v) => (ls[k] = v) };
   const lr = T.slice(T.indexOf("function loginRedirect() {"), T.indexOf("(function takeRedirectToken()")), tk = T.slice(T.indexOf("(function takeRedirectToken()"), T.indexOf("function savedToken()"));
   const L2 = { LS, URL, URLSearchParams, Date, CLIENT_ID: "c", SCOPE: "s", hasDeepLink: () => true, location: { origin: "https://x", pathname: "/teacher/", search: "?go=lesson&sid=S1&lesson=F1", hash: "", href: "" } };
