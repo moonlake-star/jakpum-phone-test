@@ -54,6 +54,11 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert.strictEqual(C.fitEst(240), 100); assert.strictEqual(C.fitEst(240, [2, 1]), 150); assert.strictEqual(C.fitEst(240, [99]), 500); assert.deepStrictEqual([0, 45, 60, 100].map(C.minSec), ["0초", "45초", "1분", "1분 40초"]);
   // (12/15) 가사 맞추기 창을 띄운 채 시간 막대를 밀 수 있음(창이 아래에 붙고 가림막이 없음)
   assert(app.includes('n === "sync" || n === "tap"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
+  // (12/15) 화면 글은 '윈드서버', 빈 줄뿐인 가사는 쓰지 않음
+  assert(!app.includes('노트북') && app.includes('윈드서버가 바쁘거나'));
+  assert(C.pickLyrics([{ trackName: '노래', artistName: '가수', duration: 200, syncedLyrics: '[00:01.00]Tombe la neige\n[00:05.00] \n[00:09.00] \n[00:12.00] \n[00:15.00] ' }], '노래', '가수', 200) === null);
+  // (12/15) 내 영상 목록의 연필: 영상 이름 바꾸기(곡 제목과 따로)
+  assert(app.includes('data-a="ren:') && app.includes("async renOk(id)") && app.includes("const nameOf = "));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
