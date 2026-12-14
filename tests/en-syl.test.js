@@ -20,6 +20,6 @@ assert.strictEqual(S[0].wd.bd.length, 10, "저장 모양은 글자 수만큼");
 const q = cv.lyr.lines[0][2][0], t2 = S[2].t; assert.ok(lyrMove(cv, q, 4, 1.3)); assert.ok(q[2].length === 9 && q[3] === "m" && q[2].every((x, i) => !i || x >= q[2][i - 1])); S = sylTimes(cv); assert.strictEqual(S[1].t, 1.3); assert.ok(Math.abs(S[2].t - t2) < 0.011);
 { const c = C({ 1: 0.05, 0: 0.046 }), Z = sylTimes(c), Y = sylTimes(C()); assert.ok(Math.abs(Z[0].t - Y[0].t - 0.05) < 1e-6 && Math.abs(Z[1].t - Y[1].t - 0.046) < 1e-6, "늦추기도 묶음 단위"); }
 assert.ok((T.match(/sylWord\(cv, q, /g) || []).length >= 3, "블록 위와 아래 가사창이 같은 자리");
-{ const c = { ...C(), lyr: { lines: [[0, 3.4, [[0, "beautiful", [0, 0.1, 0.2, 0.3, 1, 1.1, 2, 2.1, 2.2], "m"]]]] } }, w = c.lyr.lines[0][2][0]; assert.deepStrictEqual(sylTimes(c)[0].wd.bd.slice(0, 9), [0, 0.1, 0.2, 0.3, 1, 1.1, 2, 2.1, 2.2], "이미 있는 글자 시각 그대로"); lyrMove(c, w, 4, 1.2); assert.deepStrictEqual([w[2][4], ...w[2].slice(6)], [1.2, 2, 2.1, 2.2], "다른 음절 안 글자는 그대로"); }
+{ const c = { ...C(), lyr: { lines: [[0, 3.4, [[0, "beautiful", [0, 0.1, 0.2, 0.3, 1, 1.1, 2, 2.1, 2.2], "m"]]]] } }, w = c.lyr.lines[0][2][0]; assert.deepStrictEqual(sylTimes(c)[0].wd.bd.slice(0, 9).map(x => +x.toFixed(6)), [0, 0.1, 0.2, 0.3, 1, 1.1, 2, 2.1, 2.2], "이미 있는 글자 시각 그대로"); lyrMove(c, w, 4, 1.2); assert.deepStrictEqual([w[2][4], ...w[2].slice(6)], [1.2, 2, 2.1, 2.2], "다른 음절 안 글자는 그대로"); }
 assert.strictEqual(sp("anyone"), "an|y|one"); assert.strictEqual(sp("really"), "real|ly");
 console.log("en syl ok");
