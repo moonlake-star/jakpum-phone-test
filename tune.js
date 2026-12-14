@@ -713,19 +713,20 @@
   // (12/14 사용자 '메인음과 화음 구분이 어려운 음은 별도 색으로 · 자동 보정 안 함') 서버 amb [[시작, 끝]](원래 보컬 시간) → 화면 시간
   function ambOf(cv) { const A = (cv && cv.amb) || []; if (!A.length) return A; if (!cv._ambS || cv._ambS.src !== A || cv._ambS.tm !== cv.tmap) { const q = { bad: A, tmap: cv.tmap }; Object.defineProperty(cv, "_ambS", { value: { src: A, tm: cv.tmap, v: badOf(q) }, configurable: true, writable: true }); } return cv._ambS.v; }
   // 화음 버튼을 켰을 때 보는 자료: 코러스가 앞(색), 메인이 뒤(회색)
-  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; Object.defineProperty(q, "_lyOf", { value: cv, enumerable: false }); return q; }
+  function backView(cv) { const B = cv.back, q = { v: cv.v, fps: B.fps || cv.fps, key: cv.key, scale: cv.scale, beats: cv.beats, levels: B.levels || [], target: B.target, pts: B.pts, hi: B.hi, lyr: cv.lyr, env: null, back: { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi } }; Object.defineProperty(q, "_lyOf", { value: cv, enumerable: false }); if (B.tmap && B.tmap.length > 2) Object.defineProperty(q, "_tmv", { value: B.tmap, configurable: true }); return q; }
   // (12/14 사용자 '화음 음 직접 고치기') 고칠 수 있는 코러스 자료(곡마다 하나, 계속 씀): 점 [시각, 부른 높이, 고친 높이, 음]. 자동 보정은 안 하므로 처음엔 고친 높이 = 부른 높이, 음 = 고침 없는 정음
   //   _raw = 고치지 않으면 부른 그대로(같은 음을 골라도 '그 음에 맞춤'으로 기록)
   function backEdit(cv) { const M = { fps: cv.fps, levels: cv.levels, target: cv.target, pts: cv.pts, hi: cv.hi }; if (cv._bk) { cv._bk.back = M; return cv._bk; }
     const B = cv.back, kt = B.target ? 2 + (B.levels || []).length : 0, k = kt ? (B.base ? kt + 1 : kt) : 0, q = backView(cv);
-    q.levels = [3]; q.target = true; q.back = M; q._fixes = []; q.pts = B.pts.map(p => [p[0], p[1], p[1], k && p[k] != null ? p[k] : null]); if (B.fix_ref) q.fix_ref = B.fix_ref; if (B.bad) q.bad = B.bad; if (B.bad_raw) q.bad_raw = B.bad_raw;
+    q.levels = [3]; q.target = true; q.back = M; q._fixes = []; delete q._tmv; q.pts = B.pts.map(p => [p[0], p[1], p[1], k && p[k] != null ? p[k] : null]); if (B.fix_ref) q.fix_ref = B.fix_ref; if (B.bad) q.bad = B.bad; if (B.bad_raw) q.bad_raw = B.bad_raw;
     Object.defineProperty(q, "_raw", { value: true }); Object.defineProperty(cv, "_bk", { value: q, configurable: true }); return q; }
-  function backFix(cv, fixes) {   // 고친 화음 음을 자료에 새로 얹음(열 때 · 되돌릴 때 · 여러 음)
-    const q = backEdit(cv), kt = tgCol(q), o_ = q._orig || (q._orig = {}); for (const i in o_) if (q.pts[i]) q.pts[i][kt] = o_[i];
+  function backFix(cv, fixes, te, ne) {   // 고친 화음 음을 자료에 새로 얹음(열 때 · 되돌릴 때 · 여러 음) · te = 옮기는 음(화면용) · ne = 디테일 고침 — 안 주면 그대로
+    const q = backEdit(cv), kt = tgCol(q), o_ = q._orig || (q._orig = {}); if (te !== undefined) q._tedits = te || []; if (ne !== undefined) Object.defineProperty(q, "_ne", { value: ne, configurable: true, writable: true }); for (const i in o_) if (q.pts[i]) q.pts[i][kt] = o_[i];
     q._fixes = (fixes || []).map(f => ({ ...f }));
     for (const f of q._fixes) if (!f.off && f.midi != null) q.pts.forEach((p, i) => { if (p[0] >= f.t0 - 0.001 && p[0] <= f.t1 + 0.001 && (p[kt] != null || p[1] != null)) { if (!(i in o_)) o_[i] = p[kt]; if (!(f.cut && p[kt] == null)) p[kt] = f.midi * 100; } });
     backShow(cv); return q; }
-  function backShow(cv) { const q = cv._bk; if (!q) return; try { syncCorr(q); } catch {} Object.defineProperty(cv, "_bkO", { value: { fps: q.fps, levels: q.levels, target: q.target, pts: q.pts, hi: q.hi }, configurable: true, writable: true }); }   // 메인 화면의 핑크 줄 = 고친 화음 높이
+  function backShow(cv) { const q = cv._bk; if (!q) return; try { syncCorr(q); } catch {} if (q._ne || q._advBase) try { G.TuneAdv && G.TuneAdv.preview(q, q._ne || { notes: [], global: {} }); } catch {}
+    const P = q.pts, te = q._tedits || []; Object.defineProperty(cv, "_bkO", { value: { fps: q.fps, levels: q.levels, target: q.target, pts: q.pts, hi: q.hi, tmap: te.length ? tmapOf(te, P.length ? +P[P.length - 1][0] + 2 : 600) : null }, configurable: true, writable: true }); }   // 메인 화면의 핑크 줄 = 고친 화음 높이
   function backShift(O) { if (O._sh !== undefined) return O._sh; const k = (O.levels || []).length ? 1 + O.levels.length : 0; let m = null;   // 칸마다 옮긴 양(센트)
     if (k) for (const p of O.pts) { const d = p[1] != null && p[k] != null ? p[k] - p[1] : 0; if (d) (m || (m = new Map())).set(Math.round(p[0] * (O.fps || 25)), d); } Object.defineProperty(O, "_sh", { value: m }); return m; }
   function hasBack(cv) { return !!(cv && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length > 2); }
@@ -992,6 +993,7 @@
     let xs = xs0; if (cv._tedits && cv._tedits.length) { const key = cv._tedits.map(e => `${e.t0},${e.t1},${e.nt0},${e.nt1}`).join(";");
       if (cv._twK !== key) { cv._twK = key; const P = cv.pts || [], dur = P.length ? +P[P.length - 1][0] + 2 : 600; cv._twM = tmapOf(cv._tedits, dur); }
       const M = cv._twM; if (M && M.length > 2) xs = (tt) => xs0(mapT(tt, M)); }
+    else if (cv._tmv && k) xs = (tt) => xs0(mapT(tt, cv._tmv));   // 화음 보기(수강생·공유): 완성본에서 옮겨진 화음 자리
     g.font = (full ? "12px" : "10px") + " system-ui, sans-serif"; g.textBaseline = "middle";
     let lastY = -99;
     for (let m = Math.floor(hi / 100); m >= Math.ceil(lo / 100); m--) {
@@ -1306,13 +1308,14 @@
       g.stroke();
     };
     if (full && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length) {   // (12/14 사용자 '코러스 라인은 반투명 회색 블롭과 회색 라인' → 선만 → '회색으로 · 선 35% · 블롭 다시 살리고 20%') → '핑크로 라인과 블롭 · 외곽선 없이' · 보기만 — 고르기·끌기 대상 아님
-      const O = (k && cv._bkO) || cv.back /* 보정 전(p0)은 부른 그대로의 화음 */, a_ = t0 - 0.3, b_ = t0 + W8 + 0.3; g.save();
+      const O = (k && cv._bkO) || cv.back /* 보정 전(p0)은 부른 그대로의 화음 */, a_ = t0 - 2, b_ = t0 + W8 + 2; g.save();
+      const OM = cv._lyOf ? (() => { const L_ = cv._lyOf, e = L_._tedits; return e && e.length ? tmapOf(e, L_.pts.length ? +L_.pts[L_.pts.length - 1][0] + 2 : 600) : null; })() : k ? O.tmap : null, xg = OM && OM.length > 2 ? (tt) => xs0(mapT(tt, OM)) : xs0;   /* (12/14) 메인과 화음은 따로 옮겨짐 → 뒤에 깔린 쪽은 자기 시간표로 */
       const mn_ = !!cv._lyOf;   /* 화음 보기에서 뒤에 깔리는 건 메인 = 회색(핑크는 늘 화음) */ g.fillStyle = mn_ ? TC("rgba(205,211,220,.20)", "rgba(20,24,34,.20)") : TC("rgba(255,120,180,.12)", "rgba(225,40,125,.12)");
-      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xs(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xs(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0;
+      for (const r of O._runs || (Object.defineProperty(O, "_runs", { value: noteRuns(O) }), O._runs)) { if (r.b < a_ || r.n < 3) continue; if (r.a > b_) break; const X0 = xg(r.a), Y0 = y(r.c + 50), W_ = Math.max(3, xg(r.b + 0.04) - X0), H_ = y(r.c - 50) - Y0;
         g.beginPath(); g.roundRect(X0, Y0, W_, H_, Math.min(5, W_ / 2, H_ / 2)); g.fill(); }
       g.strokeStyle = mn_ ? TC("rgba(205,211,220,.35)", "rgba(78,86,100,.35)") : TC("rgba(255,120,180,.25)", "rgba(225,40,125,.25)"); g.lineWidth = 2.2; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
-      const H = hiOf(O), f_ = H ? O.hi.fps : 0, Sh = cv._lyOf ? null : backShift(O), sf_ = O.fps || 25; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
-      if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { let c = H[i]; if (c == null) { fl(); continue; } if (Sh) c += Sh.get(Math.round(i / f_ * sf_)) || 0; if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xs(i / f_), y(c), i / f_]); pc = c; }
+      const H = hiOf(O), f_ = H ? O.hi.fps : 0, Sh = cv._lyOf || !k ? null : backShift(O), sf_ = O.fps || 25; let run = []; const fl = () => { if (run.length > 1) smoothPath(g, run); run = []; }; let pc = 0;
+      if (H) for (let i = Math.max(0, Math.floor(a_ * f_)); i < Math.min(H.length, b_ * f_); i++) { let c = H[i]; if (c == null) { fl(); continue; } if (Sh) c += Sh.get(Math.round(i / f_ * sf_)) || 0; if (run.length && Math.abs(c - pc) > 250) fl(); run.push([xg(i / f_), y(c), i / f_]); pc = c; }
       fl(); g.stroke(); g.restore(); }
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
@@ -1665,7 +1668,7 @@
     const v4 = uni && !!(G.TuneAdv && G.TuneAdv.v4Param) && v4On();
     if (st) st.v4 = v4;
     if (v4) { d.classList.add("tfUni", "tfV4");
-      d.innerHTML = `<div class="tfFixBox tfV4Box"><span class="tfFixSt tfV4St" aria-live="polite"></span><div class="tfV4R" data-v4a>${["tin", "bin", "lin", "fine", "lout", "bout", "tout"].map(k => `<i data-slot="${k}"></i>`).join("")}</div><div class="tfV4R" data-v4b><i data-slot="tilt"></i><i data-slot="vib"></i><i data-slot="gain"></i><i data-slot="atk"></i><i data-slot="fmt"></i>${typeof cv.onOctave === "function" ? `<button type="button" class="tfV4B tfOct" data-oct aria-label="인식 옥타브 바로잡기(소리는 그대로)"><i>8va</i><small>옥타브</small></button>` : ""}<button type="button" class="tfV4B tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)"><i>🎤</i><small>원음</small></button><button type="button" class="tfV4B tfOrg" data-r aria-label="이 음 자동 보정으로(선생님 고침 지움, 확인 창)"><i>↺</i><small>되돌리기</small></button></div>
+      d.innerHTML = `<div class="tfFixBox tfV4Box"><span class="tfFixSt tfV4St" aria-live="polite"></span><div class="tfV4R" data-v4a>${["tin", "bin", "lin", "fine", "lout", "bout", "tout"].map(k => `<i data-slot="${k}"></i>`).join("")}</div><div class="tfV4R" data-v4b><i data-slot="tilt"></i><i data-slot="vib"></i><i data-slot="gain"></i><i data-slot="atk"></i><i data-slot="fmt"></i>${typeof cv.onOctave === "function" ? `<button type="button" class="tfV4B tfOct" data-oct aria-label="인식 옥타브 바로잡기(소리는 그대로)"><i>8va</i><small>옥타브</small></button>` : ""}${raw ? `<button type="button" class="tfV4B tfRaw" data-fit aria-label="화음을 이 음에 딱 맞춤"><i>🧲</i><small>맞춤</small></button>` : `<button type="button" class="tfV4B tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)"><i>🎤</i><small>원음</small></button>`}<button type="button" class="tfV4B tfOrg" data-r aria-label="${raw ? "이 화음 음을 부른 그대로로" : "이 음 자동 보정으로"}(선생님 고침 지움, 확인 창)"><i>↺</i><small>되돌리기</small></button></div>
         <span class="tfFixN tfV4Hid" data-p hidden></span>${mgNb ? `<button type="button" class="tfV4Mg" data-merge aria-label="옆 조각과 하나로 합치기">⇔ 합치기</button>` : ""}</div>`; }
     else if (uni) { d.classList.add("tfUni");
       d.innerHTML = `<div class="tfFixBox"><div class="tfUniTop"><div class="tfStRow"><span class="tfFixSt"></span><button type="button" class="tfRaw" data-raw aria-label="이 음은 보정 안 함(부른 그대로)">🎤 원음</button><button type="button" class="tfOrg" data-r aria-label="이 음 자동 보정으로(선생님 고침 지움, 확인 창)">↺ 되돌리기</button>${G.TuneAdv && G.TuneAdv.v4Param ? `<button type="button" class="tfV4Sw" data-vsw aria-label="새 고치기 팝업(V4)으로">V4</button>` : ""}</div>
@@ -2204,6 +2207,7 @@
     if (o.back) { const B = o.back; H.o.back = Object.assign({}, B, {
       onFix: wrapF(B.onFix, (f) => `${mmss(f.t0)} · 화음 ${f.midi == null ? "부른 그대로로" : "음 → " + noteName(Math.round(f.midi))}`, fr),
       onFixMany: wrapF(B.onFixMany, (l) => `${mmss(l[0].t0)}~ · 화음 ${l.length}음 맞춤`, (l) => [Math.min(...l.map(x => x.t0)), Math.max(...l.map(x => x.t1 ?? x.t0))]),
+      onTime: wrapF(B.onTime, (f) => `${mmss(f.t0)} · 화음 타이밍${f.reset ? " 원본으로" : ""}`, fr), onAdv: wrapF(B.onAdv, () => "화음 디테일 보정", () => (H.selGet ? H.selGet() : null)),
       onResetRange: wrapF(B.onResetRange, (a, b) => `${mmss(a)}~${mmss(b)} · 화음 부른 그대로로`, (a, b) => [a, b]) }); }
     H.go = async (i) => { if (i < 0 || i >= H.S.length || i === H.ptr) return false; H.ptr = i; H.keep(); onChange();   // (11/06 18:02) 화면 상태는 histSet이 바로 바꾸고, 인터넷 저장은 기다리지 않음(예전엔 저장 끝날 때까지 ~1초 기다린 뒤 음을 골랐음)
       try { const p = o.histSet(H.S[i]); if (p && typeof p.then === "function") p.catch((e) => console.warn("되돌리기", e)); } catch (e) { console.warn("되돌리기", e); } return true; };
@@ -2333,14 +2337,15 @@
     // (12/14 사용자 '블록 위에 가사 보기 온오프 버튼을 맨 위에') 끄면 글자 대신 음 이름(예전 모양) · 아래 가사창은 그대로 · 폰에 기억(공유 화면은 기억 안 씀)
     // (12/14 사용자 '화음이 있는 곡은 화음 버튼이 활성화') 켜면 코러스가 색, 메인이 회색 · 보기만(메인 음이 잘못 고쳐지지 않게 고르기·고치기는 쉼)
     { const bb = wrap.querySelector(".tfBackB"); if (bb && hasBack(cv)) { bb.hidden = false; let was = null;
-        // (12/14 사용자 '화음 음 직접 고치기') 앱이 o.back(화음 저장)을 주면 켠 동안 화음이 고치는 대상: 같은 화면·같은 손짓으로 음 높이·나누기·합치기만(타이밍·디테일은 메인만) · 되돌리기 기록은 한 줄
+        // (12/14 사용자 '화음 음 직접 고치기') 앱이 o.back(화음 저장)을 주면 켠 동안 화음이 고치는 대상: 같은 화면·같은 손짓 · 되돌리기 기록은 한 줄
+        // (12/14 사용자 '화음 보정창도 메인과 똑같이 구현해') 앱이 o.back에 onTime·onAdv를 주면 타이밍·길이·디테일(볼륨·비브라토·기울기·이어짐…)까지 메인과 같은 창
         const canE = !!(o.back && typeof o.back.onFix === "function" && typeof o.onFix === "function"); let M = null;
         const setE = (on) => { if (!!on === !!st.backE) return; try { if (sheetClose) sheetClose(); } catch {} st.msel = null; st.mMode = false; st.mStr = null; st.sel = null;
-          if (on) { if (st.lyrEd) wrap.querySelector(".tfLyrB")?.click(); const adv = !!st.advOn; if (adv && st.advSet) st.advSet(false); if (st.penTool) st.penTool = false;
+          if (on) { if (st.lyrEd) wrap.querySelector(".tfLyrB")?.click(); const adv = !!st.advOn, full_ = typeof o.back.onAdv === "function" && !!G.TuneAdv; try { G.TuneAdv && G.TuneAdv.flush(st); } catch {} if (adv && !full_ && st.advSet) st.advSet(false); if (st.penTool) st.penTool = false;
             M = { cv, o, adv, s: {} }; for (const k of ["onTime", "onAdv", "advGet", "_adv", "voice", "onAddRange", "buMode", "lyrNote", "notes", "_hist", "vbuf", "o"]) M.s[k] = st[k];
-            o = Object.assign({}, o, { onTime: undefined, onAdv: undefined, onNote: undefined, onDelNote: undefined, onAdd: undefined, notes: undefined }, o.back); cv = backEdit(cv); st.o = o;
-            Object.assign(st, { onTime: null, onAdv: null, advGet: undefined, _adv: null, voice: null, onAddRange: null, buMode: false, lyrNote: false, notes: undefined, _hist: null, vbuf: o.vbuf, backE: true }); }
-          else { const m = M; M = null; cv = m.cv; o = m.o; Object.assign(st, m.s); st.backE = false; backShow(cv); if (m.adv && !st.advOn && !st._bkNoAdv && st.advSet) st.advSet(true); }
+            o = Object.assign({}, o, { onTime: undefined, onAdv: undefined, advGet: undefined, voice: undefined, onNote: undefined, onDelNote: undefined, onAdd: undefined, notes: undefined }, o.back); cv = backEdit(cv); st.o = o;
+            Object.assign(st, { onTime: o.onTime || null, onAdv: full_ ? o.onAdv : null, advGet: o.advGet, _adv: null, voice: o.voice || null, onAddRange: null, buMode: typeof o.onTime === "function", lyrNote: false, notes: undefined, _hist: null, vbuf: o.vbuf, backE: true }); if (full_) try { G.TuneAdv.preview(cv, G.TuneAdv.state(st).ne); } catch {} }
+          else { const m = M; M = null; try { G.TuneAdv && G.TuneAdv.flush(st); if (st._adv) Object.defineProperty(cv, "_ne", { value: st._adv.ne, configurable: true, writable: true }); } catch {} cv = m.cv; o = m.o; Object.assign(st, m.s); st.backE = false; backShow(cv); if (m.adv && !st.advOn && !st._bkNoAdv && st.advSet) st.advSet(true); }
           wrap._cv = cv; };
         st.setBack = (on) => { if (!!on === !!(st.backV || st.backE)) return; if (canE) setE(on); else if (on) { if (st.lyrEd) wrap.querySelector(".tfLyrB")?.click(); try { if (sheetClose) sheetClose(); } catch {} st.msel = null; st.mMode = false; st.mStr = null; was = st.lyrNote; st.lyrNote = false; st.backV = backView(cv); }
           else { st.backV = null; if (was != null) st.lyrNote = was; was = null; }
@@ -2523,7 +2528,7 @@
       st.fixVGet = () => v4On(); st.fixVSet = (on) => { if (on === v4On()) return; const vb_ = seg.querySelector("[data-vtop]"); if (vb_) vb_.click(); };
       try { if (localStorage.getItem("tune_adv_default") === "1") setTimeout(() => { if (wrap.isConnected && !st.advOn) { const b0 = seg.querySelector("[data-md2]"); if (b0) b0.click(); } }, 80); } catch {}   // (11/09 사용자) 기본 모드 = 고급
       pen.onclick = () => { st.penTool = !st.penTool; st.penPts = null; if (st.penTool) { pauseNow(); undo("음정선 위에 그리면 그 구간 음높이가 그린 대로 · 그린 선을 톡 = 지우기", null, 4500, "확인"); } paintAdv(); };   // (11/06) 펜으로 그리기
-      gl.onclick = () => { if (st.backV || st.backE) st.setBack(false); try { if (typeof st.songMenu === "function") st.songMenu(); else G.TuneAdv.globalSheet(wrap.querySelector(".tfBox") || wrap, st, cv); } catch (e) { console.warn("고급 보정", e); } };   // (11/24) 보정 설정 = 곡 메뉴와 한 창
+      gl.onclick = () => { if (st.backV || (st.backE && !st.onAdv)) st.setBack(false); try { if (st.backE) G.TuneAdv.globalSheet(wrap.querySelector(".tfBox") || wrap, st, cv); /* 화음을 고치는 중 = 화음 전체 값 */ else if (typeof st.songMenu === "function") st.songMenu(); else G.TuneAdv.globalSheet(wrap.querySelector(".tfBox") || wrap, st, cv); } catch (e) { console.warn("고급 보정", e); } };   // (11/24) 보정 설정 = 곡 메뉴와 한 창
       paintAdv(); }
     const editGo = typeof o.onFix !== "function" && typeof o.onEdit === "function" ? () => { const t = +getT() || 0; close(); try { o.onEdit(t); } catch (e) { console.warn("편집", e); } } : null;
     if (editGo) {   // (11/05 00:14 사용자 '고급 버튼이 어디 있냐') 고치기 기능이 없는 전체화면(레슨 '오늘의 베스트')에서 → 음표 고치기 화면으로
@@ -2590,7 +2595,7 @@
         paintHist(); const cur = histEl.querySelector(".cur"); if (cur) cur.scrollIntoView({ block: "nearest" }); };
       st.tip = tip;
       const step = async (i, note) => { if (st.backV) st.setBack(false);
-        if (o.back || st.backE) { try { if (sheetClose) { const p_ = hist.ptr; hist.t = 0; sheetClose(); hist.t = 0; if (hist.ptr !== p_ && i < p_) i = hist.ptr - 1; } const bk = (k) => JSON.stringify(JSON.parse(hist.S[k]).bk || []); if (hist.S[i] != null && i !== hist.ptr) st.setBack(bk(i) !== bk(hist.ptr)); } catch (e) { console.warn("화음 되돌리기", e); } }   // 바뀌는 쪽(메인·화음)을 보여 주며 되돌림   // 화음을 보는 중 되돌리기 = 메인으로 돌아와 바뀐 음을 보여 줌
+        if (o.back || st.backE) { try { if (sheetClose) { const p_ = hist.ptr; hist.t = 0; sheetClose(); hist.t = 0; if (hist.ptr !== p_ && i < p_) i = hist.ptr - 1; } const bk = (k) => { const h = JSON.parse(hist.S[k]); return JSON.stringify([h.bk || [], h.bt || [], h.bn || null]); }; if (hist.S[i] != null && i !== hist.ptr) st.setBack(bk(i) !== bk(hist.ptr)); } catch (e) { console.warn("화음 되돌리기", e); } }   // 바뀌는 쪽(메인·화음)을 보여 주며 되돌림   // 화음을 보는 중 되돌리기 = 메인으로 돌아와 바뀐 음을 보여 줌
         hist.t = 0; const p0 = hist.ptr; if (lyOn() && !note) { const d = i < p0 ? -1 : 1; document.getElementById("tuneUndo")?.remove(); if (st._lyDrag) return; const s = st._lyH.go(d); tip(s === null ? "되돌릴 가사 고침이 없어요" : s === false ? "그 사이 가사가 바뀌어 되돌릴 수 없어요" : d < 0 ? `↶ ${s} 취소` : `↷ ${s} 다시`); histUI(); return; }   /* (12/14) 가사 고치는 중 ↶ ↷·Ctrl+Z = 가사 고침만 한 칸씩(음표는 안 바뀜 · 구간을 골라 쓰는 동안은 음표) */ try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
         const from = hist.ptr, snap0 = histSnap(); if (!(await hist.go(i))) return;
         if (st.onAdv && G.TuneAdv) { st._adv = null; try { G.TuneAdv.preview(cv, G.TuneAdv.state(st).ne); } catch {} }
