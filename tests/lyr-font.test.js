@@ -15,5 +15,6 @@ const wait = () => new Promise((r) => setTimeout(r, 20));
   m = mk(mem); assert.strictEqual(m.id(), "jua", "다음에 열어도 기억"); m = mk({ tune_lyr_font: "zzz" }); assert.strictEqual(m.id(), "dasi");
   m = mk({ tune_lyr_font: "dokdo" }, true); m.ok(cv); await wait(); delete cv._lyFont; m.ok(cv); await wait(); assert.strictEqual(m.ok(cv).id, "dasi", "못 받으면 기본 글꼴 그대로");
   assert.ok(m.F.length === 7 && new Set(m.F.map((f) => f[0])).size === 7 && m.F.map((f) => f[0]).join() === "dasi,jua,dongle,dokdo,dodum,serif,noto"); assert.ok(T.includes('data-a="f">가사 글꼴<'));
+  { const i = T.indexOf("const ink = (s_, x, yy, size)"), body = T.slice(i, T.indexOf("\n", T.indexOf("g.fillText(s_, x, yy); };", i))), thick = m.F.map((f) => f[0]).filter((id) => { let n = 0; new Function("HW", "g", body + "; ink('가', 0, 0, 20);")({ id }, { strokeText: () => n++, fillText() {} }); return n; }); assert.strictEqual(thick.join(), "dasi,dodum", "글자 굵게(테두리)는 두 글꼴만"); }
   console.log("ok lyr-font");
 })().catch((e) => { console.error(e); process.exit(1); });
