@@ -1,7 +1,7 @@
 // 노래 영상 — 화면과 조작
-import { plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, sameSong, cl, MIN, TAIL } from "./core.mjs";
+import { plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX } from "./core.mjs";
 import { compose, title, loadFonts, FONTS } from "./draw.mjs";
-import { DB, keep, drop, fetchFile, sweep, probe, tags, thumbs, render } from "./media.mjs";
+import { DB, keep, drop, fetchFile, sweep, probe, photo, picThumb, isPic, tags, thumbs, render } from "./media.mjs";
 const $ = (s) => document.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const IC = { x: "M6 6l12 12M18 6L6 18", undo: "M9 6L4 11l5 5M4 11h10a6 6 0 010 12h-2", set: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM9 14.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z", film: "M4 5h16v14H4zM8 5v14M16 5v14M4 10h4M4 14h4M16 10h4M16 14h4", mus: "M9 18V6l11-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z", ly: "M4 6h16M4 11h10M4 16h16M4 21h7", snd: "M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11", mute: "M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5", rng: "M6 4v16M18 4v16M6 8h12M6 16h12", l: "M14 6l-6 6 6 6M20 12H8", r: "M10 6l6 6-6 6M4 12h12", del: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", play: "M8 5l11 7-11 7z", pause: "M7 5h3v14H7zM14 5h3v14h-3z", ok: "M5 12l5 5L20 7" };
 const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`, mm = (t) => { t = Math.max(0, t); return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); }, m1 = (t) => { t = Math.round(t * 10) / 10; return Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0"); };
@@ -49,11 +49,16 @@ const pbtn = () => { $("#pp").innerHTML = ic(playing ? "pause" : "play"); $("#pp
 /* ── 미리보기 영상: 지금 보이는 것과 2초 안에 나올 것만 열어 둠 ── */
 const VD = new Map();
 const shut = (k) => { const v = VD.get(k); if (!v) return; VD.delete(k); v.el.pause(); v.src?.disconnect(); v.g?.disconnect(); v.el.removeAttribute("src"); v.el.load(); };
-const shutAll = () => [...VD.keys()].forEach(shut);
+const shutAll = () => { [...VD.keys()].forEach(shut); [...IM.keys()].forEach(unpic); };
+/* 사진도 지금 보이는 것과 바로 다음 것만 펼쳐 둠 */
+const IM = new Map(), unpic = (id) => { const v = IM.get(id); IM.delete(id); v?.b?.close(); };
+function pic(id) { if (IM.has(id)) return; const v = {}; IM.set(id, v); createImageBitmap(F.get(id)).then((b) => { if (IM.get(id) !== v) return b.close(); v.b = b; if (!playing && scr === "edit") frame(); }, () => setTimeout(() => { if (IM.get(id) === v) IM.delete(id); }, 1000)); }   // 못 펼치면 1초 뒤 다시
 function videos() {
   const on = layersAt(P, T), soon = playing ? P.filter((q) => q.s > T && q.s < T + 2 && q.s < P.C).slice(0, 1) : [], need = new Set([...on.map((l) => l.q.c.id), ...soon.map((q) => q.c.id)]);
   for (const k of [...VD.keys()]) if (!need.has(k)) shut(k);
+  const pics = new Set([...on.map((l) => l.q), ...soon].filter((q) => q.c.img && F.has(q.c.m)).map((q) => q.c.m)); for (const k of [...IM.keys()]) if (!pics.has(k)) unpic(k); pics.forEach(pic);
   for (const { q, t } of [...on, ...soon.map((q) => ({ q, t: q.c.a, w: 1 }))]) {
+    if (q.c.img) continue;
     let v = VD.get(q.c.id); if (!v) { const u = url(q.c.m); if (!u) continue; const el = document.createElement("video"); el.playsInline = true; el.muted = true; el.preload = "auto"; el.src = u; v = { el }; VD.set(q.c.id, v); el.addEventListener("seeked", () => { if (!playing) { frame(); } }); el.addEventListener("loadeddata", () => { if (!playing) frame(); }); }
     const el = v.el, act = T >= q.s && (!playing || raw() > from - .06), d = el.currentTime - t;
     if (playing && act) { v.go = -1;
@@ -69,13 +74,13 @@ function frame() {
   const [rw, rh] = RT[S.ratio], vw = $("#vw"), k = Math.min((vw.clientWidth || 360) / rw, (vw.clientHeight || 200) / rh), w = Math.floor(rw * k), h = Math.floor(rh * k), d = D(), cw = Math.round(w * d), ch = Math.round(h * d);
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = w + "px"; cv.style.height = h + "px"; }
   if (!saving) videos(); const g = cv.getContext("2d", { alpha: false });
-  compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const el = VD.get(q.c.id)?.el, m = M.get(q.c.m), okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
+  compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const m = M.get(q.c.m); if (q.c.img) { const b = IM.get(q.c.m)?.b || near(q.c.m, 0); return { al, w: m?.w, h: m?.h, pan: q.c.ox, kb: kbOf(q, T), draw: b ? (g, x, y, w, h) => g.drawImage(b, x, y, w, h) : null }; } const el = VD.get(q.c.id)?.el, okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
   $("#now").textContent = m1(T); $("#tot").textContent = "/ " + mm(P.end); document.querySelectorAll(".ly").forEach((b) => { const l = L[b.dataset.n]; b.classList.toggle("now", !!l && T >= l.t && T < l.e); });
 }
 /* 장면 조각 */
 function near(id, t) { const a = TH.get(id); if (!a || !a.length) return null; let b = a[0]; for (const x of a) if (Math.abs(x.t - t) < Math.abs(b.t - t)) b = x; return b.c; }
 let rt; const refilm = () => { clearTimeout(rt); rt = setTimeout(() => { if (scr === "edit" && !drag) tl(playing); if (scr === "range") rfilm(); }, 250); };
-let tq = Promise.resolve(); function mkThumbs(id) { if (TH.has(id)) return; TH.set(id, []); const d = M.get(id).dur, n = Math.round(cl(d / 3, 8, 36)); const go = TH.get(id), f = F.get(id); tq = tq.then(() => thumbs(f, Array.from({ length: n }, (_, i) => d * (i + .5) / n), (x) => { go.push(x); refilm(); }, () => TH.get(id) === go)); }
+let tq = Promise.resolve(); function mkThumbs(id) { if (TH.has(id)) return; TH.set(id, []); if (M.get(id).kind === "img") { const go = TH.get(id), f = F.get(id); tq = tq.then(() => picThumb(f)).then((x) => { go.push(x); refilm(); }).catch(() => {}); return; } const d = M.get(id).dur, n = Math.round(cl(d / 3, 8, 36)); const go = TH.get(id), f = F.get(id); tq = tq.then(() => thumbs(f, Array.from({ length: n }, (_, i) => d * (i + .5) / n), (x) => { go.push(x); refilm(); }, () => TH.get(id) === go)); }
 function film(c, id, a, b, w, h) { const d = D(), m = M.get(id); c.width = Math.max(1, Math.min(6000, w * d)); c.height = h * d; c.style.width = w + "px"; const g = c.getContext("2d"), W = c.width, HH = c.height, tw0 = HH * cl(m.w / m.h, .6, 1.6), n = Math.max(1, Math.ceil(W / tw0)), tw = W / n; g.fillStyle = "#2b2e36"; g.fillRect(0, 0, W, HH); for (let i = 0; i < n; i++) { const t = near(id, a + (b - a) * (i + .5) / n); if (!t) continue; const s = Math.max(tw / t.width, HH / t.height); g.save(); g.beginPath(); g.rect(i * tw, 0, tw + 1, HH); g.clip(); g.drawImage(t, i * tw + (tw - t.width * s) / 2, (HH - t.height * s) / 2, t.width * s, t.height * s); g.restore(); } }
 
 function tl(hold) {
@@ -99,8 +104,8 @@ function tl(hold) {
 }
 function tools() {
   const c = S.clips[sel], b = (a, i, t, o = "") => `<button data-a="${a}" ${o}>${ic(i)}${t}</button>`, left = P.mend - P.vend, m = c && M.get(c.m), [rw, rh] = RT[S.ratio];
-  $("#tools").innerHTML = c ? `<div class="tg">${b("range1", "rng", "구간")}${b("move:-1", "l", "앞으로", sel ? "" : "disabled")}${b("move:1", "r", "뒤로", sel < S.clips.length - 1 ? "" : "disabled")}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
-    : `<div class="tg">${b("pick", "film", "영상")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>영상을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>" : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
+  $("#tools").innerHTML = c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간")}${b("move:-1", "l", "앞으로", sel ? "" : "disabled")}${b("move:1", "r", "뒤로", sel < S.clips.length - 1 ? "" : "disabled")}${b("del", "del", "지우기")}</div>${m && Math.abs(m.w / m.h - rw / rh) > .03 ? "<p>위 화면을 밀면 보이는 자리가 바뀝니다.</p>" : ""}`
+    : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>" : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
   $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#empty").classList.toggle("on", !S.clips.length); $("#pname").textContent = S.song ? S.song[0] : S.mus ? S.mus.title : "새 영상";
 }
 const all = (hold) => { calc(); tl(hold); tools(); frame(); };
@@ -110,7 +115,7 @@ function show(n) { play(false); scr = n; queueMicrotask(hsync); if (n !== "edit"
 /* ── 내 영상 · 첫 실행 ── */
 async function home() {
   const a = (await DB.all("proj").catch(() => [])).sort((a, b) => b.t - a.t); if (scr !== "home") return;
-  $("#s-home").innerHTML = `<div class="bar" style="height:72px;padding-left:18px"><strong style="font-size:24px">내 영상</strong><button data-a="sheet:set" aria-label="설정">${ic("set")}</button></div><div id="list">${a.map((p) => `<div class="pj"><button class="rowb" data-a="open:${p.id}">${p.img ? `<img src="${esc(p.img)}" alt="">` : "<i></i>"}<span><b>${esc(p.S.song ? p.S.song[0] : p.S.mus ? p.S.mus.title : "새 영상")}</b><small>${mm(p.len || 0)} · 영상 ${p.S.clips.length}개</small></span></button><button data-a="sheet:gone:${p.id}" aria-label="지우기">${ic("del")}</button></div>`).join("") || '<p style="color:var(--m)">아직 만든 영상이 없습니다.</p>'}</div><div class="foot"><button class="pri" data-a="fresh">새로 만들기</button></div>`;
+  $("#s-home").innerHTML = `<div class="bar" style="height:72px;padding-left:18px"><strong style="font-size:24px">내 영상</strong><button data-a="sheet:set" aria-label="설정">${ic("set")}</button></div><div id="list">${a.map((p) => `<div class="pj"><button class="rowb" data-a="open:${p.id}">${p.img ? `<img src="${esc(p.img)}" alt="">` : "<i></i>"}<span><b>${esc(p.S.song ? p.S.song[0] : p.S.mus ? p.S.mus.title : "새 영상")}</b><small>${mm(p.len || 0)} · ${p.S.clips.some((c) => c.img) ? "영상/사진" : "영상"} ${p.S.clips.length}개</small></span></button><button data-a="sheet:gone:${p.id}" aria-label="지우기">${ic("del")}</button></div>`).join("") || '<p style="color:var(--m)">아직 만든 영상이 없습니다.</p>'}</div><div class="foot"><button class="pri" data-a="fresh">새로 만들기</button></div>`;
 }
 const demoCard = (c, n) => { if (!c) return; const g = c.getContext("2d"), W = c.width, HH = c.height, q = g.createLinearGradient(0, 0, 0, HH); q.addColorStop(0, "#4a5fa5"); q.addColorStop(.62, "#ffb27a"); q.addColorStop(.63, "#b9675f"); q.addColorStop(1, "#1f3a63"); g.fillStyle = q; g.fillRect(0, 0, W, HH); g.fillStyle = "#fff0c2"; g.beginPath(); g.arc(W * .66, HH * .44, HH * .12, 0, 7); g.fill(); title(g, W, HH, 3.4, 6, ["곡 제목", "원곡가수"], n); };
 const card = (c, i) => { const d = () => demoCard($(c), $(i)?.value.trim()); d(); loadFonts("곡 제목원곡가수" + ($(i)?.value || "")).then(d); };
@@ -128,11 +133,13 @@ const fit = () => { calc(); if (P.end) { pps = cl(($("#tl").clientWidth || 360) 
 let kq = Promise.resolve(), kn = 0; addEventListener("beforeunload", (e) => { if (kn) e.preventDefault(); });
 async function addMedia(file, info) { const id = uid(), m = { id, name: file.name, type: file.type, ...info }; M.set(id, m); F.set(id, file); const ok = await DB.put("media", m).then(() => 1, () => 0); kn++; kq = kq.then(async () => { const k = ok && await keep(id, file); kn--; if (scr === "edit") tools(); if (!k) toast("폰에 빈 자리가 모자라 이 파일은 앱을 닫기 전까지만 쓸 수 있습니다."); }); return id; }
 $("#fv").addEventListener("change", async (e) => {
-  const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; const add = []; let bad = "";
-  for (const [i, f] of fs.entries()) { busy(fs.length > 1 ? `영상 살펴보는 중 ${i + 1}/${fs.length}` : "영상 살펴보는 중"); const r = await probe(f); if (r.err || r.dur < MIN) { bad = `${f.name}: ${r.err || "1초보다 짧습니다"}`; continue; } add.push({ id: uid(), m: await addMedia(f, r), a: 0, b: r.dur, ox: 0 }); }
+  const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; const add = []; let bad = "", np = S.clips.filter((c) => c.img).length;
+  for (const [i, f] of fs.entries()) { busy(fs.length > 1 ? `살펴보는 중 ${i + 1}/${fs.length}` : "살펴보는 중"); const im = isPic(f), r = await (im ? photo(f) : probe(f)); if (r.err || r.dur < MIN) { bad = `${f.name}: ${r.err || "1초보다 짧습니다"}`; continue; } if (im) { const { file, ...info } = r; add.push({ id: uid(), m: await addMedia(file, info), a: 0, b: PIC, ox: 0, img: 1, kb: np++ }); } else add.push({ id: uid(), m: await addMedia(f, r), a: 0, b: r.dur, ox: 0 }); }
   busy(); if (bad) toast(bad); if (!add.length) return; snap(); const n = S.clips.length;
-  if (!n) { const m = M.get(add[0].m), r = m.w / m.h; S.ratio = r > 1.15 ? "16:9" : r < .87 ? "9:16" : "1:1"; }
-  S.clips.push(...add); add.forEach((c) => mkThumbs(c.m)); R = { add: 1, q: add.map((_, i) => n + i), i: 0, t: 0 }; calc(); show("range");
+  if (!n) { const m = M.get((add.find((c) => !c.img) || add[0]).m), r = m.w / m.h; S.ratio = r > 1.15 ? "16:9" : r < .87 ? "9:16" : "1:1"; }
+  S.clips.push(...add); add.forEach((c) => mkThumbs(c.m)); const vq = add.flatMap((c, i) => c.img ? [] : [n + i]);
+  if (!vq.length) { sel = -1; calc(); T = Math.min(P[n].s + P[n].x, P.C); show("edit"); fit(); return keepPJ(); }   // 사진만 넣으면 구간 고르기 없이 바로
+  R = { add: 1, q: vq, i: 0, t: 0 }; calc(); show("range");
 });
 $("#fm").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return; busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
@@ -162,7 +169,7 @@ function rdraw() {
   s("#ha", { display: ins("a") ? "" : "none", left: a - 31 + "px" }); s("#hb", { display: ins("b") ? "" : "none", left: b - 13 + "px" }); s("#sh0", { left: 0, width: a + "px" }); s("#sh1", { left: b + "px", width: w - b + "px" }); s("#rw", { left: a + "px", width: b - a + "px" }); s("#rn", { left: X(R.t) + "px" });
   $("#oa").textContent = m1(c.a); $("#ob").textContent = m1(c.b); $("#rt").textContent = m1(R.t); $("#rl").textContent = `${+(c.b - c.a).toFixed(1)}초 사용`;
 }
-function setIO(c, k, v) { const d = M.get(c.m).dur; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, 0, c.b - MIN); else c.b = cl(v, c.a + MIN, d); }
+function setIO(c, k, v) { const d = M.get(c.m).dur; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, c.b - MIN); else c.b = cl(v, c.a + MIN, d); }
 
 /* ── 아래에서 올라오는 창 ── */
 let inst = null; addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst = e; });
@@ -181,6 +188,7 @@ const SH = {
   paste() { return ["가사 붙여 넣기", true, `<label for="pt">한 줄에 한 소절씩<textarea id="pt" rows="6">${esc(paste)}</textarea></label><button class="pri" data-a="tapGo" ${BIG}>노래 들으며 맞추기</button>`]; },
   tap() { const n = S.ly ? S.ly.lines.length : 0; return ["줄마다 맞추기", true, tapQ.length ? `<div class="rowb"><span style="text-align:center"><small>다음에 부를 줄 (${n + 1}/${n + tapQ.length})</small><b style="font-size:19px">${esc(tapQ[0])}</b><small>${esc(tapQ[1] || "마지막 줄입니다")}</small></span></div><button class="pri" data-a="tapHit" ${HUGE}>지금 부르기 시작</button><div class="grid2"><button class="sec" data-a="play">${playing ? "멈춤" : "재생"}</button><button class="sec" data-a="tapBack" ${n ? "" : "disabled"}>한 줄 되돌리기</button></div>` : `<p>${n}줄을 모두 맞췄습니다.</p><button class="pri" data-a="close" ${BIG}>끝</button><button class="sec" data-a="tapBack">한 줄 되돌리기</button>`]; },
   line() { const l = S.ly.lines[lyI]; return ["자막 고치기", true, `<label for="lx">${lyI + 1}번째 줄<input id="lx" type="text" value="${esc(l[1])}"></label><div class="grid2"><button class="sec" data-a="lineDel">이 줄 빼기</button><button class="pri" data-a="lineOk">고치기</button></div><button class="sec" data-a="sheet:sync">시작 맞추기</button>`]; },
+  len() { const n = +(S.clips[sel].b - S.clips[sel].a).toFixed(1); return ["사진 길이", true, `<div class="seg" style="grid-template-columns:repeat(4,1fr)">${[3, 5, 8, 12].map((v) => `<button data-a="len:${v}" aria-pressed="${n === v}" style="min-height:64px">${v}초</button>`).join("")}</div>${S.mus ? `<button class="sec" data-a="lenFit" ${BIG}>모든 사진을 노래 길이에 맞추기</button>` : ""}`]; },
   snd() { const o = S.snd; return ["영상 소리", true, `<div class="rowb"><span><b>영상에 찍힌 소리도 넣기</b></span><button class="tog" role="switch" aria-checked="${o.on}" aria-label="영상에 찍힌 소리도 넣기" data-a="snd"></button></div>${o.on ? `<div class="seg">${[[-18, "작게"], [-12, "보통"], [-6, "크게"]].map(([d, t]) => `<button data-a="db:${d}" aria-pressed="${o.db === d}" style="min-height:72px">${t}<br><small>−${-d}dB</small></button>`).join("")}</div>` : ""}`]; },
   save() {
     const p = saving; if (p && p.done) return ["저장", true, `<div class="rowb">${ic("ok")}<span><b>저장했습니다</b><small>갤러리의 다운로드 폴더에 있습니다</small></span></div>${navigator.canShare && navigator.canShare({ files: [p.file] }) ? `<button class="pri" data-a="share" ${BIG}>카톡·유튜브로 보내기</button>` : ""}<button class="sec" data-a="down">한 번 더 내려받기</button>`];
@@ -189,7 +197,7 @@ const SH = {
   },
 };
 let R0 = [];
-function sheet(n, arg = "") { shName = n; shArg = arg; queueMicrotask(hsync); const e = $("#sheet"); if (!n) { e.className = ""; $("#dim").classList.remove("on"); return; } if (n === "sync" && !L.length || n === "mus" && !S.mus) return sheet(n === "mus" ? "" : "ly"); const [t, low, b] = SH[n](arg), y = e.scrollTop; e.className = "on" + (low ? " low" : ""); e.setAttribute("aria-label", t); $("#dim").classList.add("on"); $("#dim").style.background = low ? "transparent" : ""; e.innerHTML = `<header><strong>${t}</strong>${saving && !saving.done ? "" : `<button data-a="close" aria-label="닫기">${ic("x")}</button>`}</header>${b}`; e.scrollTop = y; if (n === "set") card("#sc", "#sn"); }
+function sheet(n, arg = "") { shName = n; shArg = arg; queueMicrotask(hsync); const e = $("#sheet"); if (!n) { e.className = ""; $("#dim").classList.remove("on"); return; } if (n === "sync" && !L.length || n === "mus" && !S.mus || n === "len" && !S.clips[sel]?.img) return sheet(n === "sync" ? "ly" : ""); const [t, low, b] = SH[n](arg), y = e.scrollTop; e.className = "on" + (low ? " low" : ""); e.setAttribute("aria-label", t); $("#dim").classList.add("on"); $("#dim").style.background = low ? "transparent" : ""; e.innerHTML = `<header><strong>${t}</strong>${saving && !saving.done ? "" : `<button data-a="close" aria-label="닫기">${ic("x")}</button>`}</header>${b}`; e.scrollTop = y; if (n === "set") card("#sc", "#sn"); }
 
 /* ── 저장 ── */
 const fname = () => ((S.song ? S.song[0] : S.mus ? S.mus.title : "노래 영상") + (sgOf() ? " - Covered By " + sgOf() : "")).replace(/[\\/:*?"<>|\n]/g, " ").slice(0, 90) + ".mp4";
@@ -218,11 +226,13 @@ const A = {
   undo() { if (!H.length) return; play(false); S = JSON.parse(H.pop()); sel = -1; loadMus(S.mus ? S.mus.m : "").then(() => { re(); fonts(); }); re(); keepPJ(); },
   pick() { play(false); $("#fv").click(); }, mus() { play(false); $("#fm").click(); },
   clip(i) { play(false); sel = sel === +i ? -1 : +i; const q = P[sel]; if (q && (T < q.s || T > q.e)) T = Math.min(q.s + q.x + .3, P.C - .1); all(); }, async xf(i) { const q = P[i]; sel = -1; T = Math.max(0, q.s - 1); all(); await play(true); stopAt = q.s + q.x + 1; },
+  len(v) { ed(() => { const c = S.clips[sel]; c.a = 0; c.b = +v; }); },
+  lenFit() { const n = picFit(S); ed(() => { for (const c of S.clips) if (c.img) { c.a = 0; c.b = n; } }); sheet(""); sel = -1; fit(); toast(`사진을 ${+n.toFixed(1)}초씩으로 맞췄습니다.`); },
   range1() { snap(); R = { q: [sel], i: 0, t: S.clips[sel].a }; show("range"); },
   del() { ed(() => { S.clips.splice(sel, 1); sel = -1; }); toast("지웠습니다. 위쪽 화살표로 되돌릴 수 있습니다."); },
   move(d) { const j = sel + +d; ed(() => { const [c] = S.clips.splice(sel, 1); S.clips.splice(j, 0, c); sel = j; T = plan(S)[j].s + .01; }); },
   rPlay() { const v = $("#rv"); if (!v.paused) return v.pause(); if (R.t >= rd0() - .1) { R.t = 0; v.currentTime = 0; } v.play().catch(() => {}); },
-  rBack() { if (R.add) { const n = R.i, dr = new Set(R.q.slice(n)); S.clips = S.clips.filter((_, i) => !dr.has(i)); if (n) toast(`구간을 고른 ${n}개만 넣었습니다.`); else S = JSON.parse(H.pop()); } else if (H.length) S = JSON.parse(H.pop()); sel = -1; show("edit"); keepPJ(); },
+  rBack() { if (R.add) { const n = R.i, dr = new Set(R.q.slice(n)); S.clips = S.clips.filter((_, i) => !dr.has(i)); if (n) toast("구간을 고르지 않은 영상은 뺐습니다."); else S = JSON.parse(H.pop()); } else if (H.length) S = JSON.parse(H.pop()); sel = -1; show("edit"); keepPJ(); },
   rPrev() { R.i--; R.z = null; R.t = rc().a; range(); },
   rSet(k) { const c = rc(); if (k === "a" && R.t > c.b - MIN) c.b = rd0(); if (k === "b" && R.t < c.a + MIN) return toast("시작보다 뒤에서 눌러 주세요."); setIO(c, k, R.t); if (k === "b") $("#rv").pause(); rdraw(); },
   rMore() { const n = R.q[R.i], c = S.clips[n], d = rd0(); if (c.b + MIN >= d) return toast("‘여기까지’를 먼저 눌러 앞 구간을 정해 주세요."); const a = Math.min(d - MIN, c.b + .5); S.clips.splice(n + 1, 0, { id: uid(), m: c.m, a, b: d, ox: c.ox }); R.q = R.q.slice(0, R.i + 1).concat(n + 1, R.q.slice(R.i + 1).map((x) => x + 1)); R.i++; R.t = a; R.z = null; range(); toast("같은 영상의 다음 구간입니다."); },
@@ -238,11 +248,11 @@ const A = {
   line(i) { lyI = +i; play(false); T = cl(L[i].t + .4, 0, P.C); all(); sheet("line"); }, lineOk() { const v = $("#lx").value.trim(); if (!v) return; ed(() => S.ly.lines[lyI][1] = v); sheet(""); fonts(); }, lineDel() { sheet(""); ed(() => { if (S.ly.lines.length < 2) S.ly = null; else S.ly.lines.splice(lyI, 1); }); },
   lyI(d) { lyI = cl(lyI + +d, 0, L.length - 1); play(false); T = cl(L[lyI].t - 1, 0, P.C); all(); sheet("sync"); },
   lyHere() { let d = T - L[lyI].t; const a = S.ly.lines, i = lyI; if (i) d = Math.max(d, a[i - 1][0] + .3 - a[i][0]); snap(); a.forEach((l, k) => { if (k >= i) l[0] += d; }); all(playing); sheet("sync"); keepPJ(); toast("맞췄습니다."); },
-  async tapGo() { const a = $("#pt").value.split("\n").map((x) => x.trim()).filter(Boolean); if (!a.length) return toast("가사를 붙여 넣어 주세요."); if (!S.clips.length) return toast("영상을 먼저 넣어 주세요."); paste = ""; const q = R0[0] ? [R0[0].trim(), (R0[1] || "").trim()] : null; R0 = []; lyQ = "idle"; ed(() => { if (q && q[0]) S.song = q; S.ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines: [], rest: a }; }); tapQ = [...a]; T = 0; all(); sheet("tap"); fonts(); await play(true); if (shName === "tap") sheet("tap"); },
+  async tapGo() { const a = $("#pt").value.split("\n").map((x) => x.trim()).filter(Boolean); if (!a.length) return toast("가사를 붙여 넣어 주세요."); if (!S.clips.length) return toast("영상이나 사진을 먼저 넣어 주세요."); paste = ""; const q = R0[0] ? [R0[0].trim(), (R0[1] || "").trim()] : null; R0 = []; lyQ = "idle"; ed(() => { if (q && q[0]) S.song = q; S.ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines: [], rest: a }; }); tapQ = [...a]; T = 0; all(); sheet("tap"); fonts(); await play(true); if (shName === "tap") sheet("tap"); },
   tapHit() { const f = S.mus ? S.mus.from : 0, p = S.ly.lines[S.ly.lines.length - 1]; S.ly.lines.push([Math.max(T + f, p ? p[0] + .3 : 0), tapQ.shift()]); S.ly.rest = [...tapQ]; keepPJ(); calc(); tl(playing); sheet("tap"); frame(); if (!tapQ.length) fonts(); },
   async tapBack() { const l = S.ly.lines.pop(); if (!l) return; tapQ.unshift(l[1]); S.ly.rest = [...tapQ]; keepPJ(); const on = playing; await play(false); T = Math.max(0, l[0] - (S.mus ? S.mus.from : 0) - 3); all(); sheet("tap"); if (on) { await play(true); if (shName === "tap") sheet("tap"); } },
   async tapMore() { snap(); tapQ = [...S.ly.rest]; const l = S.ly.lines[S.ly.lines.length - 1]; lyQ = "idle"; T = l ? Math.max(0, l[0] - (S.mus ? S.mus.from : 0) - 3) : 0; all(); sheet("tap"); await play(true); if (shName === "tap") sheet("tap"); },
-  snd() { ed(() => S.snd.on = !S.snd.on); if (S.snd.on && !S.clips.some((c) => M.get(c.m).aud)) toast("이 영상에는 소리가 없습니다."); }, db(v) { ed(() => S.snd.db = +v); }, rat(v) { ed(() => S.ratio = v); }, save() { save(); }, saveX() { if (saving) saving.x = true; },
+  snd() { ed(() => S.snd.on = !S.snd.on); if (S.snd.on && !S.clips.some((c) => M.get(c.m).aud)) toast("넣은 영상에 소리가 없습니다."); }, db(v) { ed(() => S.snd.db = +v); }, rat(v) { ed(() => S.ratio = v); }, save() { save(); }, saveX() { if (saving) saving.x = true; },
   down() { down(saving.file); }, async share() { try { await navigator.share({ files: [saving.file], title: saving.file.name }); } catch { /* 닫음 */ } },
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; const a = b.dataset.a.split(":"), n = a.shift(); if (n === "sheet") A.sheet(a[0], a.slice(1).join(":")); else A[n](a.join(":")); queueMicrotask(hsync); });
@@ -268,7 +278,7 @@ TL.addEventListener("pointermove", (e) => {
   const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (e.clientX - drag.x) / pps); if (o === c[drag.k]) return; calc(); tl(true); if (drag.k === "a") $("#trk").style.transform = `translateX(${(c.a - drag.v) * pps}px)`;
   const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.e - .05, 0, P.C - .01); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이";
 });
-const up = () => { if (!drag) return; const d = drag; drag = null; if (d.pan) { if (d.mv) { const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; all(); keepPJ(); };
+const up = () => { if (!drag) return; const d = drag; drag = null; if (d.pan) { if (d.mv) { const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
 TL.addEventListener("pointerup", up); TL.addEventListener("pointercancel", up);
 let pz = null; const dist = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
 TL.addEventListener("touchstart", (e) => { if (e.touches.length === 2) pz = [dist(e), pps]; }, { passive: true }); TL.addEventListener("touchmove", (e) => { if (pz && e.touches.length === 2) { e.preventDefault(); pps = cl(pz[1] * dist(e) / pz[0], 2.5, 90); tl(); } }, { passive: false }); TL.addEventListener("touchend", () => pz = null);

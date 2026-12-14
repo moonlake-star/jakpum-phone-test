@@ -1,5 +1,5 @@
 // 노래 영상 — 화면 없이 시험할 수 있는 계산: 시간표·가사·mp3 정보·리미터
-export const XF = 2, TAIL = 7, FADE = 3, MIN = 1;
+export const XF = 2, TAIL = 7, FADE = 3, MIN = 1, PIC = 5, PICMAX = 600;   // PIC: 사진 기본 5초
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const ease = (x) => .5 - .5 * Math.cos(Math.PI * cl(x, 0, 1));
 
@@ -21,6 +21,18 @@ export function plan(S) {
 }
 /* t초에 보이는 영상(아래→위)과 진하기 */
 export const layersAt = (P, t) => t >= P.C ? [] : P.filter((q) => t >= q.s && t < q.e).map((q) => ({ q, al: q.gx ? cl((t - q.gs) / q.gx, 0, 1) : 1, t: q.c.a + t - q.s }));
+/* 사진은 켄 번스: 천천히 다가가거나 물러나며 옆으로 흐름. 사진마다 네 가지를 번갈아 씀. 돌려주는 값은 그릴 자리 [x, y, w, h](화면을 늘 꽉 채움) */
+export const kbOf = (q, t) => q.c.img ? [q.c.kb || 0, cl((t - q.s) / q.len, 0, 1), Math.min(.14, q.len * .03)] : null;
+export function kenBurns([n, p, amt], w, h, W, H, pan = 0) {
+  const k = n % 4, [dx, dy] = [[1, -1], [-1, 1], [-1, -1], [1, 1]][k], z = 1.02 + amt * (k % 2 ? 1 - p : p), s = Math.max(W / w, H / h), go = (p - .5) * 1.4;
+  const ax = (F, f, d) => { const full = f * s * z, sl = (full - F) / 2, s0 = (f * s - F) / 2; return [(F - full) / 2 + cl(pan * s0 + d * go * (Math.min(sl - s0, F * .08) + Math.min(s0 * .25, F * .1)), -sl, sl), full]; };
+  const [x, ww] = ax(W, w, dx), [y, hh] = ax(H, h, dy); return [x, y, ww, hh];
+}
+/* 노래 끝에 딱 맞는 사진 한 장의 길이(모든 사진을 같은 길이로) */
+export function picFit(S) {
+  const end = (n) => plan({ ...S, clips: S.clips.map((c) => c.img ? { ...c, a: 0, b: n } : c) }).vend, goal = S.mus.dur - S.mus.from; let a = MIN, b = PICMAX;
+  if (end(a) >= goal) return a; if (end(b) <= goal) return b; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (end(m) < goal) a = m; else b = m; } return Math.ceil(b * 100) / 100;
+}
 /* 영상 소리 크기: 겹치는 동안 교차(크기 합이 일정하게 들리도록 제곱근) · 화면이 어두워질 때 같이 작아짐 */
 export function clipGain(P, q, t, snd) {
   if (!snd.on || t < q.s || t >= q.e || t >= P.C) return 0;
