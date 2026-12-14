@@ -10,9 +10,21 @@
   // (12/10) 가사 글꼴: 처음 가사를 그릴 때 한 번 받음(약 0.5MB) — 받기 전·실패하면 기본 글꼴로 그림
   const LYR_FONT_URL = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? new URL("fonts/lyrics-dasi-sijaghae.woff2", s).href : ""; } catch (e) { return ""; } })();
   let _lyrF = 0;   // 0 = 아직 · 1 = 받는 중 · 2 = 됨 · 3 = 실패
-  function lyrFontOk() {
+  // (12/14 사용자 '가사 글꼴을 선택할 수 있으면') [번호, 이름, 글꼴, 굵기, 크기 배율] — 모두 OFL 무료(Google Fonts). 고른 것만 받고, 받는 동안·못 받으면 기본 손글씨. 고른 글꼴은 이 기기에 기억
+  //  (같은 날 사용자 '감성과 가독성 테마로 상업무료 8개 정도') 앞 4개 = 감성 · 뒤 4개 = 가독성
+  const LYR_FONTS = [["dasi", "기본 손글씨", "JkLyr", 400, 1.3, "감성"], ["pen", "나눔펜", "Nanum Pen Script", 400, 1.35, "감성"], ["gamja", "감자꽃", "Gamja Flower", 400, 1.22, "감성"], ["batang", "고운바탕", "Gowun Batang", 700, 1.03, "감성"],
+    ["jua", "주아", "Jua", 400, 1.1, "가독성"], ["dohyeon", "도현", "Do Hyeon", 400, 1.14, "가독성"], ["dodum", "고운돋움", "Gowun Dodum", 400, 1.03, "가독성"], ["noto", "본고딕", "Noto Sans KR", 700, 1, "가독성"]];
+  const DASI = { id: "dasi", ff: "'JkLyr', system-ui, sans-serif", wt: "400", k: 1.3 }, _lyCss = {}; let _lyId = null;
+  function lyrFontId() { if (_lyId == null) { let v = ""; try { v = localStorage.getItem("tune_lyr_font") || ""; } catch (e) {} _lyId = LYR_FONTS.some((f) => f[0] === v) ? v : "dasi"; } return _lyId; }
+  function setLyrFont(id) { if (!LYR_FONTS.some((f) => f[0] === id)) return; _lyId = id; try { localStorage.setItem("tune_lyr_font", id); } catch (e) {} }
+  function lyrCss(f) { return _lyCss[f[0]] || (_lyCss[f[0]] = new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${f[2].replace(/ /g, "+")}${f[3] === 700 ? ":wght@700" : ""}&display=swap`; l.onload = ok; l.onerror = () => { l.remove(); delete _lyCss[f[0]]; no(new Error("font")); }; document.head.appendChild(l); })); }
+  function lyrFontOk(cv) {
     if (_lyrF === 0) { _lyrF = 3; try { if (LYR_FONT_URL && typeof FontFace === "function" && document.fonts) { _lyrF = 1; new FontFace("JkLyr", `url(${LYR_FONT_URL})`).load().then((f) => { document.fonts.add(f); _lyrF = 2; }, () => { _lyrF = 3; }); } } catch (e) { _lyrF = 3; } }
-    return _lyrF === 2;
+    const id = lyrFontId(), base = _lyrF === 2 ? DASI : null; if (id === "dasi" || !cv || !cv.lyr) return base;
+    // 한글 글꼴은 글자 묶음별로 나뉘어 있어, 이 곡 가사 글자를 다 받은 뒤에 한꺼번에 바꿈(글자 폭이 중간에 달라지지 않게)
+    let q = cv._lyFont; if (!q || q.id !== id || q.ly !== cv.lyr) { const f = LYR_FONTS.find((x) => x[0] === id); q = cv._lyFont = { id, ly: cv.lyr, ok: null };
+      try { const tx = [...new Set(JSON.stringify(cv.lyr.lines || "") + "가A")].join(""); lyrCss(f).then(() => document.fonts.load(`${f[3]} 30px "${f[2]}"`, tx)).then((r) => { if (r && r.length) q.ok = { id, ff: `'${f[2]}', 'JkLyr', system-ui, sans-serif`, wt: String(f[3]), k: f[4] }; }, () => {}); } catch (e) {} }
+    return q.ok || base;
   }
   const BAR_GAP = 0.5;
   // (12/11 사용자 '아래 가사창은 타이밍이 맞는데 블롭에 나눠 붙이면 안 맞음') 글자를 블록(같은 음 덩어리)에 나눠 붙이지 않고
@@ -939,7 +951,7 @@
     const L = full ? 36 : 30, y = (c) => T + HP - 6 - (c - lo) / (hi - lo) * (HP - 12);
     // (12/10 사용자 '아래 가사 상자만큼 그래프 아래쪽은 못 쓴다고 보고 그만큼 위에') 가사 상자가 있으면 음 간격은 그대로 두고 상자 높이의 절반만큼 위로 올려 그림(가운데 = 상자 위 남은 칸의 가운데)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && HP > 160) {
-      const K_ = (lyrFontOk() ? 1.3 : 1) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
+      const K_ = ((lyrFontOk(cv) || { k: 1 }).k) * 1.2, f1 = Math.max(15, Math.min(19, (w - L) / 22)) * K_, LB = f1 + Math.round(f1 * 0.72) + 28, sh = (LB / 2) / (HP - 12) * (hi - lo); lo -= sh; hi -= sh; }
     // (12/11 사용자 '기본 화면은 상하가 조금 축소 · 다음 피드백 상자가 나올 걸 감안해 그래프가 미리 조금씩 움직이게')
     //  확대 안 한 전체화면: 위아래 6%씩 여유 · 피드백 상자(그래프 맨 위 고정)가 지금 떠 있거나 1.2초 안에 뜰 때, 보이는 음정선 꼭대기가 상자 아래로 오도록 위쪽을 천천히 넓힘
     // (12/11 사용자 '피드백이 켜 있을 땐 그래프 스크롤이 미리 좀 내려와 있게') 피드백을 켜 두면(번호가 있으면) 상자가 아직 안 떠도 상자 하나 높이만큼 위를 늘 비워 둠 · 확대 중에도(화면을 그만큼 위로 밀어 음정선이 상자 아래로)
@@ -957,7 +969,7 @@
       if (!hand) { st.resS = st.resS == null ? add : st.resS + (add - st.resS) * 0.06; if (Math.abs(st.resS - add) < 1) st.resS = add; } else if (st.resS == null) st.resS = 0;
       if (zm) { lo += st.resS; hi += st.resS; } else hi += st.resS; }   // 확대 중 = 배율 그대로 화면만 위로 밂 · 기본 = 위쪽을 넓힘
     // (12/10 사용자 '가사창과 이 버튼도 겹치네') 가사 상자 윗변 — 아래쪽 단추(◀ 앞 음·지금 음, ✂, '5초 두 번 톡')는 이보다 위에
-    const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? 1.3 : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
+    const lyrTop = full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) ? (() => { const HW_ = lyrFontOk(cv), fs_ = Math.max(15, Math.min(19, (w - L) / 22)) * (HW_ ? HW_.k : 1) * 1.2; return T + HP - (fs_ + Math.round(fs_ * 0.72) + 22 - (HW_ ? 4 : 0)) - 6; })() : null;
     // (12/11 사용자 '이 버튼들 중첩되지 않게 배치') 아래에서부터 차례로: 가사 상자 → '방금 고친 곳 듣기'(가사 상자 바로 위) → ◀앞 음·지금 음 → ✂ · 5초 안내
     let floorY = lyrTop;
     { const box = full && st && el.closest ? el.closest(".tfCvBox") : null, pvE = box ? box.querySelector(".tfAdvPv") : null;
@@ -1081,7 +1093,7 @@
       }
       if (st) st._lyrBx = st._dashBx = null;
       if (LYN_) {   // (12/11 코덱스 [22] P1) 글자 자리 = 곡 전체에서 정한 글자 시각(화면 이동과 무관) · 높이만 그 아래 블록·음정선으로 · 아래에 소리가 없으면 0.5초 안 가까운 소리 높이, 그것도 없으면 생략
-        const ff_ = (lyrFontOk() ? "JkLyr, " : "") + "system-ui, sans-serif", pps = (w - L) / W8, ox = xs0(0), K = (HP - 12) / S0, NG = ((st._adv && st._adv.ne && st._adv.ne.notes) || []).filter(x => x.gain_db && !x.mute), UV = st.advOn && G.TuneAdv && cv.uv ? G.TuneAdv.uvList(cv, st) : null;
+        const ff_ = (lyrFontOk(cv) || { ff: "system-ui, sans-serif" }).ff, pps = (w - L) / W8, ox = xs0(0), K = (HP - 12) / S0, NG = ((st._adv && st._adv.ne && st._adv.ne.notes) || []).filter(x => x.gain_db && !x.mute), UV = st.advOn && G.TuneAdv && cv.uv ? G.TuneAdv.uvList(cv, st) : null;
         const hk_ = kt + "|" + (cv._fixes || []).map(f => [f.t0, f.t1, f.midi, f.off ? 1 : 0].join()).join(";"), HC_ = st._hc && st._hc.S === SY_ && st._hc.k === hk_ && !st.sel ? st._hc.m : new Map(); st._hc = { S: SY_, k: hk_, m: HC_ }; const H_ = (k) => { if (!HC_.has(k)) HC_.set(k, sylCent(cv, SY_[k])); return HC_.get(k); };
         const dk_ = hk_ + "|" + JSON.stringify(cv.lyr.dash || 0), DC = st._dc && st._dc.S === SY_ && st._dc.k === dk_ && !st.sel ? st._dc : (st._dc = { S: SY_, k: dk_, ...lyrDashes(cv, SY_) });
         const lk_ = [dk_, pps.toFixed(4), K.toFixed(4), ff_, st.noRaw ? 1 : 0, st._lyDrag ? 1 : 0, cv._tedits && cv._tedits.length ? cv._twK : "", NG.map(n => [n.t0, n.t1, n.gain_db].join()).join(";"), UV ? UV.map(u => [u[0], u[1], u[2]].join()).join(";") : ""].join("|");
@@ -1354,8 +1366,8 @@
       const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x))), pr = prv && cur ? ease((t - ES(ci)) / TR) : 1;   // 0→1 줄 바뀜 애니
       {
         // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배
-        const HW = lyrFontOk(), K = (HW ? 1.3 : 1) * 1.2,   /* (12/10 사용자 '위아래 모두 120%') */ fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
-        const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? "'JkLyr', system-ui, sans-serif" : "system-ui, sans-serif"), WT = HW ? "400" : "800", WT2 = HW ? "400" : "600";
+        const HW = lyrFontOk(cv), K = (HW ? HW.k : 1) * 1.2,   /* (12/10 사용자 '위아래 모두 120%') */ fs = Math.max(15, Math.min(19, (w - L) / 22)) * K, fs2 = Math.round(fs * 0.72), bh = fs + fs2 + 22 - (HW ? 4 : 0), by = T + HP - bh - 6, cx = (L + w) / 2;
+        const y1 = by + 10 + fs / 2 - (HW ? 2 : 0), y2 = by + bh - 8 - fs2 / 2, FF = cv.lyrFont || (HW ? HW.ff : "system-ui, sans-serif"), WT = HW ? HW.wt : "800", WT2 = HW ? HW.wt : "600";
         const ink = (s_, x, yy, size) => { if (HW) { g.lineJoin = "round"; g.lineWidth = Math.max(0.8, size * 0.04); g.strokeStyle = g.fillStyle; g.strokeText(s_, x, yy); } g.fillText(s_, x, yy); };
         if (st) st._lyrBox = { x: L + 6, y: by, w: w - L - 12, h: bh, mid: (y1 + y2) / 2 + 2, cur, nxt };   // 가사 모드에서 톡 = 글 고치기
         g.save(); g.fillStyle = TC("rgba(10,12,16,.78)", "rgba(255,255,255,.86)"); g.beginPath(); if (g.roundRect) g.roundRect(L + 6, by, w - L - 12, bh, 12); else g.rect(L + 6, by, w - L - 12, bh); g.fill();
@@ -2277,7 +2289,7 @@
       // (11/03 17:49 사용자) 아이패드처럼 큰 화면에선 버튼이 너무 작음 → 화면 짧은 쪽 길이에 맞춰 위·아래 버튼 줄을 키움(폰 = 그대로, 최대 1.5배)
       box.style.setProperty("--ui", Math.min(1.5, Math.max(1, Math.min(W, H) / 480)).toFixed(3)); if (st.placeAdv) st.placeAdv(); fitTop(); };
     // (12/14 사용자 '각 버튼들 상하 폭 정렬 · 한 화면에 다 나오게') 위 줄 버튼은 높이가 같고 한 줄 — 폭이 모자라면 글자·여백을 같이 줄여(최소 70%) 모두 보이게
-    const topEl = wrap.querySelector(".tfTop"), fitTop = () => { let f = 1; topEl.style.setProperty("--tf", "1"); while (f > 0.7 && topEl.scrollWidth > topEl.clientWidth + 1) { f = Math.round((f - 0.04) * 100) / 100; topEl.style.setProperty("--tf", String(f)); } };
+    const topEl = wrap.querySelector(".tfTop"), fitTop = () => { let f = 1; topEl.style.setProperty("--tf", "1"); while (f > 0.85 && topEl.scrollWidth > topEl.clientWidth + 1) { f = Math.round((f - 0.04) * 100) / 100; topEl.style.setProperty("--tf", String(f)); } };
     if (typeof MutationObserver === "function") new MutationObserver((ms) => { if (ms.some((m) => { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !(e && e.closest(".tfTime")); })) fitTop(); }).observe(topEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
     layout();
     try {   // 열 때: 카드 자리에서 커지며 돌아감
@@ -2342,9 +2354,14 @@
         // (12/14 사용자 '글자 켬 없애고 가사 버튼을 누르면 보기/안 보기 · 가사 수정 팝업 · 버튼에서 온오프 인식') 켬 = 초록 · 끔 = 회색 취소선 · 수정 중 = 주황 '수정 끝'. 고칠 수 없는 화면(수강생·공유)은 고를 게 하나뿐이라 바로 켜고 끔
         const tog = () => { if (st.backV || st.backE) st.setBack(false); st.setLyrNote(!st.lyrNote, true); };
         vb.onclick = (e) => { e.stopPropagation(); const lb = wrap.querySelector(".tfLyrB"), old = wrap.querySelector(".tfLyrMn"); if (old) { old.remove(); return; } if (st.lyrEd && lb) { lb.click(); return; } if (!lb) { tog(); return; }
-          const m = document.createElement("div"); m.className = "tfLyrMn"; m.innerHTML = `<div role="menu"><button type="button" role="menuitem" data-a="v">${st.lyrNote ? "가사 안 보기" : "가사 보기"}</button><button type="button" role="menuitem" data-a="e">가사 수정</button></div>`;
-          m.addEventListener("pointerdown", (x) => x.stopPropagation()); m.onclick = (x) => { x.stopPropagation(); const b = x.target.closest("button"); m.remove(); if (!b) return; if (b.dataset.a === "v") tog(); else lb.click(); };
-          wrap.appendChild(m); const r = vb.getBoundingClientRect(), w = wrap.getBoundingClientRect(), d = m.firstElementChild, dw = d.offsetWidth; d.style.top = `${r.bottom - w.top + 6}px`; d.style.left = `${Math.max(8, Math.min(w.width - dw - 8, r.left - w.left + r.width / 2 - dw / 2))}px`; }; } }
+          const m = document.createElement("div"); m.className = "tfLyrMn"; m.innerHTML = `<div role="menu"><button type="button" role="menuitem" data-a="v">${st.lyrNote ? "가사 안 보기" : "가사 보기"}</button><button type="button" role="menuitem" data-a="e">가사 수정</button><button type="button" role="menuitem" data-a="f">가사 글꼴</button></div>`;
+          m.addEventListener("pointerdown", (x) => x.stopPropagation()); m.onclick = (x) => { x.stopPropagation(); const b = x.target.closest("button");
+            // 글꼴 목록: 이름이 그 글꼴 모양 · 톡 = 아래 가사에 바로 적용(목록은 그대로 두고 비교) · 목록 밖 톡 = 닫기
+            if (b && b.dataset.a === "f") { const d = m.firstElementChild; d.className = "tfLyF"; d.setAttribute("aria-label", "가사 글꼴"); if (!st.lyrNote) st.setLyrNote(true, true);
+              d.innerHTML = LYR_FONTS.map((f, i) => `${i && LYR_FONTS[i - 1][5] === f[5] ? "" : `<b class="tfLyG">${f[5]}</b>`}<button type="button" role="menuitemradio" aria-checked="${f[0] === lyrFontId()}" data-f="${f[0]}" style="font-family:'${f[2]}',system-ui;font-weight:${f[3]};font-size:${Math.round(17 * f[4])}px">${f[1]}</button>`).join(""); LYR_FONTS.slice(1).forEach((f) => lyrCss(f).catch(() => {})); place(); return; }
+            if (b && b.dataset.f) { setLyrFont(b.dataset.f); m.querySelectorAll("[data-f]").forEach((y) => y.setAttribute("aria-checked", String(y === b))); return; }
+            m.remove(); if (!b) return; if (b.dataset.a === "v") tog(); else lb.click(); };
+          wrap.appendChild(m); const place = () => { const r = vb.getBoundingClientRect(), w = wrap.getBoundingClientRect(), d = m.firstElementChild, dw = d.offsetWidth; d.style.top = `${r.bottom - w.top + 6}px`; d.style.left = `${Math.max(8, Math.min(w.width - dw - 8, r.left - w.left + r.width / 2 - dw / 2))}px`; }; place(); }; } }
     // (12/11 사용자 '하나씩 제보·수동 수정은 너무 힘듦 → 획기적 방식' · 글자 시작 찍기) 강사: '가사위치'를 켜고 블록 위 글자를 좌우로 끌면 그 글자 시작이 바뀜(곧바로 저장 = 이 클립 고침 + 정답 자료)
     //  글자만 톡 = 그 글자 0.8초 앞부터 재생(들어 보고 맞추기) · 앞뒤 글자를 넘지 않음 · 4초 되돌리기 · 끄면 원래 손짓(밀기·확대)
     { const lb = wrap.querySelector(".tfLyrB"), hasLy = !!(cv && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length);
@@ -3086,11 +3103,13 @@
 .tfFixAb{display:flex;border:1px solid #363c45;border-radius:16px;overflow:hidden;padding:2px;background:#11141a;flex:none}.tfFixAb button{border:0;margin:0;border-radius:14px;background:transparent;color:#a9b1bc;font-weight:800;font-size:12.5px;min-height:30px;padding:0 10px;white-space:nowrap}.tfFixAb button.on{background:#c7a4ff;color:#1a1030}.tfFixAb button[data-m="o"].on{background:#e8e8ea;color:#111}.tfFix{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:12px}.tfFixBox{background:#1a1e25;border:1.5px solid #3b4250;border-radius:16px;padding:12px 14px;width:min(420px,100%);color:#e8e8ea;box-shadow:0 -6px 24px rgba(0,0,0,.5)}.tfFixRow{display:flex;gap:8px;align-items:center;margin-top:10px}.tfFixRow button{flex:1;min-height:46px;border:1.5px solid #3b4250;border-radius:12px;background:#11141a;color:#e8e8ea;font-weight:800;font-size:16px}.tfFixRow button.pri{background:#9cc3ff;color:#111;border:none}.tfFixRow button.tfCut{flex:0 0 52px;font-size:20px}.tfFixRow button.tfFixN{flex:2;white-space:nowrap;font-size:22px;font-weight:900;color:#7fd99a;background:#0f1a14;border-color:#2f5a40;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.tfFixN small{font-size:13px;color:#9aa3ad;font-weight:700;margin-left:6px}.tfFix,.tfFix *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tuneZoom{display:flex;gap:6px;margin:8px 0 4px}.tuneZoom .tfOpen{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:0;border:0;border-radius:12px;background:linear-gradient(135deg,#ffd27a,#c8912e);color:#1a1307;font-weight:800;font-size:.95rem;box-shadow:0 2px 12px rgba(255,190,90,.25)}.tuneZoom .tfOpen .ic{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(26,19,7,.15);font-size:15px}.tuneZoom button{border:1px solid #363c45;border-radius:10px;background:#11141a;color:#a9b1bc;font-weight:700;font-size:.8rem;min-height:32px;padding:0 12px;margin:0}.tuneZoom button.on{background:#9cc3ff;color:#10141a;border-color:#9cc3ff}
 /* (12/14 사용자) 키·조 = 그래프 왼쪽 위 피아노 옆(피드백 상자 z6보다 아래) · 닫기 = ✕만, 맨 오른쪽 · 위 줄 버튼 높이 통일·한 줄 */
 #tuneFs .tfCvBox .tfKey{position:absolute;left:48px;top:8px;z-index:4;margin:0;height:28px;padding:0 10px;font-size:13px;opacity:.92}#tuneFs .tfCvBox.hasOv .tfKey{top:46px}
-#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX{position:static!important;order:9!important;width:36px!important;height:32px!important;min-height:0!important;padding:0!important;margin:0 0 0 auto!important;justify-content:center;align-items:center;gap:0;border-width:1.5px!important;border-radius:16px!important}#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX i{font-size:16px!important;margin:0}
+#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX{position:sticky!important;right:0!important;top:auto!important;z-index:3;order:9!important;width:36px!important;height:32px!important;min-height:0!important;padding:0!important;margin:0 0 0 auto!important;justify-content:center;align-items:center;gap:0;border-width:1.5px!important;border-radius:16px!important}#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX i{font-size:16px!important;margin:0}
 #tuneFs .tfBox.port .tfTop.tfTop .tfXp{display:flex!important}#tuneFs .tfTop.tfTop .tfTheme{height:32px;border-radius:16px}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop{flex-wrap:nowrap!important;padding-right:0!important;gap:calc(6px*var(--tf,1))!important}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop>button:not(.tfX){flex:none;height:32px!important;min-height:0!important;margin:0!important;padding:0 calc(10px*var(--tf,1))!important;border-radius:16px!important;font-size:calc(13px*var(--tf,1))!important;line-height:1!important;white-space:nowrap;box-sizing:border-box}
 #tuneFs.advOn .tfBox.tfBox .tfTop.tfTop>.tfTheme{width:calc(34px*var(--tf,1));padding:0!important}
+/* (12/14 사용자 '버튼이 많아져 화면 밖으로 넘어가면 좌우로 스크롤') 조금 줄여도 안 들어가면 옆으로 밀기 · ✕는 늘 오른쪽에 고정 */#tuneFs .tfBox.port .tfTop.tfTop,#tuneFs.advOn .tfBox.tfBox .tfTop.tfTop{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x}#tuneFs .tfTop::-webkit-scrollbar{display:none}#tuneFs .tfBox.port .tfTop.tfTop>button,#tuneFs .tfBox.port .tfTop.tfTop>.tfLeg{flex:none}#tuneFs .tfTop.tfTop button{touch-action:pan-x}#tuneFs .tfBox.tfBox .tfTop.tfTop .tfX{box-shadow:0 0 0 6px #0e1116}#tuneFs.lt .tfBox.tfBox .tfTop.tfTop .tfX{box-shadow:0 0 0 6px #b9bec5}
+#tuneFs .tfLyrMn>.tfLyF{width:190px;max-height:min(60vh,480px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}#tuneFs .tfLyrMn .tfLyG{display:block;padding:8px 14px 4px;font-size:12.5px;font-weight:700;color:#9aa3b2}#tuneFs.lt .tfLyrMn .tfLyG{color:#5a6370}#tuneFs .tfLyrMn .tfLyF button{height:48px;line-height:1;position:relative;padding-right:34px;border-radius:0;touch-action:pan-y}#tuneFs .tfLyrMn .tfLyF button[aria-checked=true]{background:#2f8f57;color:#fff;border-radius:10px}#tuneFs .tfLyrMn .tfLyF button[aria-checked=true]:after{content:"✓";position:absolute;right:12px;top:50%;transform:translateY(-50%);font:800 16px system-ui}
 `;
   const css2 = `#tuneSheet{position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}#tuneSheet .tsBox{width:min(520px,100%);box-sizing:border-box;background:#171a20;color:#eceff3;border:1px solid #363c45;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 #tuneSheet .tsHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}#tuneSheet .tsSrc{font-size:12px;color:#ffd27a}#tuneSheet .tsTx{width:100%;box-sizing:border-box;background:#0f1116;color:#f1f1f1;border:1px solid #3a3f49;border-radius:10px;padding:10px;font-size:16px;line-height:1.5;font-family:inherit;resize:none}
