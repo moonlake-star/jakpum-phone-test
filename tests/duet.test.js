@@ -22,7 +22,7 @@ const B = (v) => { const d = Float32Array.from(v); return { length: d.length, du
   assert.ok(T.includes("if (mkTracks[name] === t) delete mkTracks[name];"), "받기 실패 뒤 다시 받기");
   assert.ok(T.includes('r.pitch_source = "lead"') && T.includes("r.fix_backup = {"), "고침 보관 후 요청");
   assert.ok(T.includes("if (mkTracks[n].bk) parts.push"), "폰에서 만든 파일에도 코러스");
-  assert.ok(U.includes("if (full && cv.back && Array.isArray(cv.back.pts)"), "회색 코러스 줄"); assert.ok(!U.includes("O._runs") && U.includes('TC("rgba(205,211,220,.50)", "rgba(78,86,100,.50)")'), "서브 라인 = 막대 없이 선만 50%");
+  assert.ok(U.includes("if (full && cv.back && Array.isArray(cv.back.pts)"), "회색 코러스 줄"); assert.ok(U.includes("noteRuns(O)") && U.includes('TC("rgba(205,211,220,.20)", "rgba(20,24,34,.20)")') && U.includes('TC("rgba(205,211,220,.35)", "rgba(78,86,100,.35)")'), "서브 라인 = 회색 선 35% + 블롭 20%");
   console.log("duet ok");
 })().catch((e) => { console.error(e); process.exit(1); });
 // (12/14) 화음 버튼 · 구분 어려운 음 색
