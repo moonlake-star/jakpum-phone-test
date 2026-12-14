@@ -20,4 +20,6 @@ const mk = (o) => ({ full: true, advOn: true, ghostOn: true, lyrNote: true, ligh
   const st = mk(); w.Tune.draw(el, cv, q[0], 0, st); const b = st._lyrBx.find(b => b[4] && b[4].wd.q === q); assert.ok(b, "글자 있음"); const y = (c) => { const i0 = st.kb.inv(0), i1 = st.kb.inv(1); return (c - i0) / (i1 - i0); }; assert.ok(b[2] < y(5500), `음 위 ${b[2]} < ${y(5500)}`); assert.ok(st.uvbars.every(u => u.y < y(5400)), "치찰음 모양도 음 높이에"); }
 // 4) 음을 고치면 그 묶음은 새 높이로
 { const cv = make(), st = mk(); w.Tune.draw(el, cv, 5, 0, st); const a = st._lyrBx.map(b => b[2]); for (const p of cv.pts) for (let c = 1; c < 4; c++) if (p[c] != null && p[0] > 4 && p[0] < 6) p[c] += 500; w.Tune.draw(el, cv, 5, 0, st); assert.ok(st._lyrBx.some((b, i) => Math.abs(b[2] - a[i]) > 20), "다시 놓음"); }
+// 5) 영어 글자 뒤 '~'는 70% 크기
+{ const cv = make(), st = mk(), R = new Set(); for (const l of cv.lyr.lines) for (const q of l[2]) if (/[a-z]/.test(q[1])) q[1] = "love"; cv.lyr.dash = cv.lyr.lines.flatMap(l => l[2]).map(q => ({ t: q[0] + 0.3 })); for (let s = 1; s < 30; s += 2) { w.Tune.draw(el, cv, s, 0, st); for (const d of st._dashBx) { const L = w.Tune.sylTimes(cv).filter(x => !x.ns && (x.v ?? x.t) <= d.d.t + 0.02).at(-1), en = !!L && /[a-z]/.test(L.s); assert.equal(d.r, en ? 7.7 : 11); R.add(en); } } assert.equal(R.size, 2, "영어·한글 둘 다 봄"); }
 console.log("lyr-fixed ok");
