@@ -17,7 +17,7 @@ const r = { fx: [], bk: [] }, drop = (l, f) => l.filter((x) => !(x.t0 < f.t1 - 0
 const setB = (l, q) => { r.bk = l; if (!q) Tune.backFix(cv, l); }; let Tm = 1.5;
 const o = { title: "x", teacher: true, paused: () => true, play() {}, mode: () => "p", setMode() {}, histEmpty: '{"fx":[],"te":[],"ne":null}',
   onFix: async (f) => { r.fx = put(r.fx, f); }, onFixMany: async () => {}, onTime: async () => {}, onAdv: async () => {}, advGet: () => ({ notes: [], global: {} }), onResetRange: async () => 0, countRange: () => 0,
-  histGet: () => JSON.stringify({ fx: r.fx, te: [], ne: null, ...(r.bk.length ? { bk: r.bk } : {}) }), histSet: async (s) => { const h = JSON.parse(s); r.fx = h.fx; cv._fixes = h.fx; setB(h.bk || []); },
+  histGet: () => JSON.stringify({ fx: r.fx, te: [], ne: null, ...(r.bk.length ? { bk: r.bk } : {}), ...(r.bn ? { bn: r.bn } : {}) }), histSet: async (s) => { const h = JSON.parse(s); r.bn = h.bn; r.fx = h.fx; cv._fixes = h.fx; setB(h.bk || []); },
   back: { onFix: async (f) => setB(put(r.bk, f), true), onFixMany: async (l) => setB(l.reduce(put, r.bk)), onResetRange: (a, b) => { const n = r.bk.filter((x) => !(x.t0 < b && x.t1 > a)), k = r.bk.length - n.length; setB(n); return k; }, countRange: () => 0,
   onTime: async (f) => { r.bt = (r.bt || []).filter((x) => !(x.t0 < f.t1 && x.t1 > f.t0)).concat(f.reset ? [] : [{ t0: f.t0, t1: f.t1, nt0: f.nt0, nt1: f.nt1 }]); }, onAdv: async (ne) => { r.bn = ne; }, advGet: () => JSON.parse(JSON.stringify(r.bn || { notes: [], global: {} })), voice: () => null } };
 r.main = []; o.onAdv = async (ne) => { r.main.push(ne); }; o.onTime = async (f) => { r.main.push(f); };

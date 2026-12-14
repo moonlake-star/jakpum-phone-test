@@ -8,7 +8,7 @@ assert.ok(H.includes('const y = await pvFullVocal(n, setMsg); if (y) { full[n] =
 assert.ok(H.includes('navigator.wakeLock?.request("screen")'), "만드는 동안 화면 꺼짐 방지");
 console.log("phone-full-export ok");
 // (11/12 10:21 사용자 '포먼트·치찰음도 폰=서버') 서버 post_audio 차례 그대로 · 치찰음 판정은 서버와 같은 10ms·4kHz·Parseval 합
-assert.ok(H.includes("await pvPostAudio(out, sr, cv, vt, onProg);") && H.includes("async function pvPostAudio(y, sr, cv, vt, onProg)"), "폰 완성본 = 목소리 결·치찰음·볼륨까지");
+assert.ok(H.includes("await pvPostAudio(out, sr, cv, vt, onProg);") && H.includes("async function pvPostAudio(y, sr, cv, vt, onProg, P_ = mkPv)"), "폰 완성본 = 목소리 결·치찰음·볼륨까지");
 assert.ok(H.includes("await PraatCore.formantShift(y.slice(ia, ib), sr, g.formant)") && H.includes("function pvSibGain(") && H.includes("function pvRangeGain(") && H.includes("function pvGainCurve("), "포먼트·치찰음·구간 치찰음/숨·볼륨 고르게");
 // (11/12) 서버가 옥타브를 바로잡았거나 믿을 수 없다고 본 자리 = 원음 그대로
 assert.ok(H.includes("function pvBadSpans(cv)") && H.includes("fxE.filter((f) => f.off).concat(pvBadSpans(cv))"), "옥타브 튐 자리 원음");

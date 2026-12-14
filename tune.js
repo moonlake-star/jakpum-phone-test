@@ -1608,6 +1608,7 @@
   const SIB_GAP = 0.15;
   function sibBefore(cv, st, t0) { let L = []; try { L = G.TuneAdv && G.TuneAdv.uvList ? G.TuneAdv.uvList(cv, st) : (cv.uv || []); } catch { L = cv.uv || []; }
     let best = null; for (const u of L) { if (u[2] !== "s") continue; if (u[1] <= t0 + 0.02 && t0 - u[1] <= SIB_GAP && u[0] < t0 - 0.02 && t0 - u[0] <= 0.6 && (best == null || u[0] > best)) best = u[0]; } return best == null ? null : Math.round(best * 1e4) / 1e4; }
+  const unT = (cv, t) => { const M = cv && cv._tedits && cv._tedits.length ? tmapOf(cv._tedits, cv.pts && cv.pts.length ? +cv.pts[cv.pts.length - 1][0] + 2 : 600) : null; return M && M.length > 2 ? mapT(t, M, true) : t; };   // 화면 시각 → 음의 원래 자리(옮기는 중인 음 위에서 나누기)
   function tmapOf(edits, dur) {
     function sibEdits(es) { const out = []; for (const e of es) { out.push(e); const s = e[4]; if (s != null && Number.isFinite(s) && s < e[0] - 0.02 && e[0] - s <= 0.6) { const d = e[2] - e[0]; if (s + d >= 0) out.push([s, e[0], Math.round((s + d) * 1e4) / 1e4, e[2]]); } } return out; }
     const r4 = (x) => Math.round(x * 1e4) / 1e4;
@@ -1628,7 +1629,6 @@
     for (const [o_, n_] of out.sort((x, y) => x[0] - y[0] || x[1] - y[1])) { const k = Math.round(o_ * 1e4); if (seen.has(k)) continue; seen.add(k); res.push([r4(o_), r4(n_)]); }
     return res;
   }
-  const unT = (cv, t) => { const M = cv && cv._tedits && cv._tedits.length ? tmapOf(cv._tedits, cv.pts && cv.pts.length ? +cv.pts[cv.pts.length - 1][0] + 2 : 600) : null; return M && M.length > 2 ? mapT(t, M, true) : t; };   // 화면 시각 → 음의 원래 자리(옮기는 중인 음 위에서 나누기)
   function mapT(t, tm, inv) {   // 시간표로 원래 → 새(inv면 새 → 원래). 시간표가 없으면 그대로
     if (!tm || tm.length < 2) return t; const A = inv ? 1 : 0, B = inv ? 0 : 1;
     if (t <= tm[0][A]) return t - tm[0][A] + tm[0][B];
