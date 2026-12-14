@@ -138,7 +138,7 @@ const UPS = new Set();   // 지금 올리는 중인 것
 async function fitLy(force) {
   const pj = PJ, m = S.mus, f = m && F.get(m.m), q = S.song; if (!f || !q) return; if (!GD.hasToken()) return lyst(); const id = uid(), job = pj.job = { id, m: m.m, at: Date.now(), force: !!force, up: 1, sig: lySig() }; UPS.add(id); setLy("send"); let err = null;
   try { await GD.send(id, f, { title: q[0], artist: q[1], dur: m.dur, lines: S.ly ? S.ly.lines.map((l) => l[1]) : null }); } catch (e) { err = e; } UPS.delete(id);
-  if (PJ?.job?.id === id) { if (!err) { delete PJ.job.up; putPJ(); return waitLy(); } PJ.job = null; setLy(S.ly ? "raw" : "none"); if (force) toast(err.message === "no folder" ? "보컬노트 원장 계정으로 로그인해야 합니다." : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); return; }
+  if (PJ?.job?.id === id) { if (!err) { delete PJ.job.up; putPJ(); return waitLy(); } PJ.job = null; setLy(S.ly ? "raw" : GD.hasToken() ? "none" : "seek"); if (force) toast(err.message === "no folder" ? "보컬노트 원장 계정으로 로그인해야 합니다." : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); return; }
   if (PJ?.id !== pj.id) { const p = await DB.get("proj", pj.id).catch(() => null); if (p?.job?.id === id && PJ?.id !== pj.id) { if (err) p.job = null; else delete p.job.up; await DB.put("proj", p).catch(() => {}); } }   // 다른 영상을 연 사이에 다 올라감
 }
 let wt = 0; async function waitLy() {
@@ -146,7 +146,7 @@ let wt = 0; async function waitLy() {
   if (j.up) { if (UPS.has(j.id)) return setLy("send"); pj.job = null; setLy(S.ly?.raw ? "raw" : ""); return fitLy(j.force); }   // 올리다 앱이 꺼진 것은 다시 보냄
   if (!GD.hasToken()) return setLy("login"); if (lyS !== "fit") setLy("fit");
   let r = null; if (!document.hidden) try { r = await GD.result(j.id); } catch { /* 다음에 다시 */ } if (PJ !== pj || pj.job !== j) return; if (S.mus?.m !== j.m) { pj.job = null; return; } if (!r) { wt = setTimeout(waitLy, Date.now() - j.at > 9e5 ? 3e4 : 5e3); return; }
-  pj.job = null; if (j.sig && j.sig !== lySig()) { keepPJ(); setLy(""); return toast("그사이 가사를 고쳐서 고친 가사를 그대로 두었습니다."); }
+  pj.job = null; if (j.sig && nfc(j.sig) !== nfc(lySig())) { keepPJ(); setLy(""); return toast("그사이 가사를 고쳐서 고친 가사를 그대로 두었습니다."); }
   if (r.lines?.length) { const lines = r.lines.filter((l) => l[1] && isFinite(l[0])), ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); toast("가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); }
   else { if (S.ly?.raw && !S.ly.fit) putLy(null); setLy(S.ly ? "" : "none"); if (j.force || !S.ly) toast("이 노래에서는 가사를 맞추지 못했습니다."); if (scr === "edit") re(); keepPJ(); }
 }
@@ -211,7 +211,7 @@ function rdraw() {
   s("#ha", { display: ins("a") ? "" : "none", left: a - 31 + "px" }); s("#hb", { display: ins("b") ? "" : "none", left: b - 13 + "px" }); s("#sh0", { left: 0, width: a + "px" }); s("#sh1", { left: b + "px", width: w - b + "px" }); s("#rw", { left: a + "px", width: b - a + "px" }); s("#rn", { left: X(R.t) + "px" });
   $("#oa").textContent = m1(c.a); $("#ob").textContent = m1(c.b); $("#rt").textContent = m1(R.t); $("#rl").textContent = `${+(c.b - c.a).toFixed(1)}초 사용`;
 }
-function setIO(c, k, v) { const d = M.get(c.m).dur; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, c.b - MIN); else c.b = cl(v, c.a + MIN, d); }
+function setIO(c, k, v) { const d = M.get(c.m).dur; const mn = c.img ? MIN / 2 : MIN; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, c.b - mn); else c.b = cl(v, c.a + mn, d); }
 
 /* ── 아래에서 올라오는 창 ── */
 let inst = null; addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst = e; });
@@ -326,7 +326,8 @@ const tp = new Map(); let pz = null, fl = 0; const grab = (x, id) => { cancelAni
 function zoom() { pz.r = 0; pps = cl(pz.p * pz.k, P.end ? Math.min(2.5, TL.clientWidth * .9 / P.end) : 2.5, 90); tl(); }
 /* 손잡이로 길이 바꾸기. sh: 화면 끝에서 저절로 밀린 만큼 */
 function trim() {
-  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (drag.cx - drag.x + drag.sh) / pps); if (o !== c[drag.k]) { calc(); tl(true); }
+  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (drag.cx - drag.x + drag.sh) / pps); const q0 = P[sel]; if (drag.k === "b" && c.img && c.b > o && q0.s + c.b - c.a > P.mend) c.b = Math.max(o, c.a + Math.floor((P.mend - q0.s) * 10) / 10);   // 사진은 노래 끝까지만
+  if (o !== c[drag.k]) { calc(); tl(true); }
   $("#trk").style.transform = `translateX(${(drag.k === "a" ? (c.a - drag.v) * pps : 0) - drag.sh}px)`; if (o === c[drag.k]) return false;
   const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.s + dn(q) - .05, 0, Math.max(0, P.C - .01)); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이"; return true;
 }
