@@ -49,6 +49,11 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   { const pc = (id, b = C.PIC) => ({ id, m: id, a: 0, b, ox: 0, img: 1, kb: 0 }), vd = (id, b) => ({ id, m: id, a: 0, b, ox: 0 }); let p = C.plan(S([pc("a"), pc("b"), pc("c")])); assert.deepStrictEqual(p.map((q) => [q.s, q.len, q.x]), [[0, 7, 0], [5, 7, 2], [10, 5, 2]]); assert.strictEqual(p.vend, 15); p = C.plan(S([vd("v", 10), pc("a"), vd("w", 10), pc("b", 1), pc("c", 1)])); assert.deepStrictEqual(p.map((q) => q.s), [0, 8, 13, 22, 23]); for (const q of p) assert.ok(q.len >= q.x + q.nx - 1e-9); assert.strictEqual(C.plan(S([pc("a")])).vend, 5); }
   // (12/15) 음악 창: 노래 모양 위에서 시작할 곳을 끌어 고름
   assert(app.includes("노란 손잡이를 끌면 그 앞부분은 빠집니다.") && app.includes("mfBy:-0.5") && !app.includes("노래에서 시작할 곳"));
+  // (12/15) 가사 창 두 곳 모두 맨 위가 자동 맞추기 · 예상 시간
+  assert(app.includes('"가사 자막", true, `${autoB()}') && app.includes('"가사 맞추기", true, `${S.mus ? autoB()'));
+  assert.strictEqual(C.fitEst(240), 100); assert.strictEqual(C.fitEst(240, [2, 1]), 150); assert.strictEqual(C.fitEst(240, [99]), 500); assert.deepStrictEqual([0, 45, 60, 100].map(C.minSec), ["0초", "45초", "1분", "1분 40초"]);
+  // (12/15) 가사 맞추기 창을 띄운 채 시간 막대를 밀 수 있음(창이 아래에 붙고 가림막이 없음)
+  assert(app.includes('n === "sync" || n === "tap"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
