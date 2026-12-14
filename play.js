@@ -401,6 +401,7 @@
   function buzz(p) { const q = Array.isArray(p) ? p.map((x, i) => i % 2 ? x : Math.max(BUZZ_MIN, x)) : Math.max(BUZZ_MIN, +p || 0);
     try { const n = G.navigator; if (n && n.vibrate && n.vibrate(q)) return; } catch (e) {}
     try { const t = G.top; if (t && t !== G && t.navigator && t.navigator.vibrate) t.navigator.vibrate(q); } catch (e) {} }
+  const buzzOff = () => { [G, G.top].forEach((w) => { try { w.navigator.vibrate(0); } catch (e) {} }); };   // 울리던 진동 끊기(안·바깥 창 모두)
   function burst(host, n, chars, big) {   // 화면 효과: 반짝이·색종이가 튀어 오름
     const d = G.document; if (!d || !host) return; const r = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: 0, top: 0, width: 300, height: 40 };
     const lay = d.createElement("div"); lay.className = "plBurst"; d.body.appendChild(lay);
@@ -697,7 +698,8 @@
   let qLy = null;
   function quizClose() { if (qLy) { const l = qLy; qLy = null; l.close(); } else rmSheet(); }
   // (12/13 사용자 '이거 안뜨게') 브라우저 전체화면(requestFullscreen)은 쓰지 않음 — 켤 때마다 크롬이 '전체 화면을 종료하려면…' 안내를 공격 단추 위에 띄우고 웹에서는 끌 수 없음. 창(#plSheet.plFull)이 화면을 가득 채우는 것으로 충분(앱으로 설치하면 주소창도 없음)
-  function rmSheet() { gl("quit"); holdStop(); sfxCut(); notesCut(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
+  let dueEnd = null; const dueRun = () => { const f = dueEnd; dueEnd = null; if (f) { try { f(); } catch (e) {} buzzOff(); } };   // (12/14 코덱스) 마지막 보스를 잡고 축하 중에 나가도(✕·뒤로 가기) 점수·해금은 저장
+  function rmSheet() { dueRun(); gl("quit"); holdStop(); sfxCut(); notesCut(); const d = G.document; d.getElementById("plSheet")?.remove(); d.getElementById("plShade")?.remove(); try { d.dispatchEvent(new G.Event("play:closed")); } catch (e) {} try { if (typeof G.badgeCheck === "function") setTimeout(() => G.badgeCheck(), 500); } catch (e) {} }   // 퀴즈를 닫으면 새 배지 확인
   function quizOpen(fromMission, go) {
     const d = G.document; css(); quizClose();
     qLy = G.Brand && G.Brand.layer ? G.Brand.layer(() => { rmSheet(); qLy = null; refresh(); }) : null;   // 뒤로 가기 = 퀴즈 창만 닫힘(AGENTS.md)
@@ -818,7 +820,7 @@
     const F = { tok: 0 };
     const fallClr = () => { (F.tm || []).forEach((x) => clearTimeout(x)); F.tm = []; };
     const fallLater = (fn, ms) => { (F.tm || (F.tm = [])).push(setTimeout(fn, ms)); };
-    const fallStop = () => { F.tok++; F.live = false; fallClr(); holdStop(); sfxCut(); notesCut(); introDrop(); };
+    const fallStop = () => { dueRun(); if (F.W) buzzOff(); F.W = null; F.tok++; F.live = false; fallClr(); holdStop(); sfxCut(); notesCut(); introDrop(); };
     const hangar = () => {   // 🛸 기체 고르기(시작 팝업 안에서)
       const ic = box.querySelector(".plIntroC"); if (!ic) return; if (!ic.querySelector(".plHang")) { F.introHtml = ic.innerHTML; if (G.Brand && G.Brand.layer && !F.hly) F.hly = G.Brand.layer(() => { F.hly = null; hangBack(); }); }   // (12/12 코덱스) 뒤로 가기 = 기체 고르기만 닫기
       const pts = +((st().sonic || {}).pts) || 0, open = shipsOpen(pts);
@@ -868,7 +870,7 @@
     const vsSync = () => { const sl = box.querySelector("#plFallS"), vs = box.querySelector(".plVS"); if (!sl || !vs) return; const mn = +sl.min, mx = +sl.max; vs.style.setProperty("--p", String(Math.max(0, Math.min(1, (+sl.value - mn) / Math.max(1, mx - mn))).toFixed(4))); };   // 꾸민 막대 손잡이 자리
     const setCtl = (on) => { const sl = box.querySelector("#plFallS"); if (sl) sl.disabled = !on; const vs = box.querySelector(".plVS"); if (vs) vs.classList.toggle("off", !on); box.querySelectorAll("[data-q=fctr]").forEach((x) => { x.disabled = !on; }); };
     const fallEnd = (won) => {
-      holdStop(); F.tok++; F.live = false; fallClr();
+      holdStop(); F.tok++; F.live = false; dueEnd = null; fallClr();
       const errs = F.res.map((r) => r.err), avg = Math.round(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length)), hits = F.res.filter((r) => r.k === "perfect" || r.k === "great").length;
       const D = difD(), raw = F.total; if (won && D.mul > 1) F.total = Math.round(raw * D.mul); gl("end", { v: F.total, r: raw, w: won ? 1 : 0 });   // 배율은 끝까지 깬 판에만
       const h = keepHist("earFall3", F.total, dk()), was = lastOther(h), g = fallGrade(raw, F.res.length); if (fromMission) setMissionDone(dk());
@@ -1130,7 +1132,7 @@
       const bonus = o.boss ? 200 * o.boss : 50; F.total += bonus; F.kills++; fallHud();
       el.classList.remove("chg", "zp", "hurt", "rage"); el.classList.add("crack"); const ok = () => tok === F.tok && box.isConnected && area;
       if (!reduceFx) { fxStart(); const W = FX.w || 300, fy = (F.foeY || 30) + 12, top = b.y - b.sz / 2 - 4; FX.bolts.push({ paths: [0, 1, 2].map((i) => ({ br: i ? 1 : 0, p: fxBoltPath(W / 2 + (i ? (i % 2 ? -1 : 1) * 8 : 0), top, W / 2, fy, 0.3 + 0.1 * i) })), life: 0.35, max: 0.35, w: 3, col: "#ffd700" }); }   // (12/12 코덱스) 한 방에 깨도 전기는 흐름
-      const rush = o.boss ? 0.4 : 0.25, last = !!o.boss && F.fi + 1 >= F.foes.length;
+      const rush = o.boss ? 0.4 : 0.25, last = !!o.boss && F.fi + 1 >= F.foes.length; if (last) dueEnd = () => fallEnd(true);
       setTimeout(() => { if (!ok()) return; sfx("rush", o.boss ? 1 : 0); const dy = (F.foeY || 30) - b.top - b.sz / 2 + (o.boss ? 12 : 6);
         el.style.transition = `transform ${rush}s cubic-bezier(.6,0,.9,.5)`; el.style.transform = `translateY(${dy}px)`; el.classList.add("rush"); }, 100);
       setTimeout(() => { if (!ok()) return; el.remove();
@@ -1171,7 +1173,7 @@
       if (k === "auto") { Object.assign(A, { sv: stairNew(200), r }); gl("begin", "auto", () => ({ i: A.sv.n })); }
       if (k === "drone") { Object.assign(D, { i: 0, step: 0, score: 0, best: 0, r }); gl("begin", "drone", () => ({ v: D.score, i: D.i, n: 10, b: D.best })); }
       if (k === "slide") { Object.assign(L, { i: 0, errs: [], sg: 0, r }); gl("begin", "slide", () => { const e = L.errs; return e.length ? { v: Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10, b: Math.min(...e), m: Math.round(L.sg / e.length), i: e.length, n: 5 } : { i: 0, n: 5 }; }); }
-      if (k === "fall") { const dif = difPick(st()); Object.assign(F, { dif, lastE: null, ship: shipPick(st()), foes: fallFoes(dif), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false }); }
+      if (k === "fall") { const dif = difPick(st()); Object.assign(F, { dif, lastE: null, ship: shipPick(st()), foes: fallFoes(dif), fi: 0, me: FALL_ME, rnd: r, W: null, balls: [], res: [], total: 0, combo: 0, best: 0, kills: 0, live: false }); dueEnd = null; }
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
