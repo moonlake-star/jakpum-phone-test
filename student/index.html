@@ -329,6 +329,7 @@ let snOpened = false;
 // (12/14 사용자 '알림 누르면 해당 페이지로') 새 노트 알림 ?new=1 → 안 읽은 가장 최근 노트(없으면 가장 최근 노트). 한 번 쓰면 지워서 다시 안 열림
 function newLessonId(p, ls) {
   if (!p.has("new")) return ""; p.delete("new");
+  const lp = data && data.last_push, hit = lp && (ls || []).find(x => x.id === lp); if (hit) return hit.id;   // (12/14 사용자 '해당 노트로 바로') 서버가 마지막으로 알린 그 노트
   const seen = seenLocal(), l = (ls || []).find(x => !seen[x.id] && !x.seen_at) || (ls || [])[0];
   return l ? l.id : "";
 }
