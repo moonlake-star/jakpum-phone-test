@@ -47,6 +47,8 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   { const Q = (t, a, d) => ({ trackName: t, artistName: a, duration: d }), K = [Q("빗속에서", "DEUX", 273), Q("빗속에서", "DEUX", 279), Q("빗속에서", "이문세", 236), Q("빗속에서", "이문세", 228), Q("빗속에서 (이문세)", "YB", 340)]; assert.deepStrictEqual(C.pickSong(K, "빗속에서", 222), ["빗속에서", "이문세"]); assert.deepStrictEqual(C.pickSong(K, "DEUX 빗속에서", 222), ["빗속에서", "DEUX"]); assert.strictEqual(C.pickSong(K, "비", 222), null); }
   // (12/14) 사진은 겹치는 시간을 빼고 5초마다 넘어감
   { const pc = (id, b = C.PIC) => ({ id, m: id, a: 0, b, ox: 0, img: 1, kb: 0 }), vd = (id, b) => ({ id, m: id, a: 0, b, ox: 0 }); let p = C.plan(S([pc("a"), pc("b"), pc("c")])); assert.deepStrictEqual(p.map((q) => [q.s, q.len, q.x]), [[0, 7, 0], [5, 7, 2], [10, 5, 2]]); assert.strictEqual(p.vend, 15); p = C.plan(S([vd("v", 10), pc("a"), vd("w", 10), pc("b", 1), pc("c", 1)])); assert.deepStrictEqual(p.map((q) => q.s), [0, 8, 13, 22, 23]); for (const q of p) assert.ok(q.len >= q.x + q.nx - 1e-9); assert.strictEqual(C.plan(S([pc("a")])).vend, 5); }
+  // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
+  assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
   assert.deepStrictEqual(C.songFromTags(null, "눈이 내리네.mp3".normalize("NFD")), ["눈이 내리네", ""]); assert.deepStrictEqual(C.songFromTags({ title: "눈이 내리네".normalize("NFD"), artist: "가수".normalize("NFD") }, ""), ["눈이 내리네", "가수"]);
   // 노래에 맞춘 가사: 낱말 시각을 그대로 쓰고 시작 자리를 빼 줌
