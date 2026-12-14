@@ -93,13 +93,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
   <div class="scr" id="s-range"></div>
   <div class="scr" id="s-edit">
     <div class="bar"><button data-a="home" aria-label="내 영상" data-i="l"></button><strong id="pname"></strong><button data-a="undo" id="undo" aria-label="되돌리기" data-i="undo"></button><button class="pri" id="sv" data-a="sheet:save">저장</button></div>
-    <div class="view" id="vw"><canvas id="pv" role="img" aria-label="만든 영상 미리보기"></canvas><div id="empty"><button class="pri" data-a="pick">영상 넣기</button></div></div>
+    <div class="view" id="vw"><canvas id="pv" role="img" aria-label="만든 영상 미리보기"></canvas><div id="empty"><button class="pri" data-a="pick">영상/사진 넣기</button></div></div>
     <div class="tr"><div><span id="now"></span> <small id="tot"></small></div><button class="play" data-a="play" id="pp" aria-label="재생"></button><div></div></div>
     <div id="tlw"><div id="tl"><div id="trk"></div></div><div id="ph"></div></div>
     <div id="tools"></div>
   </div>
   <div id="dim" data-a="close"></div><div id="sheet" role="dialog"></div><div id="busy" role="status"></div><div id="toast" role="status"></div>
 </div>
-<input type="file" id="fv" accept="video/*" multiple hidden><input type="file" id="fm" accept="audio/*,.mp3" hidden>
+<input type="file" id="fv" accept="video/*,image/*" multiple hidden><input type="file" id="fm" accept="audio/*,.mp3" hidden>
 <script type="module" src="app.mjs"></script>
 </body></html>

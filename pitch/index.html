@@ -1230,6 +1230,8 @@ document.addEventListener('click', e => { if (e.target && e.target.closest && e.
 document.addEventListener('play:closed', () => gamePaint());
 document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('#gameBox [data-pl^="qm-"]'); if (b) setLast({ ...lastNow(), v: 'game', g: b.dataset.pl.slice(3) }); }, true);   // 게임 종목까지 기억   // 놀이를 닫으면 '지난번 점수'·잠금 상태를 새로
 window.toastMsg = (t) => toast(t, 2600);
+// (12/14 사용자 '알림을 누르면 해당 페이지로') 선생님 앱 알림을 이 단독 화면에서 눌렀을 때: 알림 주소(선생님 앱)로 넘어감(안에 끼워 연 화면은 선생님 앱이 닫아 줌)
+try { if (!EMB && navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { const d = e.data || {}; if (d.type === 'vn-open' && typeof d.url === 'string' && d.url.startsWith(location.origin)) location.href = d.url; }); } catch (e) {}
 function renderCourseUI() {
   const cm = C.mode === 'course';
   $('#segMode').querySelectorAll('button').forEach(b => { const ak = cm && C.stage === 3 ? 'scale' : C.mode; b.classList.toggle('on', GAME ? b.dataset.v === 'game' : b.dataset.v === ak); if (b.dataset.v === 'vib') b.textContent = vibUnlocked() ? '비브라토' : '🔒 비브라토';
