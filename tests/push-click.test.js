@@ -47,7 +47,7 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
   assert.strictEqual(ctx.location.href, "https://x/teacher/?go=stu&sid=S1", "출입증 끝난 앱도 그 주소로");
   assert.ok(T.includes('if (hasDeepLink()) deepLink();   // (12/14') && T.includes("🔔 화면을 한 번 누르면 알림 화면이 열려요"), "목록 다 받기 전에 바로 그 화면 · 출입증 끝났으면 무엇이 열리는지 안내");
   const ls = {}; const LS = { get: (k) => ls[k] ?? null, set: (k, v) => (ls[k] = v) };
-  const lr = T.slice(T.indexOf("function loginRedirect() {"), T.indexOf("(function takeRedirectToken()")), tk = T.slice(T.indexOf("(function takeRedirectToken()"), T.indexOf("function savedToken()"));
+  const lr = T.slice(T.indexOf("function loginRedirect("), T.indexOf("(function takeRedirectToken()")), tk = T.slice(T.indexOf("(function takeRedirectToken()"), T.indexOf("function savedToken()"));
   const L2 = { LS, URL, URLSearchParams, Date, CLIENT_ID: "c", SCOPE: "s", hasDeepLink: () => true, location: { origin: "https://x", pathname: "/teacher/", search: "?go=lesson&sid=S1&lesson=F1", hash: "", href: "" } };
   vm.createContext(L2); vm.runInContext(lr, L2); vm.runInContext("loginRedirect()", L2);
   assert.ok(L2.location.href.startsWith("https://accounts.google.com/") && !decodeURIComponent(L2.location.href).includes("go=lesson"), "구글 이동 주소에는 알림 주소가 안 실림(돌아올 때 사라짐)");
@@ -81,5 +81,14 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
   assert.strictEqual(C.newLessonId(new URLSearchParams("new=1"), []), "", "노트 없으면 목록");
   assert.ok(SI.includes('const want = params.get("l") || newLessonId(params, data.lessons);'), "applyPortal이 새 노트 주소를 처리");
   assert.ok(SI.includes('const cj = params.has("new") ? null : portalCacheGet();'), "새 노트 알림은 지난 캐시를 쓰지 않음(캐시엔 새 노트가 없음)");
-  console.log("push-click ok");
+    // (12/14 사용자 '1시간 넘은 뒤 알림 → 페이지 연결 안 되는 건 치명적') 출입증 끝난 채 알림으로 열림 → 누르기 없이 조용한 재로그인(페이지 이동, prompt=none)
+  { const L3 = { LS, URL, URLSearchParams, Date, CLIENT_ID: "c", SCOPE: "s", hasDeepLink: () => true, location: { origin: "https://x", pathname: "/teacher/index.html", search: "?go=stu&sid=S1", hash: "", href: "" } };
+    ls.vn_hint = "t@x"; vm.createContext(L3); vm.runInContext(lr, L3); vm.runInContext("loginRedirect(true)", L3);
+    const q3 = new URL(L3.location.href).searchParams; assert.ok(q3.get("prompt") === "none" && q3.get("redirect_uri") === "https://x/teacher/" && q3.get("login_hint") === "t@x", "조용한 재로그인 주소(index.html 떼고)");
+    assert.ok(T.includes('if (hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000))') && T.includes("loginRedirect(true); }"), "출입증 끝난 채 알림으로 열리면 바로 재로그인");
+    // 구글이 확인을 원해 error로 돌아오면: 알림 주소는 되살리고 10분 동안은 '한 번 누르기'로
+    const L4 = { LS, URLSearchParams, Date, history: { state: null, replaceState: (a, b, u) => (L4.last = u) }, location: { hash: "#error=interaction_required&state=vn_rd", search: "", pathname: "/teacher/" } };
+    LS.set("vn_rd_q", { s: "?go=stu&sid=S1", at: Date.now() }); vm.createContext(L4); vm.runInContext(tk, L4);
+    assert.ok(L4.last === "/teacher/?go=stu&sid=S1" && ls.vn_rd_fail > 0, "실패해도 알림 주소 유지 · 반복 이동 막기"); }
+console.log("push-click ok");
 })().catch((e) => { console.error(e); process.exit(1); });
