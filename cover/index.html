@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>노래 영상</title><meta name="description" content="노래 영상을 잇고 가사 자막과 곡 제목을 자동으로 넣는 앱. 영상은 폰 밖으로 나가지 않습니다.">
 <meta name="theme-color" content="#17181c"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&family=Gowun+Batang:wght@400;700&family=Jua&family=Do+Hyeon&family=Gowun+Dodum&family=Nanum+Pen+Script&family=Gamja+Flower&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&family=Gowun+Batang:wght@400;700&family=Jua&family=Do+Hyeon&family=Gowun+Dodum&family=Nanum+Pen+Script&family=Gamja+Flower&family=Yeon+Sung&display=swap">
 <style>
 @font-face{font-family:JkLyr;src:url(../fonts/lyrics-dasi-sijaghae.woff2) format("woff2")}
 *{box-sizing:border-box;min-width:0}html,body{height:100%;overscroll-behavior:none}
@@ -29,11 +29,11 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 /* 미리보기 */
 .view{flex:1 1 0;min-height:150px;background:#000;display:grid;place-items:center}.view canvas{display:block;max-width:100%;max-height:100%}
 .tr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:54px;padding:0 10px;flex:none;font-variant-numeric:tabular-nums}
-.tr div:last-child{justify-self:end;display:flex}.tr small{color:var(--m);font-size:14px}
+.tr>div{justify-self:stretch;display:flex;justify-content:center;align-items:baseline;gap:5px}#s-edit .tr>div:first-child{align-items:center;gap:14px}.tr small{color:var(--m);font-size:14px}
 #phone .play{width:50px;height:50px;border-radius:25px;background:var(--t);color:#17181c;display:grid;place-items:center}.play svg{fill:currentColor}
 /* 타임라인 */
 #tlw{position:relative;flex:none;height:222px;background:#101114}
-#tl{height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}#tl::-webkit-scrollbar{display:none}
+#tl{height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:none}#tl::-webkit-scrollbar{display:none}
 #trk{position:relative;height:100%}
 #ph{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--go);pointer-events:none;z-index:9}#ph::before{content:"";position:absolute;left:-6px;top:0;border:7px solid transparent;border-top:9px solid var(--go)}
 .tick{position:absolute;top:4px;font-size:13px;color:var(--m);transform:translateX(-50%)}
@@ -78,13 +78,17 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 @media(prefers-reduced-motion:no-preference){#sheet.on{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px)}}}
 
 .tail{position:absolute;top:28px;height:72px;border-radius:8px;background:#000;border:1.5px solid #5d5648;color:#fff4e2;font:400 16px "Gowun Batang",serif;display:grid;place-items:center;overflow:hidden;z-index:1}
-#phone .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#phone .fonts button{background:var(--p3);border-radius:14px;min-height:62px;padding:2px 6px;line-height:1.2;overflow:hidden;white-space:nowrap}#phone .fonts button:first-child{grid-column:1/-1}#phone .fonts [aria-pressed=true]{background:var(--sel);color:#231a00}
+#phone .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#phone .fonts button{background:var(--p3);border-radius:14px;min-height:62px;padding:2px 6px;line-height:1.2;overflow:hidden;white-space:nowrap}#phone .fonts [aria-pressed=true]{background:var(--sel);color:#231a00}
 #phone .clip.off{opacity:.3}
 #busy{position:absolute;inset:0;background:#000b;z-index:40;display:none;place-items:center;font-size:18px;font-weight:800;text-align:center}#busy.on{display:grid}
 #s-range .view video{width:100%;height:100%;object-fit:contain;display:block}
 #list{flex:1;overflow:auto;padding:0 14px;display:grid;gap:10px;align-content:start}
 .pj{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;background:var(--p3);border-radius:14px}.pj .rowb{background:none!important}.pj img,.pj i{width:104px;height:72px;object-fit:cover;border-radius:8px;background:#000;flex:none}
-#s-edit>.view{position:relative}#empty{position:absolute;inset:0;display:none;place-items:center}#empty.on{display:grid}#phone #empty button{min-height:60px;padding:0 28px;border-radius:30px;font-size:18px}
+#s-edit>.view{position:relative}
+/* 처음 두 단계: 음악 → 영상/사진 */
+#step{display:none;flex:1;flex-direction:column;justify-content:center;gap:22px;padding:0 18px 24px;overflow:auto}#s-edit.st #step{display:flex}#s-edit.st :is(.view,.tr,#tlw,#tools,#sv){display:none}
+#step h2{margin:0;font-size:25px;font-weight:800;text-align:center;line-height:1.4}#step p{margin:0;text-align:center;font-size:16px;line-height:1.6;color:var(--m)}#step label{display:grid;gap:6px;font-size:14px;color:var(--m)}#step input{height:54px;border-radius:14px;border:1.5px solid #565b68;background:var(--p2);padding:0 14px;font-size:18px;color:var(--t);width:100%;user-select:text;-webkit-user-select:text}#phone #step .pri{min-height:76px;border-radius:38px;font-size:20px}#phone #step .sec{min-height:56px;border-radius:28px;font-size:16px}
+.lyst{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:600;min-height:28px;text-align:center}.lyst.run::before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:3px solid #565b68;border-top-color:var(--sel);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 </style>
 <script type="importmap">{"imports":{"mediabunny":"./vendor/mediabunny.min.mjs"}}</script></head><body>
 <div id="phone">
@@ -92,11 +96,12 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
   <div class="scr" id="s-home"></div>
   <div class="scr" id="s-range"></div>
   <div class="scr" id="s-edit">
-    <div class="bar"><button data-a="home" aria-label="내 영상" data-i="l"></button><strong id="pname"></strong><button data-a="undo" id="undo" aria-label="되돌리기" data-i="undo"></button><button class="pri" id="sv" data-a="sheet:save">저장</button></div>
-    <div class="view" id="vw"><canvas id="pv" role="img" aria-label="만든 영상 미리보기"></canvas><div id="empty"><button class="pri" data-a="pick">영상/사진 넣기</button></div></div>
-    <div class="tr"><div><span id="now"></span> <small id="tot"></small></div><button class="play" data-a="play" id="pp" aria-label="재생"></button><div></div></div>
+    <div class="bar"><button data-a="home" aria-label="내 영상" data-i="l"></button><strong id="pname"></strong><button class="pri" id="sv" data-a="sheet:save">저장</button></div>
+    <div class="view" id="vw"><canvas id="pv" role="img" aria-label="만든 영상 미리보기"></canvas></div>
+    <div class="tr"><div><button data-a="undo" id="undo" aria-label="되돌리기" data-i="undo"></button><button data-a="redo" id="redo" aria-label="다시하기" data-i="redo"></button></div><button class="play" data-a="play" id="pp" aria-label="재생"></button><div><span id="now"></span><small id="tot"></small></div></div>
     <div id="tlw"><div id="tl"><div id="trk"></div></div><div id="ph"></div></div>
     <div id="tools"></div>
+    <div id="step"></div>
   </div>
   <div id="dim" data-a="close"></div><div id="sheet" role="dialog"></div><div id="busy" role="status"></div><div id="toast" role="status"></div>
 </div>
