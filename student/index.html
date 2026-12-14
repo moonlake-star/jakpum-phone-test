@@ -185,7 +185,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap" media="print" onload="this.media='all'"><!-- (12/09 사용자 '앱이 로고 화면에서 안 켜짐') 글꼴 서버가 늦어도 화면 그리기를 막지 않게 -->
 <script src="../brand.js?v=6425dbf969"></script>
 <script src="../theme.js?v=f4870d4fe6"></script>
-<script src="../loudnorm.js?v=5d16510395"></script>
+<script src="../loudnorm.js?v=e3a794c8b8"></script>
 <script>try { Brand.splash("student"); } catch {}
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("button, a.yt, a.btn"); if (!b || b.disabled) return; b.classList.add("tapFx"); clearTimeout(b._tapT); b._tapT = setTimeout(() => b.classList.remove("tapFx"), 320); try { navigator.vibrate && navigator.vibrate(8); } catch {} }, true);</script>
 <main>
@@ -194,8 +194,8 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
   <p id="lgFoot" class="muted" style="text-align:center;margin:28px 0 12px;display:none"><button type="button" id="btnLogout" class="ghost small">로그아웃</button></p>
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=2f7e224fda"></script>
-<script src="../songdeck.js?v=e38093b709"></script>
+<script src="../tune.js?v=7f560d5e5f"></script>
+<script src="../songdeck.js?v=eecb908e3a"></script>
 <script src="../pitch-embed.js?v=7877d0b933"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
@@ -639,13 +639,13 @@ function snTabsPaint(unseenN) {
   document.body.classList.add("snTabsOn");
 }
 // (12/13 사용자 '곡서랍을 원하는 수강생에게 사용권한 — 듣기·연습 + 곡 넣기') 원장님이 켠 수강생만(data.songs_ok)
-//  선생님 곡(원장 곡서랍 요약) + 내가 넣은 곡(유튜브 주소·곡 이름 → 집 노트북이 보컬·반주로 나눔) · 곡을 누르면 선생님 앱과 같은 곡 화면(songdeck.js)
+//  선생님 곡(원장 곡서랍 요약) + 내가 넣은 곡(유튜브 주소·곡 이름 → 윈드 서버가 보컬·반주로 나눔) · 곡을 누르면 선생님 앱과 같은 곡 화면(songdeck.js)
 const SG = { list: null, q: "", t: 0, cur: null };
 async function songsView() {
   const v = $("view"); clearTimeout(SG.t);
   v.innerHTML = `<button class="ghost" id="back">← 내 노래</button><div class="card"><h2 style="margin:0 0 4px">🎵 곡서랍</h2><p class="muted" style="margin:0">곡을 골라 키·속도·볼륨을 바꾸고 가사·코드 악보를 보며 연습해요</p>
     <div id="sgPl"></div></div>
-    <div class="card"><b>＋ 곡 넣기</b><p class="muted" style="margin:2px 0 8px;font-size:.85rem">유튜브 주소(또는 곡 이름·가수)를 넣으면 노트북이 보컬·반주로 나눠요 · 보통 5~10분 · 내가 넣은 곡은 나만 보여요</p>
+    <div class="card"><b>＋ 곡 넣기</b><p class="muted" style="margin:2px 0 8px;font-size:.85rem">유튜브 주소(또는 곡 이름·가수)를 넣으면 윈드 서버가 보컬·반주로 나눠요 · 보통 5~10분 · 내가 넣은 곡은 나만 보여요</p>
       <input id="sgY" type="url" inputmode="url" placeholder="유튜브 주소" style="width:100%"><div class="row" style="gap:6px;margin-top:6px"><input id="sgT" placeholder="곡 이름" maxlength="60" style="flex:2;min-width:0"><input id="sgA" placeholder="가수" maxlength="40" style="flex:1;min-width:0"></div>
       <button id="sgAdd" class="full" style="margin-top:8px">곡 넣기</button></div>
     <div id="sgList"><p class="muted">불러오는 중…</p></div>`;
@@ -653,7 +653,7 @@ async function songsView() {
   $("sgAdd").onclick = async () => { const b = $("sgAdd"), y = $("sgY").value.trim(), t = $("sgT").value.trim(), a = $("sgA").value.trim();
     if (!y && !t) return snToast("유튜브 주소나 곡 이름을 넣어 주세요");
     b.disabled = true; b.textContent = "넣는 중…";
-    try { await call("song_add", { youtube: y, title: t, artist: a }); $("sgY").value = $("sgT").value = $("sgA").value = ""; snToast("넣었어요 · 노트북이 나누면 목록에 떠요(보통 5~10분)"); await songsLoad(); }
+    try { await call("song_add", { youtube: y, title: t, artist: a }); $("sgY").value = $("sgT").value = $("sgA").value = ""; snToast("넣었어요 · 윈드 서버가 나누면 목록에 떠요(보통 5~10분)"); await songsLoad(); }
     catch (e) { snToast(e.message || "넣지 못했어요"); } finally { b.disabled = false; b.textContent = "곡 넣기"; } };
   window.scrollTo(0, 0); await songsLoad();
 }
@@ -670,7 +670,7 @@ async function songsLoad() {
 }
 function songsPaint() {
   const j = SG.list || {}, q = SG.q.trim().toLowerCase(), hit = (x) => !q || `${x.t || x.title || ""} ${x.a || x.artist || ""}`.toLowerCase().includes(q);
-  const stTxt = (x) => x.status === "done" ? "" : x.status === "error" ? `<span class="muted" style="color:#ff8a7a"> · 실패${x.error ? ": " + esc(x.error.slice(0, 40)) : ""}</span>` : `<span class="muted"> · ${x.status === "home_wait" ? "노트북 대기" : "나누는 중…"}</span>`;
+  const stTxt = (x) => x.status === "done" ? "" : x.status === "error" ? `<span class="muted" style="color:#ff8a7a"> · 실패${x.error ? ": " + esc(x.error.slice(0, 40)) : ""}</span>` : `<span class="muted"> · ${x.status === "home_wait" ? "윈드 서버 대기" : "나누는 중…"}</span>`;
   const row = (x, mine) => { const t = mine ? x.title : x.t, a = mine ? x.artist : x.a, ok = !!(x.mr && x.voc), at = (mine ? j.mine : j.teacher).indexOf(x);
     return `<div class="lesson" style="display:flex;align-items:center;gap:8px"><button type="button" class="ghost" style="flex:1;min-width:0;text-align:left;border:0;padding:0;background:none"${ok ? ` data-sgp="${mine ? "m" : "t"}|${at}"` : " disabled"}><b>${ok ? "▶ " : ""}${esc(t || "(제목 없음)")}</b><span class="muted">${a ? " · " + esc(a) : ""}</span>${mine ? stTxt(x) : ""}</button>${mine && ok ? `<button type="button" class="ghost small" data-sgs="${esc(x.folder)}" aria-label="선생님께 보내기">📤</button>` : ""}${mine ? `<button type="button" class="ghost small" data-sgd="${esc(x.folder)}" aria-label="지우기">🗑</button>` : ""}</div>`; };
   const mine = (j.mine || []).filter(hit), tch = (j.teacher || []).filter(hit), sent = (j.sent || []).filter(hit);
@@ -703,8 +703,8 @@ document.addEventListener("play", (e) => { if (e.target instanceof HTMLMediaElem
 // (12/13 사용자 '수강생 한 명만 켜도 곡서랍 전체가 링크 공개 — 수정해') 공개 링크 없음: 수강생노트 서버가 '곡서랍 허용 + 이 곡의 파일'을 확인하고 넘겨 줌
 //   한 번 받은 파일은 이 폰에 보관(다시 들을 땐 바로) · 선생님이 곡서랍을 끄면 목록을 열 때 보관분도 지움
 const SG_CACHE = "sg_files_v1";
-// (12/14) 처음 여는 곡은 노트북이 서버용 사본을 준비(MIRROR_WAIT) — 20초마다 다시 시도(최대 10분), 그동안 안내만
-async function sgWaitMirror(fn) { for (let k = 0; ; k++) { try { return await fn(); } catch (e) { if (!/MIRROR_WAIT/.test(String(e && e.message)) || k >= 30) throw new Error(/MIRROR_WAIT/.test(String(e && e.message)) ? "곡 파일 준비가 늦어요 · 노트북이 꺼져 있을 수 있어요" : (e && e.message) || e);
+// (12/14) 처음 여는 곡은 윈드 서버가 서버용 사본을 준비(MIRROR_WAIT) — 20초마다 다시 시도(최대 10분), 그동안 안내만
+async function sgWaitMirror(fn) { for (let k = 0; ; k++) { try { return await fn(); } catch (e) { if (!/MIRROR_WAIT/.test(String(e && e.message)) || k >= 30) throw new Error(/MIRROR_WAIT/.test(String(e && e.message)) ? "곡 파일 준비가 늦어요 · 윈드 서버가 꺼져 있을 수 있어요" : (e && e.message) || e);
   if (k === 0) snToast("🎵 처음 여는 곡이라 파일을 준비하는 중이에요 · 보통 몇 분"); await new Promise(r => setTimeout(r, 20000)); } } }
 const readBlob = async (id) => {
   const src = SG.src || {}, key = "https://sg.local/" + encodeURIComponent(id);
@@ -1166,7 +1166,7 @@ function stemEngine(d) {
   // (11/23 사용자 '유튜브 뮤직 원본보다 크고 찌그러짐, 에이') 유튜브와 같은 기준(BS.1770, −14 LUFS·원곡보다 크게 안 함)으로 맞춤 — loudnorm.js
   //   보컬을 줄이면 원곡 크기로 되돌림(올릴 때는 봉우리 상한까지만). 예전 lift×comp(최대 +16.5 dB → 찌그러짐) 폐기
   let EN = null;   // { m, v }: 반주·보컬 크기 분석(Loud.analyze)
-  const boostGain = (on) => { try { if (!EN || !G.Loud) return 1; const x = G.Loud.gain(EN.m, EN.v, vol / 100); return on ? x : Math.min(1, x); } catch { return 1; } };   // (11/24 노트북 폰 재현: 원래 크기로 나옴) '크게 듣기'를 꺼도 큰 곡은 항상 줄임 — 스위치는 작은 곡을 키울지만
+  const boostGain = (on) => { try { if (!EN || !G.Loud) return 1; const x = G.Loud.gain(EN.m, EN.v, vol / 100); return on ? x : Math.min(1, x); } catch { return 1; } };   // (11/24 윈드 서버 폰 재현: 원래 크기로 나옴) '크게 듣기'를 꺼도 큰 곡은 항상 줄임 — 스위치는 작은 곡을 키울지만
   const energy = async (m, v) => (G.Loud ? { m: await G.Loud.analyze(m, { dead: () => dead }), v: await G.Loud.analyze(v, { dead: () => dead }) } : null);
   const setMaster = (tc) => { if (!master) return; const g = master.gain, n = ctx.currentTime, v = boostGain(boostOn); try { g.cancelScheduledValues(n); g.setTargetAtTime(v, n, tc); } catch { g.value = v; } };   // (11/09 사용자 '다른 앱보다 작음') 최종단 +4 dB → 리미터. 켜짐이 기본
   let vol = clamp(d.vol ?? 30), boostOn = d.boost !== false, master = null, dead = false, loading = null, ctx = null, gain = null, buf = null, au = null, urls = [], srcs = [], t0 = 0, off = 0, playing = false, starting = false, timer = 0, mode = "", gen = 0, driftAt = 0, rate = 1, loop = null, loopT = 0, mrVol = 100, swapping = false;
@@ -1194,7 +1194,7 @@ function stemEngine(d) {
   const html = async (a, b) => {
     const U = d.URL || G.URL; urls = [a, b].map(x => U.createObjectURL(new G.Blob([x], { type: "audio/mpeg" })));
     au = { mr: MkAudio(), voc: MkAudio() }; au.mr._noLoud = au.voc._noLoud = true; au.mr.preload = au.voc.preload = "auto"; au.mr.src = urls[0]; au.voc.src = urls[1]; au.voc.volume = vol / 100; mode = "html"; applyRate();
-    // (11/23 노트북 Codex 검토 P1 · 노트북 실측: 이 경로는 원곡 −9~−10 LUFS가 그대로 나가 목표보다 약 6 dB 큼) 오디오 태그 재생도 같은 기준으로:
+    // (11/23 윈드 서버 Codex 검토 P1 · 윈드 서버 실측: 이 경로는 원곡 −9~−10 LUFS가 그대로 나가 목표보다 약 6 dB 큼) 오디오 태그 재생도 같은 기준으로:
     //   한 트랙씩 디코드해 크기만 재고 버림(긴 곡은 메모리 때문에 건너뜀) → 태그 볼륨(1 이하)으로 줄임. 키울 수는 없음(태그 볼륨 최대 1)
     try { const OAC = G.OfflineAudioContext || G.webkitOfflineAudioContext, est = Math.max(a.byteLength, b.byteLength) / (d.bytesPerSec || 20000);
       if (G.Loud && OAC && est <= (d.maxDecodeSec || 480)) { const oc = new OAC(2, 1, 44100), dec = (ab) => new Promise((ok, no) => { try { const p = oc.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); } catch (e) { no(e); } });

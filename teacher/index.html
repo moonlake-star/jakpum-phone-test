@@ -593,7 +593,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
   const css = document.createElement("style"); css.textContent = 'input[type="range"]{touch-action:pan-y}'; document.head.appendChild(css);
 })();
 </script>
-<script src="../loudnorm.js?v=5d16510395"></script>
+<script src="../loudnorm.js?v=e3a794c8b8"></script>
 <script>try { Brand.splash("teacher"); } catch {}</script>
 <main>
   <header><button id="btnBack" class="ghost small hidden">← 뒤로</button><h1><span class="brMark" aria-hidden="true"></span>보컬노트</h1><button id="btnUi" class="ghost small hidden" style="display:none" type="button" title="화면 방식 바꾸기">V1 화면</button></header>
@@ -735,8 +735,8 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=2f7e224fda"></script>
-<script src="../songdeck.js?v=e38093b709"></script>
+<script src="../tune.js?v=7f560d5e5f"></script>
+<script src="../songdeck.js?v=eecb908e3a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../pitch-embed.js?v=7877d0b933"></script>
@@ -872,7 +872,7 @@ function resumeOnTap() {
   const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true);
     bar.textContent = "연결 중…";
     resumeMode = false;
-    // (11/10 08:09 사용자 노트북 '액세스 차단됨 redirect_uri_mismatch') 페이지 이동 로그인은 구글 설정에 이 주소가 없어 막힘 → 아이폰 홈 화면 앱만 그 방식, 나머지는 늘 로그인 창
+    // (11/10 08:09 사용자 윈드 서버 '액세스 차단됨 redirect_uri_mismatch') 페이지 이동 로그인은 구글 설정에 이 주소가 없어 막힘 → 아이폰 홈 화면 앱만 그 방식, 나머지는 늘 로그인 창
     if (IOS_APP) { bar.textContent = "구글로 이동 중…"; return loginRedirect(); }   // (11/03 10:20 사용자) 이 기기는 창이 막힘 → 바로 페이지 이동 로그인(돌아오면 이어서)
     getToken(false).then(() => { bar.remove(); start(); }).catch(err => { bar.remove(); $("loginMsg").textContent = err.message; $("btnLoginRd")?.classList.remove("hidden"); show("vLogin"); }); };
   document.addEventListener("click", go, true);
@@ -3122,7 +3122,7 @@ function fbSplit(text) {   // → { text: 목록 덩어리를 뺀 글, points: [
   for (let i = 0; i < L.length; i++) {
     const k = Object.keys(FB_HEADS).find(h => FB_HEADS[h].test(L[i]));
     if (!k) { keep.push(L[i]); continue; }
-    // (12/03 노트북 측정: 머리말만 빠지고 줄이 본문에 남은 노트 3개) '1.'·'1)'·'①'·'*' 같은 번호 줄도 목록으로 · 목록으로 못 읽는 줄이 바로 이어지면 머리말도 그대로 둠(옮기지 않음)
+    // (12/03 윈드 서버 측정: 머리말만 빠지고 줄이 본문에 남은 노트 3개) '1.'·'1)'·'①'·'*' 같은 번호 줄도 목록으로 · 목록으로 못 읽는 줄이 바로 이어지면 머리말도 그대로 둠(옮기지 않음)
     const items = []; let j = i + 1; const BUL = /^[ \t]*(?:[·•\-*]|\d{1,2}[.)]|[①-⑩])\s*/;
     while (j < L.length && BUL.test(L[j])) { const t = L[j].replace(BUL, "").trim(); if (t) items.push(t); j++; }
     if (!items.length && j < L.length && L[j].trim()) { keep.push(L[i]); continue; }
@@ -4398,8 +4398,8 @@ function paintLaBanner() {
   el.querySelectorAll("[data-laopen]").forEach(b => b.onclick = () => { const a = laSt.queue.splice(+b.dataset.laopen, 1)[0]; paintLaBanner(); if (a && cfg.students[a.sid]) openBrief(a.sid); });
 }
 // ── (12/03 사용자 '웹 푸시 기본, 안 되면 메일') 앱을 닫아도 오는 폰 알림 ──
-//   이 기기의 알림 주소(구독)를 _시스템/푸시구독.json에 저장 → 노트북 서버가 메이크업·레슨 분석이 끝나면 보냄.
-//   허용 안 했거나 보내기 실패·노트북 꺼짐이면 지금처럼 메일. 비밀 키는 노트북에만, 앱에는 공개 키만(같은 파일의 vapid_public).
+//   이 기기의 알림 주소(구독)를 _시스템/푸시구독.json에 저장 → 윈드 서버가 메이크업·레슨 분석이 끝나면 보냄.
+//   허용 안 했거나 보내기 실패·윈드 서버 꺼짐이면 지금처럼 메일. 비밀 키는 윈드 서버에만, 앱에는 공개 키만(같은 파일의 vapid_public).
 const PUSH_FILE = "푸시구독.json";
 const pushOk = () => typeof navigator !== "undefined" && "serviceWorker" in navigator && typeof window !== "undefined" && "PushManager" in window && typeof Notification !== "undefined";
 async function pushDoc() { const par = (await (await api(`${DRIVE}/files/${cfg._configId}?fields=parents`)).json()).parents?.[0]; if (!par) throw new Error("설정 폴더를 못 찾음");
@@ -4955,8 +4955,8 @@ async function openSubs(sid, box, pre) {   // pre: 이미 받아 둔 제출 기�
 
 // ── 바로 처리: 요청하자마자 서버 작업 시작 ──
 //#kick-begin
-// (11/20 사용자 '노트북 서버로 모두') 처리 서버 = 집 노트북. 노트북이 1분마다 고쳐 쓰는 일꾼상태.json이 3분 안이면 켜져 있음
-// → 같은 폴더의 서버깨우기.json을 고쳐 써서 노트북이 12초 안에 바로 확인(GitHub 안 거침). 상태 파일이 안 보이는 계정(강사)만 예전 연결(kick_url).
+// (11/20 사용자 '윈드 서버로 모두') 처리 서버 = 윈드 서버. 윈드 서버가 1분마다 고쳐 쓰는 일꾼상태.json이 3분 안이면 켜져 있음
+// → 같은 폴더의 서버깨우기.json을 고쳐 써서 윈드 서버가 12초 안에 바로 확인(GitHub 안 거침). 상태 파일이 안 보이는 계정(강사)만 예전 연결(kick_url).
 const WAKE_NAME = "서버깨우기.json", WSTAT_NAME = "일꾼상태.json", WORKER_FRESH_MS = 3 * 60000;
 async function wakeLaptop(io, now = Date.now()) {
   const st = await io.find(WSTAT_NAME);
@@ -4979,7 +4979,7 @@ async function kick1() {
   try { w = await wakeLaptop(KIO); } catch {}
   kickWhy = w.why;
   if (w.ok) return true;
-  if (w.why !== "none" || !cfg?.kick_url) return false;   // 노트북이 꺼져 있으면 GitHub를 깨워도 처리 못 함(결제 막힘) → 솔직하게 알림
+  if (w.why !== "none" || !cfg?.kick_url) return false;   // 윈드 서버가 꺼져 있으면 GitHub를 깨워도 처리 못 함(결제 막힘) → 솔직하게 알림
   try {
     const r = await fetch(cfg.kick_url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token }) });
     const j = await r.json().catch(() => ({})); return !!j.ok;
@@ -5006,7 +5006,7 @@ function kickBar(show) {
 
 // ── 보컬 메이크업 ────────────────────────────────────
 const MKREQ = "메이크업요청.json";
-// (11/12 11:54 사용자 '노트북은 집에 — 낮엔 조작 못 함') 서버 일꾼이 업데이트 전 예전 코드로 완성본을 만들던 문제: 요청에 표시를 붙이면
+// (11/12 11:54 사용자 '윈드 서버는 집에 — 낮엔 조작 못 함') 서버 일꾼이 업데이트 전 예전 코드로 완성본을 만들던 문제: 요청에 표시를 붙이면
 //   예전 코드는 '체험 사본'으로 보고 건너뛰고, 최신 코드(GitHub 서버·업데이트한 일꾼)만 처리함 — 소리·화면은 그대로
 const MK_NEWQ = { _demo: true, _new_code: 7 };
 async function mkFolder(sid) {
@@ -5368,7 +5368,7 @@ async function songsOkWire(sid) {
   const paint = () => { lab.textContent = on ? "(지금: 켜짐)" : "(지금: 꺼짐)"; b.disabled = false; }; paint();
   b.onclick = async () => {
     const st = cfg.students[sid], want = !on;
-    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 노트북이 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 파일을 공개하지 않아요 — 수강생노트 서버가 허용한 수강생인지 매번 확인한 뒤에만 보내고, 끄면 바로 못 받아요`)) return;
+    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 윈드 서버가 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 파일을 공개하지 않아요 — 수강생노트 서버가 허용한 수강생인지 매번 확인한 뒤에만 보내고, 끄면 바로 못 받아요`)) return;
     if (!want && !confirm("곡서랍 사용을 끌까요? 수강생 앱에서 곡서랍이 사라져요(넣은 곡은 남아요)")) return;
     const was = on; on = want; paint(); toast(on ? "🎵 곡서랍 사용을 켰어요 · 곡 목록을 올리는 중" : "곡서랍 사용을 껐어요");
     try { const j = await bgWrite(() => portal("t_songs_ok", { sid, on: want })); on = j.on === true; } catch (e) { on = was; toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(e)); }
@@ -7493,7 +7493,7 @@ let songLib = { root: null, list: [], open: null, poll: 0, q: "", who: "", gen: 
 async function songRoot(create) {
   if (songLib.root) return songLib.root;
   // (11/24 사용자 '내 폴더를 공개하진 말고 곡서랍 기능을 쓸 수 있게') 강사는 자기 폴더(강사_이름 — 원래 강사와 공유된 곳) 안의 '곡서랍'을 따로 씀.
-  //   원장 곡서랍은 공유하지 않음 · 노트북 서버가 강사 곡서랍도 같이 나눔·분석(jakpum-vocalnote song_lib.songs)
+  //   원장 곡서랍은 공유하지 않음 · 윈드 서버가 강사 곡서랍도 같이 나눔·분석(jakpum-vocalnote song_lib.songs)
   if (isStaffApp()) { const sf = cfg?.folder; if (!sf) throw new Error("강사 폴더를 찾지 못했어요");
     const f = (await list(sf)).find(x => x.name === SONG_LIB && x.mimeType === "application/vnd.google-apps.folder");
     if (f) return (songLib.root = f.id); if (!create) return null; return (songLib.root = await joinMakeFolder(SONG_LIB, sf)); }
@@ -7504,7 +7504,7 @@ async function songRoot(create) {
   if (f) return (songLib.root = f.id); if (!create) return null;
   return (songLib.root = await joinMakeFolder(SONG_LIB, db));
 }
-async function songStaffRoot(tid, create) {   // 강사 폴더(강사_이름) 안 '곡서랍' — 강사 앱과 노트북이 쓰는 곳과 같음
+async function songStaffRoot(tid, create) {   // 강사 폴더(강사_이름) 안 '곡서랍' — 강사 앱과 윈드 서버가 쓰는 곳과 같음
   const st = staffOf()[tid]; if (!st?.folder) throw new Error("강사 폴더를 찾지 못했어요");
   const f = (await list(st.folder)).find(x => x.name === SONG_LIB && x.mimeType === "application/vnd.google-apps.folder");
   return f ? f.id : create ? joinMakeFolder(SONG_LIB, st.folder) : null;
@@ -7602,9 +7602,9 @@ async function songInbox() {
     row.querySelector("[data-inh]").onclick = async () => { if (!confirm("목록에서 뺄까요? (수강생 곡은 그대로)")) return; row.remove(); try { await portal("t_song_hide", { share: x.share }); } catch (e) { toast("실패: " + errMsg(e)); } };
     row.querySelector("[data-inp]").onclick = async () => { const pl = row.querySelector("[data-inpl]"); if (pl.childElementCount) { songDestroy(); pl.innerHTML = ""; return; }
       box.querySelectorAll("[data-inpl]").forEach(p => { p.innerHTML = ""; }); songDestroy(); pl.innerHTML = `<p class="muted">곡 정보를 불러오는 중…</p>`;
-      let d = {}, it = {}; try { const j = await portal("t_song_inget", { share: x.share }); d = j.d || {}; it = j.item || {}; } catch (e) { if (!/MIRROR_WAIT/.test(errMsg(e))) { pl.innerHTML = `<p class="muted">못 열었어요: ${esc(errMsg(e))}</p>`; return; } pl.innerHTML = `<p class="muted">처음 여는 곡이라 노트북이 파일을 준비하는 중이에요 · 몇 분 뒤 다시 눌러 주세요</p>`; return; }
+      let d = {}, it = {}; try { const j = await portal("t_song_inget", { share: x.share }); d = j.d || {}; it = j.item || {}; } catch (e) { if (!/MIRROR_WAIT/.test(errMsg(e))) { pl.innerHTML = `<p class="muted">못 열었어요: ${esc(errMsg(e))}</p>`; return; } pl.innerHTML = `<p class="muted">처음 여는 곡이라 윈드 서버가 파일을 준비하는 중이에요 · 몇 분 뒤 다시 눌러 주세요</p>`; return; }
       pl.innerHTML = ""; const el = document.createElement("div"); pl.appendChild(el);
-      const rb = async (id) => { let j; for (let k = 0; ; k++) { try { j = await portal("t_song_infile", { share: x.share, id }); break; } catch (e) { if (!/MIRROR_WAIT/.test(String(e && e.message)) || k >= 30) throw e; if (!k) toast("🎵 처음 여는 곡이라 노트북이 파일을 준비하는 중이에요 · 보통 몇 분"); await new Promise(r => setTimeout(r, 20000)); } } /* (12/14) 서버용 사본 준비 */ const bin = atob(j.b64 || ""), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k); return new Blob([u8], { type: j.mime || "audio/mpeg" }); };
+      const rb = async (id) => { let j; for (let k = 0; ; k++) { try { j = await portal("t_song_infile", { share: x.share, id }); break; } catch (e) { if (!/MIRROR_WAIT/.test(String(e && e.message)) || k >= 30) throw e; if (!k) toast("🎵 처음 여는 곡이라 윈드 서버가 파일을 준비하는 중이에요 · 보통 몇 분"); await new Promise(r => setTimeout(r, 20000)); } } /* (12/14) 서버용 사본 준비 */ const bin = atob(j.b64 || ""), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k); return new Blob([u8], { type: j.mime || "audio/mpeg" }); };
       songDeck(el, { mr: it.mr, voc: it.voc, orig: it.orig }, { folder: "in_" + x.share, readBlob: rb, dur: +d.dur || +x.dur || 0, bpm: +d.bpm || 0, wave: d.wave, lyrics: d.lyrics, artist: d.artist || x.a, analysis: d.analysis, keys: {}, keyReq: [],
         edits: d.edits, sections: d.sections, lyrics_words: d.lyrics_words, web_chart: d.web_chart, bars: d.bars, name: d.title || x.t, lyricsTry: new Date().toISOString(), vol: 100, mrVol: 100, head: `<div class="muted" style="font-size:.85rem">수강생이 보낸 곡 · 복사하지 않고 그대로 들어요</div>` });
       el.querySelector(".sgC")?.classList.remove("card"); }; });
@@ -7939,14 +7939,14 @@ function songSyncLayer() {
       if (pop) songGlide(0); });
   } else if (!open && songLy) { const l = songLy; songLy = null; try { l.close(); } catch {} }
 }
-// (12/10 사용자 '곡서랍에 코러스 남기는 MR 버전, 체크 하나로') 켜면: 반주 = 반주+코러스, 보컬 = 메인보컬만(노트북이 가라오케 모델로 나눔, 처음 한 번 몇 분)
-//   켠 상태는 곡(song.json bv_on)에 저장 · 공유받은 곡은 이 폰에만(localStorage) · 파일이 아직 없으면 bv_req로 노트북에 부탁
+// (12/10 사용자 '곡서랍에 코러스 남기는 MR 버전, 체크 하나로') 켜면: 반주 = 반주+코러스, 보컬 = 메인보컬만(윈드 서버가 가라오케 모델로 나눔, 처음 한 번 몇 분)
+//   켠 상태는 곡(song.json bv_on)에 저장 · 공유받은 곡은 이 폰에만(localStorage) · 파일이 아직 없으면 bv_req로 윈드 서버에 부탁
 const songBvReady = (sg) => !!(sg && sg.stems && typeof sg.stems.mr_bv === "string" && sg.stems.mr_bv && typeof sg.stems.voc_lead === "string" && sg.stems.voc_lead);
 const songBvOn = (sg) => { try { const v = localStorage.getItem("jk_bv_" + (sg && (sg.key || sg.title) || "")); if (v === "1" || v === "0") return v === "1"; } catch {} return !!(sg && sg.bv_on); };
 function songBvWire(pl, x) {
   const cb = pl.querySelector("[data-bv]"), msg = pl.querySelector("[data-bvm]"); if (!cb || !msg) return;
   const paint = () => { const d = x.d, on = songBvOn(d), rd = songBvReady(d), er = d.bv_done && d.bv_done.error; cb.checked = on;
-    msg.textContent = !on ? "" : rd ? "메인보컬만 빠진 반주(코러스 남김)로 듣는 중" : er && !d.bv_req ? "코러스 버전 만들기 실패 · 체크를 껐다 켜면 다시 해요" : !d.bv_req ? (x.ref ? "공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요" : "코러스 버전 부탁이 노트북에 안 갔어요 · 체크를 껐다 켜면 다시 부탁해요") : "코러스 버전 만드는 중 · 노트북이 켜져 있으면 보통 5분 안 · 다 되면 곡을 다시 열면 바뀌어요"; };
+    msg.textContent = !on ? "" : rd ? "메인보컬만 빠진 반주(코러스 남김)로 듣는 중" : er && !d.bv_req ? "코러스 버전 만들기 실패 · 체크를 껐다 켜면 다시 해요" : !d.bv_req ? (x.ref ? "공유받은 곡은 원장님 곡서랍에서 코러스 버전을 먼저 만들어야 해요" : "코러스 버전 부탁이 윈드 서버에 안 갔어요 · 체크를 껐다 켜면 다시 부탁해요") : "코러스 버전 만드는 중 · 윈드 서버가 켜져 있으면 보통 5분 안 · 다 되면 곡을 다시 열면 바뀌어요"; };
   paint();
   cb.onchange = () => { const cx = songLib.list.find(y => y.folder === x.folder) || x, on = cb.checked, rd = songBvReady(cx.d);
     try { localStorage.setItem("jk_bv_" + (cx.d.key || cx.d.title || ""), on ? "1" : "0"); } catch {}
@@ -7983,7 +7983,7 @@ function songPaintList0() {
       songWrite(x).then(() => { songPollArm(); kick(); }).catch((e) => { x.d = old; songPaintList(); toast("실패: " + errMsg(e)); }); };
     row.querySelector("[data-sle]").onclick = async () => {   // (11/22 사용자 '젊은 미소가 어딨냐') 받을 때 제목·가수가 뒤바뀐 곡 바로잡기
       const t = prompt("곡 제목", x.d.title || ""); if (t === null) return; const a = prompt("가수", x.d.artist || ""); if (a === null) return; if (!t.trim()) { toast("제목을 비울 수 없어요"); return; }
-      const sg0 = x.d.sig || (x.d.analysis && x.d.analysis.sig) || "4/4", sg = prompt("박자 (4/4 · 3/4 · 6/8 중 하나)", sg0); if (sg === null) return;   // (11/28 사용자 '빗속에서는 6/8') 박자는 4/4·3/4·6/8뿐 — 선생님이 정하면 노트북이 그 박자로 마디를 다시 맞춤
+      const sg0 = x.d.sig || (x.d.analysis && x.d.analysis.sig) || "4/4", sg = prompt("박자 (4/4 · 3/4 · 6/8 중 하나)", sg0); if (sg === null) return;   // (11/28 사용자 '빗속에서는 6/8') 박자는 4/4·3/4·6/8뿐 — 선생님이 정하면 윈드 서버가 그 박자로 마디를 다시 맞춤
       const sig = String(sg).replace(/\s/g, "").replace("_", "/"); if (!["4/4", "3/4", "6/8"].includes(sig)) { toast("박자는 4/4 · 3/4 · 6/8 중 하나로 적어 주세요"); return; }
       const old = x.d, ch = { title: t.trim(), artist: a.trim(), sig }; x.d = { ...x.d, ...ch }; songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 서버가 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요");   // (12/07) 화면 먼저 바꾸고 저장은 뒤에서
       (async () => { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, ...ch }; await songWrite(x); })()   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
@@ -8000,7 +8000,7 @@ function songPaintList0() {
       if (keep && keep.folder === x.folder) { pl.appendChild(keep.el); return; }
       const auto = songLib.auto === x.folder; if (auto) songLib.auto = null;   // 한 번만(20초 갱신·다시 그리기로는 재시작 안 함)
       songDeck(pl, ids, { folder: x.folder, autoplay: auto, bv: songBvReady(x.d) && songBvOn(x.d), dur: +x.d.dur || 0, bpm: +x.d.bpm || 0, wave: x.d.wave, lyrics: x.d.lyrics, artist: x.d.artist, analysis: x.d.analysis, keys: x.d.keys, keyReq: x.d.key_req, fileId: x.fileId, edits: x.d.edits, sections: x.d.sections, lyrics_words: x.d.lyrics_words, web_chart: x.d.web_chart, web_user: x.d.web_user, bars: x.d.bars, onBars: (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; cx.d.bars = v || null; },
-        onWebUser: async (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; if (cx.ref) throw new Error("원장님이 공유한 곡이라 악보 넣기는 원장님 곡서랍에서 해 주세요"); const ids = [];   // (11/22 사용자) 선생님이 찾은 악보 넣기: 그림·PDF는 곡 폴더에 올리고 song.json web_user에 기록 → 노트북이 읽어 대조
+        onWebUser: async (v) => { const cx = songLib.list.find(y => y.folder === x.folder) || x; if (cx.ref) throw new Error("원장님이 공유한 곡이라 악보 넣기는 원장님 곡서랍에서 해 주세요"); const ids = [];   // (11/22 사용자) 선생님이 찾은 악보 넣기: 그림·PDF는 곡 폴더에 올리고 song.json web_user에 기록 → 윈드 서버가 읽어 대조
           for (const [k, f] of (v.files || []).entries()) { const ext = (/\.([a-z0-9]{2,5})$/i.exec(f.name || "") || [, f.type === "application/pdf" ? "pdf" : "jpg"])[1]; ids.push(await uploadFile(cx.folder, `악보_${Date.now()}_${k + 1}.${ext}`, f)); }
           const cur = await songReadD(cx).catch(() => null), base = cur && typeof cur === "object" ? cur : cx.d;
           const wu = v.clear ? { at: new Date().toISOString() } : { url: String(v.url || "").trim().slice(0, 500), text: String(v.text || "").slice(0, 20000), files: ids.length ? ids : ((base.web_user || {}).files || []), at: new Date().toISOString() };
@@ -8065,7 +8065,7 @@ async function ytInfo(url) {
   const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(url)); if (!r.ok) throw new Error("oembed " + r.status);
   const j = await r.json(); const o = ytTitle(j.title, j.author_name); Object.defineProperty(o, "raw", { value: { title: String(j.title || ""), ch: String(j.author_name || "") } }); return o;   // raw: 원래 제목(목록 제목 바로잡기·서버 가사 찾기용, 열거 안 됨)
 }
-// (11/24 노트북 진단 '라이브·방송본 3곡이 자동으로 안 바뀜 — 모두 선생님이 주소를 직접 넣은 곡') 자동으로 몰래 바꾸지 않고, 원곡이 라이브·방송·뮤직비디오면
+// (11/24 윈드 서버 진단 '라이브·방송본 3곡이 자동으로 안 바뀜 — 모두 선생님이 주소를 직접 넣은 곡') 자동으로 몰래 바꾸지 않고, 원곡이 라이브·방송·뮤직비디오면
 //   곡 줄에 '공식 음원으로 바꾸기'를 보여 줌(누른 곡만 서버가 바꿈 · vocalnote song_lib.source_due의 src_swap_req)
 const SONG_UNOFF = ["live", "라이브", "m/v", " mv", "mv ", "music video", "뮤직비디오", "lyric", "가사", "kbs", "mbc", "sbs", "jtbc", "mnet", "tvn", "방송", "special clip", "스페셜", "무대", "불후", "열린음악회", "스케치북", "낭만이즈백", "가요무대", "직캠", "fancam"];
 const SONG_SRC_BTN = false;   // (11/28 사용자) '공식 음원으로 바꾸기' 버튼 숨김 — 판정(SONG_UNOFF)·서버 처리(src_swap_req)는 그대로
@@ -8080,7 +8080,7 @@ function songSrcNote(x) {
 }
 async function songAdd() {
   const t = $("slT").value.trim(), a = $("slA").value.trim(), y = $("slY").value.trim(), file = $("slF") && $("slF").files[0];
-  if (file) {   // (12/12 사용자) 파일로 넣기: 곡 폴더에 원본을 올리고 song.json upload로 표시 → 노트북이 유튜브 대신 이 파일을 나눔
+  if (file) {   // (12/12 사용자) 파일로 넣기: 곡 폴더에 원본을 올리고 song.json upload로 표시 → 윈드 서버가 유튜브 대신 이 파일을 나눔
     if (file.size > 300 * 1048576) return toast("파일이 너무 커요(300MB까지)");
     const b = $("slAdd"); b.disabled = true; b.textContent = "올리는 중…";
     try {
@@ -10972,7 +10972,7 @@ async function checkBuild() {
   try {
     const t = await (await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" })).text();
     const b = (t.match(/const BUILD = "([^"]+)"/) || [])[1], tv = (t.match(/tune\.js\?v=([\w-]+)/) || [])[1];
-    // (11/24 노트북 세션 지적: BUILD를 안 올려 소리 수정 #950~#959가 알림에 안 잡힘) 사람이 BUILD를 잊어도 놓치지 않게:
+    // (11/24 윈드 서버 세션 지적: BUILD를 안 올려 소리 수정 #950~#959가 알림에 안 잡힘) 사람이 BUILD를 잊어도 놓치지 않게:
     //   ① 모든 스크립트의 ?v= 버전(loudnorm·brand·tune·adv 등)을 비교 ② 처음 받은 페이지 글 전체의 지문과 달라지면 새 버전
     const vers = (x) => [...x.matchAll(/src="(\.\.\/[\w.-]+\.js)\?v=([\w-]+)"/g)].map((m) => m[1] + "=" + m[2]).sort().join("|");
     const fp = (x) => { let h = 0; for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return x.length + ":" + h; };

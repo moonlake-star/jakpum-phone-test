@@ -32,7 +32,7 @@
   //  곡 전체를 한 번 계산(가사·음 시작이 바뀌면 다시) · 기호(, . ! ?)는 앞 글자에 붙임 · 낱말 시각이 없는 줄은 비움
   // (12/11 사용자 '가끔 가사가 좀 앞서 붙음') 줄 마지막 낱말은 줄 끝(마지막 낱말 + 최대 1.6초)까지만 보던 탓에 길게 끄는 끝 낱말 글자가 앞에 몰렸음
   //  → 마지막 낱말은 그 뒤로 소리가 이어지는 동안(0.35초 넘게 끊기기 전까지 · 다음 줄 시작 앞까지 · 8초 안) 늘려 봄(줄이지는 않음) · 아래 가사창과 블록 위 글자가 같이 씀
-  // (12/11 노트북 [49] 실측 · 사용자 '노래 끝난 뒤 말소리에 가사') 노래 끝 E = 안정 정음(같은 목표 음 ±50센트 0.4초 이상)이 있는 마지막 소리 조각의 끝 — E+0.3초 뒤 조각은 말소리(글자 안 놓음·끝 낱말 안 늘림)
+  // (12/11 윈드 서버 [49] 실측 · 사용자 '노래 끝난 뒤 말소리에 가사') 노래 끝 E = 안정 정음(같은 목표 음 ±50센트 0.4초 이상)이 있는 마지막 소리 조각의 끝 — E+0.3초 뒤 조각은 말소리(글자 안 놓음·끝 낱말 안 늘림)
   function songEnd(cv) {
     if (cv._sE !== undefined) return cv._sE; const P = Array.isArray(cv.pts) ? cv.pts : [], kt = tgCol(cv); let E = null;
     if (kt && P.length) { let f0 = -1, last = -1e9, stab = false, rs = null, rt = null;
@@ -849,7 +849,7 @@
     cv._gh = { key, list: out }; return out;
   }
   // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
-  const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
+  const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016", C_RAW_SKY = "#6fd0ff", C_RAW_SKY_LT = "#38bdf8";
   let LT = false; const TC = (d, l) => (LT ? l : d);
   // (12/10 사용자 '올라오는 애니·그래프가 왼쪽으로 가는 게 버벅여(프레임이 적은 듯)') 폰 브라우저의 재생 시각은 띄엄띄엄(수십~백 ms마다) 바뀜 →
   //   그림용 시각만 화면 프레임마다 이어 그림(마지막 값 + 흐른 시간 × 재생 속도 추정) · 뒤로 살짝 가는 건 붙잡고 · 0.4초 넘게 어긋나면(이동·멈춤) 바로 맞춤
@@ -1104,17 +1104,18 @@
         const X = (tt) => (xs === xs0 ? tt : mapT(tt, cv._twM)) * pps, LC = st._lay && st._lay.S === SY_ && st._lay.k === lk_ && st._lay.hi === cv.hi && st._lay.bad === cv.bad ? st._lay : (st._lay = { S: SY_, k: lk_, hi: cv.hi, bad: cv.bad, G: lyrGroups(SY_, DC.D, X), m: new Map() });
         const lo_ = { kt, bh, X, k: K, noRaw: !!st.noRaw, uv: UV, gain: (m) => { const n = NG.find(x => x.t0 <= m && x.t1 >= m); return n ? Math.max(0.4, Math.min(1.8, Math.pow(10, n.gain_db / 40))) : 1; }, mt: (s, f) => { g.font = "bold " + f + "px " + ff_; return g.measureText(s).width; }, H: H_, drag: (sy) => !!(st._lyDrag && st.lyrEd && st.lyrEd.q === sy.wd.q && st.lyrEd.ci === sy.ci) };
         const ptSig = (a, b) => { const P = cv.pts; let i = 0, j = P.length, h = 7; while (i < j) { const m = (i + j) >> 1; if (+P[m][0] < a) i = m + 1; else j = m; } for (; i < P.length && +P[i][0] < b; i++) { const p = P[i]; for (let c = 0; c < p.length; c++) h = (h * 31 + (p[c] == null ? 1 : Math.round(p[c] * 100))) | 0; } return h; };   // 끌어서 고치는 중처럼 음정선이 바뀌면 그 묶음만 다시
+        const ring_ = () => { if (TC(1, 0)) { g.lineWidth = 1.2; g.strokeStyle = "rgba(190,198,210,.22)"; g.stroke(); } };   // (12/15 사용자 시안 A) 어두운 화면: 글자 바탕에 아주 약한 회색 테두리
         const PL = [], DB = []; g.save(); g.beginPath(); g.rect(L, T - 40, w - L + 40, HP + 80); g.clip(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
         LC.G.forEach((gr, gi) => { if (ox + gr.x0 > w + 60 + 0.6 * pps || ox + gr.x1 < L - 160) return;   /* 치찰음 모양 위로 앞당겨 놓인 첫 글자까지 */ const sg = ptSig(gr.t0 - 1.5, gr.t1 + 2.5); let e = LC.m.get(gi); if (!e || e.sg !== sg) LC.m.set(gi, e = { sg, L: lyrLay(cv, lo_, SY_, gr) });
           for (const q of e.L) { const cx_ = ox + q.cx, cy_ = y(q.c) - q.up, hw_ = q.hw, hh_ = q.hh; if (cx_ - hw_ > w + 40 || cx_ + hw_ < L - 60) continue;
-            if (q.d) { const d = q.d, r_ = q.hh; g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
+            if (q.d) { const d = q.d, r_ = q.hh; g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); g.arc(cx_, cy_, r_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } else ring_(); g.restore();
               g.strokeStyle = d.man && st.lyrEd ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); const z = r_ / 11; g.lineWidth = 2.4 * z; g.lineCap = "round"; g.beginPath(); g.moveTo(cx_ - 6 * z, cy_ + 1.6 * z); g.bezierCurveTo(cx_ - 3 * z, cy_ - 5.6 * z, cx_ + 3 * z, cy_ + 5.6 * z, cx_ + 6 * z, cy_ - 1.6 * z); g.stroke(); g.lineCap = "butt"; DB.push({ x: cx_, y: cy_, r: r_, d }); PL.push([cx_ - r_, cx_ + r_, cy_ + 8, 22, null, 2]); continue; }
             const { sy, tw, fz } = q, pl_ = q.pl && !!g.roundRect, x0_ = ox + q.x0, xs_ = cx_ - tw / 2, ys_ = cy_ + fz * 0.36; g.font = "bold " + fz + "px " + ff_; PL.push([xs_, xs_ + tw, ys_, fz, sy, q.pl ? 11 : 2]);
             if (q.dy != null) { g.save(); g.setLineDash([3, 4]); g.lineWidth = 2; g.strokeStyle = TC("rgba(236,239,243,.75)", "rgba(31,37,48,.6)"); g.beginPath(); g.moveTo(cx_, cy_ + hh_); g.lineTo(cx_, y(q.dy)); g.stroke(); g.restore(); }
             const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
             if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), cy_ + hh_, on_ ? 2 : 1, on_ ? HP : 14); }
             // (12/12 사용자 시안 E) 글자 뒤 바탕 · (12/14 사용자) 밝은 화면 50% · 어두운 화면 75%(비치니 그림자 없음) · '가사교정 버튼을 누르면 블롭 가사의 테두리 색이 변하게' 고치는 중 = 주황 테두리 · 영어 음절은 알약 모양
-            g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } g.restore();
+            g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } else ring_(); g.restore();
             g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); } });
         st._dashBx = DB; st._lyrBx = PL;
         g.restore(); g.textAlign = "center"; }
@@ -1289,7 +1290,7 @@
       g.strokeStyle = color; g.lineWidth = wd; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
       const runs = []; let cur = null, prev = null, pv = 0;
       for (const p of vis) { if (p[kk] == null || p[1] == null || (BAD.length && inBad(p[0]))) { cur = null; prev = null; continue; } if (!cur || prev == null || p[0] - prev >= 0.13 || (p[0] - prev > 0.06 && Math.abs(p[1] - pv) > 250)) { cur = []; runs.push(cur); } cur.push(p); prev = p[0]; pv = p[1]; }   // (12/02 코덱스·안티그라비티 공통) 소리 끊긴 틈 양쪽 높이가 2.5반음 넘게 다르면 잇지 않음(없는 가시·경사 방지)
-      // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(노트북 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
+      // (12/02 코덱스·안티그라비티 검토 후) 끊긴 자리 바로 옆 끝 1~2점(0.08초 이하)이 안쪽 높이(5점 중앙값)보다 2.5반음 넘게 벗어나면 그리지 않음 — 숨·자음 직전 추적 흔들림(윈드 서버 실측: 그 자리 유성 확률 0.01~0.09). 화면만, 소리·자료는 그대로
       const md5 = (a_) => { const v = a_.map(q => q[1]).sort((x, y_) => x - y_); return v[v.length >> 1]; };
       for (const r of runs) for (let side = 0; side < 2; side++) for (let n = 0; n < 2 && r.length > 5; n++) {
         const e = side ? r[r.length - 1] : r[0], inner = side ? r.slice(-7, -2) : r.slice(2, 7), e2 = side ? r[r.length - 2] : r[1];
@@ -1325,7 +1326,7 @@
       /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ if (!(st && (st.noRaw || st.solo))) { g.globalAlpha = 0.8; line(1, TC(C_RAW, C_RAW_LT), full ? 1.7 : 1.3); g.globalAlpha = 1; }   /* (12/10 사용자 '보정 후는 주황') 공유(보정 후만)는 부른 음 자리도 보정 후 값이라 겹친 청록이 주황을 녹색으로 물들임 → 안 그림 */   /* (12/05 사용자 시안 A → 반투명 80%·굵기 85%) 반대편 = 테두리 없는 가는 일반 선 */   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
-      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
+      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW_SKY, C_RAW_SKY_LT), full ? 3 : 2);   /* (12/14 사용자 시안 B '보정 전으로 볼 때 굵은 선은 밝은 하늘') */
       if (kB && !(st && st.solo)) { g.globalAlpha = 0.8; line(kB, C_AFTER, full ? 1.7 : 1.3); g.globalAlpha = 1; } }   // (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선
     g.restore();
     if (lane) {   // 고친 양 줄
@@ -1353,7 +1354,7 @@
       else if (msg) { g.save(); g.font = (full ? "bold 16px" : "bold 13px") + " system-ui, sans-serif"; g.textAlign = "center"; const mx = L + (w - L) / 2, my = T + HP / 2, tw = g.measureText(msg).width;
         g.fillStyle = "rgba(17,20,26,.88)"; g.fillRect(mx - tw / 2 - 10, my - 15, tw + 20, 30); g.fillStyle = "#ffe066"; g.fillText(msg, mx, my); g.restore(); }
     }
-    // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (노트북이 보컬에 맞춘 낱말 시각)
+    // (12/10 사용자 '가사를 띄워 줄 수 있어?') 가사: 그래프 아래쪽에 지금 줄(부른 낱말 = 주황) + 다음 줄(흐리게) — cv.lyr.lines = [[시작, 끝, [[낱말 시작, 낱말], …]], …] (윈드 서버가 보컬에 맞춘 낱말 시각)
     if (full && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length && !(st && st.lyrOff) && lyrLines(cv).length) {
       // (12/10 사용자 '다음 줄이 미리 올라와 대기 · 윗줄은 끝나자마자 사라지지 않게 · 위아래 빈 텀 없이 · 흰 상자는 깜빡이지 않게')
       //  윗줄 = 시작(0.25초 앞)이 지난 마지막 줄 — 다음 줄이 시작할 때까지 그대로(다 부른 줄은 주황 그대로) · 아랫줄 = 그다음 줄 늘 대기
