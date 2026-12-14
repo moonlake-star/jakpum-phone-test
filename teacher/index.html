@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=c6eddbce1a"></script>
+<script src="../tune.js?v=c3aac981af"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8867,7 +8867,19 @@ async function tnLoad(job) {
 //  ② 같은 폴더 '가사글자시각.json'에 낱말별 손 값(+고친 기록)을 남김 — 음정선을 다시 만들어도 서버가 이 값을 다시 씀 · 자동 정렬 정답 자료
 const LYR_MAN = "가사글자시각.json", LYR_BAK = "pitch_curve.lyr_bak.json";
 let lyrSaveQ = Promise.resolve();
+// (12/14) 블록 위 '-'(앞 글자를 이어 부른 음) 넣기·빼기 하나만 최신 파일에 합침: ① 손 값 파일(가사를 다시 만들어도 남음) ② 음정선
+function lyrDashSave(job, curveF, d) {
+  const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id) return; const fs = (job.files ||= []);
+    const doc = await readJSON(curveF.id); if (!doc || typeof doc !== "object" || !Array.isArray(doc.pts) || !doc.lyr || !Array.isArray(doc.lyr.lines)) throw new Error("음정선 형식");
+    const mf = await lyrFind(job, LYR_MAN); let m = null; if (mf) m = await readJSON(mf.id); if (!m || typeof m !== "object") m = { v: 1, words: [], log: [] }; for (const k of ["words", "log"]) if (!Array.isArray(m[k])) m[k] = [];
+    const m0 = JSON.parse(JSON.stringify(m)); m.dash = Tune.dashOp(m.dash, d.t, d.m); if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
+    const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN });
+    doc.lyr.dash = Tune.dashOp(doc.lyr.dash, d.t, d.m); try { await writeJSON(folder, "pitch_curve.json", doc, curveF.id); } catch (e) { try { await writeJSON(folder, LYR_MAN, m0, id); } catch {} throw e; } };   // 음정선에 못 쓰면 손 기록도 원래대로
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(d.undo ? "‘-’를 되돌렸어요" : "‘-’를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("‘-’ 저장 실패: " + errMsg(e)));
+  return lyrSaveQ;
+}
 function lyrSave(job, curveF, u) {
+  if (u?.dash) return lyrDashSave(job, curveF, u.dash);
   // (코덱스 [51] P1) ① 손 값 파일을 먼저(읽기 실패면 덮지 않고 멈춤) ② 음정선은 최신 파일을 다시 읽어 '고친 낱말 하나만' 합침(서버·다른 탭이 바꾼 다른 가사를 지우지 않음)
   const run = async () => { const folder = job?.folder?.id; if (!folder || !curveF?.id || !u?.lines || !u.rec) return; const fs = (job.files ||= []), by = (n) => fs.find(x => x.name === n);
     const r = u.rec, ln = u.lines[r.li], wq = ln && Array.isArray(ln[2]) ? ln[2][r.wi] : null; if (!wq || String(wq[1]) !== r.w) throw new Error("낱말을 못 찾음");
