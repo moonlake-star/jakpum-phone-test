@@ -11,8 +11,8 @@
   const LYR_FONT_URL = (() => { try { const s = document.currentScript && document.currentScript.src; return s ? new URL("fonts/lyrics-dasi-sijaghae.woff2", s).href : ""; } catch (e) { return ""; } })();
   let _lyrF = 0;   // 0 = 아직 · 1 = 받는 중 · 2 = 됨 · 3 = 실패
   // (12/14 사용자 '가사 글꼴을 선택할 수 있으면') [번호, 이름, 글꼴, 굵기, 크기 배율] — 모두 OFL 무료(Google Fonts). 고른 것만 받고, 받는 동안·못 받으면 기본 손글씨. 고른 글꼴은 이 기기에 기억
-  //  (같은 날 사용자가 상업무료 35개 중 고른 7개 · 고른 순서대로) 크기 배율 = 한글 높이가 기본 손글씨와 비슷하게
-  const LYR_FONTS = [["dasi", "기본 손글씨", "JkLyr", 400, 1.3], ["jua", "주아", "Jua", 400, 1.19], ["dongle", "동글", "Dongle", 700, 1.43], ["dokdo", "동해독도", "East Sea Dokdo", 400, 1.6], ["dodum", "고운돋움", "Gowun Dodum", 400, 1.1], ["serif", "본명조", "Noto Serif KR", 700, 1.04], ["noto", "본고딕", "Noto Sans KR", 700, 1.09]];
+  //  (같은 날 사용자가 상업무료 35개 중 고른 7개 · 고른 순서대로) 크기 배율 = 같은 문장의 길이가 기본 손글씨·동글과 같게(사용자 '1·3번 사이즈에 맞게')
+  const LYR_FONTS = [["dasi", "기본 손글씨", "JkLyr", 400, 1.3], ["jua", "주아", "Jua", 400, 0.96], ["dongle", "동글", "Dongle", 700, 1.43], ["dokdo", "동해독도", "East Sea Dokdo", 400, 1.34], ["dodum", "고운돋움", "Gowun Dodum", 400, 0.94], ["serif", "본명조", "Noto Serif KR", 700, 0.85], ["noto", "본고딕", "Noto Sans KR", 700, 0.88]];
   const DASI = { id: "dasi", ff: "'JkLyr', system-ui, sans-serif", wt: "400", k: 1.3 }, _lyCss = {}; let _lyId = null;
   function lyrFontId() { if (_lyId == null) { let v = ""; try { v = localStorage.getItem("tune_lyr_font") || ""; } catch (e) {} _lyId = LYR_FONTS.some((f) => f[0] === v) ? v : "dasi"; } return _lyId; }
   function setLyrFont(id) { if (!LYR_FONTS.some((f) => f[0] === id)) return; _lyId = id; try { localStorage.setItem("tune_lyr_font", id); } catch (e) {} }
