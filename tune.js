@@ -849,7 +849,7 @@
     cv._gh = { key, list: out }; return out;
   }
   // (12/02 사용자 'D+C로 확정') 선 색은 모드와 상관없이 고정: 보정 후 = 앰버, 부른 음 = 청록(가는 쪽은 점선) · 라이트 모드(배경 연회색)는 격자·건반·막대만 바뀜
-  const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016";
+  const C_AFTER = "#ffaa00", C_RAW = "#29c9e6", C_RAW_LT = "#0090aa", C_FIX = "#f472b6", C_HALO = "#071016", C_RAW_SKY = "#6fd0ff", C_RAW_SKY_LT = "#38bdf8";
   let LT = false; const TC = (d, l) => (LT ? l : d);
   // (12/10 사용자 '올라오는 애니·그래프가 왼쪽으로 가는 게 버벅여(프레임이 적은 듯)') 폰 브라우저의 재생 시각은 띄엄띄엄(수십~백 ms마다) 바뀜 →
   //   그림용 시각만 화면 프레임마다 이어 그림(마지막 값 + 흐른 시간 × 재생 속도 추정) · 뒤로 살짝 가는 건 붙잡고 · 0.4초 넘게 어긋나면(이동·멈춤) 바로 맞춤
@@ -1325,7 +1325,7 @@
       /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ if (!(st && (st.noRaw || st.solo))) { g.globalAlpha = 0.8; line(1, TC(C_RAW, C_RAW_LT), full ? 1.7 : 1.3); g.globalAlpha = 1; }   /* (12/10 사용자 '보정 후는 주황') 공유(보정 후만)는 부른 음 자리도 보정 후 값이라 겹친 청록이 주황을 녹색으로 물들임 → 안 그림 */   /* (12/05 사용자 시안 A → 반투명 80%·굵기 85%) 반대편 = 테두리 없는 가는 일반 선 */   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
-      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
+      line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW_SKY, C_RAW_SKY_LT), full ? 3 : 2);   /* (12/14 사용자 시안 B '보정 전으로 볼 때 굵은 선은 밝은 하늘') */
       if (kB && !(st && st.solo)) { g.globalAlpha = 0.8; line(kB, C_AFTER, full ? 1.7 : 1.3); g.globalAlpha = 1; } }   // (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선
     g.restore();
     if (lane) {   // 고친 양 줄
