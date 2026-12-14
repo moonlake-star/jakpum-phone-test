@@ -1609,6 +1609,7 @@
   const SIB_GAP = 0.15;
   function sibBefore(cv, st, t0) { let L = []; try { L = G.TuneAdv && G.TuneAdv.uvList ? G.TuneAdv.uvList(cv, st) : (cv.uv || []); } catch { L = cv.uv || []; }
     let best = null; for (const u of L) { if (u[2] !== "s") continue; if (u[1] <= t0 + 0.02 && t0 - u[1] <= SIB_GAP && u[0] < t0 - 0.02 && t0 - u[0] <= 0.6 && (best == null || u[0] > best)) best = u[0]; } return best == null ? null : Math.round(best * 1e4) / 1e4; }
+  const upY = (el, par, k = "offsetTop") => { let x = el, y = 0; while (x && x !== par) { y += x[k] || 0; x = x.offsetParent; } return y; };   // el 위(왼쪽) 끝이 par 안에서 몇 px인지
   const unT = (cv, t) => { const M = cv && cv._tedits && cv._tedits.length ? tmapOf(cv._tedits, cv.pts && cv.pts.length ? +cv.pts[cv.pts.length - 1][0] + 2 : 600) : null; return M && M.length > 2 ? mapT(t, M, true) : t; };   // 화면 시각 → 음의 원래 자리(옮기는 중인 음 위에서 나누기)
   function tmapOf(edits, dur) {
     function sibEdits(es) { const out = []; for (const e of es) { out.push(e); const s = e[4]; if (s != null && Number.isFinite(s) && s < e[0] - 0.02 && e[0] - s <= 0.6) { const d = e[2] - e[0]; if (s + d >= 0) out.push([s, e[0], Math.round((s + d) * 1e4) / 1e4, e[2]]); } } return out; }
@@ -2356,7 +2357,7 @@
         bb.addEventListener("pointerdown", (e) => e.stopPropagation()); bb.onclick = (e) => { e.stopPropagation(); st.setBack(!(st.backV || st.backE)); }; } }
     // (12/15 사용자 '아래 가사창을 눌러서 가사 메뉴가 나오게 · 위 가사 버튼은 없애도') 아래 가사창 톡 = 그 바로 위로 메뉴. 고칠 수 없는 화면(수강생·공유)은 켜고 끄기만. 가사창은 음표 위 가사를 꺼도 늘 남음
     { const lb0 = wrap.querySelector(".tfLyrB"), has = !!(cv && cv.lyr && Array.isArray(cv.lyr.lines) && cv.lyr.lines.length); let dn = null, menu = null, dnY = "";
-      const upTo = (par, k = "offsetTop") => { let x = cvEl, y = 0; while (x && x !== par && x !== wrap) { y += x[k] || 0; x = x.offsetParent; } return y; };   // 캔버스 위 끝이 par 안에서 몇 px인지(돌린 화면도 그대로)
+      const upTo = (par, k) => upY(cvEl, par, k);   // 캔버스 위 끝이 par 안에서 몇 px인지(돌린 화면도 그대로)
       st.lyrBoxAt = (b) => { if (dn) { const p_ = dn.parentNode, v = `${Math.round(p_.clientHeight - upTo(p_) - b.y + 8)}px`; if (v !== dnY) dn.style.bottom = dnY = v; } if (menu) menu._place(b); };   // 그릴 때마다: 글꼴을 바꿔 가사창 높이가 달라져도 따라감
       const paintV = () => { const ed = !!st.lyrEd; if (ed && !dn) { dn = document.createElement("button"); dn.type = "button"; dn.className = "tfLyrDn"; dn.textContent = "✓ 수정 끝"; dn.setAttribute("aria-label", "가사 수정 끝내기"); dnY = "";
           dn.addEventListener("pointerdown", (e) => e.stopPropagation()); dn.onclick = (e) => { e.stopPropagation(); if (st.lyrEd && lb0) lb0.click(); }; wrap.querySelector(".tfCvBox").appendChild(dn); if (st._lyrBox) st.lyrBoxAt(st._lyrBox); }
@@ -2364,12 +2365,12 @@
       st.setLyrNote = (on, keep) => { st.lyrNote = !!on; if (!on) { st._lyrBx = null; if (st.lyrEd) wrap.querySelector(".tfLyrB")?.click(); } if (keep && !o.shareLay) try { localStorage.setItem("tune_blk_lyr", on ? "1" : "0"); } catch {} paintV(); };
       if (has) { let on = true; if (!o.shareLay) try { on = localStorage.getItem("tune_blk_lyr") !== "0"; } catch {} st.setLyrNote(on); }
       if (has) {
-        const tog = () => { if (st.backV || st.backE) st.setBack(false); st.setLyrNote(!st.lyrNote, true); };
+        const tog = () => { const on = !st.lyrNote; if (st.backV || st.backE) st.setBack(false); st.setLyrNote(on, true); };   // 화음 보기에선 꺼진 채라, 메인으로 돌아가기 전에 바꿀 값을 정함
         st.lyrMenu = () => { if (menu || st.lyrEd) return;
           const m = document.createElement("div"), at = performance.now(); m.className = "tfLyrMn"; m.innerHTML = `<div role="menu" aria-label="가사"><button type="button" role="menuitem" data-a="v">음표 위 가사 ${st.lyrNote ? "끄기" : "켜기"}</button>${lb0 ? `<button type="button" role="menuitem" data-a="e">가사 수정</button><button type="button" role="menuitem" data-a="f">가사 글꼴</button>` : ""}</div>`;
           const off = () => { m.remove(); if (menu === m) menu = null; }, ly = G.Brand && G.Brand.layer ? G.Brand.layer(off) : { close: off }, shut = () => ly.close();   // 뒤로 가기 = 이 팝업만 닫힘
-          let pk = ""; m._place = (b) => { const d = m.firstElementChild, y = upTo(m.offsetParent || wrap) + b.y - 8, k = y + "|" + m.clientHeight; if (k === pk) return; pk = k; d.style.bottom = `${Math.round(m.clientHeight - y)}px`; d.style.left = `${Math.round(upTo(m.offsetParent || wrap, "offsetLeft") + b.x + b.w / 2)}px`; d.style.maxHeight = `${Math.max(150, Math.min(480, Math.round(y - 10)))}px`; };
-          m.addEventListener("pointerdown", (x) => x.stopPropagation()); m.onclick = (x) => { x.stopPropagation(); if (performance.now() - at < 250) return;   /* 여는 톡이 폰에서 새로 뜬 메뉴까지 눌리는 것 막음 */ const b = x.target.closest("button");
+          let pk = ""; m._place = (b) => { const d = m.firstElementChild, y = upTo(m.offsetParent || wrap) + b.y - 8, k = y + "|" + m.clientHeight; if (k === pk) return; pk = k; d.style.bottom = `${Math.round(m.clientHeight - y)}px`; d.style.left = `${Math.round(upTo(m.offsetParent || wrap, "offsetLeft") + b.x + b.w / 2)}px`; d.style.maxHeight = `${Math.max(60, Math.min(480, Math.round(y - 10)))}px`; };
+          let own = false; m.addEventListener("pointerdown", (x) => { own = true; x.stopPropagation(); }); m.onclick = (x) => { x.stopPropagation(); if (!own && performance.now() - at < 250) return;   /* 여는 톡이 폰에서 새로 뜬 메뉴까지 눌리는 것 막음 */ const b = x.target.closest("button");
             // 글꼴 목록: 이름이 그 글꼴 모양 · 톡 = 아래 가사에 바로 적용(목록은 그대로 두고 비교) · 목록 밖 톡 = 닫기
             if (b && b.dataset.a === "f") { const d = m.firstElementChild; d.className = "tfLyF"; d.setAttribute("aria-label", "가사 글꼴");
               d.innerHTML = LYR_FONTS.map((f) => `<button type="button" role="menuitemradio" aria-checked="${f[0] === lyrFontId()}" data-f="${f[0]}" style="font-family:'${f[2]}',system-ui;font-weight:${f[3]};font-size:${Math.round(17 * f[4])}px">${f[1]}</button>`).join(""); LYR_FONTS.slice(1).forEach((f) => lyrCss(f).catch(() => {})); const on = d.querySelector("[aria-checked=true]"); if (on && on.focus) on.focus(); return; }
@@ -2744,7 +2745,11 @@
         undo("가사를 고쳤어요", () => { if (st._lyH.isTop(he)) st._lyH.go(-1); }); };
       ["pointerdown", "pointerup", "click"].forEach(v => d.addEventListener(v, (e) => e.stopPropagation())); d.querySelectorAll("button").forEach(b => b.onclick = () => (b.dataset.c === "1" ? save() : ly.close()));
       ip.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") ly.close(); });
-      wrap.querySelector(".tfCvBox").appendChild(d); ip.focus(); };
+      const bx = wrap.querySelector(".tfCvBox"); d.style.opacity = "0"; bx.appendChild(d); ip.focus({ preventScroll: true });
+      // (12/15 사용자 '키보드 바로 위로 이동') 보이는 영역(키보드 위)의 맨 아래에 붙임 — 키보드가 없으면 아래 가사창 바로 위. 키보드가 올라온 뒤 자리를 잡음(먼저 아래에 두면 폰이 화면을 통째로 밀어 올림)
+      const vv = G.visualViewport, put_ = () => { if (!d.isConnected) { if (vv) ["resize", "scroll"].forEach(v => vv.removeEventListener(v, put_)); return; }
+        const r = bx.getBoundingClientRect(), see = vv ? vv.offsetTop + vv.height : G.innerHeight, low = Math.min(see, r.top + (st._lyrBox ? upY(cvEl, bx) + st._lyrBox.y : r.height)); d.style.top = `${Math.round(Math.max((vv ? vv.offsetTop : 0) + 6, low - d.offsetHeight - 8) - r.top)}px`; d.style.opacity = ""; };
+      if (vv) ["resize", "scroll"].forEach(v => vv.addEventListener(v, put_)); setTimeout(put_, 350); };
     const tapPlay = (e) => { const now = Date.now();   // 톡 = 재생/멈춤 · 기준선 왼쪽 두 번 톡 = 2초 뒤로, 오른쪽 = 2초 앞으로(11/03 10:24)
         if (!o.noDbl && now - lastTap < 320) { toggle(); lastTap = 0;   // 첫 톡의 재생/멈춤은 되돌리고 · (12/10 사용자) 공유 화면(noDbl)은 두 번 톡 이동 없음
           const r0 = cvEl.getBoundingClientRect(), le = loc(e.clientX, e.clientY, r0), L = (st.kb && st.kb.L) || 44, hx = L + HEAD * ((rot ? r0.height : r0.width) - L);
@@ -2788,7 +2793,7 @@
       if (pts.size === 1 && (st.lyrEd || st.backV) && !onHd) { const d0 = drag = { lyr: true, a: along(e), b: across(e), t: +getT() || 0, id: e.pointerId, mode: null, yc: st.yc, cx: e.clientX, cy: e.clientY };
         if (typeof o.onResetRange === "function" && st.map && !st.backV) d0.lp = setTimeout(() => { if (drag !== d0 || d0.mode || !st.lyrEd) return; const l0 = loc(d0.cx, d0.cy, cvEl.getBoundingClientRect()), tt = timeAt(st, l0.x); if (tt == null) return;
           pauseNow(); d0.armed = { x: l0.x, t: tt }; st.msel = [tt, tt]; armTip(true); buzz(40); }, LYR_HOLD); return; }
-      if (pts.size === 1 && st.penTool && st.advOn && st.map && st.kb && (e.pointerType === "pen" || e.pointerType === "mouse" || !st.penSeen)) {   // (11/06) ✏️ 펜으로 그리기 — 애플펜슬을 한 번 쓰면 그 뒤로 손가락은 이동·확대만
+      if (pts.size === 1 && st.penTool && st.advOn && st.map && st.kb && !inLyr(loc(e.clientX, e.clientY, cvEl.getBoundingClientRect())) && (e.pointerType === "pen" || e.pointerType === "mouse" || !st.penSeen)) {   // (11/06) ✏️ 펜으로 그리기 — 애플펜슬을 한 번 쓰면 그 뒤로 손가락은 이동·확대만
         const l0 = loc(e.clientX, e.clientY, cvEl.getBoundingClientRect()); if (l0.x >= st.kb.L) { pauseNow(); const mp = st.map, tq = mp.t0 + (l0.x - mp.L) / Math.max(1, mp.w - mp.L) * mp.W8;
           st.penPts = [[tq, st.kb.inv(l0.y)]]; drag = { pen: true, id: e.pointerId, cx: e.clientX, cy: e.clientY, x0: l0.x, moved: false }; return; } }
       if (pts.size === 1 && (st.advOn || st.buMode) && st.sel && st.kb && st.map) { const l0 = loc(e.clientX, e.clientY, cvEl.getBoundingClientRect()), H_ = st.hdl, hit = (c) => c && Math.hypot(l0.x - c.x, l0.y - c.y) <= c.r;
