@@ -184,7 +184,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
         <div class="box" style="font-weight:500">편하게 “우ー” 하면 투앙! 출발해요. ${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 도레미처럼 조금씩 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">바위에 부딪히면 ❤가 줄고, 별을 먹으면 다시 차요. 숨은 언제든 쉬어도 돼요.</span></div>
         <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
         <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>이어폰이면 더 신나요</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
-        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><p class="sub">${rot ? "📱 폰을 옆으로 돌려 잡으면 좋아요 · " : ""}녹음은 저장하지 않아요.</p></div></div>`);
+        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button>${rot ? `<p class="sub">📱 폰을 옆으로 돌려 잡으면 좋아요</p>` : ""}</div></div>`);
       if (note) { $(".err").textContent = note; note = ""; }
     }
     const inSub = () => { if (!sub) sub = layer(() => { sub = null; leave(); }); };
