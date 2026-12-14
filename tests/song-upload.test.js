@@ -1,4 +1,4 @@
-// (12/12 사용자 '곡서랍 곡 넣기에 파일 업로드로도') 📁 파일로 넣기 → 곡 폴더에 올리고 song.json upload 표시(노트북이 그 파일을 나눔)
+// (12/12 사용자 '곡서랍 곡 넣기에 파일 업로드로도') 📁 파일로 넣기 → 곡 폴더에 올리고 song.json upload 표시(윈드 서버가 그 파일을 나눔)
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const H = require("./_teacher.js")();
 assert.ok(H.includes('<input id="slF" type="file" accept="audio/*,video/*'), "파일 고르기");

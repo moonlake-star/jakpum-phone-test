@@ -1,4 +1,4 @@
-// (11/24 노트북 진단) 라이브·방송본 원곡: 몰래 바꾸지 않고 곡 줄에 '공식 음원으로 바꾸기'(누른 곡만)
+// (11/24 윈드 서버 진단) 라이브·방송본 원곡: 몰래 바꾸지 않고 곡 줄에 '공식 음원으로 바꾸기'(누른 곡만)
 const fs = require("fs"), assert = require("assert");
 const T = require("./_teacher.js")();
 const src = T.slice(T.indexOf("const SONG_UNOFF = ["), T.indexOf("async function songAdd() {"));
