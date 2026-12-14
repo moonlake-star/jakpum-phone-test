@@ -45,6 +45,7 @@
     clearTimeout(A.tm); A.tm = setTimeout(() => save(A, st), 400);
   }
   function save(A, st) { clearTimeout(A.tm); A.tm = null; try { const p = st.onAdv && st.onAdv(clone(A.ne)); if (p && p.catch) p.catch(() => {}); } catch {} }
+  function flush(st) { const A = st && st._adv; if (A && A.tm) save(A, st); }   // (12/14) 화음 ↔ 메인을 바꾸기 전에: 모아 둔 저장을 지금 쪽에 바로(0.4초 뒤면 다른 쪽에 저장됨)
   function undo(A, st, cv) { const s = A.hist.pop(); if (!s) return false; A.ne = JSON.parse(s); preview(cv, A.ne); save(A, st); return true; }
 
   // ── 음정선 미리보기(서버 note_edits.shape_pitch와 같은 규칙) ──
@@ -69,11 +70,20 @@
       return T + v;
     });
   }
+  // (12/14) 음 높이 선이 바뀌는 자리(원래 시간) — 서버 duet._pitch_spans와 같게. 이어짐은 tr_pos에 따라 앞 음·뒤 음 안까지
+  const PK = ["drift", "vib", "vs", "tilt", "tilt_in", "tilt_out", "tr_ms"];
+  function pitchSpans(cv, ne) { const g = (ne && ne.global) || {}; return ((ne && ne.notes) || []).filter(n => PK.some(k => k in n)).map(n => { const w = (n.tr_ms || 0) / 1000; return !w ? [n.t0, n.t1] : n.tr_pos === "a" ? [Math.min(n.t0, n.t1 - w), n.t1 + 0.16] : n.tr_pos === "b" ? [n.t0, n.t1 + w + 0.04] : [Math.min(n.t0, n.t1 - w / 2), n.t1 + w / 2 + 0.16]; })
+    .concat(g.flat != null ? flatRuns(cv) : [], (g.draw || []).map(d => [d.t0, d.t1])); }
+  function flatRuns(cv) {   // 정음 덩어리(서버 note_edits._target_runs): 같은 정음이 이어지고 0.12초 이상
+    const kt = cv.target ? 2 + (cv.levels || []).length : 0, P = cv.pts || [], R = []; if (!kt) return R;
+    for (let i = 0; i < P.length;) { if (P[i][kt] == null) { i++; continue; } let j = i; while (j + 1 < P.length && P[j + 1][kt] === P[i][kt] && P[j + 1][0] - P[j][0] < 0.06) j++; if (P[j][0] - P[i][0] >= 0.12 - 1 / (cv.fps || 25)) R.push([P[i][0], P[j][0]]); i = j + 1; }
+    return R; }
   function preview(cv, ne) {
     const k = corrCol(cv); if (!k || !cv.pts) return;
     const base = cv._advBase || (cv._advBase = cv.pts.map(p => p[k]));
     cv.pts.forEach((p, i) => { p[k] = base[i]; });
     const g = (ne && ne.global) || {}, notes = ((ne && ne.notes) || []).slice();
+    if (g.flat != null && cv._raw) for (const [a, b] of flatRuns(cv)) if (!notes.some(n => n.t0 <= a + 0.05 && n.t1 >= b - 0.05)) notes.push({ t0: a, t1: b, drift: g.flat });   // 화음: 안 고친 음도 전체 흐름(메인은 서버 소리·선으로 봄)
     const idx = (a, b) => { const out = []; cv.pts.forEach((p, i) => { if (p[0] >= a && p[0] <= b && p[k] != null) out.push(i); }); return out; };
     for (const n of notes) {
       if (!["drift", "vib", "vs", "tilt", "tilt_in", "tilt_out"].some(x => x in n) && g.flat == null) continue;
@@ -394,11 +404,12 @@
     const A = state(st), g = () => A.ne.global;
     document.getElementById("advG")?.remove();
     const d = document.createElement("div"); d.id = "advG"; d.className = "advG";
-    d.innerHTML = `<div class="advGBox" role="dialog" aria-label="보정 설정"><div class="advGHd"><b>🎛 보정 설정</b><span class="advGN"></span><button type="button" class="advX" aria-label="닫기">✕</button></div><div class="advBody"></div>
+    d.innerHTML = `<div class="advGBox" role="dialog" aria-label="보정 설정"><div class="advGHd"><b>${cv._raw ? "🎶 화음 보정 설정" : "🎛 보정 설정"}</b><span class="advGN"></span><button type="button" class="advX" aria-label="닫기">✕</button></div><div class="advBody"></div>
       <div class="advGAct"><button type="button" class="advGCancel">취소</button><button type="button" class="advGApply" disabled>✓ 적용</button></div>
       <p class="advTip">값을 바꾼 뒤 <b>✓ 적용</b>을 누르면 곡 전체에 반영돼요 · 취소·✕ = 바꾸기 전 값 그대로.</p><p class="advTip">보컬·MR 두 파일로 올린 곡은 완성본을 새로 만들면 보정된 보컬만 담긴 WAV(24bit)도 드라이브 작업 폴더에 생겨요(vocal_tuned.wav).</p><div class="advGMore"></div></div>`;
     // (11/13 19:10 사용자) 값을 바꾸면 바로 들어가지 않고 [✓ 적용]을 눌러야 곡 전체에 반영 — 그 전엔 이 창 안의 '초안'만 바뀜
     const draft = clone(g() || {}), dg = () => draft, base = JSON.stringify(draft);
+    if (cv._raw) { const t_ = d.querySelectorAll(".advTip"); t_[0].innerHTML = "값을 바꾼 뒤 <b>✓ 적용</b>을 누르면 <b>화음 전체</b>에만 반영돼요(메인 노래는 그대로) · 취소·✕ = 바꾸기 전 값 그대로."; t_[1].remove(); }
     const body = d.querySelector(".advBody"), G_ = (k, dft) => (dg()[k] != null ? dg()[k] : dft);
     const dirty = () => JSON.stringify(draft) !== base;
     // (11/24 사용자) 고치기 창 V3·V4 고르기 없앰 — V4만
@@ -413,6 +424,7 @@
       stepper("큰 음 줄이기", () => (dg().level || {}).loud || 0, (v) => putLv("loud", v), { step: 0.1, min: 0, max: 1, def: 0, inv: true, fmt: (v) => (v > 0 ? "−" : "") + pct(v) }),
       stepper("치찰음(ㅅ·ㅊ)", () => G_("sib_db", 0), (v) => put("sib_db", v), { step: 1, min: -12, max: 6, def: 0, fmt: (v) => `${v > 0 ? "+" : ""}${Math.round(v)}dB` }),
       D(stepper("포먼트(목소리 결)", () => G_("formant", 0), (v) => put("formant", v), { step: 0.25, min: -3, max: 3, def: 0, fmt: (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}반음` }), "포먼트 = 목소리의 울림 통로. 음정은 그대로 두고 음색만 이동. + 는 얇고 밝은 느낌, − 는 굵고 어두운 느낌. 그림에는 안 보이고 완성본에서 들어 보세요.")];
+    if (cv._raw) rows.splice(0, 2);   // (12/14) 화음은 자동 보정이 없음 → '자동 보정 강도·가까운 음' 칸은 뺌
     rows.forEach(r => { if (!r._desc) { body.appendChild(r); return; } const w = document.createElement("div"), p = document.createElement("p"); p.className = "advD"; p.textContent = r._desc; w.appendChild(r); w.appendChild(p); body.appendChild(w); });
     const cnt = () => { d.querySelector(".advGN").textContent = `음 ${A.ne.notes.length}개 고침`; rows.forEach(r => r._paint && r._paint()); };
     cnt();
@@ -421,7 +433,7 @@
     d.querySelector(".advGCancel").onclick = () => ly.close();
     d.querySelector(".advGApply").onclick = () => { if (!dirty()) return; change(A, st, cv, () => { A.ne.global = clone(draft); }); try { if (typeof st.onGlobalApply === "function") st.onGlobalApply(); } catch {} ly.close();
       // (11/13 19:11 사용자) 적용하면 팝업 '곡 전체에 적용합니다'
-      try { const pp = document.createElement("div"); pp.className = "advGPop"; pp.setAttribute("role", "status"); pp.textContent = "✓ 곡 전체에 적용합니다"; host.appendChild(pp); setTimeout(() => { pp.classList.add("out"); setTimeout(() => pp.remove(), 400); }, 1600); } catch {} };
+      try { const pp = document.createElement("div"); pp.className = "advGPop"; pp.setAttribute("role", "status"); pp.textContent = cv._raw ? "✓ 화음 전체에 적용합니다" : "✓ 곡 전체에 적용합니다"; host.appendChild(pp); setTimeout(() => { pp.classList.add("out"); setTimeout(() => pp.remove(), 400); }, 1600); } catch {} };
     d.addEventListener("click", (e) => { if (e.target === d && !dirty()) ly.close(); });   // 바꾼 값이 있으면 바깥 톡으로 닫히지 않음(실수로 잃지 않게)
     d.addEventListener("pointerdown", (e) => e.stopPropagation());
     if (typeof more === "function") { try { more(d.querySelector(".advGMore"), () => ly.close()); } catch (e) { console.warn("설정 창 아래 칸", e); } }
@@ -516,5 +528,5 @@
       else if (key === "tr_ms") { if (v) n.tr_ms = v; else delete n.tr_ms; delete n.tr_shape; }
       else n[key] = v; });
     return { get, set }; }
-  G.TuneAdv = { bendGet, bendSet, v4Param, groupVol, groupSet, groupGain, scrub, panel, resetNote, globalSheet, engineBox, toolsBox, resetDetail, preview, state, uvList, relabel, uvSheet, UV_NAME, addDraw, drawAt, removeDraw, flatNote, cleanStroke, undoLast: (st, cv) => undo(state(st), st, cv), _t: { shapeNote, notesFromCurve, midiBytes, clean, N_DEF } };
+  G.TuneAdv = { bendGet, bendSet, v4Param, groupVol, groupSet, groupGain, scrub, panel, resetNote, globalSheet, engineBox, toolsBox, resetDetail, preview, pitchSpans, state, uvList, relabel, uvSheet, UV_NAME, flush, addDraw, drawAt, removeDraw, flatNote, cleanStroke, undoLast: (st, cv) => undo(state(st), st, cv), _t: { shapeNote, notesFromCurve, midiBytes, clean, N_DEF } };
 })(typeof window !== "undefined" ? window : globalThis);

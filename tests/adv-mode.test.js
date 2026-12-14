@@ -47,7 +47,7 @@ console.log("adv-mode ok", md.toFixed(4));
 /* (11/05 사용자) 이름 정리: 고급 보정 → 디테일 보정, 곡 전체(일괄) → 일괄 보정, 기본으로 → 심플로 */
 { const T1 = require("fs").readFileSync(__dirname + "/../tune.js", "utf8"), A3 = require("fs").readFileSync(__dirname + "/../adv.js", "utf8"), as = require("assert");
   as.ok(T1.includes('mk("advGlB", "🎛 보정 설정")') && T1.includes('data-md2="1" class="tfAdvOne"') && T1.includes('data-vtop'), "버튼: 보정 설정 + (11/18) 늘 고급 · 위 [🎛 V3/V4] 바꾸기");
-  as.ok(A3.includes("<b>🎛 보정 설정</b>"), "전체 보정 시트 제목"); }
+  as.ok(A3.includes('<b>${cv._raw ? "🎶 화음 보정 설정" : "🎛 보정 설정"}</b>'), "전체 보정 시트 제목"); }
 
 /* (11/05 사용자) 음별 포먼트: 음 고치기 창 '음색' 탭 · 설명 줄은 일괄 보정 시트·음색 탭에 · 서버 note_edits formant */
 { const A4 = require("fs").readFileSync(__dirname + "/../adv.js", "utf8"), as = require("assert");
