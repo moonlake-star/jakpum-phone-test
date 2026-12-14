@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=c3aac981af"></script>
+<script src="../tune.js?v=77abf1c8c9"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8875,7 +8875,7 @@ function lyrDashSave(job, curveF, d) {
     const m0 = JSON.parse(JSON.stringify(m)); m.dash = Tune.dashOp(m.dash, d.t, d.m); if (!m.student_id && job?.req?.student_id) m.student_id = job.req.student_id;
     const id = await writeJSON(folder, LYR_MAN, m, mf?.id); if (!mf) fs.push({ id, name: LYR_MAN });
     doc.lyr.dash = Tune.dashOp(doc.lyr.dash, d.t, d.m); try { await writeJSON(folder, "pitch_curve.json", doc, curveF.id); } catch (e) { try { await writeJSON(folder, LYR_MAN, m0, id); } catch {} throw e; } };   // 음정선에 못 쓰면 손 기록도 원래대로
-  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(d.undo ? "‘-’를 되돌렸어요" : "‘-’를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("‘-’ 저장 실패: " + errMsg(e)));
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(d.undo ? "‘-’를 되돌렸어요" : "‘-’를 저장했어요 · 수강생·공유 화면에도 반영돼요") || true, (e) => { toast("‘-’ 저장 실패: " + errMsg(e)); return false; });
   return lyrSaveQ;
 }
 function lyrSave(job, curveF, u) {
@@ -8896,7 +8896,7 @@ function lyrSave(job, curveF, u) {
     if (!(await lyrFind(job, LYR_BAK))) { const bid = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id: bid, name: LYR_BAK }); }
     dl[2][r.wi] = JSON.parse(JSON.stringify(wq)); if (r.wi === 0) dl[0] = ln[0]; doc.lyr.manual_at = new Date().toISOString();
     await writeJSON(folder, "pitch_curve.json", doc, curveF.id); };
-  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.rec.undo ? "글자 자리를 되돌렸어요" : "글자 자리를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("글자 자리 저장 실패: " + errMsg(e)));
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.rec.undo ? "글자 자리를 되돌렸어요" : "글자 자리를 저장했어요 · 수강생·공유 화면에도 반영돼요") || true, (e) => { toast("글자 자리 저장 실패: " + errMsg(e)); return false; });
   return lyrSaveQ;
 }
 // (12/14 사용자 '아래 가사 창을 누르면 가사를 타이핑해서 수정') 줄 하나의 글을 바꿔 저장: ① 손 값 파일 text[]에 {처음 글, 고친 글, 낱말·시각}(서버가 가사를 다시 만들어도 그 줄에 다시 씀) ② 음정선은 최신 파일의 그 줄만
@@ -8917,7 +8917,7 @@ function lyrTextSave(job, curveF, u) {
     if (!(await lyrFind(job, LYR_BAK))) { const bid = await writeJSON(folder, LYR_BAK, { at: new Date().toISOString(), lyr: doc.lyr }); fs.push({ id: bid, name: LYR_BAK }); }
     try { doc = await fresh(); doc.lyr.lines[u.li] = JSON.parse(JSON.stringify(u.line)); doc.lyr.manual_at = new Date().toISOString(); await writeJSON(folder, "pitch_curve.json", doc, curveF.id); }
     catch (e) { try { await writeJSON(folder, LYR_MAN, m0, id); } catch {} throw e; } };   // 음정선에 못 쓰면 손 기록도 원래대로
-  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.undo ? "가사를 되돌렸어요" : "가사를 저장했어요 · 수강생·공유 화면에도 반영돼요"), (e) => toast("가사 저장 실패: " + errMsg(e)));
+  lyrSaveQ = lyrSaveQ.then(run).then(() => toast(u.undo ? "가사를 되돌렸어요" : "가사를 저장했어요 · 수강생·공유 화면에도 반영돼요") || true, (e) => { toast("가사 저장 실패: " + errMsg(e)); return false; });
   return lyrSaveQ;
 }
 // (코덱스 [58] P1) 목록에 없으면 폴더를 다시 읽어 확인(다른 탭이 먼저 만든 파일 → 같은 이름 새 파일로 갈라지지 않게)
