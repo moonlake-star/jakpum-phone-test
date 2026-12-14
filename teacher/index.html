@@ -735,7 +735,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=88adffb1f4"></script>
+<script src="../tune.js?v=1b66d991d4"></script>
 <script src="../songdeck.js?v=e38093b709"></script>
 <script src="../adv.js?v=6c58f1d381"></script>
 <script src="../game-log.js?v=b9c31db75f"></script>
@@ -8414,7 +8414,8 @@ async function openMkJob(j, backTo) {
   let mkAutoT = 0; const mkEditDirty = () => (r.baked_sig != null ? mkEditsSig(r) !== r.baked_sig : mkEditsSig(r) !== sigOpen) || (revBaked != null && r.wet_gain != null && Math.abs(r.wet_gain - revBaked) > 1e-4);
   mkAuto = () => {};   // (11/18 11:48 시안 A) 자동 반영 없음 — '고음질 완성본 만들기' 버튼으로
   let mkPollT = 0; const mkPoll = () => { clearTimeout(mkPollT); if (!mkBusyRender()) return; mkPollT = setTimeout(async () => { if (mkJob !== j) return; const was = r.status; await mkSyncO(); paintFixN();
-      if (was !== r.status && r.status === "done") { try { j.files = await list(j.folder.id); } catch {} if (r.duet_fail) toast("메인보컬과 코러스를 나누지 못했어요 · 지난 완성본은 그대로 있어요"); else { toast("✓ 완성본에 고친 내용이 반영됐어요"); if (mkEditDirty()) mkAuto(30000); }
+      if (was !== r.status && r.status === "done") { try { j.files = await list(j.folder.id); } catch {} if (r.duet_fail && $("mkLead") && mkDuetOffer(r)) $("mkLead").disabled = false;
+        if (r.duet_fail) toast("메인보컬과 코러스를 나누지 못했어요 · 지난 완성본은 그대로 있어요"); else { toast("✓ 완성본에 고친 내용이 반영됐어요"); if (mkEditDirty()) mkAuto(30000); }
         if (!!mkDuet !== (r.result?.pitch?.duet?.state === "harmony") || (mkDuet && !r.duet_fail)) { const re = () => { if (mkJob !== j) return; if (mkPlaying || document.getElementById("tuneFs")) return setTimeout(re, 1500); openMkJob(j, backTo); }; re(); } }   // 화음 곡: 새 소리·음정선으로 화면을 다시 엶(듣거나 크게 보는 중이면 끝난 뒤)
       else if (r.status === "error") toast("완성본 반영 실패: " + (r.error || "")); mkPoll(); }, 20000); };
   mkPoll();

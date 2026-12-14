@@ -1387,7 +1387,7 @@
               : tch && typeof o.onDelNote === "function" ? `<button type="button" class="pX" data-pe="del" aria-label="주석 지우기">✕</button>` : "");
           el.querySelector(".pT").textContent = txt;
           el.onclick = (e) => { const b = e.target.closest("[data-pe]"), nn = el._n;
-            if (!act) return; if (b && b.dataset.pe === "del") { st.popPin = null; P.pause(); o.onDelNote(nn); return; }
+            if (!act) return; if (st.backV && tch) { st.setBack(false); return; }   /* 화음 보기 = 보기만: 첫 톡은 메인으로 돌아오기 */ if (b && b.dataset.pe === "del") { st.popPin = null; P.pause(); o.onDelNote(nn); return; }
             if ((b && b.dataset.pe === "edit") || (tch && !adv && typeof o.onNote === "function")) { st.popPin = null; P.pause(); P.edit(nn); return; }
             if (!tch) { el.classList.toggle("open"); el._eh = 0; } }; }   /* (12/11 코덱스 P2) 더보기로 커지면 높이 다시 재서 쌓기·점선·그래프 여유에 반영 */
         el.style.setProperty("--pc", `rgb(${h.c})`);
@@ -2428,7 +2428,7 @@
       st.fixVGet = () => v4On(); st.fixVSet = (on) => { if (on === v4On()) return; const vb_ = seg.querySelector("[data-vtop]"); if (vb_) vb_.click(); };
       try { if (localStorage.getItem("tune_adv_default") === "1") setTimeout(() => { if (wrap.isConnected && !st.advOn) { const b0 = seg.querySelector("[data-md2]"); if (b0) b0.click(); } }, 80); } catch {}   // (11/09 사용자) 기본 모드 = 고급
       pen.onclick = () => { st.penTool = !st.penTool; st.penPts = null; if (st.penTool) { pauseNow(); undo("음정선 위에 그리면 그 구간 음높이가 그린 대로 · 그린 선을 톡 = 지우기", null, 4500, "확인"); } paintAdv(); };   // (11/06) 펜으로 그리기
-      gl.onclick = () => { try { if (typeof st.songMenu === "function") st.songMenu(); else G.TuneAdv.globalSheet(wrap.querySelector(".tfBox") || wrap, st, cv); } catch (e) { console.warn("고급 보정", e); } };   // (11/24) 보정 설정 = 곡 메뉴와 한 창
+      gl.onclick = () => { if (st.backV) st.setBack(false); try { if (typeof st.songMenu === "function") st.songMenu(); else G.TuneAdv.globalSheet(wrap.querySelector(".tfBox") || wrap, st, cv); } catch (e) { console.warn("고급 보정", e); } };   // (11/24) 보정 설정 = 곡 메뉴와 한 창
       paintAdv(); }
     const editGo = typeof o.onFix !== "function" && typeof o.onEdit === "function" ? () => { const t = +getT() || 0; close(); try { o.onEdit(t); } catch (e) { console.warn("편집", e); } } : null;
     if (editGo) {   // (11/05 00:14 사용자 '고급 버튼이 어디 있냐') 고치기 기능이 없는 전체화면(레슨 '오늘의 베스트')에서 → 음표 고치기 화면으로
@@ -2493,7 +2493,8 @@
         const ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { if (histEl) { histEl.remove(); histEl = null; } }) : { close: closeHist };
         histEl.addEventListener("click", (e) => { if (e.target === histEl || e.target.closest(".tfHistX")) { ly.close(); return; } const b = e.target.closest("[data-i]"); if (b) step(+b.dataset.i, true); });
         paintHist(); const cur = histEl.querySelector(".cur"); if (cur) cur.scrollIntoView({ block: "nearest" }); };
-      const step = async (i, note) => { hist.t = 0; const p0 = hist.ptr; if (lyOn() && !note) { const d = i < p0 ? -1 : 1; document.getElementById("tuneUndo")?.remove(); if (st._lyDrag) return; const s = st._lyH.go(d); tip(s === null ? "되돌릴 가사 고침이 없어요" : s === false ? "그 사이 가사가 바뀌어 되돌릴 수 없어요" : d < 0 ? `↶ ${s} 취소` : `↷ ${s} 다시`); histUI(); return; }   /* (12/14) 가사 고치는 중 ↶ ↷·Ctrl+Z = 가사 고침만 한 칸씩(음표는 안 바뀜 · 구간을 골라 쓰는 동안은 음표) */ try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
+      const step = async (i, note) => { if (st.backV) st.setBack(false);   // 화음을 보는 중 되돌리기 = 메인으로 돌아와 바뀐 음을 보여 줌
+        hist.t = 0; const p0 = hist.ptr; if (lyOn() && !note) { const d = i < p0 ? -1 : 1; document.getElementById("tuneUndo")?.remove(); if (st._lyDrag) return; const s = st._lyH.go(d); tip(s === null ? "되돌릴 가사 고침이 없어요" : s === false ? "그 사이 가사가 바뀌어 되돌릴 수 없어요" : d < 0 ? `↶ ${s} 취소` : `↷ ${s} 다시`); histUI(); return; }   /* (12/14) 가사 고치는 중 ↶ ↷·Ctrl+Z = 가사 고침만 한 칸씩(음표는 안 바뀜 · 구간을 골라 쓰는 동안은 음표) */ try { if (sheetClose) sheetClose(); } catch {} hist.t = 0; if (hist.ptr !== p0 && i < p0) i = hist.ptr - 1;   // (11/12 21:00 사용자 '되돌리기가 가끔 두 단계 전으로') 창을 닫으며 저장된 고침은 앞 칸에 합치지 않고 따로 한 칸 → ↶는 그것 하나만 되돌림 if (i > hist.S.length - 1) i = hist.S.length - 1;   // 열린 고치기 창이 있으면 먼저 닫음(대기 중인 저장도 기록에 들어감)
         const from = hist.ptr, snap0 = histSnap(); if (!(await hist.go(i))) return;
         if (st.onAdv && G.TuneAdv) { st._adv = null; try { G.TuneAdv.preview(cv, G.TuneAdv.state(st).ne); } catch {} }
         st.sel = null; tip(i < from ? `↶ ${hist.L[from]} 취소` : `↷ ${hist.L[i]} 다시`);
