@@ -2492,7 +2492,7 @@ function buildNote() {
   return { ...(typeof academyName === "function" && academyName() ? { academy: academyName() } : {}), lesson_id: cur.folder.id, date: cur.folder.name.slice(0, 10), title: cur.folder.name, ...(Number.isInteger(sess) && sess > 0 ? { session: sess } : {}), ...(rv.fb_v === 2 ? { fb_v: 2 } : {}),
     feedback: typeof datedGreet === "function" ? datedGreet($("fb").value, cur.folder.name) : $("fb").value, points: (rv.points || []).filter(Boolean), practice: noMission ? [] : (rv.practice || []).filter(Boolean), no_mission: noMission,
     ...(rv.no_listen ? { no_listen: true } : {}), best: bestNote(bp), makeup: mk ? { file_id: mk.file_id, len: mk.len, source_file_id: mk.source_file_id, ...(mk.ready_after ? { ready_after: mk.ready_after } : {}), msg: (rv.makeup_msg || "").trim(), ...(typeof mkSideFiles === "function" ? mkSideFiles(bestPicked()) : {}) } : null, extra_best: [],
-    cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
+    cheer: (rv.cheer || "").trim(), song: !rv.no_song && rv.song?.title ? { title: rv.song.title, artist: rv.song.artist || "", why: rv.song.why || "", ...(rv.song.url ? { url: rv.song.url } : {}), ...(rv.song.lib?.mr ? { lib: true } : {}) } : null,   /* 고르지 않은 편집본을 '다른 버전'으로 몰래 싣지 않음 */
     ...(/^[A-Za-z0-9_-]{30,60}$/.test((typeof cfg !== "undefined" && cfg?.student_audio_key) || "") ? { audio_key: cfg.student_audio_key } : {}),   // 수강생 재생용(드라이브 API 키, 주소 제한)
     ...(typeof noteTeacher === "function" && noteTeacher() ? { teacher_name: noteTeacher() } : {}),
     clips, highlight: clips[0]?.note || (rv.points || []).find(Boolean) || "", published_at: new Date().toISOString(),
@@ -2663,6 +2663,7 @@ async function publishNote() {
   if (typeof notePeaks === "function") for (const c of [...(note.clips || []), ...(note.pairs || []), ...(note.point_snd || []), ...(note.more_clips || [])]) if (c?.file_id) { const pk = await notePeaks(c.file_id); if (pk) c.peaks = pk; }   // (10/29) 좋았던 순간·전→후도 실제 파형
   for (const id of noteFileIds(note)) await openLink(id);              // 먼저 열어 둬야 수강생이 바로 들을 수 있음
   await portal("t_note", { sid: cur.sid, lesson_id: note.lesson_id, date: note.date, published_at: note.published_at, note });
+  if (typeof noteSongShare === "function") noteSongShare(cur.sid, cur.review, note);
   const id = await writeJSON(cur.folder.id, NOTE, note, ex?.id);         // 선생님 앱용 사본(읽음은 시트에 있음)
   if (!ex) cur.files.push({ id, name: NOTE });
   cur.note = note; cur.review.published_at = note.published_at;
@@ -2985,6 +2986,7 @@ async function schedActInner(kind, pick, me, rv, s) {
     catch (e) { let held = false; try { await portal("t_unschedule", key); held = true; } catch {} if (held) await markHeldLocal(me); throw new Error("녹음 공유 권한을 열지 못해 예약을 취소(보류)했어요: " + e.message); }
   }
   rv.approved_sig = sig; rv.approved_sig_v = SIG_V; rv.approved_at = note.published_at; rv.scheduled_for = va || null; me.note = note;
+  if (typeof noteSongShare === "function") noteSongShare(me.sid, rv, note);
   (rv.sent ??= {}).feedback ??= new Date().toISOString();   // (11/23 사용자) 공개·예약하면 목록의 '피드백 전'이 바로 '피드백 ✓'
   try {
     const r = me.st?._rows?.[me.rowIndex]; if (r) { r.fb = true; r.pub = true; }
@@ -3082,9 +3084,9 @@ function feedbackPreviewHTML(note, rv, disabled, open = false) {
 </section>
       <section class="pvCard${fold("song", false)}" data-v2="song" style="--pv:#ffb547" aria-label="추천 곡"><h4>${chev}${num()}추천 곡${rv.no_song ? ` <span class="chip">이번엔 안 넣음</span>` : ""}</h4>
         <label class="muted" style="display:block;margin:0 0 6px"><input type="checkbox" id="pvSongOn"${rv.no_song ? "" : " checked"}${disabled}> 이번 노트에 추천 곡 넣기</label>
-        <div class="pvSong"${rv.no_song ? ' style="opacity:.45"' : ""}><div class="pvSongRow"><span class="art" aria-hidden="true">🎵</span><div style="min-width:0"><div class="muted">추천 곡${song.ai_draft ? ` <span class="chip" style="font-size:.72rem">AI 초안</span>` : ""}</div><b>${esc(song.title || "아직 없음")}</b>${song.artist ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${song.why ? `<div class="muted" style="font-size:.85rem">${esc(song.why)}</div>` : ""}</div></div>
+        <div class="pvSong"${rv.no_song ? ' style="opacity:.45"' : ""}><div class="pvSongRow"><span class="art" aria-hidden="true">🎵</span><div style="min-width:0"><div class="muted">추천 곡${song.ai_draft ? ` <span class="chip" style="font-size:.72rem">AI 초안</span>` : ""}</div><b>${esc(song.title || "아직 없음")}</b>${song.artist ? ` <span class="muted">(${esc(song.artist)})</span>` : ""}${song.lib ? ` <span class="chip" style="font-size:.72rem">🎵 곡서랍 · 수강생 앱에서 MR 연습</span>` : ""}${song.why ? `<div class="muted" style="font-size:.85rem">${esc(song.why)}</div>` : ""}</div></div>
           ${(() => { const alts = typeof songCands === "function" && typeof cur !== "undefined" && cur ? songCands(cur).slice(0, 2) : [];
-            return `<div class="pvChips" style="margin-top:6px">${alts.map((x, i) => `<button type="button" data-pvalt="${i}"${disabled}>🔁 ${esc(x.title)}</button>`).join("")}<button type="button" data-pvmore${disabled}>${typeof cur !== "undefined" && cur?._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button>${song.title && typeof ytSearchUrl === "function" ? `<a class="small ghost" style="display:inline-block;padding:4px 10px" href="${ytSearchUrl(song.title, song.artist)}" target="_blank" rel="noopener">▶ 유튜브에서 찾기</a>` : ""}</div>`; })()}
+            return `<div class="pvChips" style="margin-top:6px">${alts.map((x, i) => `<button type="button" data-pvalt="${i}"${disabled}>🔁 ${esc(x.title)}</button>`).join("")}<button type="button" data-pvlib${disabled}>🎵 곡서랍에서</button><button type="button" data-pvmore${disabled}>${typeof cur !== "undefined" && cur?._smWait ? "⏳ 새 추천 받는 중" : "🎲 다른 곡 추천"}</button>${song.title && typeof ytSearchUrl === "function" ? `<a class="small ghost" style="display:inline-block;padding:4px 10px" href="${ytSearchUrl(song.title, song.artist)}" target="_blank" rel="noopener">▶ 유튜브에서 찾기</a>` : ""}</div>`; })()}
           <details style="margin-top:6px"><summary class="muted">추천 곡 고치기</summary>
             <input id="pvSongT" aria-label="추천 곡 제목" placeholder="곡 제목" value="${esc(song.title || "")}" style="width:100%;margin:3px 0"${disabled}>
             <input id="pvSongA" aria-label="가수" placeholder="가수" value="${esc(song.artist || "")}" style="width:100%;margin:3px 0"${disabled}>
@@ -3251,6 +3253,7 @@ function pvWireCards(me) {
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
   { const sOn = $("pvSongOn"); if (sOn) sOn.onchange = () => { if (sOn.checked) delete me.review.no_song; else me.review.no_song = true; save(sOn.checked ? "추천 곡을 넣어요" : "이번 노트엔 추천 곡을 안 넣어요"); }; }   // (12/02 사용자) 추천 곡은 안 넣을 수도
   q("[data-pvalt]").forEach(b => b.onclick = () => { const x = songCands(me)[+b.dataset.pvalt]; if (x) songSwitch(me, x, save); });
+  q("[data-pvlib]").forEach(b => b.onclick = () => noteSongPick(me, (song) => { if (cur !== me) return; me.review.song = { ...song, why: me.review.song?.why || "" }; delete me.review.no_song; save("곡서랍 곡을 추천 곡으로 붙였어요 · 노트를 공개하면 수강생 앱 곡서랍에도 함께 가요"); }));
   q("[data-pvmore]").forEach(b => b.onclick = () => { const x = songCands(me)[0]; if (x) return songSwitch(me, x, save);
     if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
@@ -7502,6 +7505,28 @@ async function songUnshare(folder, tid, scIds) {
 // ── (12/13 사용자 '강사·원장 ↔ 수강생 곡 공유 · 모두 구현 · 취소 기능은 필요 없음') ──
 //  🎓 수강생에게 보내기: 곡 하나를 고른 수강생에게(곡서랍 허용과 상관없이 그 곡만 · 강사는 담당 수강생만) — 파일은 공개하지 않고 수강생노트 서버가 매번 확인 뒤 전달
 //  📥 수강생이 보낸 곡: 담당 수강생이 '선생님께 보내기'로 보낸 곡 — 복사하지 않고 서버를 거쳐 듣기(코덱스·안티그라비티: 복사본은 회수가 안 됨)
+// (12/14 사용자 '레슨 과제에 곡 붙이기도 진행해') 레슨 노트의 추천 곡(다음 미션 칸)을 곡서랍 곡으로 — 노트를 공개·예약하면 그 수강생에게 곡도 함께(곡 보내기와 같은 길)
+function noteSongPick(me, done) {
+  const L = (songLib.list.length && !songLib.who ? songLib.list : (songCacheGet() || [])).filter(x => x?.d?.status === "done" && x.d.stems?.mr && x.d.stems?.voc && x.fileId);
+  if (!L.length) return toast("곡서랍에 준비된 곡이 없어요 · 곡서랍을 한 번 열면 목록이 생겨요");
+  const sh = document.createElement("div"); sh.className = "attSheet"; sh.dataset.ly = "1"; sh.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
+  sh.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:16px 16px 0 0;padding:14px 14px 18px;max-height:80vh;overflow:auto"><b>🎵 곡서랍에서 추천 곡 고르기</b>
+    <p class="muted" style="font-size:.8rem;margin:4px 0 8px">노트를 공개하면 수강생 앱 곡서랍의 ‘선생님이 보낸 곡’에도 함께 가서 MR·키·가사로 바로 연습해요</p>
+    <input id="nsQ" placeholder="🔍 곡 찾기" style="width:100%;margin-bottom:6px"><div id="nsL"></div><button type="button" class="ghost" id="nsX" style="width:100%;margin-top:8px">닫기</button></div>`;
+  document.body.appendChild(sh); const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => sh.remove()) : { close: () => sh.remove() };
+  sh.onclick = (e) => { if (e.target === sh) ly.close(); }; sh.querySelector("#nsX").onclick = () => ly.close();
+  const paint = () => { const q = sh.querySelector("#nsQ").value.trim().toLowerCase(), F = L.filter(x => !q || `${x.d.title} ${x.d.artist}`.toLowerCase().includes(q)).slice(0, 60);
+    sh.querySelector("#nsL").innerHTML = F.map((x, i) => `<button type="button" class="ghost" data-ns="${L.indexOf(x)}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${esc(x.d.title || "")}</b>${x.d.artist ? ` <span class="muted">— ${esc(x.d.artist)}</span>` : ""}</button>`).join("") || `<p class="muted">찾는 곡이 없어요</p>`;
+    sh.querySelectorAll("[data-ns]").forEach(b => b.onclick = () => { const x = L[+b.dataset.ns], st = x.d.stems; ly.close();
+      done({ title: x.d.title || "", artist: x.d.artist || "", lib: { sj: x.fileId, mr: st.mr, voc: st.voc, orig: st.orig, ...(songBvReady(x.d) ? { mrb: st.mr_bv, vl: st.voc_lead } : {}), dur: +x.d.dur || 0 } }); }); };
+  sh.querySelector("#nsQ").oninput = paint; paint();
+}
+function noteSongShare(sid, rv, note) {   // 공개·예약 뒤 조용히(실패해도 노트 공개는 그대로 · 같은 곡은 서버가 한 번만)
+  const lib = !rv?.no_song && rv?.song?.lib; if (!lib?.mr || !note?.song || !sid || typeof portal !== "function") return;
+  portal("t_song_send", { sids: [sid], note: "레슨 과제 · " + (note.date || ""), by: isStaffApp() ? (cfg.name || "선생님") : "원장님",
+    item: { t: rv.song.title || "", a: rv.song.artist || "", dur: lib.dur || 0, sj: lib.sj, mr: lib.mr, voc: lib.voc, orig: lib.orig, mrb: lib.mrb, vl: lib.vl } })
+    .catch((e) => toast("노트는 공개됐고, 추천 곡을 곡서랍으로 보내지는 못했어요: " + errMsg(e)));
+}
 async function songSendSheet(x) {
   const st = x.d.stems || {}, sids = Object.keys(cfg.students || {}).filter(sid => { const s_ = cfg.students[sid]; return s_ && !isTeacher(s_) && enrollOf(s_) === "active" && s_.status !== "test"; });
   if (!sids.length) return toast("보낼 수 있는 수강생이 없어요");

@@ -59,3 +59,15 @@ assert.ok(/<script src="\.\.\/songdeck\.js\?v=[\w-]+"><\/script>/.test(S) && /<s
 { const T = require("./_teacher.js")(), assert = require("assert");
   assert.ok(T.includes('<div id="stuBrief"></div><div id="stuWish"></div></details>') && T.includes("async function paintWish(sid)") && T.includes("paintWish(sid).catch(() => {});"), "브리핑 안 하고 싶은 곡");
   console.log("brief-wish ok"); }
+// (12/14 사용자 '레슨 과제에 곡 붙이기') 추천 곡을 곡서랍에서 고르면 노트 공개·예약 때 그 수강생에게 곡도 함께 · 수강생 노트에서 바로 MR 연습
+{ const T = require("./_teacher.js")(), S = require("fs").readFileSync(__dirname + "/../student/index.html", "utf8"), assert = require("assert"), vm = require("vm");
+  assert.ok(T.includes("data-pvlib") && T.includes("function noteSongPick(me, done)") && T.includes('...(rv.song.lib?.mr ? { lib: true } : {})'), "선생님: 곡서랍에서 고르기 · 노트엔 표시만(파일 id 안 실음)");
+  assert.strictEqual((T.match(/typeof noteSongShare === "function"\) noteSongShare\(/g) || []).length, 2, "지금 공개·예약 공개 둘 다");
+  const a = T.indexOf("function noteSongShare("), b = T.indexOf("async function songSendSheet(");
+  const sent = []; const ctx = { portal: async (act, body) => (sent.push([act, body]), { n: 1 }), isStaffApp: () => false, cfg: {}, toast() {}, errMsg: String };
+  vm.createContext(ctx); vm.runInContext(T.slice(a, b), ctx);
+  ctx.noteSongShare("S1", { song: { title: "봄날", artist: "BTS", lib: { sj: "J", mr: "M", voc: "V" } } }, { song: { title: "봄날" }, date: "2026-12-14" });
+  ctx.noteSongShare("S1", { no_song: true, song: { title: "x", lib: { mr: "M" } } }, { song: null });
+  assert.ok(sent.length === 1 && sent[0][0] === "t_song_send" && sent[0][1].sids[0] === "S1" && sent[0][1].item.mr === "M" && /레슨 과제/.test(sent[0][1].note), "공개 때 한 번 · 추천 곡 뺐으면 안 보냄");
+  assert.ok(S.includes('data-songlib="${esc(song.title)}"') && S.includes("function songsWant(j)"), "수강생: 노트에서 '앱에서 MR로 연습' → 그 곡 바로");
+  console.log("note-song ok"); }
