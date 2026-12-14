@@ -41,6 +41,6 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   for (let k = 0; k < 4; k++) for (const [w, h] of [[4000, 3000], [3000, 4000], [1920, 1080], [5000, 1000]]) for (const [W, H] of [[1920, 1080], [1080, 1920], [1080, 1080]]) for (const pan of [-1, 0, 1]) { let a, z = 0; for (let i = 0; i <= 50; i++) { const b = C.kenBurns([k, i / 50, .14], w, h, W, H, pan); assert(b[0] <= 1e-6 && b[1] <= 1e-6 && b[0] + b[2] >= W - 1e-6 && b[1] + b[3] >= H - 1e-6); assert(Math.abs(b[2] / b[3] - w / h) < 1e-6); if (a) z = Math.max(z, Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2])); a = b; } assert(z > .5 && z < 40, "천천히 움직임 " + z); }
   { const S3 = { ...S([pc("p", 0), pc("q", 1), { id: "v", m: "v", a: 0, b: 20, ox: 0 }]), mus: { dur: 100, from: 10 } }, n = C.picFit(S3); S3.clips.forEach((c) => { if (c.img) c.b = n; }); near(C.plan(S3).vend, 90, .03); }
   { const S4 = S(Array.from({ length: 10 }, (_, i) => pc("p" + i, i)), 9), n = C.picFit(S4); S4.clips.forEach((c) => { c.b = n; }); near(C.plan(S4).vend, 9, .06); }   // 짧은 노래에 사진이 많아도 다 나옴
-  assert(fs.readFileSync(path.join(__dirname, "../cover/index.html"), "utf8").includes("영상/사진 넣기"));
+  assert(fs.readFileSync(path.join(__dirname, "../cover/index.html"), "utf8").includes("영상/사진 넣기")); for (const f of ["heic.js", "vendor/libheif-bundle.mjs", "vendor/LICENSE-libheif.txt"]) assert(fs.existsSync(path.join(__dirname, "../cover", f)), f);
   console.log("cover-core ok");
 })().catch((e) => { console.error(e); process.exit(1); });
