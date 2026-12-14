@@ -1291,11 +1291,11 @@
     if (k) {   // (11/14 18:37 사용자 시안 B) 보정 후 = 굵게 + 검은 테두리 · 부른 음 = 가늘고 흐리게
       line(k, C_HALO, full ? 5.5 : 3.6); line(k, C_AFTER, full ? 3 : 2);
       // (12/03 사용자 '보정 전 라인이 너무 안 보임 · 적당히 보여야') 부른 음 점선을 보정 선 '위'에, 조금 굵게(1.8→2.0)·점선 사이 넓게(틈으로 주황이 보이게) — 겹친 곳에서도 보이되 보정 선을 가리지 않게
-      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ if (!(st && st.noRaw)) { g.globalAlpha = 0.8; line(1, TC(C_RAW, C_RAW_LT), full ? 1.7 : 1.3); g.globalAlpha = 1; }   /* (12/10 사용자 '보정 후는 주황') 공유(보정 후만)는 부른 음 자리도 보정 후 값이라 겹친 청록이 주황을 녹색으로 물들임 → 안 그림 */   /* (12/05 사용자 시안 A → 반투명 80%·굵기 85%) 반대편 = 테두리 없는 가는 일반 선 */   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
+      /* (12/03 사용자 '반대편 라인도 잘 보이게' 시안 B) 반대편 = 동글 점 + 어두운 테두리 */ if (!(st && (st.noRaw || st.solo))) { g.globalAlpha = 0.8; line(1, TC(C_RAW, C_RAW_LT), full ? 1.7 : 1.3); g.globalAlpha = 1; }   /* (12/10 사용자 '보정 후는 주황') 공유(보정 후만)는 부른 음 자리도 보정 후 값이라 겹친 청록이 주황을 녹색으로 물들임 → 안 그림 */   /* (12/05 사용자 시안 A → 반투명 80%·굵기 85%) 반대편 = 테두리 없는 가는 일반 선 */   // 부른 음 = 점선(색 없이도 구분 — 코덱스·안티그라비티 공통 권고)
     } else {   // (11/14 18:41 사용자) 보정 전으로 들을 때 = 거꾸로: 부른 음 굵게 + 보정 후는 얇은 하늘선
       const kB = col(cv, (st && st.lvDef) || 2) || col(cv, (cv.levels || [])[0]);
       line(1, C_HALO, full ? 5.5 : 3.6); line(1, TC(C_RAW, C_RAW_LT), full ? 3 : 2);
-      if (kB) { g.globalAlpha = 0.8; line(kB, C_AFTER, full ? 1.7 : 1.3); g.globalAlpha = 1; } }   // (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선
+      if (kB && !(st && st.solo)) { g.globalAlpha = 0.8; line(kB, C_AFTER, full ? 1.7 : 1.3); g.globalAlpha = 1; } }   // (12/05 사용자 시안 A) 반대편 = 테두리 없는 가는 일반 선
     g.restore();
     if (lane) {   // 고친 양 줄
       const top = 2, mid = top + (lane - 4) / 2, half = (lane - 6) / 2;
@@ -2414,6 +2414,17 @@
       const j = +b.dataset.j, now = +getT() || 0, t = j === 0 ? 0 : Math.max(0, Math.min(endT(), now + j));
       st.panAt = 0; st.stopAt = 0; st.pvJ = 0; try { seek(t, isPaused()); } catch {} });   // (11/12 21:00 사용자) 고친 곳 들어보기 뒤 -5초로 들어도 그 자리에서 멈추던 것 — 옮기면 멈춤 자리 지움
     wrap.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { try { const cur = o.mode ? o.mode() : "p", want = b.dataset.m === cur ? (cur === "o" ? "p" : "o") : b.dataset.m; o.setMode(want); } catch {} });   // (11/02 19:30) 켜진 쪽을 눌러도 바뀜(진짜 스위치)
+    // (12/14 사용자 '이 버튼을 꾸욱 1초간 누르면 보정 후를 들을 땐 보정 전 라인이 안 보이게 · 반대도') 가운데 ⇄ 1초 = 반대편 선 숨김/보임(이 기기에 기억) · 짧게 톡 = 지금처럼 전/후 바꾸기
+    { const ab = wrap.querySelector(".tfAb"), sw = ab && ab.querySelector(".tfSwap"); if (sw) {
+      const paint = () => ab.classList.toggle("solo", !!st.solo); if (!o.shareLay) try { st.solo = localStorage.getItem("tune_solo") === "1"; } catch {} paint();
+      let h = null, eat = 0; const stop = () => { if (h) { clearTimeout(h.tm); h = null; } ab.classList.remove("hold"); };
+      const say = (t) => { const cb = wrap.querySelector(".tfCvBox"); if (!cb) return; cb.querySelectorAll(".tfUTip").forEach(x => x.remove()); const el = document.createElement("div"); el.className = "tfFixTip tfUTip"; el.textContent = t; cb.appendChild(el); setTimeout(() => el.remove(), 1700); };
+      ab.addEventListener("pointerdown", (e) => { stop(); eat = 0; const r = sw.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6) return; ab.classList.add("hold");
+        h = { x: e.clientX, y: e.clientY, id: e.pointerId, tm: setTimeout(() => { stop(); eat = 1; st.solo = !st.solo; if (!o.shareLay) try { localStorage.setItem("tune_solo", st.solo ? "1" : "0"); } catch {} paint(); try { navigator.vibrate && navigator.vibrate(30); } catch {} say(st.solo ? "듣는 쪽 선만 보여요 · 다시 1초 누르면 둘 다" : "두 선 모두 보여요"); }, 1000) }; });
+      ab.addEventListener("pointermove", (e) => { if (h && e.pointerId === h.id && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 14) stop(); });
+      for (const k of ["pointerup", "pointercancel", "pointerleave"]) ab.addEventListener(k, stop);
+      ab.addEventListener("click", (e) => { if (eat) { eat = 0; e.stopPropagation(); e.preventDefault(); } }, true);   // 길게 누른 뒤 손을 뗄 때 전/후가 바뀌지 않게
+      ab.addEventListener("contextmenu", (e) => e.preventDefault()); } }
     const nChip = wrap.querySelector(".tfNoteChip");
     if (st.onAdv) {   // 위 줄: [🎛 고급 보정] → 켜면 [🎛 곡 전체][기본으로]
       try { G.TuneAdv.preview(cv, G.TuneAdv.state(st).ne); } catch {}
@@ -3036,6 +3047,7 @@
 #tuneFs .tfCtl .tfAb::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:22px;background:#e8e8ea;box-shadow:0 3px 8px rgba(0,0,0,.6);transition:left .22s ease,background .22s}
 #tuneFs .tfCtl .tfAb:has([data-m="p"].on)::before{left:50%;background:linear-gradient(135deg,#c7a4ff,#8f6cf0)}
 #tuneFs .tfCtl .tfAb button,#tuneFs .tfCtl .tfAb button.on,#tuneFs .port .tfCtl .tfAb button{position:relative;flex:1;padding:0 6px;white-space:nowrap;background:transparent;color:#7d8590;transition:color .22s}#tuneFs .tfCtl .tfAb button.on{color:#111}
+#tuneFs .tfAb,#tuneFs .tfAb *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#tuneFs .tfAb .tfSwap{transition:box-shadow .2s}#tuneFs .tfAb.hold .tfSwap{box-shadow:0 0 0 7px rgba(255,170,0,.45);transition:box-shadow 1s linear}#tuneFs .tfAb.solo .tfSwap{background:#ffaa00;color:#1a1206}
 @media (prefers-reduced-motion: reduce){#tuneFs .tfCtl .tfAb::before{transition:none}}
 .tfFixAb{display:flex;border:1px solid #363c45;border-radius:16px;overflow:hidden;padding:2px;background:#11141a;flex:none}.tfFixAb button{border:0;margin:0;border-radius:14px;background:transparent;color:#a9b1bc;font-weight:800;font-size:12.5px;min-height:30px;padding:0 10px;white-space:nowrap}.tfFixAb button.on{background:#c7a4ff;color:#1a1030}.tfFixAb button[data-m="o"].on{background:#e8e8ea;color:#111}.tfFix{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:12px}.tfFixBox{background:#1a1e25;border:1.5px solid #3b4250;border-radius:16px;padding:12px 14px;width:min(420px,100%);color:#e8e8ea;box-shadow:0 -6px 24px rgba(0,0,0,.5)}.tfFixRow{display:flex;gap:8px;align-items:center;margin-top:10px}.tfFixRow button{flex:1;min-height:46px;border:1.5px solid #3b4250;border-radius:12px;background:#11141a;color:#e8e8ea;font-weight:800;font-size:16px}.tfFixRow button.pri{background:#9cc3ff;color:#111;border:none}.tfFixRow button.tfCut{flex:0 0 52px;font-size:20px}.tfFixRow button.tfFixN{flex:2;white-space:nowrap;font-size:22px;font-weight:900;color:#7fd99a;background:#0f1a14;border-color:#2f5a40;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.tfFixN small{font-size:13px;color:#9aa3ad;font-weight:700;margin-left:6px}.tfFix,.tfFix *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tuneZoom{display:flex;gap:6px;margin:8px 0 4px}.tuneZoom .tfOpen{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:0;border:0;border-radius:12px;background:linear-gradient(135deg,#ffd27a,#c8912e);color:#1a1307;font-weight:800;font-size:.95rem;box-shadow:0 2px 12px rgba(255,190,90,.25)}.tuneZoom .tfOpen .ic{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(26,19,7,.15);font-size:15px}.tuneZoom button{border:1px solid #363c45;border-radius:10px;background:#11141a;color:#a9b1bc;font-weight:700;font-size:.8rem;min-height:32px;padding:0 12px;margin:0}.tuneZoom button.on{background:#9cc3ff;color:#10141a;border-color:#9cc3ff}
 /* (12/14 사용자) 키·조 = 그래프 왼쪽 위 피아노 옆(피드백 상자 z6보다 아래) · 닫기 = ✕만, 맨 오른쪽 · 위 줄 버튼 높이 통일·한 줄 */
