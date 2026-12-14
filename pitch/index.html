@@ -418,10 +418,10 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../game-log.js?v=5fccd85b3e"></script>
+<script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
 <script src="../play.js?v=6faf58ac6d"></script>
-<script src="../star-voice.js?v=1783200f02"></script>
+<script src="../star-voice.js?v=ed8746a850"></script>
 <script src="../vocal-defense.js?v=76c2d4ae51"></script>
 <script>
 (() => {
@@ -1202,7 +1202,7 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
   if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
-function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 별을 부르는 소리 ③ 보컬 드래곤 · 위 글은 '음감을 키워주는 게임'
+function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 스페이스 스타 ③ 보컬 드래곤 · 위 글은 '음감을 키워주는 게임'
   b.innerHTML = '<div class="gmHd" style="margin-bottom:10px"><small>음감을 키워주는 게임</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
   b.querySelector('.gSo').insertAdjacentHTML('afterend', (window.StarVoice ? StarVoice.cardHtml() : '') + (window.VocalDefense ? VocalDefense.cardHtml() : ''));
   b.insertAdjacentHTML('beforeend', '<button type="button" id="buzzTest" style="display:block;margin:14px auto 4px;min-height:44px;padding:0 18px;border:1px solid #4a5560;border-radius:22px;background:none;color:inherit;font:inherit;font-size:15px">📳 진동이 안 느껴져요?</button><p id="buzzSay" role="status" hidden style="margin:4px auto 10px;max-width:420px;font-size:15px;line-height:1.65"></p>'); }
@@ -1212,14 +1212,14 @@ function buzzTest() {
   s.innerHTML = ok ? '지금 <b>길게 두 번</b> 울렸어요. 못 느꼈다면 폰이 진동을 막고 있어요.<br>① <b>무음 모드</b>라면 ‘소리’나 ‘진동’으로 바꿔요<br>② <b>절전 모드</b>를 꺼요<br>③ 설정 → 소리 및 진동 → <b>진동 세기</b>를 모두 올려요' : '이 브라우저는 게임 진동을 지원하지 않아요. 안드로이드 폰의 크롬에서는 울려요(아이폰은 안 돼요).';
 }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'buzzTest') buzzTest(); });
-/* (12/13 사용자 '구현해') 🌟 별을 부르는 소리 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
+/* (12/13 사용자 '구현해') 🌟 스페이스 스타 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });
   StarVoice.open({ actx, yin, oct: octFix, octReset, sens: () => P.sens / .012, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint,
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-star]')) starOpen(); });
-/* (12/13 사용자 '보컬 디펜스 게임 구현해 줘') 🐉 보컬 드래곤 — 별을 부르는 소리와 같은 약속(자기 마이크만 켰다 끔). 본체는 카드를 누를 때 내려받음 */
+/* (12/13 사용자 '보컬 디펜스 게임 구현해 줘') 🐉 보컬 드래곤 — 스페이스 스타와 같은 약속(자기 마이크만 켰다 끔). 본체는 카드를 누를 때 내려받음 */
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);

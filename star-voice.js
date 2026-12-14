@@ -1,7 +1,7 @@
-/* 🌟 별을 부르는 소리(2026-12-13 사용자 시안 승인 '구현해') — 연습 천재 게임 탭의 보컬 게임. 목소리 높이로 우주선을 움직여 별을 모음
+/* 🌟 스페이스 스타(옛 이름 '별을 부르는 소리')(2026-12-13 사용자 시안 승인 '구현해') — 연습 천재 게임 탭의 보컬 게임. 목소리 높이로 우주선을 움직여 별을 모음
    필수 규칙(쉬움): 무음 = 지금 높이 유지 + 앞으로는 계속 감(추락 없음). 쉬는 중에도 별을 만나면 똑같이 1개
-   (12/14 사용자 '특정 난이도 이상에선 음을 안 내면 점점 내려가게 · 고르게 유지하면 게이지가 차서 운석을 레이저로' → 시안 → '구현해') 난이도 셋: 보통·어려움은 오래 쉬면 내려가고 별 길을 막는 큰 바위가 있음. 레이저는 모두 있음
-   (12/13 사용자 '장애물을 못 피하면 HP가 줄고, 별을 먹으면 어느 정도 회복') 바위 = HP 감소, 별 = 회복, HP가 다하면 거기서 착륙(모은 별은 그대로 남음)
+   (12/14 사용자 '특정 난이도 이상에선 음을 안 내면 점점 내려가게 · 고르게 유지하면 게이지가 차서 운석을 레이저로' → 시안 → '구현해') 난이도 셋: 보통·어려움은 오래 쉬면 내려가고 별 길을 막는 큰 운석이 있음. 레이저는 모두 있음
+   (12/13 사용자 '장애물을 못 피하면 HP가 줄고, 별을 먹으면 어느 정도 회복') 운석 = HP 감소, 별 = 회복, HP가 다하면 거기서 착륙(모은 별은 그대로 남음)
    음정 엔진은 연습 천재 것(yin·octFix·소음 기준)을 host로 받아 그대로 씀. 높이 규칙 step()만 게임 전용(onsetGate·calm은 늦어져서 안 씀)
    마이크: 이 게임을 시작할 때 따로 켜고 끝·뒤로·화면 꺼짐마다 완전히 끔. 녹음·저장·전송 없음(숫자만: 한 시간·별 수·높이별 별)
    저장: sn_play.star = { n 판, stars 모은 별 합, day, best 그날 최고, bd 난이도별 그날 최고, dif 난이도, c 편한 음, cd 편한 음 날짜, fx } · 한 판 기록은 game-log.js 'star'
@@ -53,12 +53,12 @@
   }
   const yOf = (m) => VH / 2 - (m - 2) * PX, starX = (g, i) => SX + (g.star[i].t - g.t) * SPD, degOf = (y) => DEG.reduce((a, d) => Math.abs(d[0] - y) < Math.abs(a[0] - y) ? d : a);
   /* 난이도 여섯(12/14 사용자 '현재 어려움이 중간 · 더 어려운 난이도 추가'). 숫자는 시작값(실제 목소리로 조정)
-     note 별 사이 초 · cnt 한 줄 별 수 · leap 다음 별까지 계단 수(뽑기) · half 반음 별 비율 · reach 이 반음 안이면 별에 닿음 · win 별과 만나는 앞뒤 초 · gap 바위와 별 길 사이 · rk 바위 비율 · both 위아래 바위 비율 · big 큰 바위 수
-     grace초 넘게 쉬면 초당 fall반음 내려감 → 바닥 용암에 닿으면 −lava · hit 바위 · heal 별 회복 · full 레이저가 차는 초 */
+     note 별 사이 초 · cnt 한 줄 별 수 · leap 다음 별까지 계단 수(뽑기) · half 반음 별 비율 · reach 이 반음 안이면 별에 닿음 · win 별과 만나는 앞뒤 초 · gap 운석과 별 길 사이 · rk 운석 비율 · both 위아래 운석 비율 · big 큰 운석 수
+     grace초 넘게 쉬면 초당 fall반음 내려감 → 바닥 용암에 닿으면 −lava · hit 운석 · heal 별 회복 · full 레이저가 차는 초 */
   const DIFF = [
     { n: "쉬움", note: .9, cnt: 5, leap: [0, 1, 1, 1], half: 0, reach: 1, win: .28, gap: 2.6, rk: .5, both: 0, big: 0, grace: Infinity, fall: 0, lava: 0, hit: 18, heal: 5, full: 2.5, tip: "쉬어도 높이는 그대로예요" },
-    { n: "보통", note: .9, cnt: 5, leap: [1], half: 0, reach: .85, win: .28, gap: 2.6, rk: .65, both: 0, big: 4, grace: 1, fall: 1, lava: 12, hit: 22, heal: 5, full: 2.5, tip: "오래 쉬면 용암으로 내려가고 큰 바위가 나와요" },
-    { n: "어려움", note: .9, cnt: 5, leap: [1, 1, 1, 2], half: 0, reach: .85, win: .28, gap: 2.5, rk: .75, both: .15, big: 6, grace: .6, fall: 2, lava: 15, hit: 22, heal: 5, full: 2.5, tip: "쉬면 빨리 내려가고 큰 바위가 더 나와요" },
+    { n: "보통", note: .9, cnt: 5, leap: [1], half: 0, reach: .85, win: .28, gap: 2.6, rk: .65, both: 0, big: 4, grace: 1, fall: 1, lava: 12, hit: 22, heal: 5, full: 2.5, tip: "오래 쉬면 용암으로 내려가고 큰 운석이 나와요" },
+    { n: "어려움", note: .9, cnt: 5, leap: [1, 1, 1, 2], half: 0, reach: .85, win: .28, gap: 2.5, rk: .75, both: .15, big: 6, grace: .6, fall: 2, lava: 15, hit: 22, heal: 5, full: 2.5, tip: "쉬면 빨리 내려가고 큰 운석이 더 나와요" },
     { n: "전설", note: .74, cnt: 6, leap: [1, 1, 2, 2], half: 0, reach: .7, win: .22, gap: 2.3, rk: .85, both: .35, big: 7, grace: .5, fall: 2.6, lava: 18, hit: 25, heal: 4, full: 2.2, tip: "별이 촘촘하고 음이 건너뛰어요" },
     { n: "신화", note: .64, cnt: 7, leap: [1, 2, 2, 3], half: .15, reach: .6, win: .18, gap: 2.1, rk: .9, both: .5, big: 8, grace: .4, fall: 2.9, lava: 22, hit: 28, heal: 3, full: 2, tip: "크게 건너뛰고 반음 별이 섞여요" },
     { n: "초월", note: .55, cnt: 8, leap: [1, 2, 3, 3, 4], half: .3, reach: .5, win: .14, gap: 1.9, rk: 1, both: .7, big: 9, grace: .35, fall: 3.4, lava: 26, hit: 32, heal: 3, full: 1.8, tip: "가장 빠르고 좁아요 · 숨은 아주 짧게" }];
@@ -77,17 +77,17 @@
     if (go < 60 && new Set(out.flat()).size < 7) continue;   // 일곱 음이 다 나오게
     lastTune = out.map((m) => m.join()); return out; }
   }
-  /* 바위: 별 길(앞뒤 별까지)에서 gap반음 넘게 떨어진 곳에만 둠(별을 따라 부르면 안 부딪힘) · 줄 사이 숨 쉬는 자리에는 없음. 큰 바위(b)는 별 길을 막고 레이저로 깨거나 돌아감 */
+  /* 운석: 별 길(앞뒤 별까지)에서 gap반음 넘게 떨어진 곳에만 둠(별을 따라 부르면 안 부딪힘) · 줄 사이 숨 쉬는 자리에는 없음. 큰 운석(b)는 별 길을 막고 레이저로 깨거나 돌아감 */
   function stage(dif, seed) {
     const D = DIFF[dif], rnd = rng(seed), T = tuneOf(dif, rnd), star = T.flatMap((m, l) => m.map((x, k) => ({ t: LEAD + l * LINE + k * D.note, m: x, l, end: k === D.cnt - 1 }))), big = [], rocks = [];
     const ls = Array.from({ length: LINES - 1 }, (_, i) => i + 1); while (big.length < D.big) { const l = ls.splice(Math.floor(rnd() * ls.length), 1)[0], c = D.cnt >> 1; big.push({ t: LEAD + l * LINE + (c - .5 + D.cnt % 2) * D.note, m: (T[l][c - 1 + D.cnt % 2] + T[l][c + D.cnt % 2]) / 2, r: 1.5, b: 1 }); }
-    star.forEach((s, i) => { if ((D.fall && (!i || star[i - 1].l !== s.l)) || rnd() > D.rk || big.some((b) => Math.abs(b.t - s.t) < 1.2)) return;   // 내려가는 난이도는 줄 첫 별의 바위도 뺌
+    star.forEach((s, i) => { if ((D.fall && (!i || star[i - 1].l !== s.l)) || rnd() > D.rk || big.some((b) => Math.abs(b.t - s.t) < 1.2)) return;   // 내려가는 난이도는 줄 첫 별의 운석도 뺌
       const near = star.filter((q) => Math.abs(q.t - s.t) < D.note * 1.1).map((q) => q.m), hi = Math.max(...near) + D.gap + .1 + rnd() * .9, lo = Math.min(...near) - D.gap - .1 - rnd() * .9, ok = [hi, lo].filter((m) => m >= -3.6 && m <= 8.4); if (!ok.length) return;
       const zero = ok.find((m) => Math.abs(m) < 1.6); (rnd() < D.both ? ok : [zero != null && rnd() < .7 ? zero : ok[Math.floor(rnd() * ok.length)]]).forEach((m) => rocks.push({ t: s.t, m: Math.round(m * 10) / 10 })); });
     return { star, rocks: rocks.concat(big).sort((a, b) => a.t - b.t) };
   }
   /* 레이저: 최근 win초 음높이의 폭이 tol반음 안이면 '고르게' → full초 모이면 가득. 흔들리거나 쉬면 멈추기만(줄지 않음). 별 높이와 맞았는지는 안 봄
-     가득 찬 채 앞길 ahead초 안에 바위가 오면 스스로 쏨(❤+hp). 큰 바위가 save초 안에 또 오면 작은 바위에는 아낌 */
+     가득 찬 채 앞길 ahead초 안에 운석이 오면 스스로 쏨(❤+hp). 큰 운석이 save초 안에 또 오면 작은 운석에는 아낌 */
   const LZ = { win: .35, tol: .7, ahead: 1.5, hp: 10, save: 6 };
   function steady(g, m, lv, dt) {
     const S = g.S; g.even = false; if (m == null || S.rest || S.quiet > 0) { g.pit = []; return; }
@@ -175,15 +175,15 @@
     const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap"; d.head.appendChild(l);   // 늦거나 막혀도 기본 글씨로 바로 보임
   }
   const ME = G.document && G.document.currentScript, ART = ME && ME.src ? new URL("games/", ME.src).href : "../games/";
-  const cardHtml = () => { const s = mine(); return `<button type="button" class="gCard gSt" data-star="1" style="--gc:#ffd22e;--gt:#ffd84a;background-image:url('${ART}star_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>별을 부르는 소리</b><small>목소리 높이로<br>우주선을 움직여요</small><small>${DUR}초 도전</small>${s.day === dk() && +s.best > 0 ? `<small class="gBest">오늘 최고 별 ${+s.best}개</small>` : ""}</span></button>`; };   // 카드 모양은 play.js .gCard
+  const cardHtml = () => { const s = mine(); return `<button type="button" class="gCard gSt" data-star="1" style="--gc:#ffd22e;--gt:#ffd84a;background-image:url('${ART}star_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>스페이스 스타</b><small>목소리 높이로<br>우주선을 움직여요</small><small>${DUR}초 도전</small>${s.day === dk() && +s.best > 0 ? `<small class="gBest">오늘 최고 별 ${+s.best}개</small>` : ""}</span></button>`; };   // 카드 모양은 play.js .gCard
 
   /* ── 화면과 마이크 ──
      host: { actx, yin, oct(m, now), octReset, gate() 소리 기준 크기, micMsg(e) → [제목, 안내], onClose, badges(선택) } */
   let cur = null;
   function open(host) {
     if (cur || !G.document) return; css();
-    const d = G.document, box = d.createElement("div"); box.id = "svBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "별을 부르는 소리");
-    box.innerHTML = `<div class="svRot"><div class="svIn"><header><button type="button" data-sv="back" aria-label="뒤로">←</button><span>별을 부르는 소리</span><button type="button" class="re" data-sv="go" hidden>다시</button></header><div class="scr"></div></div></div>`; d.body.appendChild(box);
+    const d = G.document, box = d.createElement("div"); box.id = "svBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "스페이스 스타");
+    box.innerHTML = `<div class="svRot"><div class="svIn"><header><button type="button" data-sv="back" aria-label="뒤로">←</button><span>스페이스 스타</span><button type="button" class="re" data-sv="go" hidden>다시</button></header><div class="scr"></div></div></div>`; d.body.appendChild(box);
     const scr = box.querySelector(".scr"), $ = (q) => box.querySelector(q), rt = $(".svRot"); let VW = 900, rot = false;
     function size() {
       const w = box.clientWidth, h = box.clientHeight; rot = h > w; const W = rot ? h : w, H = rot ? w : h; rt.style.width = W + "px"; rt.style.height = H + "px"; rt.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ""; VW = Math.max(560, VH * W / H); rt.classList.toggle("svLow", H < 350);
@@ -202,7 +202,7 @@
     }
     async function lost() {   // 블루투스 이어폰이 빠지는 등 마이크가 끊김 — 나는 중이면 판을 버리지 않음: 무음처럼 높이를 지키며 계속 가고, 그사이 마이크를 다시 이음(못 이으면 그대로 끝까지)
       if (mode !== "fly") { stopTo("마이크 연결이 끊겼어요 · 다시 시작해 주세요"); return; }
-const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return; } const old = mic; plug(host.actx(), st); try { old.src.disconnect(); } catch (e) {} host.octReset(); if (g) g.halt = false; } catch (e) { if (my === gen && cur) stopTo("마이크 연결이 끊겼어요 · 이어폰이나 다른 앱을 확인하고 다시 시작해 주세요"); }   // (12/13) 바위가 생겨서, 다시 이어질 때까지 비행도 멈춤
+const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !cur) { st.getTracks().forEach((t) => t.stop()); return; } const old = mic; plug(host.actx(), st); try { old.src.disconnect(); } catch (e) {} host.octReset(); if (g) g.halt = false; } catch (e) { if (my === gen && cur) stopTo("마이크 연결이 끊겼어요 · 이어폰이나 다른 앱을 확인하고 다시 시작해 주세요"); }   // (12/13) 운석이 생겨서, 다시 이어질 때까지 비행도 멈춤
     }
     async function micOn() {   // 켜는 동안 나가면 바로 끄고 false
       const my = ++gen; let st = null;
@@ -228,13 +228,13 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
     function paintStart() {
       const s = mine(), today = s.cd === dk() && Number.isFinite(s.c);
       show("start", `<svg class="bg" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="900" height="430" fill="url(#svNight)"/>${dots(0, 3)}<path d="M0 392q70-34 150-8t170-6 180-8 180-6 220 10v70H0Z" fill="#3b3a86"/><circle cx="60" cy="600" r="240" fill="#2b87b4"/><path d="M-160 520a240 240 0 0 1 430-10" fill="none" stroke="#7fe4ea" stroke-width="6"/><path d="M40 400 190 300 222 346Z" fill="url(#svFlame)"/>${use("svShip", 138, 186, 196, 174, "rotate(-14 236 273)")}${use("svStar", 372, 84, 46)}${use("svStar", 40, 150, 32)}${use("svStar", 356, 236, 28)}</svg>
-        <div class="svTwo"><div><div class="ttl j" style="font-size:42px">별을 부르는<br>소리</div><div style="height:150px"></div></div><div>
+        <div class="svTwo"><div><div class="ttl j" style="font-size:42px">스페이스<br>스타</div><div style="height:150px"></div></div><div>
         ${note ? `<div class="box err" role="alert"></div>` : ""}
-        <div class="box" style="font-weight:500">편하게 “우ー” 하면 투앙! 출발해요. ${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">고르게 쭉 내면 ⚡가 차서 앞의 바위를 깨요.</span></div>
+        <div class="box" style="font-weight:500">편하게 “우ー” 하면 투앙! 출발해요. ${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">고르게 쭉 내면 ⚡가 차서 앞의 운석을 깨요.</span></div>
         <div><div class="svDif" role="group" aria-label="난이도">${DIFF.map((q, k) => `<button type="button" data-dif="${k}" aria-pressed="${k === dif}">${q.n}</button>`).join("")}</div><p class="sub" style="margin-top:3px">${DIFF[dif].tip}</p></div>
         <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
         <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>이어폰이면 더 신나요</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
-        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button>${rot ? `<p class="sub">📱 폰을 옆으로 돌려 잡으면 좋아요</p>` : ""}</div></div>`);
+        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button></div></div>`);
       if (note) { $(".err").textContent = note; note = ""; }
     }
     const inSub = () => { if (!sub) sub = layer(() => { sub = null; leave(); }); };
@@ -277,7 +277,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       buzz(big ? [30, 30, 30, 30, 90] : 22 + k * 3);
       if (fx) try { const x = host.actx(), t = x.currentTime, b = 1 + k * .045; mute = G.performance.now() + 120; [3140, 4370, 5210, 6830].forEach((f, n) => bell(x, t + n * .028, f * b, .075 - n * .012, .34)); hiss(x, t, .26, .09, 6000, 11000, "highpass"); if (big) [3520, 4930, 6270, 7910].forEach((f, n) => bell(x, t + .1 + n * .05, f, .06, .5)); } catch (e) {}
     }
-    function crash(i) {   // 쾅! — 바위 조각·붉은 번쩍·흔들림
+    function crash(i) {   // 쾅! — 운석 조각·붉은 번쩍·흔들림
       const y = yOf(g.rocks[i].m); shake = 1.5; red = 1; buzz([110, 30, 70, 30, 40]); for (let n = 0; n < 30; n++) { const a = R() * 6.283, v = 60 + R() * 230; puff({ k: n % 2 ? "rock" : "fire", x: SX + 8, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 220, life: .5 + R() * .6, s: 3 + R() * 7 }); } puff({ k: "flash", x: SX + 8, y, life: .3, s: 95 }); puff({ k: "ring", x: SX + 8, y, life: .5, s: 120, c: "#ff6a5a" }); pops.push({ t: g.t, y: yOf(g.S.y) + 14, x: `−${DIFF[g.dif].hit}`, c: "#ff8a9a" });
       if (fx) try { const x = host.actx(), t = x.currentTime; mute = G.performance.now() + 300; hiss(x, t, .5, .6, 1800, 70, "lowpass"); hiss(x, t, .14, .3, 5200, 1500, "highpass"); const o = x.createOscillator(), v = x.createGain(); o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(26, t + .35); v.gain.setValueAtTime(.8, t); v.gain.exponentialRampToValueAtTime(.001, t + .42); o.connect(v); v.connect(x.destination); o.start(t); o.stop(t + .45); } catch (e) {}
     }
@@ -285,7 +285,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       const y = yOf(LAVA) + 4; shake = 1.5; red = 1; buzz([90, 30, 90, 30, 160]); for (let n = 0; n < 54; n++) { const a = -Math.PI / 2 + (R() - .5) * 1.7, v = 120 + R() * 330; puff({ k: n % 4 ? "fire" : "rock", x: SX + (R() - .5) * 40, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 420, life: .5 + R() * .8, s: 4 + R() * 9 }); } puff({ k: "flash", x: SX, y, life: .35, s: 130 }); puff({ k: "ring", x: SX, y, life: .5, s: 110, c: "#ff7a1a" }); pops.push({ t: g.t, y: yOf(g.S.y) - 16, x: `앗 뜨거! −${DIFF[g.dif].lava}`, c: "#ffb07a" });
       if (fx) try { const x = host.actx(), t = x.currentTime; mute = G.performance.now() + 450; hiss(x, t, .9, .5, 5200, 900, "bandpass"); hiss(x, t, .4, .6, 900, 60, "lowpass"); } catch (e) {}
     }
-    function zap(i) {   // ⚡ 레이저로 바위를 깸 — 소리는 음높이가 안 잡히는 바람·높은 종만(부르는 중이라)
+    function zap(i) {   // ⚡ 레이저로 운석을 깸 — 소리는 음높이가 안 잡히는 바람·높은 종만(부르는 중이라)
       const q = g.rocks[i], x = SX + (q.t - g.t) * SPD, y = yOf(q.m), n = q.b ? 46 : 26; shake = q.b ? .9 : .5; buzz([40, 30, 110]); puff({ k: "beam", x: SX + ORB, y: yOf(g.S.y), x2: x, y2: y, life: .3 }); puff({ k: "flash", x, y, life: .3, s: q.b ? 110 : 70 }); puff({ k: "ring", x, y, life: .5, s: q.b ? 130 : 80, c: "#7fe9ff" });
       for (let k = 0; k < n; k++) { const a = R() * 6.283, v = 70 + R() * (q.b ? 260 : 170); puff({ k: k % 3 ? "rock" : "fire", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 160, life: .5 + R() * .6, s: 3 + R() * (q.b ? 10 : 6) }); } pops.push({ t: g.t, y: yOf(g.S.y) - 18, x: `격파! ❤+${LZ.hp}`, c: "#a8ffd0" });
       if (fx) try { const c = host.actx(), t = c.currentTime; mute = G.performance.now() + 300; hiss(c, t, .2, .4, 9000, 1900, "bandpass"); hiss(c, t + .1, .5, .5, 1800, 70, "lowpass"); hiss(c, t + .1, .16, .25, 5200, 1500, "highpass"); [6270, 4930, 3520].forEach((f, k) => bell(c, t + k * .03, f, .06, .22)); } catch (e) {}
@@ -367,9 +367,9 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       pops = pops.filter((p) => t - p.t < 1); if (pops.length || memo.pop) { memo.pop = pops.length; $("#svPops").innerHTML = pops.map((p) => { const a = t - p.t; return `<text transform="translate(${SX + (p.c && p.x.length > 4 ? 66 : 8)} ${cl(p.y - 26 - a * 26, 56, 410).toFixed(1)})" opacity="${(1 - a * a).toFixed(2)}" text-anchor="middle" font-family="Jua,sans-serif" font-weight="700" font-size="${p.c ? 19 : 22}" fill="${p.c || "#ffe17a"}" stroke="#1a1238" stroke-width="5" paint-order="stroke">${p.x}</text>`; }).join(""); }
       set("#svN", "text", String(g.n)); set("#svTm", "text", mmss(Math.max(0, Math.ceil(DUR - t)))); const co = $("#svCo"); if (co) { const v = g.combo >= 3 ? `${g.combo}연속!` : ""; if (memo.co !== v) { memo.co = v; co.hidden = !v; co.textContent = v; } }
       const dg = degOf(S.y), rs = on && S.rest && S.quiet >= .4; if (memo.dg !== dg[0]) { if (memo.dg != null) $("#svD" + memo.dg + " circle").setAttribute("fill", "#0f1a3a"); memo.dg = dg[0]; $("#svD" + dg[0] + " circle").setAttribute("fill", NC[dg[0]]); }
-      if (mic || on) { set("#svSay", "html", rs ? g.auto ? "투앙! 우주로 날아올라요" : g.sink ? "🌋 아래는 용암! 다시 부르면 올라가요" : DIFF[g.dif].fall ? "편하게 숨 쉬어요" : "편하게 숨 쉬어요 · 이 높이로 계속 날아가요" : on && g.e >= 1 ? "⚡ 가득! 바위가 앞에 오면 쏴요" : on ? `지금 <b class='j'>${dg[1]}</b> · 별을 따라 불러요` : G.performance.now() < mute ? "곧 출발해요 · 숨을 들이쉬어요" : idle > 8 ? "폰을 조금 가까이 대고 편하게 <b class='j'>우ー</b>" : "편하게 <b class='j'>우ー</b> 하면 투앙! 출발"); set("#svSay", "on", !!rs); }
+      if (mic || on) { set("#svSay", "html", rs ? g.auto ? "투앙! 우주로 날아올라요" : g.sink ? "🌋 아래는 용암! 다시 부르면 올라가요" : DIFF[g.dif].fall ? "편하게 숨 쉬어요" : "편하게 숨 쉬어요 · 이 높이로 계속 날아가요" : on && g.e >= 1 ? "⚡ 가득! 운석이 앞에 오면 쏴요" : on ? `지금 <b class='j'>${dg[1]}</b> · 별을 따라 불러요` : G.performance.now() < mute ? "곧 출발해요 · 숨을 들이쉬어요" : idle > 8 ? "폰을 조금 가까이 대고 편하게 <b class='j'>우ー</b>" : "편하게 <b class='j'>우ー</b> 하면 투앙! 출발"); set("#svSay", "on", !!rs); }
     }
-    const nums = () => ({ v: g.n, n: g.star.length, c: g.top, r: Math.round(g.hp), h: g.hits, w: g.hp > 0 && g.t >= DUR ? 1 : 0, d: g.dif, k: g.brk, p: Math.round(g.es * 10), b: g.burns });   // b 용암에 빠진 횟수 · d 난이도 · k 레이저로 깬 바위 · p 고르게 낸 시간(0.1초) · r 남은 HP · h 부딪힌 횟수 · w 끝까지 날았는지
+    const nums = () => ({ v: g.n, n: g.star.length, c: g.top, r: Math.round(g.hp), h: g.hits, w: g.hp > 0 && g.t >= DUR ? 1 : 0, d: g.dif, k: g.brk, p: Math.round(g.es * 10), b: g.burns });   // b 용암에 빠진 횟수 · d 난이도 · k 레이저로 깬 운석 · p 고르게 낸 시간(0.1초) · r 남은 HP · h 부딪힌 횟수 · w 끝까지 날았는지
     function done() {
       micOff(); const win = g.hp > 0, n = g.n, L = lanes(g), r = finish(n, dk(), g.dif); gl("end", Object.assign(nums(), L));
       show("end", `<svg class="bg" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="900" height="430" fill="url(#svNight)"/>${dots(2, 3)}<g transform="translate(6 92)"><g stroke="#ffcb37" stroke-width="7" stroke-linecap="round"><path d="M92 56 110 78M320 56 302 78M70 118 92 124M342 118 320 124"/></g>${use("svStar", 106, 10, 200)}<g fill="none" stroke="#3a2300" stroke-width="5" stroke-linecap="round"><path d="M172 112q9-12 18 0M222 112q9-12 18 0"/></g><path d="M188 126h36q-3 22-18 22t-18-22Z" fill="#a52c22"/>${use("svStar", 36, 80, 42)}${use("svStar", 340, 130, 38)}</g></svg>
@@ -377,7 +377,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
         <div class="box sv-row">오늘의 최고 기록 · ${DIFF[g.dif].n}<b class="j" style="font-size:24px;color:var(--star)">별 ${r.best}개</b></div>
         ${r.first && host.badges ? `<div class="box sv-badge"><svg viewBox="0 0 104 112" aria-hidden="true"><path d="M52 4 98 30V80L52 108 6 80V30Z" fill="#182a66" stroke="#ffb52b" stroke-width="7" stroke-linejoin="round"/>${use("svShip", 14, 28, 76, 67, "rotate(-12 52 60)")}${use("svStar", 42, 10, 20)}</svg><div><div class="j" style="font-size:24px">첫 비행 배지</div><p>목소리로 처음으로 별을 모았어요!</p></div></div>`
           : `<div class="box sv-row" style="font-size:16px"><span>높은 별 ${L.sh}/${total(g, 1)}</span><span>가운데 ${L.sm}/${total(g, 0)}</span><span>낮은 별 ${L.sl}/${total(g, -1)}</span>${g.top >= 3 ? `<span>최고 ${g.top}연속</span>` : ""}</div>`}
-        <div class="box sv-row" style="font-size:16px"><span>❤ ${win ? `${Math.round(g.hp)} 남음` : "다 썼어요"}</span><span>${g.hits ? `바위에 ${g.hits}번 쿵` : "바위 다 피함 👏"}${g.burns ? ` · 🌋${g.burns}번` : ""}${g.brk ? ` · ⚡${g.brk}개 격파` : ""}</span></div><canvas id="svParty" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas><button type="button" class="sv-big j" data-sv="go">한 판 더</button>${host.badges ? `<button type="button" class="wide" data-sv="badges"><span>나의 배지 보기</span><span>›</span></button>` : ""}</div></div>`);
+        <div class="box sv-row" style="font-size:16px"><span>❤ ${win ? `${Math.round(g.hp)} 남음` : "다 썼어요"}</span><span>${g.hits ? `운석에 ${g.hits}번 쿵` : "운석 다 피함 👏"}${g.burns ? ` · 🌋${g.burns}번` : ""}${g.brk ? ` · ⚡${g.brk}개 격파` : ""}</span></div><canvas id="svParty" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3"></canvas><button type="button" class="sv-big j" data-sv="go">한 판 더</button>${host.badges ? `<button type="button" class="wide" data-sv="badges"><span>나의 배지 보기</span><span>›</span></button>` : ""}</div></div>`);
       party(win);
     }
     box.addEventListener("click", (e) => {
