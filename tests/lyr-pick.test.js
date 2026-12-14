@@ -4,8 +4,8 @@ const T = fs.readFileSync(path.join(__dirname, "..", "tune.js"), "utf8");
 const grab = (re) => { const m = T.match(re); assert.ok(m, "코드 찾기: " + re); return m[0]; };
 const src = grab(/  function lyrOnsets\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBounds\(cv, a, b, n\) \{[\s\S]*?\n  \}\n/) + grab(/  function charBoundsX\(cv, a, b0, b, n\) \{[\s\S]*?\n  \}\n/)
   + grab(/  function songEnd\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function wordLen\(cv, LN, j, ln, ws, k, a, nx\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrLines\(cv\) \{[\s\S]*?\n  \}\n/) + grab(/  function sylTimes\(cv\) \{[\s\S]*?\n  \}\n/)
-  + grab(/  function lyrMove\(cv, q, ci, tn\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrRestore\([^\n]*\n/) + grab(/  const lyrClean = [^\n]*\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  const sylBd = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
-const [sylTimes, lyrMove, lyrRestore, lyrClean] = new Function("tgCol", src + "return [sylTimes, lyrMove, lyrRestore, lyrClean];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
+  + grab(/  function lyrMove\(cv, q, ci, tn\) \{[\s\S]*?\n  \}\n/) + grab(/  function lyrRestore\([^\n]*\n/) + grab(/  function lyrRetext\(cv, ln, text\) \{[\s\S]*?\n  \}\n/) + grab(/  const lyrClean = [^\n]*\n/) + grab(/  const lySig = [^\n]*\n/) + grab(/  const sylBd = [^\n]*\n/) + grab(/  function envCv\(cv\) \{[^\n]*\n/) + grab(/  function dipPick\(cv, on, n, part\) \{[\s\S]*?\n  \}\n/);
+const [sylTimes, lyrMove, lyrRestore, lyrClean, lyrRetext] = new Function("tgCol", src + "return [sylTimes, lyrMove, lyrRestore, lyrClean, lyrRetext];")((cv) => cv.target ? 2 + (cv.levels || []).length : 0);
 // 이어 부르는 세 음: 0~1 도 · 1~2 레 · 2~3.4 미 (끊김 없음) → '가나다' 한 낱말
 const notes = [[0, 1, 60], [1, 2, 62], [2, 3.4, 64]];
 const pts = []; for (let i = 0; i < 180; i++) { const t = +(i * 0.02).toFixed(2), n = notes.find(q => t >= q[0] && t < q[1]); if (n) pts.push([t, n[2] * 100 + 5, n[2] * 100]); }
@@ -56,8 +56,24 @@ assert.ok(/LYR_BAK = "pitch_curve\.lyr_bak\.json"/.test(H) && H.includes('LYR_MA
   assert.deepStrictEqual(t.W.map(x => x[0]), ["가사글자시각.json"]);
   // (12/14 사용자 '정답 저 버튼과 기능은 모두 삭제 · 가 글자 버튼은 가사위치로')
   assert.ok(!/lyrGt|tfGt|gtMove|🎯 정답/.test(T) && !/lyrGt|LYR_GT|가사정답\.json/i.test(H), "정답 찍기 버튼·기능 없음");
-  assert.ok(/class="tfLyrB"[^>]*>가사위치<\/button>/.test(T) && !T.includes(">가 글자<"), "버튼 이름 = 가사위치");
-  assert.ok(H.includes("async function lyrFind(job, name)"), "가사위치 저장·새 가사 자리가 쓰는 파일 찾기는 남음");
+  assert.ok(/class="tfLyrB"[^>]*>가사<\/button>/.test(T) && !T.includes(">가 글자<"), "버튼 이름 = 가사(12/14 사용자)");
+  assert.ok(H.includes("async function lyrFind(job, name)"), "가사위치 저장이 쓰는 파일 찾기는 남음");
+  // (12/14 사용자 '가사를 타이핑해서 수정')
+  { const C = () => ({ pts, target: true, levels: [], lyr: { lines: [[0, 3.4, [[0, "가나", [0, 0.8]], [2, "다라", [2, 2.6], "m"]]], [5, 6, [[5, "마"]]]] } }); let c = C(), l = c.lyr.lines[0], r = lyrRetext(c, l, "가너 다라");
+    assert.deepStrictEqual(l[2], [[0, "가너", [0, 0.8], "m"], [2, "다라", [2, 2.6], "m"]], "바뀐 글자는 그 자리 시각 · 다른 낱말 그대로"); assert.strictEqual(r.from, "가나 다라"); assert.deepStrictEqual(r.before[2][0], [0, "가나", [0, 0.8]]);
+    c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "가나다라"); assert.deepStrictEqual(l[2], [[0, "가나다라", [0, 0.8, 2, 2.6], "m"]], "띄어쓰기만 바꿔도 시각 유지");
+    c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "가나 하 다라"); assert.deepStrictEqual(l[2].map(x => x[1]), ["가나", "하", "다라"]); assert.ok(l[2][1][0] > 0.8 && l[2][1][0] < 2 && l[2][0].length === 3 && l[2][2][0] === 2, "새 낱말은 사이에");
+    c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "다라"); assert.ok(l[0] === 2 && l[2].length === 1, "앞 낱말 지우면 줄 시작도"); c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "앞 가나 다라 뒤에 더"); const f = l[2].flatMap(x => x[2] || [x[0]]); assert.ok(f.every((x, i) => !i || x > f[i - 1]) && f[f.length - 1] < 5, "앞뒤로 늘려도 차례 유지 " + f);
+    c = C(); assert.strictEqual(lyrRetext(c, c.lyr.lines[0], "  "), null); assert.strictEqual(lyrRetext(c, c.lyr.lines[0], "가나  다라"), null, "빈 글·같은 글은 안 바꿈");
+    c = C(); l = c.lyr.lines[0]; r = lyrRetext(c, l, "가너 다라"); const fnT = H.slice(H.indexOf("const LYR_MAN ="), H.indexOf("async function tnSave(job, c) {")); const DB = { cf: C(), mf: { v: 1, words: [{ li: 0, wi: 1, w: "다라", a: 2, c: [2, 2.6], a0: 1.7 }], log: [] } };
+    const tx = new Function("readJSON", "writeJSON", "toast", "errMsg", fnT + "return lyrTextSave;")(async (id) => JSON.parse(JSON.stringify(DB[id])), async (f_, n, o_, id) => { DB[id || n] = JSON.parse(JSON.stringify(o_)); return id || n; }, () => {}, (e) => e.message);
+    const job = { folder: { id: "F" }, files: [{ id: "mf", name: "가사글자시각.json" }] }; await tx(job, { id: "cf" }, { ...r, line: l, at: "x" });
+    assert.strictEqual(DB.cf.lyr.lines[0][2][0][1], "가너"); assert.deepStrictEqual([DB.mf.text[0].from, DB.mf.text[0].to, DB.mf.words.length, DB.mf.words.find(x => x.w === "다라").a0], ["가나 다라", "가너 다라", 2, 1.7]);
+    const bk = JSON.parse(JSON.stringify(r.before)); await tx(job, { id: "cf" }, { li: 0, from: r.to, to: r.from, t0: 0, line: bk, at: "y", undo: true }); assert.ok(DB.mf.text.length === 0 && DB.cf.lyr.lines[0][2][0][1] === "가나", "되돌리면 기록도 없앰");
+    { const keep = JSON.stringify(DB.cf); DB.cf.lyr.lines[0][2][0][2] = [0.1, 0.9]; const b5 = JSON.stringify(DB); await tx(job, { id: "cf" }, { ...r, prev: r.before, line: l, at: "w" }); assert.strictEqual(JSON.stringify(DB), b5, "다른 탭이 글자 시각을 고쳤으면 안 덮음"); DB.cf = JSON.parse(keep); }
+    c = C(); l = c.lyr.lines[0]; lyrRetext(c, l, "가나나나나나나나나 다라"); { const f2 = l[2].flatMap(x => x[2] || [x[0]]); assert.ok(f2.every((x, i) => !i || x > f2[i - 1]), "좁아도 차례 유지 " + f2); }
+    l = [0, 3.4, [[0, "가너", [0, 0.8], "m"], [2, "다라", [2, 2.6], "m"]]];
+    DB.cf.lyr.lines[0][2][0][1] = "파하"; const b4 = JSON.stringify(DB); await tx(job, { id: "cf" }, { ...r, line: l, at: "z" }); assert.strictEqual(JSON.stringify(DB), b4, "그 사이 가사가 바뀌었으면 아무것도 안 씀"); }
   console.log("lyr pick ok");
 })().catch(e => { console.error(e); process.exit(1); });
 
