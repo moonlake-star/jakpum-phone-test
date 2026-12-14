@@ -148,6 +148,7 @@
     for (let i = n, j = m; i > 0 && j > 0;) { const s = A[i - 1].ch === B[j - 1].ch ? 0 : 1; if (D[i][j] === D[i - 1][j - 1] + s) { i--; j--; B[j].t = A[i].t; B[j].a = s ? -1 : i; } else if (D[i][j] === D[i - 1][j] + 1) i--; else j--; }
     const pl = ly.lines[li - 1], pe = pl && Array.isArray(pl[2]) && pl[2].length ? +pl[2][pl[2].length - 1][0] + 0.1 : 0, nl = ly.lines[li + 1], cap = nl && isFinite(+nl[0]) && +nl[0] > +ln[0] ? +nl[0] - 0.05 : Infinity;
     for (let j = 0; j < m;) { if (B[j].t != null) { j++; continue; } let e = j; while (e < m && B[e].t == null) e++; const c = e - j, p = j ? B[j - 1].t : null, x = e < m ? B[e].t : null;
+      if (p == null && x != null && x - pe < 0.08 * c) { const x2 = e + 1 < m && B[e + 1].t != null ? B[e + 1].t : x + 0.3; for (let r = 0; r <= c; r++) B[j + r].t = x + (x2 - x) * r / (c + 1); B[e].a = -1; j = e; continue; }   // 맨 앞에 넣었는데 앞자리가 없으면 첫 글자 자리를 나눠 씀
       for (let r = 0; r < c; r++) { let v; if (p != null && x != null) v = p + (x - p) * (r + 1) / (c + 1); else if (x != null) { const s0 = Math.max(Math.min(pe, x), x - 0.2 * c); v = s0 + (x - s0) * r / c; } else { const p_ = p == null ? +ln[0] : p, en = Math.min(cap, Math.max(+ln[1] || 0, p_ + 0.2 * (c + 1))); v = p_ + (en - p_) * (r + 1) / (c + 1); } B[j + r].t = v; } j = e; }
     const W = []; for (let k = 0, j = 0; k < nw.length; k++) { const cs = [...nw[k]], f = B.slice(j, j + cs.length); j += cs.length; const a0 = f[0].a >= 0 ? A[f[0].a] : null;
       if (a0 && a0.i === 0 && a0.n === cs.length && f.every((x, i) => x.a === f[0].a + i)) { W.push(JSON.parse(JSON.stringify(ln[2][a0.k]))); continue; }
@@ -162,7 +163,8 @@
   // ↑ BAR_GAP 설명:   // 정음 막대 이어 붙이는 최대 틈(초) — 서버 pitch.BRIDGE_S와 같게
   const DT_JUMP = 5;   // (11/03 10:24 사용자) 그래프 두 번 톡 = 이동 · (11/18 18:23 사용자) ±5초 버튼을 없애며 5초로
   const HANDLE_R = 15;
-  const LONG_MS = 500, LYR_HOLD = 1000, FINE = 0.25;   // (11/12 17:55 사용자) 길이 손잡이·빈 곳 여러 음 고르기 꾹 = 둘 다 0.5초(0.6 → 0.5)   // (11/06 16:36 사용자) 꾹 0.6초가 지나면 켜지고 진동   // (11/06 16:13 사용자) 꾹 누르는 시간 · 미세 조절은 손가락 움직임의 1/4만큼
+  const LYR_HOLD = 1000;   // (12/14 사용자) 가사 모드에서만 구간 고르기 = 1초 꾹
+  const LONG_MS = 500, FINE = 0.25;   // (11/12 17:55 사용자) 길이 손잡이·빈 곳 여러 음 고르기 꾹 = 둘 다 0.5초(0.6 → 0.5)   // (11/06 16:36 사용자) 꾹 0.6초가 지나면 켜지고 진동   // (11/06 16:13 사용자) 꾹 누르는 시간 · 미세 조절은 손가락 움직임의 1/4만큼
   const BEAT_SNAP = 0.12;   // (11/06) 박자 맞춤: 음 시작이 박에서 이만큼(초) 안이면 박에 붙임
   // (11/06 16:36 사용자) 다른 강사도 알 수 있게: 고른 음 둘레에 손짓 안내 글 — 손짓을 두 번 써 보면 그 글은 사라짐(이 기기 기억)
   const LEARN_KEY = "tune_learn_v1", LEARN_N = 2;
