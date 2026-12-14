@@ -22,7 +22,7 @@ console.log("ok lyr-view");
   assert.ok(/st\.qHit && !st\.lyrEd/.test(pd) && /st\.cutHit && !st\.lyrEd/.test(pd), "앞뒤 음 단추·✂ 안 눌림");
   const en = T.indexOf('if (d.lyr && !d.mode) { if (e.type === "pointerup")'); assert.ok(en > 0 && en < T.indexOf("const onFlag_ = "), "톡 = 재생/멈춤만(음·피드백 번호 안 고름)");
   assert.ok(T.includes("if (st.lyrEd || !st.advOn || typeof o.onFix") && T.includes("!cutSel && !st.lyrEd && st.advOn") && T.includes("#tuneFs.lyrEdOn .tfPop{display:none!important}"), "우클릭·✂ 그림·피드백 상자도 잠김"); }
-assert.ok(T.includes("if (lyOn()) { const d = i < p0 ? -1 : 1;") && T.includes("const lyOn = () => !!(st.lyrEd && !st.mMode && st._lyH)"), "되돌리기도 음표를 안 바꿈");
+assert.ok(T.includes("if (lyOn() && !note) { const d = i < p0 ? -1 : 1;") && T.includes("const lyOn = () => !!(st.lyrEd && !st.mMode && st._lyH)"), "되돌리기도 음표를 안 바꿈");
 // (12/14 사용자 '피드백 달기는 막고 · 구간 선택은 길게 누른 지 1초 뒤')
 assert.ok(/LYR_HOLD = 1000/.test(T) && /buzz\(40\); \}, LYR_HOLD\); return; \}/.test(T), "구간 고르기 1초"); assert.ok(/LONG_MS = 500/.test(T), "다른 모드는 0.5초 그대로");
 assert.ok(T.includes('if (e.type === "pointerup" && !st.lyrEd) { if (st.notesHidden)') && T.includes("(a, b) => { if (!st.lyrEd) o.onAdd(a, b); }") && T.includes("st.onAddRange && !st.lyrEd ?"), "모드 중 피드백 달기 없음(그냥 뗌·구간 톡·💬 단추)");
