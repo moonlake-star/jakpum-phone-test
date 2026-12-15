@@ -1,5 +1,5 @@
 // 노래 영상 — 화면과 조작
-import { editLines, guessSong, plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
+import { editLines, fillMiss, guessSong, plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
 import { compose, title, loadFonts, FONTS } from "./draw.mjs";
 import * as GD from "./drive.mjs";
 import { DB, keep, drop, fetchFile, sweep, probe, photo, picThumb, isPic, tags, thumbs, render } from "./media.mjs";
@@ -162,7 +162,7 @@ let wt = 0, seen = [0, ""]; async function waitLy() {
   const near = seen[1] === j.id && Date.now() - seen[0] < 15e3; let r = null; if (!document.hidden) try { r = await GD.result(j.id); } catch { /* 다음에 다시 */ } if (PJ !== pj || pj.job !== j) return; if (S.mus?.m !== j.m) { pj.job = null; return; } if (!r) { if (!document.hidden) seen = [Date.now(), j.id]; wt = setTimeout(waitLy, Date.now() - j.at > 9e5 ? 3e4 : 5e3); return; }
   if (near) LS.set("fit", JSON.stringify([...past3(), (Date.now() - j.at) / 1000 / fitEst(S.mus.dur)].slice(-3)));   // 계속 지켜본 것만 실제 걸린 시간으로 셈
   pj.job = null; if (j.sig && nfc(j.sig) !== nfc(lySig())) { keepPJ(); setLy(""); return toast("그사이 가사를 고쳐서 고친 가사를 그대로 두었습니다."); }
-  if (r.lines?.length) { const lines = r.lines.filter((l) => l[1] && isFinite(l[0])), ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines, ...(r.miss?.length ? { miss: r.miss.map((x) => x[1]).filter(Boolean) } : {}) }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); const k = qN(); toast(k ? `가사를 맞췄습니다. ${k}줄은 확인이 필요합니다.` : "가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); }
+  if (r.lines?.length) { const f = S.mus ? S.mus.from : 0, lines = fillMiss(r.lines.filter((l) => l[1] && isFinite(l[0])), r.miss, f, S.mus ? S.mus.dur - 1 : Infinity), ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); const k = qN(); toast(k ? `가사를 맞췄습니다. ${k}줄은 확인이 필요합니다.` : "가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); }
   else { if (S.ly?.raw && !S.ly.fit) putLy(null); setLy(S.ly ? "" : "none"); if (j.force || !S.ly) toast(S.ly ? "자동으로 맞추지 못했습니다. '가사 고치기'에서 줄마다 맞춰 주세요." : "이 노래에서는 가사를 맞추지 못했습니다."); if (scr === "edit") re(); keepPJ(); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) waitLy(); });
