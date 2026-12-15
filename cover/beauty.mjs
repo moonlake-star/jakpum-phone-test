@@ -178,6 +178,8 @@ function glInit(W, H) {
 
 let gw = null, mu = null, rawC = null;
 export const lastRaw = () => rawC;
+/* (12/16) 미리보기에서 찾은 얼굴 자리(0~1)와 세기 — 뷰티 창이 열렸을 때 연한 초록 네모로 보여 줌 */
+let LB = null; export const liveBoxes = () => LB;
 /* 메이크업: 입술(안쪽 입은 빼고)·볼에 색을 부드럽게. 얼굴 보정 전에 그려 피부 보정과 자연스럽게 섞임 */
 function makeup(g, W, H, F, [, lip, blush], A = []) {
   if (!mu) mu = cvs(W, H); if (mu.width !== W || mu.height !== H) { mu.width = W; mu.height = H; } const a = mu.getContext("2d"); a.clearRect(0, 0, W, H);
@@ -196,6 +198,7 @@ export function apply(g, W, H, fx, live = false, o = {}) {
   if (live) { if (!rawC) rawC = cvs(W, H); if (rawC.width !== W || rawC.height !== H) { rawC.width = W; rawC.height = H; } const r = rawC.getContext("2d"); r.globalCompositeOperation = "copy"; r.drawImage(g.canvas, 0, 0); }   // 미리보기 '보정 전' 비교용
   const raw = face(fx) && FL ? (SC && !SC.on && o.n !== undefined && SC.raw[o.n] ? unpack(SC.raw[o.n]) : find(g.canvas, live)) : [];
   const T = face(fx) && FL ? track(raw, o.t ?? performance.now() / 1000, o.k, live ? "live" : "save") : [], F = T.map((x) => x.L), A = T.map((x) => x.a);
+  if (live) LB = { at: performance.now(), on: face(fx) && !!FL, b: T.map((x) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const p of x.L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return [x0, y0, x1, y1, x.a]; }) };
   if (F.length && MAKEUP[fx.mk]) makeup(g, W, H, F.slice(0, 3), MAKEUP[fx.mk], A);
   if (F.length) {
     const G = glInit(W, H);

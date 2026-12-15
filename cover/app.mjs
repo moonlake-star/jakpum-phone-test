@@ -82,11 +82,18 @@ function videos() {
 
 /* ── 그리기 ── */
 const cv = $("#pv"), D = () => Math.min(2, devicePixelRatio || 1), RT = { "16:9": [16, 9], "9:16": [9, 16], "1:1": [1, 1] };
+/* (12/16) 뷰티 창이 열린 동안만: 찾은 얼굴에 연한 초록 네모, 못 찾으면 화면 위에 안내(저장 영상에는 안 들어감) */
+function fxMarks(g, W, H) { const lb = FX.liveBoxes(), d = D(); let msg = "";
+  if (FX.state() === "fail") msg = ""; else if (!lb || !lb.on || performance.now() - lb.at > 1500) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (!lb.b.length) msg = "얼굴을 찾지 못했습니다";
+  g.save(); if (lb && lb.on && performance.now() - lb.at < 1500) for (const [x0, y0, x1, y1, a] of lb.b) { const px = (x1 - x0) * W * .06, py = (y1 - y0) * H * .06; g.globalAlpha = .55 * Math.max(.3, a); g.strokeStyle = "#5dff8a"; g.lineWidth = 2 * d; g.beginPath(); g.roundRect(x0 * W - px, y0 * H - py, (x1 - x0) * W + 2 * px, (y1 - y0) * H + 2 * py, 8 * d); g.stroke(); }
+  if (msg) { g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
+  g.restore(); }
 function frame() {
   const [rw, rh] = RT[S.ratio], vw = $("#vw"), k = Math.min((vw.clientWidth || 360) / rw, (vw.clientHeight || 200) / rh), w = Math.floor(rw * k), h = Math.floor(rh * k), d = D(), cw = Math.round(w * d), ch = Math.round(h * d);
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = w + "px"; cv.style.height = h + "px"; }
   if (!saving) videos(); const g = cv.getContext("2d", { alpha: false });
   compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const m = M.get(q.c.m); if (q.c.img) { const b = IM.get(q.c.m)?.b || near(q.c.m, 0); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, kb: kbOf(q, T), draw: b ? (g, x, y, w, h) => g.drawImage(b, x, y, w, h) : null }; } const el = VD.get(q.c.id)?.el, okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
+  if (shName === "fx" && !saving && FX.face(V.fx)) fxMarks(g, cw, ch);
   $("#now").textContent = m1(T); $("#tot").textContent = "/ " + mm(P.end); document.querySelectorAll(".ly").forEach((b) => { const l = L[b.dataset.n]; b.classList.toggle("now", !!l && T >= l.t && T < l.e); });
 }
 /* 장면 조각 */
