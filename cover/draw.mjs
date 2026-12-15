@@ -1,5 +1,6 @@
 // 노래 영상 — 한 장면 그리기. 미리보기와 저장이 같은 함수를 써서 똑같이 나옴
 import { cl, ease, blackAt, TAIL, kenBurns } from "./core.mjs";
+import * as FX from "./beauty.mjs";
 const fl = (t, a, d) => ease((t - a) / d), TF = (w, z) => `${w} ${z}px "Gowun Batang",serif`;
 
 /* 가사 글꼴: 맨 앞이 보컬 그래프 글꼴(기본) · 나머지 6가지는 OFL(상업적으로도 무료). [이름, 글꼴, 굵기, 크기 배율, 테두리 굵기] */
@@ -9,7 +10,8 @@ export const FONTS = { dasi: ["보컬 그래프", "JkLyr", 400, 1, .04], jua: ["
 export function compose(g, W, H, t, V, layers) {
   g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); if (!(V.P.C > 0)) return;
   for (const l of layers) { if (!l.draw || !l.w) continue; if (l.kb) { g.globalAlpha = l.al; g.imageSmoothingQuality = "high"; l.draw(g, ...kenBurns(l.kb, l.w, l.h, W, H, l.pan)); g.imageSmoothingQuality = "low"; continue; } const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; g.globalAlpha = l.al; l.draw(g, (W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h); }
-  g.globalAlpha = 1; const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  g.globalAlpha = 1; if (V.fx) FX.apply(g, W, H, V.fx, !!V.live);   // 뷰티는 영상에만(자막·제목 전)
+  const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (t < V.P.C) {
     const f = V.L.find((l) => l.t > 0); if (V.ce) title(g, W, H, t, Math.min(V.ce, V.P.C), V.song, V.sg, !!f && f.t - 1.3 < V.ce);
     if (!(V.ce && t < V.ce && f && t < f.t - 1.3 && f.i === 0)) { g.save(); lyrics(g, W, H, t, V.L, cl((V.P.C - t) / .8, 0, 1), V.font); g.restore(); }

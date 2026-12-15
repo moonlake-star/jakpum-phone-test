@@ -2,6 +2,7 @@
 import * as MB from "./vendor/mediabunny.min.mjs";
 import { layersAt, srcT, clipGain, kbOf, Limiter, TAIL, PICMAX } from "./core.mjs";
 import { compose } from "./draw.mjs";
+import * as FX from "./beauty.mjs";
 const SR = 48000, FPS = 30;
 
 /* ── 편집 기록: IndexedDB · 원본: OPFS(브라우저가 폰 안에 따로 두는 자리) ── */
@@ -73,6 +74,7 @@ export const SIZE = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 
 
 /* 저장. P 시간표, V 그리기 재료, file(id), music AudioBuffer(48k)|null */
 export async function render({ S, P, V, file, music, name, size, onP, stop }) {
+  if (V.fx && FX.face(V.fx)) await Promise.race([FX.ready(), new Promise((r) => setTimeout(r, 30000))]);   // 30초 안에 준비 안 되면 얼굴 보정 없이   // 얼굴 보정: 얼굴 찾기를 먼저 준비(실패하면 뽀샤시만)
   let [W, H] = size || SIZE[S.ratio], br = 8e6; const ok = () => MB.canEncodeVideo("avc", { width: W, height: H, bitrate: br, frameRate: FPS });
   if (!(await ok())) { W = W * 2 / 3 & ~1; H = H * 2 / 3 & ~1; br = 5e6; if (!(await ok())) throw new Error("이 폰의 크롬은 영상 저장을 지원하지 않습니다"); }
   if (!(await MB.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SR, bitrate: 192e3 }))) (await import("./vendor/mediabunny-aac-encoder.min.mjs")).registerAacEncoder();
