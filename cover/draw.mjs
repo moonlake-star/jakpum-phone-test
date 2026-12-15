@@ -20,7 +20,7 @@ export function compose(g, W, H, t, V, layers) {
 
 /* 가사창: 보컬 그래프(tune.js) 규칙 — 1.3초 앞 줄 바뀜 · 0.6초 떠오름 · 주황 차오름 */
 let lay = null;
-export let BOXA = .39; export const setBox = (v) => { BOXA = v; };   // 가사 박스 진하기(12/15 .78→.39)
+export let BOXA = 0; export const setBox = (v) => { BOXA = v; };   // 가사 박스 진하기(12/15 사용자: 배경 없앰, 글자 그림자로 읽힘)
 export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi", raw = false) {
   const FT = FONTS[font] || FONTS.dasi;
   if (!LN.length || al0 <= 0) return; const LEAD = 1.3, TR = .6, ES = (j) => { const a = LN[j].t - LEAD, p = LN[j - 1]; return p ? Math.min(LN[j].t - .3, Math.max(a, p.w[p.w.length - 1][0] + .8)) : a; };
