@@ -65,6 +65,8 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert(app.includes('data-a="lyEdit"') && app.includes("가사 수동 입력"));
   // (12/15) 자동 단추는 어디서나 같은 이름 하나, 가사 자막 창에도 '가사 수동 입력'
   assert(!app.includes("노래에 자동으로 맞추기") && app.split("자동으로 가사 자막 넣기").length === 3 && app.split(">가사 수동 입력</button>").length === 4);
+  // (12/15) 곡 제목 창에 커버가수(이 영상만 · 비우면 설정의 이름)
+  assert(app.includes('<label for="sg">커버가수 (이 영상만)') && app.includes("PJ.sg = g"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
