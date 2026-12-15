@@ -1,6 +1,6 @@
 // 노래 영상 — 파일 보관(폰 안에만) · 장면 조각 · 저장(인코딩)
 import * as MB from "./vendor/mediabunny.min.mjs";
-import { layersAt, clipGain, kbOf, Limiter, TAIL, PICMAX } from "./core.mjs";
+import { layersAt, srcT, clipGain, kbOf, Limiter, TAIL, PICMAX } from "./core.mjs";
 import { compose } from "./draw.mjs";
 const SR = 48000, FPS = 30;
 
@@ -84,7 +84,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   const run = new Map(), F = Math.round(P.end * FPS), N = Math.round(P.end * SR), lim = new Limiter(SR), au = new Map(); let wrote = 0;
   const reader = async (q) => {   // 이 영상에서 쓸 장면만 차례로
     if (q.c.img) { const b = await createImageBitmap(file(q.c.m)), s = { displayWidth: b.width, displayHeight: b.height, draw: (g, x, y, w, h) => g.drawImage(b, x, y, w, h) }; return { at: async () => s, end: async () => b.close() }; }
-    const inp = input(file(q.c.m)), v = await inp.getPrimaryVideoTrack(), n0 = Math.ceil(q.s * FPS - 1e-6), n1 = Math.ceil(Math.min(q.e, P.C) * FPS - 1e-6), T = []; for (let n = n0; n < n1; n++) T.push(q.c.a + n / FPS - q.s);
+    const inp = input(file(q.c.m)), v = await inp.getPrimaryVideoTrack(), n0 = Math.ceil(q.s * FPS - 1e-6), n1 = Math.ceil(Math.min(q.e, P.C) * FPS - 1e-6), T = []; for (let n = n0; n < n1; n++) T.push(srcT(q.c, q.c.a + n / FPS - q.s));
     const it = new MB.VideoSampleSink(v).samplesAtTimestamps(T); let cur = null, n = n0;
     return { async at(m) { while (n <= m) { const r = await it.next(); n++; if (r.done) break; if (r.value) { cur?.close(); cur = r.value; } } return cur; }, async end() { await it.return?.(); cur?.close(); cur = null; inp.dispose(); } };
   };
