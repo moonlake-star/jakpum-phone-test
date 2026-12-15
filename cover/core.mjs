@@ -5,8 +5,21 @@ export const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const fitEst = (dur, past = []) => { const a = past.filter((v) => v > 0), k = a.length ? a.reduce((x, y) => x + y, 0) / a.length : 1; return Math.round((40 + dur * .25) * cl(k, .4, 5) / 5) * 5; };
 export const minSec = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), r = s % 60; return (m ? m + "분" : "") + (m && r ? " " : "") + (r || !m ? r + "초" : ""); };
 /* 가사 글을 고쳤을 때: 같은 자리 줄은 시각을 그대로(글이 바뀌면 낱말 시각만 버림), 더한 줄은 앞 줄 4초 뒤부터 이어 붙임 */
+/* 가사 글 고치기: 같은 줄은 시각 그대로, 글자만 고친 줄도 그 자리, 새로 더한 줄은 앞뒤 줄 사이에 두고 '확인 필요'(다섯째 칸 1) */
 export function editLines(old, texts, end = 0) {
-  const out = []; texts.forEach((x, i) => { const o = old[i]; if (o && isFinite(o[0])) out.push(o[1] === x ? o : [o[0], x]); else { const p = out[i - 1]; out.push([p ? p[0] + 4 : 0, x]); } });
+  const n = old.length, m = texts.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = old[i][1] === texts[j] ? D[i + 1][j + 1] + 1 : Math.max(D[i + 1][j], D[i][j + 1]);
+  const out = []; let i = 0, j = 0, gi = [], gj = [];
+  const flush = () => { gj.forEach((x, k) => { const o = gi[k]; out.push(o && isFinite(o[0]) ? (o[4] ? [o[0], x, 0, 0, 1] : [o[0], x]) : [NaN, x, 0, 0, 1]); }); gi = []; gj = []; };
+  while (i < n || j < m) {
+    if (i < n && j < m && old[i][1] === texts[j]) { flush(); out.push(old[i]); i++; j++; } else if (j >= m || (i < n && D[i + 1][j] >= D[i][j + 1])) gi.push(old[i++]); else gj.push(texts[j++]);
+  }
+  flush();
+  for (let k = 0; k < out.length; k++) if (!isFinite(out[k][0])) {
+    let e = k; while (e < out.length && !isFinite(out[e][0])) e++; const a = k ? out[k - 1][0] : null, b = e < out.length ? out[e][0] : null, c = e - k;
+    for (let q = 0; q < c; q++) out[k + q][0] = a === null ? (b === null ? 4 * q : Math.max(0, b - 4 * (c - q))) : b === null ? a + 4 * (q + 1) : a + (b - a) * (q + 1) / (c + 1);
+    k = e - 1;
+  }
   return out;
 }
 export const ease = (x) => .5 - .5 * Math.cos(Math.PI * cl(x, 0, 1));
@@ -55,7 +68,7 @@ export const blackAt = (P, t) => t >= P.C ? 1 : 1 - Math.min(ease(t / P.fade), e
 /* 가사 한 줄 = [시작, 글, 낱말 시작들, 끝] (뒤 둘은 노래에 맞춘 것만). 줄 시작만 있으면 줄 안 차오름은 글자 수에 비례해 나눔 */
 export function lyricLines(S) {
   if (!S.ly) return [];
-  const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0 }));
+  const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0, q: !!l[4] }));
   L.forEach((l, i) => {
     const n = L[i + 1], ch = [...l.x.replace(/ /g, "")].length || 1;
     if (l.ws) { l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z || l.ws.at(-1) + .8)); l.w = l.x.split(" ").map((w, k) => [l.ws[k], w, Math.min(l.ws[k + 1] ?? l.e, l.ws[k] + Math.max(.4, [...w].length * .6))]); return; }   // 노래 소리에 맞춘 낱말 시각

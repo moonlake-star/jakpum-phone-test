@@ -50,10 +50,10 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 음악 창: 노래 모양 위에서 시작할 곳을 끌어 고름
   assert(app.includes("노란 손잡이를 끌면 그 앞부분은 빠집니다.") && app.includes("mfBy:-0.5") && !app.includes("노래에서 시작할 곳"));
   // (12/15) 가사 창 두 곳 모두 맨 위가 자동 맞추기 · 예상 시간
-  assert(app.includes('"가사 자막", true, `${autoB()}') && app.includes('"가사 맞추기", true, `<button class="sec" data-a="lyEdit"'))   // (12/15) 맞추기 창 맨 위는 '가사 수동 입력'으로;
+  assert(app.includes('"가사 자막", true, `${run ? autoB() : ""}') && app.includes('"가사 고치기", true'))   // (12/15 재검토) 맞추는 중에만 진행 표시
   assert.strictEqual(C.fitEst(240), 100); assert.strictEqual(C.fitEst(240, [2, 1]), 150); assert.strictEqual(C.fitEst(240, [99]), 500); assert.deepStrictEqual([0, 45, 60, 100].map(C.minSec), ["0초", "45초", "1분", "1분 40초"]);
   // (12/15) 가사 맞추기 창을 띄운 채 시간 막대를 밀 수 있음(창이 아래에 붙고 가림막이 없음)
-  assert(app.includes('n === "sync" || n === "tap"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
+  assert(app.includes('n === "sync" || n === "tap" || n === "miss"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
   // (12/15) 화면 글은 '윈드 서버', 빈 줄뿐인 가사는 쓰지 않음
   assert(!app.includes('노트북') && app.includes('윈드 서버가 바쁘거나'));
   assert(C.pickLyrics([{ trackName: '노래', artistName: '가수', duration: 200, syncedLyrics: '[00:01.00]Tombe la neige\n[00:05.00] \n[00:09.00] \n[00:12.00] \n[00:15.00] ' }], '노래', '가수', 200) === null);
@@ -61,14 +61,21 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert(app.includes('data-a="ren:') && app.includes("async renOk(id)") && app.includes("const nameOf = "));
   // (12/15) 가사 맞추기 창의 '가사 수동 입력': 고친 줄은 시각 유지, 더한 줄은 앞 줄 4초 뒤
   { const o = [[1, "가", [1, 2], 3], [5, "나"], [9, "다"]], e = C.editLines(o, ["가", "나 고침", "다", "라"]);
-    assert.deepStrictEqual(e, [[1, "가", [1, 2], 3], [5, "나 고침"], [9, "다"], [13, "라"]]); assert.deepStrictEqual(C.editLines(o, ["가"]), [o[0]]); assert.deepStrictEqual(C.editLines([], ["가", "나"]), [[0, "가"], [4, "나"]]); }
-  assert(app.includes('data-a="lyEdit"') && app.includes("가사 수동 입력"));
+    assert.deepStrictEqual(e, [[1, "가", [1, 2], 3], [5, "나 고침"], [9, "다"], [13, "라", 0, 0, 1]]); assert.deepStrictEqual(C.editLines(o, ["가"]), [o[0]]); assert.deepStrictEqual(C.editLines([], ["가", "나"]), [[0, "가", 0, 0, 1], [4, "나", 0, 0, 1]]);
+    // (12/15) 가운데 줄을 더해도 뒤 줄 시각은 그대로 · 더한 줄은 앞뒤 사이에 '확인 필요'로
+    assert.deepStrictEqual(C.editLines(o, ["가", "새 줄", "나", "다"]), [o[0], [3, "새 줄", 0, 0, 1], [5, "나"], [9, "다"]]);
+    assert.deepStrictEqual(C.editLines(o, ["가", "다"]), [o[0], [9, "다"]]);
+    assert.deepStrictEqual(C.editLines([[1, "가"], [5, "나", [5], 6, 1]], ["가", "나나"]), [[1, "가"], [5, "나나", 0, 0, 1]]);
+    assert.strictEqual(C.lyricLines({ ly: { lines: [[1, "가", 0, 0, 1], [5, "나"]] } })[0].q, true); }
+  assert(app.includes('data-a="lyEdit"') && app.includes("가사 글 고치기"));
   // (12/15) 자동 단추는 어디서나 같은 이름 하나, 가사 자막 창에도 '가사 수동 입력'
-  assert(!app.includes("노래에 자동으로 맞추기") && app.split("자동으로 가사 자막 넣기").length === 3 && app.split(">가사 수동 입력</button>").length === 4);
+  assert(!app.includes("노래에 자동으로 맞추기") && !app.includes(">가사 수동 입력</button>") && app.includes("붙여 넣고 자동으로 맞추기"));
   // (12/15) 곡 제목 창에 커버가수(이 영상만 · 비우면 설정의 이름)
   assert(app.includes('<label for="sg">커버가수 (이 영상만)') && app.includes("PJ.sg = g"));
   // (12/15) 수동 입력·붙여 넣기 창에 '넣고 자동 싱크'
-  assert(app.includes('data-a="lyTextOk:1"') && app.includes('data-a="pasteAuto"') && app.includes("if (auto) return A.fitLy();"));
+  assert(app.includes('data-a="pasteAuto"') && app.includes("again = S.mus && S.song"));
+  // (12/15) 가사 설계 재검토: 확인 필요 알림·고치기 화면(그 줄만 옮김)·넣지 못한 줄·저장 전 알림
+  assert(app.includes('data-a="fix"') && app.includes("지금 이 줄 시작") && app.includes("이 줄만 옮겨지고") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
