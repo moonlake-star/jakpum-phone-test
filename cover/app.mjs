@@ -293,7 +293,15 @@ function waveAt() {
 const fname = () => ((PJ?.name || (S.song ? S.song[0] : S.mus ? S.mus.title : "노래 영상")) + (sgOf() ? " - Covered By " + sgOf() : "")).replace(/[\\/:*?"<>|\n]/g, " ").slice(0, 90) + ".mp4";
 const down = (f) => { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e5); };
 let wl = null, lastOut = ""; const awake = async () => { try { if (saving && !saving.done && document.visibilityState === "visible") wl = await navigator.wakeLock?.request("screen"); } catch { /* 없는 폰 */ } };
-document.addEventListener("visibilitychange", () => { if (document.hidden) { if (saving && !saving.done) saving.away = true; else if (playing) play(false); putPJ(); } else awake(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (saving && !saving.done) saving.away = true; else if (playing) play(false); putPJ(); } else { awake(); newVer(); } });
+/* (12/15) 앱으로 돌아왔을 때 새 버전이 올라와 있으면 저절로 새로고침 — 저장·파일 담기·가사 올리기·입력 중이면 다음에. 보던 영상과 자리는 그대로 다시 엶 */
+const VF = ["index.html", "app.mjs", "core.mjs", "draw.mjs", "drive.mjs", "media.mjs", "sw.js"]; let ver0 = null, verGo = false;
+const verNow = async () => (await Promise.all(VF.map(async (f) => { const r = await fetch(f, { method: "HEAD", cache: "no-store" }); return r.ok ? r.headers.get("etag") || r.headers.get("last-modified") || "?" : "?"; }))).join("|");
+async function newVer() {
+  if (verGo || navigator.onLine === false) return; let v; try { v = await verNow(); } catch { return; } if (v.includes("?")) return; if (ver0 === null) { ver0 = v; return; } if (v === ver0 || document.hidden) return;
+  if ((saving && !saving.done) || kn || UPS.size || playing || drag || scr === "range" || $("#busy").classList.contains("on") || (shName && $("#sheet input, #sheet textarea"))) return;
+  verGo = true; await putPJ().catch(() => {}); try { sessionStorage.setItem("cover.back", JSON.stringify({ id: scr === "edit" && PJ ? PJ.id : "", T })); } catch { /* 그냥 처음 화면 */ } location.reload();
+}
 async function save(size) {
   if (saving && !saving.done) return; play(false); calc(); const me = saving = { x: false }; sheet("save"); shutAll(); awake(); await fonts(); await putPJ(); if (lastOut) await drop(lastOut); const nm = lastOut = "out-" + uid(), st = Date.now(), s = JSON.parse(JSON.stringify(S)), p = plan(s), l = lyricLines(s);
   for (let k = 0; ; k++) try {
@@ -436,6 +444,7 @@ let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.storage?.persist?.().catch(() => {}); pbtn();
 if (!window.VideoEncoder || !navigator.storage?.getDirectory) busy("이 브라우저에서는 쓸 수 없습니다. 크롬 최신 버전으로 열어 주세요.");
 DB.all("proj").then((a) => sweep(new Set(a.flatMap((p) => [...p.S.clips.map((c) => c.m), p.S.mus?.m])))).catch(() => {});
-show(SG ? "home" : "hello"); takeShare(); loop(); GD.ready().catch(() => {});   // 로그인 창은 미리 준비돼 있어야 누를 때 바로 열림
+const shareIn = /[?&]share=/.test(location.search); show(SG ? "home" : "hello"); takeShare(); loop(); newVer();
+{ let b = null; try { b = JSON.parse(sessionStorage.getItem("cover.back") || "null"); sessionStorage.removeItem("cover.back"); } catch { /* 없음 */ } if (b?.id && SG && !shareIn) DB.get("proj", b.id).then((p) => p && openPJ(p)).then(() => { if (scr === "edit" && PJ?.id === b.id) { T = cl(+b.T || 0, 0, P.C); all(); } }); } GD.ready().catch(() => {});   // 로그인 창은 미리 준비돼 있어야 누를 때 바로 열림
 export { A };
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cv = { clock: () => clock(), lat: () => ac?.outputLatency, A, save, get: () => ({ S, P, L, V, T, H: H.length, M, F, saving, playing, MUS, VD, scr, shName }), set: (f) => { f(S); re(); }, seek: (t) => { T = t; all(); } };
