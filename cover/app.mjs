@@ -1,5 +1,5 @@
 // 노래 영상 — 화면과 조작
-import { editLines, fillMiss, guessSong, plan, layersAt, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
+import { editLines, fillMiss, guessSong, plan, layersAt, srcT, clipGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
 import { compose, title, loadFonts, FONTS } from "./draw.mjs";
 import * as GD from "./drive.mjs";
 import { DB, keep, drop, fetchFile, sweep, probe, photo, picThumb, isPic, tags, thumbs, render } from "./media.mjs";
@@ -84,7 +84,7 @@ function frame() {
 function near(id, t) { const a = TH.get(id); if (!a || !a.length) return null; let b = a[0]; for (const x of a) if (Math.abs(x.t - t) < Math.abs(b.t - t)) b = x; return b.c; }
 let rt; const refilm = () => { clearTimeout(rt); rt = setTimeout(() => { if (scr === "edit" && !drag) tl(playing); if (scr === "range") rfilm(); }, 250); };
 let tq = Promise.resolve(); function mkThumbs(id) { if (TH.has(id)) return; TH.set(id, []); if (M.get(id).kind === "img") { const go = TH.get(id), f = F.get(id); tq = tq.then(() => picThumb(f)).then((x) => { go.push(x); refilm(); }).catch(() => {}); return; } const d = M.get(id).dur, n = Math.round(cl(d / 3, 8, 36)); const go = TH.get(id), f = F.get(id); tq = tq.then(() => thumbs(f, Array.from({ length: n }, (_, i) => d * (i + .5) / n), (x) => { go.push(x); refilm(); }, () => TH.get(id) === go)); }
-function film(c, id, a, b, w, h) { const d = D(), m = M.get(id); c.width = Math.max(1, Math.min(6000, w * d)); c.height = h * d; c.style.width = w + "px"; const g = c.getContext("2d"), W = c.width, HH = c.height, tw0 = HH * cl(m.w / m.h, .6, 1.6), n = Math.max(1, Math.ceil(W / tw0)), tw = W / n; g.fillStyle = "#2b2e36"; g.fillRect(0, 0, W, HH); for (let i = 0; i < n; i++) { const t = near(id, a + (b - a) * (i + .5) / n); if (!t) continue; const s = Math.max(tw / t.width, HH / t.height); g.save(); g.beginPath(); g.rect(i * tw, 0, tw + 1, HH); g.clip(); g.drawImage(t, i * tw + (tw - t.width * s) / 2, (HH - t.height * s) / 2, t.width * s, t.height * s); g.restore(); } }
+function film(c, id, a, b, w, h, lp = 0) { const d = D(), m = M.get(id); c.width = Math.max(1, Math.min(6000, w * d)); c.height = h * d; c.style.width = w + "px"; const g = c.getContext("2d"), W = c.width, HH = c.height, tw0 = HH * cl(m.w / m.h, .6, 1.6), n = Math.max(1, Math.ceil(W / tw0)), tw = W / n; g.fillStyle = "#2b2e36"; g.fillRect(0, 0, W, HH); for (let i = 0; i < n; i++) { const t = near(id, srcT({ a, lp }, a + (b - a) * (i + .5) / n)); if (!t) continue; const s = Math.max(tw / t.width, HH / t.height); g.save(); g.beginPath(); g.rect(i * tw, 0, tw + 1, HH); g.clip(); g.drawImage(t, i * tw + (tw - t.width * s) / 2, (HH - t.height * s) / 2, t.width * s, t.height * s); g.restore(); } }
 
 const dn = (q) => q.c.img ? q.c.b - q.c.a : q.len;   // 막대에 그리는 길이(사진은 다음 것과 겹치는 꼬리를 빼고 정한 초만큼)
 function tl(hold) {
@@ -102,7 +102,7 @@ function tl(hold) {
     if (S.ly) { for (const l of L) if (l.e > 0 && l.t < P.C) { const a = Math.max(0, l.t); h += `<button class="ly${l.q ? " q" : ""}" data-n="${l.i}" data-a="line:${l.i}" style="left:${X(a)}px;width:${Math.max(6, (Math.min(P.C, l.e) - a) * pps)}px">${esc(l.x)}</button>`; } } else h += `<button class="add" data-a="sheet:ly" style="left:${Math.max(X(ce), hw + (ce ? 48 : S.mus ? 86 : 2)) + 8}px;top:163px">가사 자막 넣기</button>`;
   }
   const tk = $("#trk"), off = box.length ? Math.max(E, ...box.map((b) => b[0] + b[1])) : E; tk.style.width = hw * 2 + off * pps + "px"; tk.innerHTML = h;
-  tk.querySelectorAll(".clip").forEach((b, j) => { const q = P[j]; film(b.firstChild, q.c.m, q.c.a, q.c.a + box[j][1], Math.max(6, box[j][1] * pps), 72); });
+  tk.querySelectorAll(".clip").forEach((b, j) => { const q = P[j]; film(b.firstChild, q.c.m, q.c.a, q.c.a + box[j][1], Math.max(6, box[j][1] * pps), 72, q.c.lp); });
   const mc = tk.querySelector(".mus canvas"); if (mc) { const w = mc.parentNode.clientWidth, k = Math.min(1, 6000 / Math.max(1, w)); mc.width = w * k; mc.height = 46; mc.style.width = w + "px"; const g = mc.getContext("2d"); g.fillStyle = "#39b3a0"; if (MUS.pk) for (let x = 0; x < mc.width; x += 3) { const v = MUS.pk[Math.floor((x / k / pps + S.mus.from) * 50)] || 0; g.fillRect(x, 23 - v * 21, 2, v * 42 + 1); } }
   if (!hold) { T = cl(T, 0, E); $("#tl").scrollLeft = T * pps; }
 }
@@ -234,7 +234,7 @@ function rdraw() {
   s("#ha", { display: ins("a") ? "" : "none", left: a - 31 + "px" }); s("#hb", { display: ins("b") ? "" : "none", left: b - 13 + "px" }); s("#sh0", { left: 0, width: a + "px" }); s("#sh1", { left: b + "px", width: w - b + "px" }); s("#rw", { left: a + "px", width: b - a + "px" }); s("#rn", { left: X(R.t) + "px" });
   $("#oa").textContent = m1(c.a); $("#ob").textContent = m1(c.b); $("#rt").textContent = m1(R.t); $("#rl").textContent = `${+(c.b - c.a).toFixed(1)}초 사용`;
 }
-function setIO(c, k, v) { const d = M.get(c.m).dur; const mn = c.img ? MIN / 2 : MIN; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, c.b - mn); else c.b = cl(v, c.a + mn, d); }
+function setIO(c, k, v) { const d = M.get(c.m).dur; const mn = c.img ? MIN / 2 : MIN; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, (c.img ? c.b : Math.min(c.b, d)) - mn); else { c.b = cl(v, c.a + mn, c.img ? d : Math.max(d, 3600)); if (!c.img) { if (c.b > d + .05) c.lp = d; else { c.b = Math.min(c.b, d); delete c.lp; } } } }
 
 /* ── 아래에서 올라오는 창 ── */
 let inst = null; addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst = e; });
@@ -400,7 +400,8 @@ const tp = new Map(); let pz = null, fl = 0; const grab = (x, id) => { cancelAni
 function zoom() { pz.r = 0; pps = cl(pz.p * pz.k, P.end ? Math.min(2.5, TL.clientWidth * .9 / P.end) : 2.5, 90); tl(); }
 /* 손잡이로 길이 바꾸기. sh: 화면 끝에서 저절로 밀린 만큼 */
 function trim() {
-  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (drag.cx - drag.x + drag.sh) / pps); const q0 = P[sel]; if (drag.k === "b" && c.img && c.b > o && q0.s + c.b - c.a > P.mend) c.b = Math.max(o, c.a + Math.floor((P.mend - q0.s) * 10) / 10);   // 사진은 노래 끝까지만
+  const c = S.clips[sel], o = c[drag.k]; setIO(c, drag.k, drag.v + (drag.cx - drag.x + drag.sh) / pps); const q0 = P[sel]; if (drag.k === "b" && (c.img || c.lp) && c.b > o && q0.s + c.b - c.a > P.mend) c.b = Math.max(o, c.a + Math.floor((P.mend - q0.s) * 10) / 10);   // 사진·되풀이하는 영상은 노래 끝까지만
+  if (drag.k === "b" && c.lp && o <= c.lp && !drag.lpT) { drag.lpT = 1; toast("영상 끝부터는 처음부터 되풀이합니다."); }
   if (o !== c[drag.k]) { calc(); tl(true); }
   $("#trk").style.transform = `translateX(${(drag.k === "a" ? (c.a - drag.v) * pps : 0) - drag.sh}px)`; if (o === c[drag.k]) return false;
   const q = P[sel]; T = cl(drag.k === "a" ? q.s : q.s + dn(q) - .05, 0, Math.max(0, P.C - .01)); frame(); $("#now").textContent = m1(c.b - c.a); $("#tot").textContent = "길이"; return true;
