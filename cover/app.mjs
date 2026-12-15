@@ -195,6 +195,8 @@ $("#fv").addEventListener("change", async (e) => {
   if (!n) { const m = M.get((add.find((c) => !c.img) || add[0]).m), r = m.w / m.h; S.ratio = r > 1.15 ? "16:9" : r < .87 ? "9:16" : "1:1"; }
   S.clips.push(...add); add.forEach((c) => mkThumbs(c.m)); sel = -1; calc(); T = n ? Math.min(P[n].s + P[n].x, P.C) : 0; show("edit"); fit(); fonts(); keepPJ();   // 고른 그대로 바로 들어감. 자를 곳은 손잡이로
 });
+/* 안드로이드 크롬은 accept에 audio가 있으면 '음성 녹음' 선택 창을 먼저 띄운다. 오디오 종류를 빼면 파일 창이 바로 열린다(못 여는 파일은 아래에서 안내). */
+if (/Android.*Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|Firefox/.test(navigator.userAgent)) $("#fm").accept = "application/octet-stream";
 $("#fm").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return; busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
   if (!await loadMus(id)) { MUS = old; F.delete(id); busy(); return toast("이 파일은 열 수 없습니다."); } busy();
