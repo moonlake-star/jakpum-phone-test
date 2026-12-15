@@ -47,6 +47,11 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 #phone .mus,#phone .ly,#phone .add{position:absolute;border-radius:8px;overflow:hidden;text-align:left;font-size:14px}
 #phone .mus{top:108px;height:46px;background:#14584f;padding:0}.mus canvas{position:absolute;inset:0;height:100%}.mus span{position:sticky;left:8px;margin-left:8px;font-weight:600;text-shadow:0 0 4px #0b352f,0 0 4px #0b352f;white-space:nowrap}
 #phone .ly{top:162px;height:44px;background:#6b4300;color:#fff1d6;padding:0 8px;white-space:nowrap;text-overflow:ellipsis;border-left:3px solid #ffaa00}#phone .ly.now{background:#ffaa00;color:#2b1a00;font-weight:800}
+#phone{--q:#ffd84d}#phone .ly.q{background:#3d3200;color:#ffe97a;border:2px dashed var(--q)}#phone .ly.q.now{background:var(--q);color:#2b2300}
+#phone .lyst .chk{width:auto;min-height:44px;padding:0 16px;border-radius:22px;background:#3a3214;border:1px solid #ffd84d66;color:var(--t);font-size:15px;display:flex;align-items:center;gap:6px}#phone .lyst .chk b{color:var(--q)}#phone .lyst .chk em{font-style:normal;color:var(--q);font-weight:800;margin-left:6px}
+#phone .qnav{display:flex;align-items:center;justify-content:space-between;font-size:15px}#phone .qnav button{width:auto;min-height:44px;padding:0 10px;display:flex;align-items:center;gap:2px;color:var(--q);font-weight:700;background:none}#phone .qnav svg{width:20px;height:20px}#phone .qnav span{color:#c8ccd6}
+#phone .qline{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:14px;background:var(--p3);padding:10px 14px;font-size:19px;text-align:center}#phone .qline.q{border:2px dashed var(--q)}#phone .qline svg{width:18px;height:18px;opacity:.7;flex:none}
+#phone .row3{display:grid;grid-template-columns:1fr 1fr 56px;gap:8px}#phone .row3 button{min-height:52px}
 #phone .ttl{position:absolute;top:162px;height:44px;border-radius:8px;background:#efe6d6;color:#2b2419;font-size:14px;font-weight:800;padding:0 4px;overflow:hidden;white-space:nowrap}#phone .ttl.no{background:none;border:2px dashed #666b78;color:var(--m)}
 #phone .add{border:2px dashed #666b78;color:var(--m);font-weight:600;padding:0 14px;height:44px}
 #zm{position:absolute;right:4px;bottom:64px;z-index:10;display:none}
