@@ -17,7 +17,10 @@ export const face = (fx) => !!fx && !!(fx.skin || fx.wrinkle || fx.white || fx.s
 export const any = (fx) => !!fx && !!(fx.glow || face(fx));
 export const presetOf = (fx) => { const k = ["glow", "skin", "wrinkle", "white", "slim", "small", "eye", "mk"]; for (const [id, [, v]] of Object.entries(PRESET)) if (k.every((x) => (fx?.[x] || 0) == (v[x] || 0))) return id; return ""; };
 
-let FL = null, RV = null, loading = null, broken = false;
+let FL = null, RV = null, loading = null, broken = false, CPU = null, gpu = false, err = "", seen = -1, shown = "";
+export const fxText = () => broken ? "이 폰에서는 얼굴 보정을 쓸 수 없습니다. 뽀샤시만 됩니다." : !FL ? "얼굴 찾기를 준비하는 중입니다(처음 한 번 약 18MB)." : seen > 0 ? `얼굴 ${seen}명을 찾아 보정하는 중입니다. 위 영상을 누르고 있으면 보정 전 모습이 보입니다.` : seen === 0 ? "지금 화면에서 얼굴을 못 찾았습니다." + (err ? ` (${err})` : "") : "위 영상을 누르고 있으면 보정 전 모습이 보입니다.";
+/* 뷰티 창에 보여 줄 상태: 얼굴 몇 명 찾았는지·오류 */
+export const info = () => ({ n: seen, err, gpu });
 export const state = () => broken ? "fail" : FL ? "ok" : loading ? "load" : "";
 /* 얼굴 찾기 준비(한 번만). 실패하면 얼굴 보정 없이 뽀샤시만 */
 export function ready() {
@@ -26,7 +29,8 @@ export function ready() {
     try {
       const V = await import(`${CDN}/vision_bundle.mjs`), fs = await V.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
       const mk = (d) => V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: "VIDEO", numFaces: 3, minFaceDetectionConfidence: .4, minTrackingConfidence: .4 });
-      let d = "GPU"; try { FL = await mk(d); } catch { d = "CPU"; FL = await mk(d); }
+      let d = "GPU"; try { FL = await mk(d); gpu = true; } catch (e) { err = "GPU: " + (e?.message || e); d = "CPU"; FL = await mk(d); }
+      CPU = () => mk("CPU");
       mk(d).then((x) => { RV = x; }, () => {});   // 저장 때 거꾸로 따라가기용(따로)
       return true;
     } catch (e) { console.error(e); broken = true; return false; } finally { loading = null; }
@@ -43,7 +47,9 @@ let FWL = ST(), FWX = ST();   // 미리보기용·저장용 따로(서로 꼬이
 function crop(inst, st, src, r, side = 320) {   // r = 정규화 자리 {x,y,w,h}, 그 안에서 찾은 점을 화면 전체 기준으로 바꿔 돌려줌
   const SW = src.width, SH = src.height, pw = r.w * SW, ph = r.h * SH, s = Math.min(1, side / Math.max(pw, ph)), w = Math.max(16, Math.round(pw * s)), h = Math.max(16, Math.round(ph * s));
   dc ||= cvs(16, 16); if (dc.width !== w || dc.height !== h) { dc.width = w; dc.height = h; } dc.getContext("2d").drawImage(src, r.x * SW, r.y * SH, pw, ph, 0, 0, w, h);
-  st.ts = Math.max(st.ts + 1, Math.round(performance.now())); let f = []; try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; } catch { f = []; }
+  st.ts = Math.max(st.ts + 1, Math.round(performance.now())); let f = [];
+  try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; } catch (e) { err = String(e?.message || e).slice(0, 120); f = [];
+    if (gpu && inst === FL && CPU) { gpu = false; const old = FL; CPU().then((x) => { FL = x; try { old.close(); } catch { /* 닫힘 */ } dispatchEvent(new Event("fx-ready")); }, () => { broken = true; FL = null; dispatchEvent(new Event("fx-ready")); }); } }   // 폰 그래픽으로 안 되면 CPU로 바꿈
   return f.map((L) => L.map((q) => ({ x: r.x + q.x * r.w, y: r.y + q.y * r.h })));
 }
 const FULL = { x: 0, y: 0, w: 1, h: 1 }, TILES = [[0, 0], [.35, 0], [.7, 0], [0, .4], [.35, .4], [.7, .4]].map(([x, y]) => ({ x, y, w: .3 * 1.35, h: .6 }));
@@ -63,7 +69,9 @@ function locate(inst, st, src, all) {
 /* 미리보기(live)면 0.08초 안에는 지난 결과를 다시 씀(느린 폰이면 더 드물게) */
 function find(src, live) {
   const now = performance.now(); if (live && now - last.at < Math.max(80, (last.ms || 0) * 4)) return last.f;
-  const f = locate(FL, live ? FWL : FWX, src, !live); last = { at: now, f, ms: performance.now() - now }; return f;
+  const f = locate(FL, live ? FWL : FWX, src, true); last = { at: now, f, ms: performance.now() - now };   // 멈춘 화면은 한 번만 그리므로 6칸을 한 번에 다 찾아 봄
+  if (live && (f.length !== seen || err !== shown)) { seen = f.length; shown = err; const e = document.getElementById("fxs"); if (e) e.textContent = fxText(); }
+  return f;
 }
 
 /* ── (12/15) 저장 전 얼굴 미리 훑기 ──
@@ -107,7 +115,7 @@ export function track(raw, t, k, w = "live") {
   for (const L of raw) {
     const c = ctr(L), w = fwN(L); let best = null, bd = 1e9;
     for (const o of TR.f) { if (used.has(o)) continue; const d = Math.hypot(o.c[0] - c[0], o.c[1] - c[1]); if (d < bd && d < Math.max(w, o.w) * .7) { bd = d; best = o; } }
-    if (!best) { TR.f.push(best = { L: L.map((p) => ({ x: p.x, y: p.y })), c, w, v: [0, 0], a: go ? 0 : 1 }); used.add(best); best.a = fade(best.a, true); best.e = edgeVis(L); continue; }
+    if (!best) { TR.f.push(best = { L: L.map((p) => ({ x: p.x, y: p.y })), c, w, v: [0, 0], a: go && dt > 0 ? 0 : 1 }); used.add(best); best.a = fade(best.a, true); best.e = edgeVis(L); continue; }
     used.add(best); const m = Math.min(1, Math.max(.3, bd / w * 8));   // 크게 움직이면 바로, 조금 움직이면 부드럽게(떨림 잡기)
     for (let i = 0; i < L.length; i++) { const p = best.L[i], q = L[i]; p.x += (q.x - p.x) * m; p.y += (q.y - p.y) * m; }
     const nc = ctr(best.L); if (dt > 0) best.v = [(nc[0] - best.c[0]) / dt, (nc[1] - best.c[1]) / dt]; best.c = nc; best.w = w; best.a = fade(best.a, true); best.e = edgeVis(best.L); best.miss = 0;

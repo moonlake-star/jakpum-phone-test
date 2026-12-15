@@ -279,7 +279,7 @@ const SH = {
       <small class="fxh">입술·볼 화장</small><div class="seg">${[["", "없음"], ...Object.entries(FX.MAKEUP).map(([k, [t, l]]) => [k, `<i style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${l};vertical-align:-1px"></i> ${t}`])].map(([k, t]) => `<button data-a="fxM:${k}" aria-pressed="${(o.mk || "") === k}">${t}</button>`).join("")}</div>
       <small class="fxh">얼굴</small><div class="fxg">${it("skin", "피부")}${it("wrinkle", "주름")}${it("white", "미백")}${it("slim", "갸름")}${it("small", "작은 얼굴")}${it("eye", "큰 눈")}</div>
       <small class="fxh">화면 전체</small><div class="fxg">${it("glow", "뽀샤시")}</div>
-      <p>${st === "load" ? "얼굴 찾기를 준비하는 중입니다(처음 한 번 약 18MB)." : st === "fail" ? "이 폰에서는 얼굴 보정을 쓸 수 없습니다. 뽀샤시만 됩니다." : "위 영상을 누르고 있으면 보정 전 모습이 보입니다."}</p>`]; },
+      <p id="fxs">${FX.fxText()}</p>`]; },
   snd() { const o = S.snd; return ["영상 소리", true, `<div class="rowb"><span><b>영상에 찍힌 소리도 넣기</b></span><button class="tog" role="switch" aria-checked="${o.on}" aria-label="영상에 찍힌 소리도 넣기" data-a="snd"></button></div>${o.on ? `<div class="seg">${[[-18, "작게"], [-12, "보통"], [-6, "크게"]].map(([d, t]) => `<button data-a="db:${d}" aria-pressed="${o.db === d}" style="min-height:72px">${t}<br><small>−${-d}dB</small></button>`).join("")}</div>` : ""}`]; },
   save() {
     const p = saving; if (p && p.done) return ["저장", true, `<div class="rowb">${ic("ok")}<span><b>저장했습니다</b><small>갤러리의 다운로드 폴더에 있습니다</small></span></div>${navigator.canShare && navigator.canShare({ files: [p.file] }) ? `<button class="pri" data-a="share" ${BIG}>카톡·유튜브로 보내기</button>` : ""}<button class="sec" data-a="down">한 번 더 내려받기</button>`];
@@ -468,6 +468,7 @@ function loop() {
     eat = true; });
   dm.addEventListener("click", (x) => { if (eat) { eat = false; x.stopPropagation(); } });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, off); }
+addEventListener("fx-ready", () => { if (scr === "edit") { if (shName === "fx") sheet("fx"); frame(); } });   // 얼굴 찾기를 CPU로 바꾼 뒤 다시 그림
 let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $("#vw").clientHeight; if (w !== rw && !saving) { rw = w; if (scr === "edit") { if (playing) frame(); else all(); } if (scr === "range") { rfilm(); rdraw(); } } }).observe($("#vw")); addEventListener("resize", () => { if (scr === "range") { rfilm(); rdraw(); } });
 
 /* 시작 */
