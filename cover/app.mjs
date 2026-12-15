@@ -200,8 +200,9 @@ if (/Android.*Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|Firefox/.t
 $("#fm").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) musFile(f); });
 /* 다른 앱(내 파일·카톡)에서 공유로 받은 노래: sw.js가 잠시 보관 → 새 영상으로 바로 시작 */
 let shared = null;
-async function takeShare() { if (!/[?&]share=1/.test(location.search)) return; history.replaceState(null, "", location.pathname); try { const c = await caches.open("cover-share"), r = await c.match("in"); if (!r) return; await c.delete("in"); const b = await r.blob(); shared = new File([b], decodeURIComponent(r.headers.get("x-name") || "노래.mp3"), { type: b.type }); } catch { return; } if (SG) useShare(); }
-function useShare() { const f = shared; shared = null; if (!f) return; A.fresh(); musFile(f); }
+async function takeShare() { const k = new URLSearchParams(location.search).get("share"); if (!k) return; history.replaceState(null, "", location.pathname); const no = () => toast("공유받은 파일을 열지 못했습니다. 한 번 더 공유해 주세요."); if (!/^in-\d+$/.test(k)) return no();
+  try { const c = await caches.open("cover-share"), r = await c.match(k); if (!r) return no(); const b = await r.blob(); shared = { f: new File([b], decodeURIComponent(r.headers.get("x-name") || "노래.mp3"), { type: b.type }), k }; for (const q of await c.keys()) if (!q.url.endsWith("/" + k)) c.delete(q); } catch { return no(); } if (SG) useShare(); }
+function useShare() { const s = shared; shared = null; if (!s) return; A.fresh(); musFile(s.f).finally(() => caches.open("cover-share").then((c) => c.delete(s.k)).catch(() => {})); }
 async function musFile(f) {
   busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
   if (!await loadMus(id)) { MUS = old; F.delete(id); busy(); return toast("이 파일은 열 수 없습니다."); } busy();

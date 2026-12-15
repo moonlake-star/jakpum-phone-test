@@ -4,8 +4,9 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   if (e.request.method === "POST" && new URL(e.request.url).pathname.endsWith("/share-in")) return e.respondWith((async () => {   // 공유로 받은 노래를 잠시 보관하고 앱을 엶
-    try { const f = (await e.request.formData()).getAll("f").find((x) => x && x.size); if (f) await (await caches.open("cover-share")).put("in", new Response(f, { headers: { "content-type": f.type || "audio/mpeg", "x-name": encodeURIComponent(f.name || "노래.mp3") } })); } catch {}
-    return Response.redirect("./?share=1", 303);
+    const k = "in-" + Date.now();
+    try { const f = (await e.request.formData()).getAll("f").find((x) => x && x.size); if (!f) throw 0; await (await caches.open("cover-share")).put(k, new Response(f, { headers: { "content-type": f.type || "audio/mpeg", "x-name": encodeURIComponent(f.name || "노래.mp3") } })); } catch { return Response.redirect("./?share=fail", 303); }
+    return Response.redirect("./?share=" + k, 303);
   })());
   const u = new URL(e.request.url); if (e.request.method !== "GET" || !(u.origin === location.origin || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname))) return;
   const font = u.hostname === "fonts.gstatic.com" || /\/vendor\//.test(u.pathname);
