@@ -197,13 +197,19 @@ $("#fv").addEventListener("change", async (e) => {
 });
 /* 안드로이드 크롬은 accept에 audio가 있으면 '음성 녹음' 선택 창을 먼저 띄운다. 오디오 종류를 빼면 파일 창이 바로 열린다(못 여는 파일은 아래에서 안내). */
 if (/Android.*Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|Firefox/.test(navigator.userAgent)) $("#fm").accept = "application/octet-stream";
-$("#fm").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return; busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
+$("#fm").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) musFile(f); });
+/* 다른 앱(내 파일·카톡)에서 공유로 받은 노래: sw.js가 잠시 보관 → 새 영상으로 바로 시작 */
+let shared = null;
+async function takeShare() { const k = new URLSearchParams(location.search).get("share"); if (!k) return; history.replaceState(null, "", location.pathname); const no = () => toast("공유받은 파일을 열지 못했습니다. 한 번 더 공유해 주세요."); if (!/^in-\d+$/.test(k)) return no();
+  try { const c = await caches.open("cover-share"), r = await c.match(k); if (!r) return no(); const b = await r.blob(); shared = { f: new File([b], decodeURIComponent(r.headers.get("x-name") || "노래.mp3"), { type: b.type }), k }; for (const q of await c.keys()) if (!q.url.endsWith("/" + k)) c.delete(q); } catch { return no(); } if (SG) useShare(); }
+function useShare() { const s = shared; shared = null; if (!s) return; A.fresh(); musFile(s.f).finally(() => caches.open("cover-share").then((c) => c.delete(s.k)).catch(() => {})); }
+async function musFile(f) {
+  busy("노래 여는 중"); const tg = await tags(f), id = await addMedia(f, { kind: "mus" }), old = MUS;
   if (!await loadMus(id)) { MUS = old; F.delete(id); busy(); return toast("이 파일은 열 수 없습니다."); } busy();
   const so = songFromTags(tg, f.name), mus = { m: id, file: nfc(f.name), title: so ? so[0] : nfc(f.name).replace(/\.[^.]+$/, ""), dur: MUS.buf.duration, from: 0 }, same = S.mus && sameSong(S.mus, S.song, mus, so), had = !!S.ly, rep = !!S.mus; sheet("");
   ed(() => { if (same) mus.from = Math.min(S.mus.from, mus.dur - 1); S.mus = mus; if (rep && !same) { S.ly = null; S.song = so; } else if (!S.song) S.song = so; if (S.song && !S.song[0]) S.song = null; if (same && S.ly) S.ly.lines = S.ly.lines.map((l) => [l[0], l[1]]); });
   fit(); fonts(); if (rep) toast(same ? "노래를 바꿨습니다. 제목과 가사는 그대로입니다." : had ? "다른 노래라 가사를 비웠습니다. 되돌릴 수 있습니다." : "노래를 바꿨습니다."); if (PJ && !same) PJ.job = null; if (!S.ly) autoLy(); else fitLy();
-});
+}
 
 /* ── 구간 고르기 ── */
 const rc = () => S.clips[R.q[R.i]], rd0 = () => M.get(rc().m).dur, rview = () => R.z || [0, rd0()];
@@ -297,7 +303,7 @@ async function save(size) {
 
 /* ── 단추 ── */
 const A = {
-  helloGo() { SG = $("#hn").value.trim(); LS.set("singer", SG); A.fresh(); }, setOk() { const v = $("#sn").value.trim(); if (!v) return toast("이름을 넣어 주세요."); SG = v; LS.set("singer", v); sheet(""); toast("커버가수 이름을 바꿨습니다."); },
+  helloGo() { SG = $("#hn").value.trim(); LS.set("singer", SG); if (shared) useShare(); else A.fresh(); }, setOk() { const v = $("#sn").value.trim(); if (!v) return toast("이름을 넣어 주세요."); SG = v; LS.set("singer", v); sheet(""); toast("커버가수 이름을 바꿨습니다."); },
   async inst() { const e = inst; inst = null; sheet(""); await e.prompt(); },
   home() { sel = -1; show("home"); putPJ().then(home); }, fresh() { putPJ(); tidy(); PJ = { id: uid(), sg: "" }; S = fresh(); H = []; RD = []; T = 0; sel = -1; pps = 26; lyS = ""; lyTry++; loadMus(""); show("edit"); fonts(); if (GD.known() && !GD.hasToken()) GD.login().then(lyst); }, async fitLy() { if (!S.song) { sheet("song"); return toast("제목을 넣으면 자동으로 맞출 수 있습니다."); } if (!GD.hasToken() && !await GD.login()) return toast("구글 로그인이 되지 않았습니다. 한 번 더 눌러 주세요."); sheet(""); if (PJ?.job && !PJ.job.up && PJ.job.m === S.mus?.m) return waitLy(); fitLy(1); if (PJ?.job) toast(`예상 시간은 약 ${minSec(PJ.job.est)}입니다.`); }, async open(id) { const p = await DB.get("proj", id); if (p) openPJ(p); },
   async ren(id) { const p = await DB.get("proj", id); if (!p || scr !== "home") return; rnV = nameOf(p); sheet("ren", id); const e = $("#rn"); if (e) { e.focus(); e.select(); } },
@@ -421,6 +427,6 @@ let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.storage?.persist?.().catch(() => {}); pbtn();
 if (!window.VideoEncoder || !navigator.storage?.getDirectory) busy("이 브라우저에서는 쓸 수 없습니다. 크롬 최신 버전으로 열어 주세요.");
 DB.all("proj").then((a) => sweep(new Set(a.flatMap((p) => [...p.S.clips.map((c) => c.m), p.S.mus?.m])))).catch(() => {});
-show(SG ? "home" : "hello"); loop(); GD.ready().catch(() => {});   // 로그인 창은 미리 준비돼 있어야 누를 때 바로 열림
+show(SG ? "home" : "hello"); takeShare(); loop(); GD.ready().catch(() => {});   // 로그인 창은 미리 준비돼 있어야 누를 때 바로 열림
 export { A };
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cv = { clock: () => clock(), lat: () => ac?.outputLatency, A, save, get: () => ({ S, P, L, V, T, H: H.length, M, F, saving, playing, MUS, VD, scr, shName }), set: (f) => { f(S); re(); }, seek: (t) => { T = t; all(); } };
