@@ -47,12 +47,12 @@ let dc = null, mk = null, gl = null, last = { at: 0, f: [] };
    화면 전체를 작게 줄여 찾으면 얼굴이 화면 폭의 1/6보다 작을 때 못 찾음(실측: 폭 10% 얼굴 0/10).
    그래서 한 번 찾은 얼굴은 그 둘레만 잘라 크게 보고 따라감. 못 찾았으면 화면 전체 → 화면을 6칸으로 나눠 차례로 찾음 */
 const ST = () => ({ roi: null, tile: 0, ts: 0 });
-let FWL = ST(), FWX = ST();   // 미리보기용·저장용 따로(서로 꼬이지 않게)
+let FWL = ST(), FWX = ST(); const TSI = new WeakMap();   // 미리보기용·저장용 따로(서로 꼬이지 않게)
 function crop(inst, st, src, r, side = 320) {   // r = 정규화 자리 {x,y,w,h}, 그 안에서 찾은 점을 화면 전체 기준으로 바꿔 돌려줌
   const SW = src.width, SH = src.height, pw = r.w * SW, ph = r.h * SH, s = Math.min(1, side / Math.max(pw, ph)), w = Math.max(16, Math.round(pw * s)), h = Math.max(16, Math.round(ph * s));
   dc ||= cvs(16, 16); if (dc.width !== w || dc.height !== h) { dc.width = w; dc.height = h; } dc.getContext("2d").drawImage(src, r.x * SW, r.y * SH, pw, ph, 0, 0, w, h);
-  st.ts = Math.max(st.ts + 1, Math.round(performance.now())); let f = [];
-  try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; } catch (e) { err = String(e?.message || e).slice(0, 120); f = [];
+  st.ts = Math.max(st.ts + 1, (TSI.get(inst) || 0) + 1, Math.round(performance.now())); TSI.set(inst, st.ts); let f = [];   /* (12/16) 시각은 '찾기 도구'마다 하나로 계속 늘어야 함 — 저장 때 미리보기보다 앞서 나간 시각 때문에 그다음 미리보기에서 MediaPipe 오류(Graph has errors)가 나던 문제 */
+  try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; } catch (e) { console.error("얼굴 찾기 오류", e); err = String(e?.message || e).slice(0, 300); f = [];
     if (gpu && inst === FL && CPU) { gpu = false; const old = FL; CPU().then((x) => { FL = x; try { old.close(); } catch { /* 닫힘 */ } dispatchEvent(new Event("fx-ready")); }, () => { broken = true; FL = null; dispatchEvent(new Event("fx-ready")); }); } }   // 폰 그래픽으로 안 되면 CPU로 바꿈
   return f.map((L) => L.map((q) => ({ x: r.x + q.x * r.w, y: r.y + q.y * r.h })));
 }
