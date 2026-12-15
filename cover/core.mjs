@@ -20,8 +20,8 @@ export function editLines(old, texts, end = 0) {
 export function fillGaps(out, g = 4, lo = 0, hi = Infinity) {
   for (let k = 0; k < out.length; k++) if (!isFinite(out[k][0])) {
     let e = k; while (e < out.length && !isFinite(out[e][0])) e++; const a = k ? out[k - 1][0] : null, b = e < out.length ? out[e][0] : null, c = e - k;
-    for (let q = 0; q < c; q++) out[k + q][0] = a === null ? (b === null ? lo + g * q : b - g * c >= lo ? b - g * (c - q) : lo + (b - lo) * q / c)
-      : b === null ? (a + g * c < hi ? a + g * (q + 1) : a + (hi - a) * (q + 1) / (c + 1)) : a + (b - a) * (q + 1) / (c + 1);
+    for (let q = 0; q < c; q++) out[k + q][0] = a === null ? (b === null ? lo + g * q : b - g * c >= lo || b <= lo ? Math.max(0, b - g * (c - q)) : lo + (b - lo) * q / c)
+      : b === null ? (a + g * c < hi || a >= hi ? a + g * (q + 1) : a + (hi - a) * (q + 1) / (c + 1)) : a + (b - a) * (q + 1) / (c + 1);
     k = e - 1;
   }
   return out;

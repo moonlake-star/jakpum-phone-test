@@ -67,7 +67,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
     assert.deepStrictEqual(C.editLines(o, ["가", "다"]), [o[0], [9, "다"]]);
     { const P = [[100, "가"], [110, "라"], [120, "마"]], f = C.fillMiss(P, [[0, "a"], [0, "b"], [1, "나"], [1, "다"], [3, "끝"]], 90, 200);
       assert.deepStrictEqual(f.map((l) => [+l[0].toFixed(2), l[1], l[4] || 0]), [[90, "a", 1], [95, "b", 1], [100, "가", 0], [103.33, "나", 1], [106.67, "다", 1], [110, "라", 0], [120, "마", 0], [130, "끝", 1]]);
-      assert.strictEqual(C.fillMiss(P, []), P); assert.strictEqual(C.fillMiss(P, undefined), P); }
+      assert.strictEqual(C.fillMiss(P, []), P); assert.deepStrictEqual(C.fillMiss([[50, "가"]], [[1, "끝"], [0, "앞"]], 60, 40).map((l) => l[0]), [46, 50, 54]); assert.strictEqual(C.fillMiss(P, undefined), P); }
     assert.deepStrictEqual(C.editLines([[1, "가"], [5, "나", [5], 6, 1]], ["가", "나나"]), [[1, "가"], [5, "나나", 0, 0, 1]]);
     assert.strictEqual(C.lyricLines({ ly: { lines: [[1, "가", 0, 0, 1], [5, "나"]] } })[0].q, true); }
   assert(app.includes('data-a="lyEdit"') && app.includes("가사 글 고치기"));
