@@ -44,7 +44,7 @@ export function plan(S) {
     if (p && p.m === c.m && Math.abs(p.b - c.a) < .05) { g.q.push([c, i]); g.n += c.b - c.a; } else G.push({ q: [[c, i]], n: c.b - c.a, img: !!c.img });
   });
   /* 사진은 정한 길이만큼 보여 준 뒤에 다음 것과 겹침: 겹치는 만큼 뒤로 늘림 */
-  G.forEach((g, k) => { const p = G[k - 1]; g.x = p ? Math.min(XF, g.img ? g.n : g.n / 2, p.img ? XF : p.n / 2) : 0; });
+  G.forEach((g, k) => { const p = G[k - 1]; g.x = p ? Math.min(XF, g.img ? g.n : g.n / 4, p.img ? XF : p.n / 4) : 0; });   // (12/16) 짧은 영상이 앞뒤 겹침에 통째로 묻히지 않게: 겹침은 영상 길이의 1/4까지(가운데 절반은 그대로 보임)
   const o = []; let e = 0;
   G.forEach((g, k) => {
     const x = g.x, more = g.img && G[k + 1] ? G[k + 1].x : 0; let t = e - x; const gs = t, ge = t + g.n + more;

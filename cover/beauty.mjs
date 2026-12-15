@@ -14,6 +14,10 @@ export const MAKEUP = { coral: ["코랄", "#e0645a", "#f2a08a"], rose: ["로즈"
 /* 한 번에 고르는 묶음 */
 export const PRESET = { none: ["없음", {}], natural: ["자연스럽게", { skin: 1, white: 1 }], bright: ["화사하게", { glow: 1, skin: 1, white: 1, mk: "coral" }], young: ["젊어 보이게", { skin: 1, wrinkle: 1, white: 1, slim: 1, small: 1, eye: 1, mk: "rose" }] };
 export const face = (fx) => !!fx && !!(fx.skin || fx.wrinkle || fx.white || fx.slim || fx.small || fx.eye || MAKEUP[fx.mk]);
+/* (12/16) 버튼마다 정도(0~100, 기본 50 = 지금 세기). 세기 배수 0~2 */
+export const LV0 = 50;
+export const lvOf = (fx, k) => Math.min(100, Math.max(0, fx?.lv?.[k] ?? LV0));
+const mul = (fx, k) => lvOf(fx, k) / LV0;
 export const any = (fx) => !!fx && !!(fx.glow || face(fx));
 export const presetOf = (fx) => { const k = ["glow", "skin", "wrinkle", "white", "slim", "small", "eye", "mk"]; for (const [id, [, v]] of Object.entries(PRESET)) if (k.every((x) => (fx?.[x] || 0) == (v[x] || 0))) return id; return ""; };
 
@@ -203,19 +207,19 @@ export function apply(g, W, H, fx, live = false, o = {}) {
         const ec = (ix) => ix.map((j) => P(L, j)).reduce((a, b) => [a[0] + b[0] / ix.length, a[1] + b[1] / ix.length], [0, 0]), l = ec([33, 133, 159, 145]), r = ec([362, 263, 386, 374]);
         eye.set([...l, ...r], i * 4); er[i] = Math.hypot(P(L, 33)[0] - P(L, 133)[0], P(L, 33)[1] - P(L, 133)[1]) * 1.25;
         // 갸름하게: 왼·오른쪽 볼 아래(광대 아래와 턱 사이 가운데)를 코 쪽으로 살짝 당김
-        const push = fw * .05 * (fx.slim ? 1 : 0) * A[i]; [[132, 172], [361, 397]].forEach(([u, v], s) => { const a = P(L, u), b = P(L, v), p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = mid[0] - p[0], dy = (mid[1] - p[1]) * .15, d = Math.hypot(dx, dy) || 1; chk.set([p[0], p[1], dx / d * push, dy / d * push], (i * 2 + s) * 4); });
+        const push = fw * .025 * (fx.slim ? mul(fx, "slim") : 0) * A[i];   /* (12/16) 갸름이 너무 세다 해서 절반(기본 .025, 막대 끝 .05) */ [[132, 172], [361, 397]].forEach(([u, v], s) => { const a = P(L, u), b = P(L, v), p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = mid[0] - p[0], dy = (mid[1] - p[1]) * .15, d = Math.hypot(dx, dy) || 1; chk.set([p[0], p[1], dx / d * push, dy / d * push], (i * 2 + s) * 4); });
         cr[i] = fw * .42; const top = P(L, 10), chin = P(L, 152); fc.set([(top[0] + chin[0]) / 2, (top[1] + chin[1]) / 2, Math.hypot(chin[0] - top[0], chin[1] - top[1]) * .9], i * 3);
       }
       q.activeTexture(q.TEXTURE0); q.bindTexture(q.TEXTURE_2D, G.t0); q.texImage2D(q.TEXTURE_2D, 0, q.RGBA, q.RGBA, q.UNSIGNED_BYTE, g.canvas);
       q.activeTexture(q.TEXTURE1); q.bindTexture(q.TEXTURE_2D, G.t1); q.texImage2D(q.TEXTURE_2D, 0, q.RGBA, q.RGBA, q.UNSIGNED_BYTE, fx.skin || fx.wrinkle || fx.white ? skinMask(F.slice(0, n), W, H, !!fx.wrinkle, A) : cvs(1, 1));
       const U = G.U; q.uniform2f(U.res, W, H); q.uniform1i(U.nf, n); q.uniform4fv(U.eye, eye); q.uniform4fv(U.chk, chk); q.uniform1fv(U.er, er); q.uniform1fv(U.cr, cr);
-      q.uniform1f(U.es, fx.eye ? .16 : 0); q.uniform1f(U.sm, fx.wrinkle ? .95 : fx.skin ? .8 : 0); q.uniform1f(U.rr, Math.max(1.5, fwm * (fx.wrinkle ? .016 : .011))); q.uniform1f(U.wh, fx.white ? .55 : 0); q.uniform1f(U.fs, fx.small ? .06 : 0); q.uniform3fv(U.fc, fc); q.uniform1fv(U.fa, new Float32Array([A[0] || 0, A[1] || 0, A[2] || 0]));
+      q.uniform1f(U.es, fx.eye ? .16 * mul(fx, "eye") : 0); q.uniform1f(U.sm, Math.min(1, Math.max(fx.wrinkle ? .95 * mul(fx, "wrinkle") : 0, fx.skin ? .8 * mul(fx, "skin") : 0))); q.uniform1f(U.rr, Math.max(1.5, fwm * Math.max(fx.wrinkle ? .016 * Math.sqrt(mul(fx, "wrinkle")) : 0, fx.skin ? .011 * Math.sqrt(mul(fx, "skin")) : 0))); q.uniform1f(U.wh, fx.white ? Math.min(1, .55 * mul(fx, "white")) : 0); q.uniform1f(U.fs, fx.small ? .06 * mul(fx, "small") : 0); q.uniform3fv(U.fc, fc); q.uniform1fv(U.fa, new Float32Array([A[0] || 0, A[1] || 0, A[2] || 0]));
       q.drawArrays(q.TRIANGLE_STRIP, 0, 4); if (q.isContextLost() || q.getError() === q.CONTEXT_LOST_WEBGL) { gl = false; return; } g.save(); g.globalAlpha = 1; g.globalCompositeOperation = "copy"; g.drawImage(G.c, 0, 0, W, H); g.restore();
     }
   }
   if (fx.glow) {   // 뽀샤시: 작게 줄여 흐린 그림을 '스크린'으로 살짝 겹침 + 아주 조금 밝게
     const w = Math.max(8, Math.round(W / 6)), h = Math.max(8, Math.round(H / 6)); if (!gw) gw = cvs(w, h); if (gw.width !== w || gw.height !== h) { gw.width = w; gw.height = h; }
     const b = gw.getContext("2d"); b.filter = "blur(3px)"; b.drawImage(g.canvas, 0, 0, w, h); b.filter = "none";
-    g.save(); g.globalCompositeOperation = "screen"; g.globalAlpha = .2; g.imageSmoothingQuality = "high"; g.drawImage(gw, 0, 0, W, H); g.globalCompositeOperation = "soft-light"; g.globalAlpha = .08; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore();
+    g.save(); const gm = mul(fx, "glow"); g.globalCompositeOperation = "screen"; g.globalAlpha = Math.min(1, .2 * gm); g.imageSmoothingQuality = "high"; g.drawImage(gw, 0, 0, W, H); g.globalCompositeOperation = "soft-light"; g.globalAlpha = Math.min(1, .08 * gm); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore();
   }
 }

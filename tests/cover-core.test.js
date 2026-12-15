@@ -3,9 +3,9 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
 (async () => {
   const C = await import("../cover/core.mjs"), near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e, a + " ≠ " + b);
   const clip = (m, a, b) => ({ m, a, b }), S = (clips, dur, o = {}) => ({ clips, mus: dur ? { dur, from: 0 } : null, snd: { on: false, db: -12 }, song: null, ly: null, ...o });
-  // 2초 겹침, 짧으면 절반
+  // 2초 겹침, 짧으면 영상 길이의 1/4(12/16: 짧은 영상이 겹침에 묻히지 않게)
   let P = C.plan(S([clip("a", 0, 10), clip("b", 0, 10), clip("c", 0, 10)])); near(P.C, 26); near(P.end, 33); near(P[1].s, 8); near(P[1].x, 2); near(P[0].nx, 2);
-  P = C.plan(S([clip("a", 0, 10), clip("b", 0, 3)])); near(P[1].x, 1.5); near(P.C, 11.5);
+  P = C.plan(S([clip("a", 0, 10), clip("b", 0, 3)])); near(P[1].x, .75); near(P.C, 12.25);
   P = C.plan(S([clip("a", 0, 5), clip("a", 5, 10)])); near(P[1].x, 0); near(P.C, 10);   // 이어지는 같은 영상은 겹치지 않음
   // 끝: 영상·노래 중 먼저 끝나는 곳 + 검은 화면 7초
   P = C.plan(S([clip("a", 0, 30)], 20)); near(P.C, 20); near(P.end, 27); P = C.plan(S([clip("a", 0, 30)], 200)); near(P.C, 30); near(P.end, 37); assert.strictEqual(C.plan(S([])).end, 0);
