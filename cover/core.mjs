@@ -14,13 +14,25 @@ export function editLines(old, texts, end = 0) {
   while (i < n || j < m) {
     if (i < n && j < m && old[i][1] === texts[j]) { flush(); out.push(old[i]); i++; j++; } else if (j >= m || (i < n && D[i + 1][j] >= D[i][j + 1])) gi.push(old[i++]); else gj.push(texts[j++]);
   }
-  flush();
+  flush(); return fillGaps(out);
+}
+/* 시간이 없는(NaN) 줄을 앞뒤 줄 사이에 고르게 채움. 맨 앞·맨 끝은 줄 간격 g초씩(lo~hi 안에서) */
+export function fillGaps(out, g = 4, lo = 0, hi = Infinity) {
   for (let k = 0; k < out.length; k++) if (!isFinite(out[k][0])) {
     let e = k; while (e < out.length && !isFinite(out[e][0])) e++; const a = k ? out[k - 1][0] : null, b = e < out.length ? out[e][0] : null, c = e - k;
-    for (let q = 0; q < c; q++) out[k + q][0] = a === null ? (b === null ? 4 * q : Math.max(0, b - 4 * (c - q))) : b === null ? a + 4 * (q + 1) : a + (b - a) * (q + 1) / (c + 1);
+    for (let q = 0; q < c; q++) out[k + q][0] = a === null ? (b === null ? lo + g * q : b - g * c >= lo || b <= lo ? Math.max(0, b - g * (c - q)) : lo + (b - lo) * q / c)
+      : b === null ? (a + g * c < hi || a >= hi ? a + g * (q + 1) : a + (hi - a) * (q + 1) / (c + 1)) : a + (b - a) * (q + 1) / (c + 1);
     k = e - 1;
   }
   return out;
+}
+/* (12/15) 서버가 노래에서 확인 못 한 줄(miss: [이 줄 앞에 올 맞춘 줄 번호, 글])도 순서대로 앞뒤 줄 사이에 노란 '확인 필요' 줄로 깔아 둠 → 막대만 끌어 맞추면 됨 */
+export function fillMiss(lines, miss, lo = 0, hi = Infinity) {
+  const ms = (miss || []).filter((x) => Array.isArray(x) && x[1]); if (!ms.length) return lines;
+  const out = [], put = (k) => ms.filter((x) => (+x[0] || 0) === k || (k === lines.length && +x[0] > k)).forEach((x) => out.push([NaN, String(x[1]), 0, 0, 1]));
+  lines.forEach((l, k) => { put(k); out.push(l); }); put(lines.length);
+  const d = lines.slice(1).map((l, k) => l[0] - lines[k][0]).filter((x) => x > 0).sort((a, b) => a - b), g = d.length ? Math.min(10, Math.max(2, d[d.length >> 1])) : 4;
+  return fillGaps(out, g, lo, hi);
 }
 export const ease = (x) => .5 - .5 * Math.cos(Math.PI * cl(x, 0, 1));
 
