@@ -55,7 +55,7 @@ async function play(on) {
 }
 const raw = () => ac.currentTime - t0 - Math.min(.5, ac.outputLatency || 0), clock = () => Math.max(from, raw());   // 소리가 귀에 닿는 시각
 /* (12/16) 창이 재생·되돌리기 줄을 가려도 쓸 수 있게, 창 제목 줄 빈 곳에 같은 버튼 */
-const hctl = () => `<span class="hc"><button data-a="undo" id="hu" aria-label="되돌리기"${H.length ? "" : " disabled"}>${ic("undo")}</button><button data-a="play" id="hp" aria-label="${playing ? "멈춤" : "재생"}">${ic(playing ? "pause" : "play")}</button><button data-a="redo" id="hr" aria-label="다시하기"${RD.length ? "" : " disabled"}>${ic("redo")}</button></span>`;
+const hctl = () => `<span class="hc"><button data-a="play" id="hp" aria-label="${playing ? "멈춤" : "재생"}">${ic(playing ? "pause" : "play")}</button></span>`;   // (12/16) 창 안에선 재생/멈춤만 가운데
 const pbtn = () => { const hp = $("#hp"); if (hp) { hp.innerHTML = ic(playing ? "pause" : "play"); hp.setAttribute("aria-label", playing ? "멈춤" : "재생"); } $("#pp").innerHTML = ic(playing ? "pause" : "play"); $("#pp").setAttribute("aria-label", playing ? "멈춤" : "재생"); const b = $("#mp"); if (b) b.textContent = playing ? "멈춤" : "들어 보기"; };
 
 /* ── 미리보기 영상: 지금 보이는 것과 2초 안에 나올 것만 열어 둠 ── */
@@ -481,10 +481,15 @@ function loop() {
 /* (12/15) 뷰티: 영상을 누르고 있는 동안 보정 전 모습 */
 { let eat = false, keep = null; const vw = $("#vw"), dm = $("#dim"), off = () => { setTimeout(() => { eat = false; }); if (!vw.classList.contains("raw")) return; vw.classList.remove("raw"); if (keep) { const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "copy"; g.drawImage(keep, 0, 0); g.restore(); keep = null; } else { calc(); frame(); } },
     inV = (e) => { const r = vw.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-  dm.addEventListener("pointerdown", (e) => { if (shName !== "fx" || scr !== "edit" || !V.fx || !inV(e)) return; vw.classList.add("raw"); const r = FX.lastRaw();
+  /* (12/16) 창이 열려 영상만 보일 때: 영상을 좌우로 밀면 재생 위치 이동(왼쪽으로 밀면 앞으로, 타임라인과 같은 방향). 뷰티 창의 '누르고 있으면 보정 전'은 0.25초 그대로 누르고 있을 때만 */
+  let sd = null; const cmp = () => { if (shName !== "fx" || scr !== "edit" || !V.fx) return; vw.classList.add("raw"); const r = FX.lastRaw();
     if (!playing && r && r.width === cv.width && r.height === cv.height) { keep = document.createElement("canvas"); keep.width = cv.width; keep.height = cv.height; keep.getContext("2d").drawImage(cv, 0, 0); const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "copy"; g.drawImage(r, 0, 0); g.restore(); }   // 멈춘 화면: 다시 그리지 않고 방금 화면의 보정 전 모습을 그대로(폰에서 영상이 다시 안 그려져 빈 화면 되던 문제)
     else { V.fx = null; frame(); }   // 뷰티 창이 열려 있어도 영상 누르면 비교(창은 안 닫음)
-    eat = true; });
+    eat = true; };
+  dm.addEventListener("pointerdown", (e) => { if (scr !== "edit" || !shName || saving || !inV(e)) return; sd = { x: e.clientX, y: e.clientY, t0: T, mv: false, h: setTimeout(cmp, 250) }; });
+  dm.addEventListener("pointermove", (e) => { if (!sd) return; const dx = e.clientX - sd.x; if (!sd.mv && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - sd.y)) { sd.mv = true; clearTimeout(sd.h); off(); eat = true; if (playing) play(false); }
+    if (sd.mv) { T = cl(sd.t0 - dx / 40, 0, P.end); TL.scrollLeft = T * pps; frame(); } });
+  for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, () => { if (sd) { clearTimeout(sd.h); if (sd.mv) eat = true; sd = null; } });
   dm.addEventListener("click", (x) => { if (eat) { eat = false; x.stopPropagation(); } });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, off); }
 addEventListener("fx-ready", () => { if (scr === "edit") { if (shName === "fx") sheet("fx"); frame(); } });   // 얼굴 찾기를 CPU로 바꾼 뒤 다시 그림
