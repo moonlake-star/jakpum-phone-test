@@ -92,7 +92,7 @@ export function lyricLines(S) {
   return L;
 }
 /* 제목 화면이 끝나는 때: 첫 가사 직전까지 3~6초 */
-export function cardEnd(S, L) { if (!S.song || !S.song[0]) return 0; const l = L.find((l) => l.t > 0); return cl(l ? l.t - .2 : 6, 3, 6); }
+export function cardEnd(S, L) { if (!S.song || !S.song[0]) return 0; const l = L.find((l) => l.t > 0); return cl(l ? l.t - .2 : 9, 3, 9); }   // (12/15) 제목은 최대 9초(이전 6초의 1.5배), 가사가 먼저 시작하면 그 직전까지
 
 /* ── 가사 찾기(songdeck.js 규칙 + 서버 song_extras 가수 확인) ── */
 export function parseLrc(txt) {
