@@ -50,7 +50,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 음악 창: 노래 모양 위에서 시작할 곳을 끌어 고름
   assert(app.includes("노란 손잡이를 끌면 그 앞부분은 빠집니다.") && app.includes("mfBy:-0.5") && !app.includes("노래에서 시작할 곳"));
   // (12/15) 가사 창 두 곳 모두 맨 위가 자동 맞추기 · 예상 시간
-  assert(app.includes('"가사 자막", true, `${autoB()}') && app.includes('"가사 맞추기", true, `${S.mus ? autoB()'));
+  assert(app.includes('"가사 자막", true, `${autoB()}') && app.includes('"가사 맞추기", true, `<button class="sec" data-a="lyEdit"'))   // (12/15) 맞추기 창 맨 위는 '가사 수동 입력'으로;
   assert.strictEqual(C.fitEst(240), 100); assert.strictEqual(C.fitEst(240, [2, 1]), 150); assert.strictEqual(C.fitEst(240, [99]), 500); assert.deepStrictEqual([0, 45, 60, 100].map(C.minSec), ["0초", "45초", "1분", "1분 40초"]);
   // (12/15) 가사 맞추기 창을 띄운 채 시간 막대를 밀 수 있음(창이 아래에 붙고 가림막이 없음)
   assert(app.includes('n === "sync" || n === "tap"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
@@ -59,6 +59,10 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert(C.pickLyrics([{ trackName: '노래', artistName: '가수', duration: 200, syncedLyrics: '[00:01.00]Tombe la neige\n[00:05.00] \n[00:09.00] \n[00:12.00] \n[00:15.00] ' }], '노래', '가수', 200) === null);
   // (12/15) 내 영상 목록의 연필: 영상 이름 바꾸기(곡 제목과 따로)
   assert(app.includes('data-a="ren:') && app.includes("async renOk(id)") && app.includes("const nameOf = "));
+  // (12/15) 가사 맞추기 창의 '가사 수동 입력': 고친 줄은 시각 유지, 더한 줄은 앞 줄 4초 뒤
+  { const o = [[1, "가", [1, 2], 3], [5, "나"], [9, "다"]], e = C.editLines(o, ["가", "나 고침", "다", "라"]);
+    assert.deepStrictEqual(e, [[1, "가", [1, 2], 3], [5, "나 고침"], [9, "다"], [13, "라"]]); assert.deepStrictEqual(C.editLines(o, ["가"]), [o[0]]); assert.deepStrictEqual(C.editLines([], ["가", "나"]), [[0, "가"], [4, "나"]]); }
+  assert(app.includes('data-a="lyEdit"') && app.includes("가사 수동 입력"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
