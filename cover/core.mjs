@@ -4,6 +4,11 @@ export const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 /* 자동 맞춤에 걸리는 시간(초): 노래를 보내고 윈드 서버가 듣는 시간(4분짜리 75~100초 실측) × 이 폰에서 지난번들에 실제로 걸린 비율 */
 export const fitEst = (dur, past = []) => { const a = past.filter((v) => v > 0), k = a.length ? a.reduce((x, y) => x + y, 0) / a.length : 1; return Math.round((40 + dur * .25) * cl(k, .4, 5) / 5) * 5; };
 export const minSec = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), r = s % 60; return (m ? m + "분" : "") + (m && r ? " " : "") + (r || !m ? r + "초" : ""); };
+/* 가사 글을 고쳤을 때: 같은 자리 줄은 시각을 그대로(글이 바뀌면 낱말 시각만 버림), 더한 줄은 앞 줄 4초 뒤부터 이어 붙임 */
+export function editLines(old, texts, end = 0) {
+  const out = []; texts.forEach((x, i) => { const o = old[i]; if (o && isFinite(o[0])) out.push(o[1] === x ? o : [o[0], x]); else { const p = out[i - 1]; out.push([p ? p[0] + 4 : 0, x]); } });
+  return out;
+}
 export const ease = (x) => .5 - .5 * Math.cos(Math.PI * cl(x, 0, 1));
 
 /* 시간표. 영상끼리 2초(짧으면 길이의 절반) 겹침 · 내용 끝 C = 영상과 노래 중 먼저 끝나는 곳 · 그 뒤 검은 화면 7초 */
