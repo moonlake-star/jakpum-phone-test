@@ -80,14 +80,16 @@ export function clipGain(P, q, t, snd) {
 export const blackAt = (P, t) => t >= P.C ? 1 : 1 - Math.min(ease(t / P.fade), ease((P.C - t) / P.fade));
 
 /* 가사 한 줄 = [시작, 글, 낱말 시작들, 끝] (뒤 둘은 노래에 맞춘 것만). 줄 시작만 있으면 줄 안 차오름은 글자 수에 비례해 나눔 */
+/* (12/15) 부르는 데 걸리는 소리 수: 한글은 글자마다, 영어·프랑스어 등은 모음 덩어리(음절)마다. 전에는 로마자도 글자마다 세어 자막이 너무 느렸음(26글자 줄 → 7.6초) */
+export const sylOf = (x) => { let n = 0; for (const w of String(x).split(/\s+/)) { if (!w) continue; const h = (w.match(/[\uac00-\ud7a3]/g) || []).length, o = w.replace(/[\uac00-\ud7a3]/g, ""), v = (o.toLowerCase().match(/[aeiouyàáâãäåèéêëìíîïòóôõöùúûüýÿœæ]+/g) || []).length, c = o.replace(/[^\p{L}\p{N}]/gu, "").length; n += h + (c ? Math.max(1, v || Math.ceil(c / 2)) : 0); } return n || 1; };
 export function lyricLines(S) {
   if (!S.ly) return [];
   const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0, q: !!l[4] }));
   L.forEach((l, i) => {
-    const n = L[i + 1], ch = [...l.x.replace(/ /g, "")].length || 1;
+    const n = L[i + 1], su = (w) => w ? sylOf(w) : 0, ch = l.x.split(" ").reduce((a, w) => a + su(w), 0) || 1;
     if (l.ws) { l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z || l.ws.at(-1) + .8)); l.w = l.x.split(" ").map((w, k) => [l.ws[k], w, Math.min(l.ws[k + 1] ?? l.e, l.ws[k] + Math.max(.4, [...w].length * .6))]); return; }   // 노래 소리에 맞춘 낱말 시각
-    l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;
-    l.w = l.x.split(" ").map((w) => { const d = (l.e - l.t) * [...w].length / ch, r = [t, w, t + d]; t += d; return r; });
+    l.e = l.z ? Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z)) : Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;   // 끝을 끌어 정했으면 그대로
+    l.w = l.x.split(" ").map((w) => { const d = (l.e - l.t) * su(w) / ch, r = [t, w, t + d]; t += d; return r; });
   });
   return L;
 }
