@@ -20,6 +20,7 @@ export function compose(g, W, H, t, V, layers) {
 
 /* 가사창: 보컬 그래프(tune.js) 규칙 — 1.3초 앞 줄 바뀜 · 0.6초 떠오름 · 주황 차오름 */
 let lay = null;
+export let BOXA = .39; export const setBox = (v) => { BOXA = v; };   // 가사 박스 진하기(12/15 .78→.39)
 export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi", raw = false) {
   const FT = FONTS[font] || FONTS.dasi;
   if (!LN.length || al0 <= 0) return; const LEAD = 1.3, TR = .6, ES = (j) => { const a = LN[j].t - LEAD, p = LN[j - 1]; return p ? Math.min(LN[j].t - .3, Math.max(a, p.w[p.w.length - 1][0] + .8)) : a; };
@@ -35,7 +36,7 @@ export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi", raw = false) {
   if (a <= 0) return;
   if (!raw && al0 * a < 1) { if (!lay) lay = document.createElement("canvas"); if (lay.width !== W || lay.height !== HH) { lay.width = W; lay.height = HH; } const q = lay.getContext("2d"); q.clearRect(0, 0, W, HH); lyrics(q, W, HH, t, LN, 1, font, true); g.globalAlpha = al0 * a; g.drawImage(lay, 0, 0); g.globalAlpha = 1; return; }
   const u = W / 412, v = W < HH, fs = Math.max(13 * u, Math.min((v ? 33 : 27) * u, W / (v ? 12.5 : 15))), f2 = fs * .72, bh = fs + f2 + 18 * u, m = 6 * u, by = HH - bh - (v ? HH * .07 : 8 * u), y1 = by + 9 * u + fs / 2, y2 = by + bh - 7 * u - f2 / 2, cx = W / 2, ft = (z) => g.font = `${FT[2]} ${z * FT[3]}px "${FT[1]}","Gothic A1",sans-serif`;
-  g.save(); g.textAlign = "left"; g.fillStyle = "rgba(10,12,16,.78)"; g.beginPath(); g.roundRect(m, by, W - 2 * m, bh, 12 * u); g.fill();
+  g.save(); g.textAlign = "left"; if (BOXA > 0) { g.fillStyle = `rgba(10,12,16,${BOXA})`; g.beginPath(); g.roundRect(m, by, W - 2 * m, bh, 12 * u); g.fill(); } if (BOXA < .5) { g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 6 * u; g.shadowOffsetY = 1 * u; }   // 박스가 옅으면 글자 그림자로 읽히게
   g.beginPath(); g.rect(0, by, W, bh); g.clip(); g.textBaseline = "middle"; g.lineJoin = "round";
   const ink = (s, x, y, z) => { if (FT[4]) { g.lineWidth = Math.max(.8, z * FT[4]); g.strokeStyle = g.fillStyle; g.strokeText(s, x, y); } g.fillText(s, x, y); };
   const line = (l, y, z, al, fill) => {
