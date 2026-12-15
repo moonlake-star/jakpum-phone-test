@@ -140,7 +140,8 @@ function lyst() { const run = ["find", "send", "fit"].includes(lyS); document.qu
 const lyLim = (i) => { const a = S.ly.lines; return [i ? a[i - 1][0] + .3 : 0, i + 1 < a.length ? a[i + 1][0] - .3 : 1e9]; };
 function moveLy(i, want) { const [lo, hi] = lyLim(i), l = S.ly.lines[i], t = cl(want, lo, hi), d = t - l[0]; l[0] = t; if (l[3]) l[3] = Math.min(hi + .3, l[3] + d); if (l[2]) l[2] = l[2].map((v) => Math.min(v + d, (l[3] || 1e9) - .1)); l.length = Math.min(l.length, 4); delete S.ly.raw; return t; }
 /* (12/15) 자막 막대 양끝 끌기: 앞끝 = 시작 시각, 뒤끝 = 끝 시각(자막이 지나가는 빠르기). 낱말 시각은 새 길이에 맞춰 늘이고 줄임 */
-function stretchLy(i, a, b, a0, b0) { const l = S.ly.lines[i]; if (l[2]) { let p = a; l[2] = l[2].map((v) => (p = cl(Math.max(p, a + (v - a0) * (b - a) / Math.max(.1, b0 - a0)), a, b - .1))); } l[0] = a;   // 낱말 시각은 새 시작~끝 안에서 순서대로 l[3] = b; if (l[2] === undefined) l[2] = null; l.length = 4; delete S.ly.raw; }
+/* 낱말 시각은 새 시작~끝 안에서 순서대로 */
+function stretchLy(i, a, b, a0, b0) { const l = S.ly.lines[i]; if (l[2]) { let p = a; l[2] = l[2].map((v) => (p = cl(Math.max(p, a + (v - a0) * (b - a) / Math.max(.1, b0 - a0)), a, b - .1))); } l[0] = a; l[3] = b; if (l[2] === undefined) l[2] = null; l.length = 4; delete S.ly.raw; }
 const qIdx = () => S.ly ? S.ly.lines.flatMap((l, i) => l[4] ? [i] : []) : [], qN = () => qIdx().length;
 const setLy = (s) => { lyS = s; lyst(); if (scr === "edit" && S.clips.length) tools(); if (shName === "ly" || shName === "sync") sheet(shName); };
 /* 자동으로 들어온 제목·가사는 지난 기록에도 넣음 → 영상 편집을 되돌려도 사라지지 않음 */
