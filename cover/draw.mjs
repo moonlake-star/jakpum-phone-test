@@ -10,7 +10,7 @@ export const FONTS = { dasi: ["보컬 그래프", "JkLyr", 400, 1, .04], jua: ["
 export function compose(g, W, H, t, V, layers) {
   g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); if (!(V.P.C > 0)) return;
   for (const l of layers) { if (!l.draw || !l.w) continue; if (l.kb) { g.globalAlpha = l.al; g.imageSmoothingQuality = "high"; l.draw(g, ...kenBurns(l.kb, l.w, l.h, W, H, l.pan)); g.imageSmoothingQuality = "low"; continue; } const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; g.globalAlpha = l.al; l.draw(g, (W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h); }
-  g.globalAlpha = 1; if (V.fx) FX.apply(g, W, H, V.fx, !!V.live);   // 뷰티는 영상에만(자막·제목 전)
+  g.globalAlpha = 1; if (V.fx) { let top = null; for (const l of layers) if (l.draw && l.w && (!top || l.al >= top.al)) top = l; FX.apply(g, W, H, V.fx, !!V.live, { t, k: top ? top.k : null, n: V.n, scan: V.scan }); if (V.scan) return; }   // 뷰티는 영상에만(자막·제목 전)
   const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (t < V.P.C) {
     const f = V.L.find((l) => l.t > 0); if (V.ce) title(g, W, H, t, Math.min(V.ce, V.P.C), V.song, V.sg, !!f && f.t - 1.3 < V.ce);

@@ -74,7 +74,7 @@ export const SIZE = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 
 
 /* 저장. P 시간표, V 그리기 재료, file(id), music AudioBuffer(48k)|null */
 export async function render({ S, P, V, file, music, name, size, onP, stop }) {
-  if (V.fx && FX.face(V.fx)) await Promise.race([FX.ready(), new Promise((r) => setTimeout(r, 30000))]);   // 30초 안에 준비 안 되면 얼굴 보정 없이   // 얼굴 보정: 얼굴 찾기를 먼저 준비(실패하면 뽀샤시만)
+  V.pre = 0; if (V.fx && FX.face(V.fx)) await Promise.race([FX.ready(), new Promise((r) => setTimeout(r, 30000))]);   // 30초 안에 준비 안 되면 얼굴 보정 없이   // 얼굴 보정: 얼굴 찾기를 먼저 준비(실패하면 뽀샤시만)
   let [W, H] = size || SIZE[S.ratio], br = 8e6; const ok = () => MB.canEncodeVideo("avc", { width: W, height: H, bitrate: br, frameRate: FPS });
   if (!(await ok())) { W = W * 2 / 3 & ~1; H = H * 2 / 3 & ~1; br = 5e6; if (!(await ok())) throw new Error("이 폰의 크롬은 영상 저장을 지원하지 않습니다"); }
   if (!(await MB.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SR, bitrate: 192e3 }))) (await import("./vendor/mediabunny-aac-encoder.min.mjs")).registerAacEncoder();
@@ -103,14 +103,24 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   };
   audio.p = 0;
   try {
+    if (V.fx && FX.face(V.fx) && FX.state() === "ok") {   // (12/15) 얼굴 미리 훑기: 앞으로 한 번 + 얼굴이 새로 나타난 곳은 거꾸로 따라가 화면 끝까지(캡컷 '리버스' 방법을 자동으로)
+      FX.scanStart(F); const sv = { ...V, scan: true }; V.pre = 0;
+      for (let n = 0; n < F; n++) {
+        if (stop()) throw new Error("stop"); const t = n / FPS;
+        const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
+        for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
+        sv.n = n; compose(g, W, H, t, sv, ls); if (n % 6 === 0) { onP(n / F * .4, cv, "얼굴 찾는 중"); await new Promise((r) => setTimeout(r)); }
+      }
+      for (const r of run.values()) await r?.end(); run.clear(); FX.scanEnd(); V.pre = .4;
+    }
     await out.start();
     for (let n = 0; n < F; n++) {
       if (stop()) throw new Error("stop"); const t = n / FPS; if (n % FPS === 0) await audio(SR);
-      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
+      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
       for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
-      compose(g, W, H, t, V, ls); await vs.add(t, 1 / FPS); if (n % 6 === 0) { onP(n / F, cv); await new Promise((r) => setTimeout(r)); }
+      V.n = n; compose(g, W, H, t, V, ls); await vs.add(t, 1 / FPS); if (n % 6 === 0) { onP((V.pre || 0) + n / F * (1 - (V.pre || 0)), cv); await new Promise((r) => setTimeout(r)); }
     }
     while (wrote < N) await audio(Math.min(SR, N - wrote + lim.lat)); await out.finalize();
-  } catch (e) { try { await out.cancel(); } catch { /* 이미 멈춤 */ } await ws.abort().catch(() => {}); await drop(name); throw e; } finally { for (const r of [...run.values(), ...au.values()]) try { await r?.end(); } catch { /* 이미 닫힘 */ } }
+  } catch (e) { try { await out.cancel(); } catch { /* 이미 멈춤 */ } await ws.abort().catch(() => {}); await drop(name); throw e; } finally { FX.scanClear(); for (const r of [...run.values(), ...au.values()]) try { await r?.end(); } catch { /* 이미 닫힘 */ } }
   onP(1, cv); return { file: await h.getFile(), min: lim.min, W, H };
 }

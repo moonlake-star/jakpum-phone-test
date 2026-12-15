@@ -84,7 +84,7 @@ function frame() {
   const [rw, rh] = RT[S.ratio], vw = $("#vw"), k = Math.min((vw.clientWidth || 360) / rw, (vw.clientHeight || 200) / rh), w = Math.floor(rw * k), h = Math.floor(rh * k), d = D(), cw = Math.round(w * d), ch = Math.round(h * d);
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = w + "px"; cv.style.height = h + "px"; }
   if (!saving) videos(); const g = cv.getContext("2d", { alpha: false });
-  compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const m = M.get(q.c.m); if (q.c.img) { const b = IM.get(q.c.m)?.b || near(q.c.m, 0); return { al, w: m?.w, h: m?.h, pan: q.c.ox, kb: kbOf(q, T), draw: b ? (g, x, y, w, h) => g.drawImage(b, x, y, w, h) : null }; } const el = VD.get(q.c.id)?.el, okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
+  compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const m = M.get(q.c.m); if (q.c.img) { const b = IM.get(q.c.m)?.b || near(q.c.m, 0); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, kb: kbOf(q, T), draw: b ? (g, x, y, w, h) => g.drawImage(b, x, y, w, h) : null }; } const el = VD.get(q.c.id)?.el, okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
   $("#now").textContent = m1(T); $("#tot").textContent = "/ " + mm(P.end); document.querySelectorAll(".ly").forEach((b) => { const l = L[b.dataset.n]; b.classList.toggle("now", !!l && T >= l.t && T < l.e); });
 }
 /* 장면 조각 */
@@ -275,9 +275,10 @@ const SH = {
   line() { const l = S.ly.lines[lyI]; return ["자막 고치기", true, `<label for="lx">${lyI + 1}번째 줄<input id="lx" type="text" value="${esc(l[1])}"></label><div class="grid2"><button class="sec" data-a="lineDel">이 줄 빼기</button><button class="pri" data-a="lineOk">고치기</button></div><button class="sec" data-a="sheet:sync">시작 맞추기</button>`]; },
   len() { const n = +(S.clips[sel].b - S.clips[sel].a).toFixed(1); return ["사진 길이", true, `<div class="seg" style="grid-template-columns:repeat(4,1fr)">${[3, 5, 8, 12].map((v) => `<button data-a="len:${v}" aria-pressed="${n === v}" style="min-height:64px">${v}초</button>`).join("")}</div>${S.mus ? `<button class="sec" data-a="lenFit" ${BIG}>노래 끝까지 사진 고르게 채우기<small style="display:block;margin-top:2px;font-size:13px;font-weight:400;opacity:.8">사진마다 ${+picFit(S).toFixed(1)}초씩</small></button>` : ""}`]; },
   fx() { const o = S.fx || {}, st = FX.state(), pr = FX.presetOf(o), it = (k, t) => `<button data-a="fxT:${k}" aria-pressed="${!!o[k]}">${t}</button>`;   // (12/15) 창을 반만: 위 영상이 다 보이게
-    return ["뷰티", "half", `<div class="seg">${Object.entries(FX.PRESET).map(([k, [t]]) => `<button data-a="fxP:${k}" aria-pressed="${pr === k}">${t}</button>`).join("")}</div>
-      <div class="seg">${[["", "화장 없음"], ...Object.entries(FX.MAKEUP).map(([k, [t, l]]) => [k, `<i style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${l};vertical-align:-1px"></i> ${t}`])].map(([k, t]) => `<button data-a="fxM:${k}" aria-pressed="${(o.mk || "") === k}">${t}</button>`).join("")}</div>
-      <div class="fxg">${it("glow", "뽀샤시")}${it("skin", "피부")}${it("wrinkle", "주름")}${it("white", "미백")}${it("slim", "갸름")}${it("small", "작은 얼굴")}${it("eye", "큰 눈")}</div>
+    return ["뷰티", "half", `<small class="fxh">한 번에</small><div class="seg">${Object.entries(FX.PRESET).map(([k, [t]]) => `<button data-a="fxP:${k}" aria-pressed="${pr === k}">${t}</button>`).join("")}</div>
+      <small class="fxh">입술·볼 화장</small><div class="seg">${[["", "없음"], ...Object.entries(FX.MAKEUP).map(([k, [t, l]]) => [k, `<i style="display:inline-block;width:12px;height:12px;border-radius:6px;background:${l};vertical-align:-1px"></i> ${t}`])].map(([k, t]) => `<button data-a="fxM:${k}" aria-pressed="${(o.mk || "") === k}">${t}</button>`).join("")}</div>
+      <small class="fxh">얼굴</small><div class="fxg">${it("skin", "피부")}${it("wrinkle", "주름")}${it("white", "미백")}${it("slim", "갸름")}${it("small", "작은 얼굴")}${it("eye", "큰 눈")}</div>
+      <small class="fxh">화면 전체</small><div class="fxg">${it("glow", "뽀샤시")}</div>
       <p>${st === "load" ? "얼굴 찾기를 준비하는 중입니다(처음 한 번 약 18MB)." : st === "fail" ? "이 폰에서는 얼굴 보정을 쓸 수 없습니다. 뽀샤시만 됩니다." : "위 영상을 누르고 있으면 보정 전 모습이 보입니다."}</p>`]; },
   snd() { const o = S.snd; return ["영상 소리", true, `<div class="rowb"><span><b>영상에 찍힌 소리도 넣기</b></span><button class="tog" role="switch" aria-checked="${o.on}" aria-label="영상에 찍힌 소리도 넣기" data-a="snd"></button></div>${o.on ? `<div class="seg">${[[-18, "작게"], [-12, "보통"], [-6, "크게"]].map(([d, t]) => `<button data-a="db:${d}" aria-pressed="${o.db === d}" style="min-height:72px">${t}<br><small>−${-d}dB</small></button>`).join("")}</div>` : ""}`]; },
   save() {
@@ -459,9 +460,11 @@ function loop() {
   if (playing && scr === "edit") { T = Math.min(P.end, clock()); if ((stopAt && T >= stopAt) || T >= P.end) { stopAt = 0; play(false); if (shName === "sync" || shName === "tap") sheet(shName); } TL.scrollLeft = T * pps; frame(); waveAt(); } if (depth() !== hk) hsync(); requestAnimationFrame(loop);
 }
 /* (12/15) 뷰티: 영상을 누르고 있는 동안 보정 전 모습 */
-{ let eat = false; const vw = $("#vw"), dm = $("#dim"), off = () => { setTimeout(() => { eat = false; }); if (!vw.classList.contains("raw")) return; vw.classList.remove("raw"); calc(); frame(); },
+{ let eat = false, keep = null; const vw = $("#vw"), dm = $("#dim"), off = () => { setTimeout(() => { eat = false; }); if (!vw.classList.contains("raw")) return; vw.classList.remove("raw"); if (keep) { const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "copy"; g.drawImage(keep, 0, 0); g.restore(); keep = null; } else { calc(); frame(); } },
     inV = (e) => { const r = vw.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-  dm.addEventListener("pointerdown", (e) => { if (shName !== "fx" || scr !== "edit" || !V.fx || !inV(e)) return; vw.classList.add("raw"); V.fx = null; frame();   // 뷰티 창이 열려 있어도 영상 누르면 비교(창은 안 닫음)
+  dm.addEventListener("pointerdown", (e) => { if (shName !== "fx" || scr !== "edit" || !V.fx || !inV(e)) return; vw.classList.add("raw"); const r = FX.lastRaw();
+    if (!playing && r && r.width === cv.width && r.height === cv.height) { keep = document.createElement("canvas"); keep.width = cv.width; keep.height = cv.height; keep.getContext("2d").drawImage(cv, 0, 0); const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "copy"; g.drawImage(r, 0, 0); g.restore(); }   // 멈춘 화면: 다시 그리지 않고 방금 화면의 보정 전 모습을 그대로(폰에서 영상이 다시 안 그려져 빈 화면 되던 문제)
+    else { V.fx = null; frame(); }   // 뷰티 창이 열려 있어도 영상 누르면 비교(창은 안 닫음)
     eat = true; });
   dm.addEventListener("click", (x) => { if (eat) { eat = false; x.stopPropagation(); } });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, off); }
