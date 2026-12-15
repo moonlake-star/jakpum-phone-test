@@ -299,8 +299,8 @@ const VF = ["index.html", "app.mjs", "core.mjs", "draw.mjs", "drive.mjs", "media
 const verNow = async () => (await Promise.all(VF.map(async (f) => { const r = await fetch(f, { method: "HEAD", cache: "no-store" }); return r.ok ? r.headers.get("etag") || r.headers.get("last-modified") || "?" : "?"; }))).join("|");
 async function newVer() {
   if (verGo || navigator.onLine === false) return; let v; try { v = await verNow(); } catch { return; } if (v.includes("?")) return; if (ver0 === null) { ver0 = v; return; } if (v === ver0 || document.hidden) return;
-  if ((saving && !saving.done) || kn || UPS.size || playing || drag || scr === "range" || $("#busy").classList.contains("on") || (shName && $("#sheet input, #sheet textarea"))) return;
-  verGo = true; await putPJ().catch(() => {}); try { sessionStorage.setItem("cover.back", JSON.stringify({ id: scr === "edit" && PJ ? PJ.id : "", T })); } catch { /* 그냥 처음 화면 */ } location.reload();
+  const idle = () => !((saving && !saving.done) || kn || UPS.size || playing || drag || scr === "range" || $("#busy").classList.contains("on") || (shName && $("#sheet input, #sheet textarea")) || document.hidden); if (!idle()) return;
+  verGo = true; const k = JSON.stringify(S); try { await putPJ(); } catch { verGo = false; return; } if (!idle() || JSON.stringify(S) !== k) { verGo = false; return; } try { sessionStorage.setItem("cover.back", JSON.stringify({ id: scr === "edit" && PJ ? PJ.id : "", T })); } catch { /* 그냥 처음 화면 */ } location.reload();
 }
 async function save(size) {
   if (saving && !saving.done) return; play(false); calc(); const me = saving = { x: false }; sheet("save"); shutAll(); awake(); await fonts(); await putPJ(); if (lastOut) await drop(lastOut); const nm = lastOut = "out-" + uid(), st = Date.now(), s = JSON.parse(JSON.stringify(S)), p = plan(s), l = lyricLines(s);
