@@ -20,13 +20,20 @@ export function compose(g, W, H, t, V, layers) {
 
 /* 가사창: 보컬 그래프(tune.js) 규칙 — 1.3초 앞 줄 바뀜 · 0.6초 떠오름 · 주황 차오름 */
 let lay = null;
-export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi") {
+export function lyrics(g, W, HH, t, LN, al0 = 1, font = "dasi", raw = false) {
   const FT = FONTS[font] || FONTS.dasi;
   if (!LN.length || al0 <= 0) return; const LEAD = 1.3, TR = .6, ES = (j) => { const a = LN[j].t - LEAD, p = LN[j - 1]; return p ? Math.min(LN[j].t - .3, Math.max(a, p.w[p.w.length - 1][0] + .8)) : a; };
-  let ci = -1, early = false; for (let j = 0; j < LN.length; j++) if (t >= ES(j)) ci = j; else break;
-  if (ci < 0 || (LN[ci + 1] && t > LN[ci].e + 3 && LN[ci + 1].t - t > 5)) { ci++; early = true; }
-  const cur = LN[ci], nxt = LN[ci + 1], prv = !early && ci > 0 ? LN[ci - 1] : null; if (!cur || (!nxt && t > cur.e + 3)) return;
-  if (al0 < 1) { if (!lay) lay = document.createElement("canvas"); if (lay.width !== W || lay.height !== HH) { lay.width = W; lay.height = HH; } const q = lay.getContext("2d"); q.clearRect(0, 0, W, HH); lyrics(q, W, HH, t, LN, 1, font); g.globalAlpha = al0; g.drawImage(lay, 0, 0); g.globalAlpha = 1; return; }
+  /* (12/15) 전주·간주(줄 사이 4초 넘게 빔)에는 가사를 숨김: 줄이 끝나면 천천히 사라지고, 다음 줄 1.5초 전에 천천히 나타남. 마지막 줄도 끝나면 사라짐 */
+  const GAP = 4, FIN = 1.5, FD = .6, gapB = (j) => j <= 0 || LN[j].t - LN[j - 1].e > GAP;
+  if (t < LN[0].t - FIN) return;
+  let ci = -1, early = false, a = 1; for (let j = 0; j < LN.length; j++) if (t >= ES(j)) ci = j; else break;
+  if (ci < 0) { ci = 0; early = true; }
+  if (LN[ci + 1] && gapB(ci + 1) && t > LN[ci].e && !early) { if (t < LN[ci + 1].t - FIN) { a = 1 - fl(t, LN[ci].e + .3, FD); if (a <= 0) return; } else { ci++; early = true; } }
+  const cur = LN[ci], nxt = LN[ci + 1]; if (!cur) return; const fresh = gapB(ci), prv = !early && !fresh && ci > 0 ? LN[ci - 1] : null;
+  if (fresh) a = Math.min(a, fl(t, cur.t - FIN, FD));
+  if (!nxt) { if (t > cur.e + .3 + FD) return; a = Math.min(a, 1 - fl(t, cur.e + .3, FD)); }
+  if (a <= 0) return;
+  if (!raw && al0 * a < 1) { if (!lay) lay = document.createElement("canvas"); if (lay.width !== W || lay.height !== HH) { lay.width = W; lay.height = HH; } const q = lay.getContext("2d"); q.clearRect(0, 0, W, HH); lyrics(q, W, HH, t, LN, 1, font, true); g.globalAlpha = al0 * a; g.drawImage(lay, 0, 0); g.globalAlpha = 1; return; }
   const u = W / 412, v = W < HH, fs = Math.max(13 * u, Math.min((v ? 33 : 27) * u, W / (v ? 12.5 : 15))), f2 = fs * .72, bh = fs + f2 + 18 * u, m = 6 * u, by = HH - bh - (v ? HH * .07 : 8 * u), y1 = by + 9 * u + fs / 2, y2 = by + bh - 7 * u - f2 / 2, cx = W / 2, ft = (z) => g.font = `${FT[2]} ${z * FT[3]}px "${FT[1]}","Gothic A1",sans-serif`;
   g.save(); g.textAlign = "left"; g.fillStyle = "rgba(10,12,16,.78)"; g.beginPath(); g.roundRect(m, by, W - 2 * m, bh, 12 * u); g.fill();
   g.beginPath(); g.rect(0, by, W, bh); g.clip(); g.textBaseline = "middle"; g.lineJoin = "round";
