@@ -87,14 +87,14 @@ const cv = $("#pv"), D = () => Math.min(2, devicePixelRatio || 1), RT = { "16:9"
 const fxBox = (b) => { const [x0, y0, x1, y1] = b.r, px = (x1 - x0) * .06, py = (y1 - y0) * .06; return [Math.max(0, x0 - px), Math.max(0, y0 - py), Math.min(1, x1 + px), Math.min(1, y1 + py)]; };
 function fxMarks(g, W, H) { const lb = FX.liveBoxes(), d = D(), fresh = lb && lb.on && performance.now() - lb.at < 1500; let msg = "";
   if (FX.state() === "fail") msg = ""; else if (!fresh) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (!lb.b.length) msg = "얼굴을 못 찾았습니다 · 얼굴을 누르면 보정합니다";
-  g.save(); if (fresh) for (const b of lb.b) { const [x0, y0, x1, y1] = fxBox(b), m = 2 * d, bx = Math.max(m, x0 * W), by = Math.max(m, y0 * H), bx1 = Math.min(W - m, x1 * W), by1 = Math.min(H - m, y1 * H); if (bx1 - bx < 8 || by1 - by < 8) continue;
+  g.save(); if (fresh) for (const b of lb.b) { const q = fxBox(b), [x0, y0] = zmTo(q[0], q[1]), [x1, y1] = zmTo(q[2], q[3]), m = 2 * d, bx = Math.max(m, x0 * W), by = Math.max(m, y0 * H), bx1 = Math.min(W - m, x1 * W), by1 = Math.min(H - m, y1 * H); if (bx1 - bx < 8 || by1 - by < 8) continue;
     const no = b.off || b.auto; g.globalAlpha = no ? .7 : .55 * Math.max(.3, b.a); g.strokeStyle = no ? "#c8c8c8" : "#5dff8a"; g.lineWidth = 2 * d; g.setLineDash(no || b.syn ? [6 * d, 5 * d] : []); g.beginPath(); g.roundRect(bx, by, bx1 - bx, by1 - by, 8 * d); g.stroke();
     if (no) { g.setLineDash([]); g.font = `700 ${12 * d}px sans-serif`; g.fillStyle = "#000a"; const t = b.auto ? "사진 같아 뺌" : "보정 안 함", tw = g.measureText(t).width + 12 * d; g.fillRect(bx + 4 * d, by + 4 * d, tw, 20 * d); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(t, bx + 10 * d, by + 14 * d); } }
   if (msg) { g.setLineDash([]); g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
   g.restore(); }
 /* (12/16) 뷰티 창에서 영상을 짧게 누르면: 초록 네모 → 그 얼굴 보정 끄기, 회색(끈 얼굴) → 다시 켜기, '사진 같아 뺌' → 다시 켜기, 점선(누른 자리) → 빼기, 빈 곳 → 그 자리를 얼굴로 보고 보정 */
 function fxTap(cx, cy) {
-  const r = cv.getBoundingClientRect(), x = (cx - r.left) / r.width, y = (cy - r.top) / r.height, lb = FX.liveBoxes(); if (x < 0 || x > 1 || y < 0 || y > 1 || !lb || !lb.k) return;
+  const r = cv.getBoundingClientRect(), sx = (cx - r.left) / r.width, sy = (cy - r.top) / r.height, [x, y] = zmFrom(sx, sy), lb = FX.liveBoxes(); if (sx < 0 || sx > 1 || sy < 0 || sy > 1 || !lb || !lb.k) return;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), f = { ...S.fx }, drop = (n, v) => { f[n] = (f[n] || []).filter((e) => e.id !== v); if (!f[n].length) delete f[n]; };
   const hit = lb.b.filter((b) => { const [x0, y0, x1, y1] = fxBox(b); return x >= x0 && x <= x1 && y >= y0 && y <= y1; }).sort((a, b) => a.w - b.w)[0];
   if (!hit) { f.add = [...(f.add || []), { id, k: lb.k, x, y, s: .2 }]; toast("이 자리를 얼굴로 보고 보정합니다. 다시 누르면 뺍니다."); }
@@ -109,6 +109,7 @@ function frame() {
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = w + "px"; cv.style.height = h + "px"; }
   if (!saving) videos(); const g = cv.getContext("2d", { alpha: false });
   compose(g, cw, ch, T, V, layersAt(P, T).map(({ q, al, t }) => { const m = M.get(q.c.m); if (q.c.img) { const b = IM.get(q.c.m)?.b || near(q.c.m, 0); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, kb: kbOf(q, T), draw: b ? (g, x, y, w, h) => g.drawImage(b, x, y, w, h) : null }; } const el = VD.get(q.c.id)?.el, okv = el && el.readyState >= 2 && (playing || !el.seeking || Math.abs(el.currentTime - t) < .5), th = okv ? null : near(q.c.m, t); return { k: q.c.m + ":" + q.s, al, w: m?.w, h: m?.h, pan: q.c.ox, draw: okv ? (g, x, y, w, h) => g.drawImage(el, x, y, w, h) : th ? (g, x, y, w, h) => g.drawImage(th, x, y, w, h) : null }; }));
+  if (ZM.z > 1) { const [ox, oy] = zmO(); ZC ||= document.createElement("canvas"); if (ZC.width !== cw || ZC.height !== ch) { ZC.width = cw; ZC.height = ch; } ZC.getContext("2d").drawImage(cv, 0, 0); g.drawImage(ZC, ox * cw, oy * ch, cw / ZM.z, ch / ZM.z, 0, 0, cw, ch); }   /* 보기만 확대(저장 영상은 그대로) */
   if (shName === "fx" && !saving && FX.face(V.fx)) fxMarks(g, cw, ch);
   $("#now").textContent = m1(T); $("#tot").textContent = "/ " + mm(P.end); document.querySelectorAll(".ly").forEach((b) => { const l = L[b.dataset.n]; b.classList.toggle("now", !!l && T >= l.t && T < l.e); });
 }
@@ -534,9 +535,12 @@ document.addEventListener("change", (e) => { if (e.target.id === "fxr") fxSnap =
 { let d0 = null; TL.addEventListener("pointerdown", (e) => { d0 = [e.clientX, e.clientY]; }, true);
   TL.addEventListener("click", (e) => { if (sel < 0 || !d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 8 || e.target.closest("button,.hd,.sel")) return; sel = -1; all(); }); }
 /* (12/16) 미리보기 두 손가락 벌려 크게 보기. 보기만 커지고 영상(자르기)은 그대로. 커진 동안 한 손가락으로 밀어 보기, '원래 크기'로 돌아감 */
-const ZM = { z: 1, x: 0, y: 0, p: new Map(), d0: 0, z0: 1, m0: null };
+let ZC = null; const ZM = { z: 1, x: 0, y: 0, p: new Map(), d0: 0, z0: 1, m0: null };
+/* 확대해 보이는 부분의 왼쪽 위(0~1), 화면 자리 ↔ 영상 자리 바꾸기 */
+const zmO = () => { const W = cv.clientWidth || 1, H = cv.clientHeight || 1; const e = 1 - 1 / ZM.z; return [cl(.5 - (.5 + ZM.x / W) / ZM.z, 0, e), cl(.5 - (.5 + ZM.y / H) / ZM.z, 0, e)]; };   /* 화면 크기가 바뀌어도 영상 밖으로 안 나가게 */
+const zmTo = (u, v) => { if (ZM.z <= 1) return [u, v]; const [ox, oy] = zmO(); return [(u - ox) * ZM.z, (v - oy) * ZM.z]; }, zmFrom = (x, y) => { if (ZM.z <= 1) return [x, y]; const [ox, oy] = zmO(); return [ox + x / ZM.z, oy + y / ZM.z]; };
 function zmSet(z, x, y) { const W = cv.clientWidth, H = cv.clientHeight; ZM.z = cl(z, 1, 5); const mx = W * (ZM.z - 1) / 2, my = H * (ZM.z - 1) / 2; ZM.x = cl(x, -mx, mx); ZM.y = cl(y, -my, my); if (ZM.z < 1.03) { ZM.z = 1; ZM.x = ZM.y = 0; }
-  cv.style.transform = ZM.z > 1 ? `translate(${ZM.x}px,${ZM.y}px) scale(${ZM.z})` : ""; let b = $("#zm0"); if (ZM.z > 1 && !b) { b = document.createElement("button"); b.id = "zm0"; b.textContent = "원래 크기"; b.onclick = (e) => { e.stopPropagation(); zmSet(1, 0, 0); }; $("#vw").append(b); } else if (ZM.z === 1 && b) b.remove(); }
+  /* (12/16) 틀(영상 크기)은 그대로, 그 안의 영상 그림만 확대(frame에서 다시 그림) — 틀 밖으로 넘치거나 안내 글이 커지지 않게 */ if (!playing) frame(); let b = $("#zm0"); if (ZM.z > 1 && !b) { b = document.createElement("button"); b.id = "zm0"; b.textContent = "원래 크기"; b.onclick = (e) => { e.stopPropagation(); zmSet(1, 0, 0); }; $("#vw").append(b); } else if (ZM.z === 1 && b) b.remove(); }
 { const vw = $("#vw"), mid = () => { const a = [...ZM.p.values()]; return [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])]; };
   vw.style.overflow = "hidden"; vw.style.touchAction = "none";
   vw.addEventListener("pointerdown", (e) => { if (e.target.id === "zm0") return; ZM.p.set(e.pointerId, [e.clientX, e.clientY]); if (ZM.p.size === 2) { pd = null; const [x, y, d] = mid(); ZM.d0 = d; ZM.z0 = ZM.z; ZM.m0 = [x, y, ZM.x, ZM.y]; } else if (ZM.p.size === 1 && ZM.z > 1) ZM.m0 = [e.clientX, e.clientY, ZM.x, ZM.y]; }, true);
