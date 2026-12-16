@@ -377,7 +377,7 @@ const A = {
   async play() { await play(!playing); if (shName === "sync" || shName === "tap") sheet(shName); },
   async skip(d) { /* (12/16) 창 안 재생 버튼 양옆 5초 뒤로·앞으로 */ const on = playing; if (on) await play(false); T = cl(T + +d, 0, on ? Math.max(0, P.end - .1) : P.end);   /* 재생 중 끝을 넘기면 처음부터 다시 도는 것 막기 */ TL.scrollLeft = T * pps; frame(); if (on) await play(true); },
   redo() { if (RD.length) A.undo(RD, H); }, undo(from, to) { if (!Array.isArray(from)) { from = H; to = RD; } if (!from.length) return; play(false); const k = () => JSON.stringify([S.mus?.m, S.song]), k0 = k(); to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); sel = -1; for (const c of S.clips) if (M.has(c.m)) mkThumbs(c.m); if (k() !== k0) { lyTry++; if (PJ) PJ.job = null; if (S.mus && (!S.ly || S.ly.raw) && S.song) autoLy(); else setLy(""); } loadMus(S.mus ? S.mus.m : "").then(() => { re(); fonts(); }); re(); keepPJ(); },
-  pick() { play(false); $("#fv").click(); }, mus() { play(false); $("#fm").click(); },
+  pick() { play(false); $("#fv").click(); toast("사진·영상 목록을 여는 중입니다."); }, mus() { play(false); $("#fm").click(); toast("음악 목록을 여는 중입니다. 앱을 새로 켠 뒤엔 몇 초 걸릴 수 있습니다."); },   /* (12/16) 휴대폰 고르기 창이 늦게 떠도 눌린 걸 알게 */
   unsel() { sel = -1; msel = false; all(); },
   /* (12/16) 음악 막대를 누르면 음악 고름: 여기서 시작·여기서 끝·소리 */
   musSel() { sel = -1; msel = !msel; all(); },
