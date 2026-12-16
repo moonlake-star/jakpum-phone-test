@@ -113,12 +113,12 @@ function find(v, live) {
 /* ── (12/15) 저장 전 얼굴 미리 훑기 ──
    앞으로 한 장면씩 얼굴을 찾아 적어 둠. 얼굴이 새로 나타난 장면이면, 바로 앞 1초를 거꾸로 따라가며
    (얼굴이 다 보이는 장면 → 화면 밖으로 나가는 쪽) 반쯤 보이는 얼굴도 찾아 채움 = 캡컷 '리버스' 방법을 자동으로 */
-const RING = 30; let SC = null, RS = ST();
+const RING = 90, GUESS = 15, HOLD = 9; let SC = null, RS = ST();   /* (12/16) 거꾸로 3초까지, 놓친 옆얼굴은 바로 옆 장면 얼굴 모양으로 0.5초까지 추측(앞으로 사라질 땐 0.3초) */
 /* 얼굴점을 작게 담아 둠(한 얼굴 478점 → 2KB; 4분 영상 ≈ 15MB) */
 const pack = (f) => f.map((L) => { const a = new Int16Array(L.length * 2); L.forEach((q, i) => { a[i * 2] = Math.round(q.x * 8192); a[i * 2 + 1] = Math.round(q.y * 8192); }); return a; });
 const unpack = (f) => f.map((a) => { const L = new Array(a.length / 2); for (let i = 0; i < L.length; i++) L[i] = { x: a[i * 2] / 8192, y: a[i * 2 + 1] / 8192 }; return L; });
-export function scanStart(n) { SC = { raw: new Array(n), k: new Array(n), t: new Array(n), cw: new Array(n), ring: [], on: true, fill: 0 }; FWX = { ...ST(), ts: Math.max(FWX.ts, FWL.ts) }; TRS.save = null; }
-export function scanEnd() { if (SC) { SC.on = false; console.info("얼굴 미리 훑기", SC.raw.filter((f) => f && f.length).length + "/" + SC.raw.length, "거꾸로 채움", SC.fill); for (const r of SC.ring) r.c.width = 1; SC.ring = []; } TRS.save = null; }
+export function scanStart(n) { SC = { raw: new Array(n), k: new Array(n), t: new Array(n), cw: new Array(n), gs: new Array(n), ring: [], on: true, fill: 0, guess: 0 }; FWX = { ...ST(), ts: Math.max(FWX.ts, FWL.ts) }; TRS.save = null; }
+export function scanEnd() { if (SC) { SC.on = false; console.info("얼굴 미리 훑기", SC.raw.filter((f) => f && f.length).length + "/" + SC.raw.length, "거꾸로 채움", SC.fill, "추측", SC.guess); for (const r of SC.ring) r.c.width = 1; SC.ring = []; } TRS.save = null; }
 export function scanClear() { SC = null; TRS.save = null; FWX.roi = null; }
 /* (12/16) 저장 때: 미리 훑은 얼굴을 장면 안에서 앞뒤로 이어(같은 사람) 사용자가 끈·켠 얼굴을 그 사람이 나오는 처음부터 끝까지 적용 — 미리보기와 같은 결과 */
 function tagScan(fx) {
@@ -135,21 +135,41 @@ function tagScan(fx) {
 }
 export const scanFilled = () => SC ? SC.fill : 0;
 const cwOf = (f) => f.map((L) => [...ctr(L), fwN(L)]);
+const wide = (r) => { const w = Math.min(1, r.w * 1.6), h = Math.min(1, r.h * 1.6); return { x: Math.min(1 - w, Math.max(0, r.x + r.w / 2 - w / 2)), y: Math.min(1 - h, Math.max(0, r.y + r.h / 2 - h / 2)), w, h }; };
+/* 추측 얼굴: 기억해 둔 번호(SC.gs)로 표시 — 피부만 보정 */
+function put(n, f, gs) { SC.raw[n] = pack(f); SC.cw[n] = cwOf(f); SC.gs[n] = gs && gs.length ? gs : undefined; }
 function scanFrame(src, n, k, map, t) {
-  const c = SC.ring.length >= RING ? SC.ring.shift().c : cvs(16, 16), s = Math.min(1, 720 / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } c.getContext("2d").drawImage(src, 0, 0, w, h); SC.ring.push({ n, k, c, map });
-  if (SC.k[n - 1] !== k) FWX.roi = null;   // 장면 바뀜
-  const f = locate(FL, FWX, c, true), fm = mapF(f, { map }); SC.raw[n] = pack(fm); SC.k[n] = k; SC.t[n] = t; SC.cw[n] = cwOf(fm);
-  const pv = SC.raw[n - 1]; if (!fm.length || (SC.k[n - 1] === k && pv && pv.length >= fm.length)) return;
-  /* 얼굴이 새로 나타남 → 거꾸로 따라가기(따로 쓰는 얼굴 찾기) */
-  if (!RV) return;
-  try {
-    RS = { ...ST(), ts: RS.ts }; RS.roi = roiOf(big(f), w / h); locate(RV, RS, c, false);   // 다 보이는 장면부터 시작(시각 ts는 계속 늘어나야 함)
+  const c = SC.ring.length >= RING ? SC.ring.shift().c : cvs(16, 16), s = Math.min(1, 480 / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } c.getContext("2d").drawImage(src, 0, 0, w, h); SC.ring.push({ n, k, c, map });   // 거꾸로 따라가기용은 작게(3초 = 90장)
+  const same = SC.k[n - 1] === k; if (!same) FWX.roi = null;   // 장면 바뀜
+  const keep = FWX.roi; let f = locate(FL, FWX, src, true);   // 앞으로 찾기는 원본 크기로(작은 얼굴)
+  if (same && keep && SC.cw[n - 1] && f.length < SC.cw[n - 1].length) { const g = crop(FL, FWX, src, wide(keep)); if (g.length > f.length) { f = g; FWX.roi = roiOf(big(g), src.width / src.height); } }   // 얼굴이 사라지면(고개 돌림) 넓게 한 번 더
+  let fm = mapF(f, { map }), gs = [];
+  if (same && SC.raw[n - 1] && fm.length < SC.raw[n - 1].length) {   /* 그래도 없으면 바로 앞 얼굴 모양을 0.3초까지 추측으로 */
+    const pv = unpack(SC.raw[n - 1]), pg = SC.gs[n - 1] || [];
+    pv.forEach((L, i) => { const age = pg.includes(i) ? (SC.ga?.[n - 1]?.[i] || 1) : 0; if (age >= HOLD) return; const c0 = ctr(L); if (fm.some((q) => Math.hypot(ctr(q)[0] - c0[0], ctr(q)[1] - c0[1]) < fwN(L) * .6)) return; gs.push(fm.length); ((SC.ga ||= [])[n] ||= [])[fm.length] = age + 1; fm.push(L); SC.guess++; });
+  }
+  put(n, fm, gs); SC.k[n] = k; SC.t[n] = t;
+  /* 얼굴이 새로 나타남(바로 앞 장면 그 자리에 얼굴이 없던 것) → 그 얼굴만 거꾸로 따라가기(따로 쓰는 얼굴 찾기) */
+  if (!RV) return; const near = (L, set) => { const c0 = ctr(L); return set.some((q) => Math.hypot(ctr(q)[0] - c0[0], ctr(q)[1] - c0[1]) < Math.max(fwN(L), fwN(q)) * .7); };
+  const prev = same && SC.raw[n - 1] ? unpack(SC.raw[n - 1]) : [], nu = f.filter((L, i) => !gs.includes(i) && !near(mapF([L], { map })[0] || L, prev)).slice(0, 2);
+  if (!nu.length || (same && n - (SC.bt?.[k] ?? -99) < 15)) return; (SC.bt ||= {})[k] = n;   // 같은 장면에서 0.5초 안에 또 하진 않음(느린 폰 발열)
+  const ar = w / h;
+  for (const b of nu) try {
+    RS = { ...ST(), ts: RS.ts }; RS.roi = roiOf(b, src.width / src.height); locate(RV, RS, src, false);   // 다 보이는 장면부터 시작(시각 ts는 계속 늘어나야 함)
+    let lastL = mapF([b], { map })[0] || b, miss = 0;
     for (let i = SC.ring.length - 2; i >= 0; i--) {
       const r = SC.ring[i]; if (r.k !== k || r.n !== n - (SC.ring.length - 1 - i)) break;
-      if (!RS.roi) break; const g = crop(RV, RS, r.c, RS.roi); if (!g.length) break; RS.roi = roiOf(big(g), w / h);
-      const have = SC.raw[r.n] || [], gm = mapF(g, { map: r.map }); if (gm.length <= have.length) break;   // 앞으로 찾은 게 이미 충분하면 그만
-      SC.raw[r.n] = pack(gm); SC.cw[r.n] = cwOf(gm); SC.fill++;
+      if (!RS.roi) break; let g = crop(RV, RS, r.c, RS.roi); if (!g.length) g = crop(RV, RS, r.c, wide(RS.roi));   // 놓치면 넓게 한 번 더(옆얼굴)
+      const have = SC.raw[r.n] ? unpack(SC.raw[r.n]) : [], hg = SC.gs[r.n] || [];
+      const pr = g.map((L) => [L, mapF([L], { map: r.map })[0]]).filter((x) => x[1]), gm = pr.map((x) => x[1]), c0 = ctr(lastL), m = gm.length ? gm.reduce((a, q) => Math.hypot(ctr(q)[0] - c0[0], ctr(q)[1] - c0[1]) < Math.hypot(ctr(a)[0] - c0[0], ctr(a)[1] - c0[1]) ? q : a) : null;   // 따라가던 그 얼굴만
+      if (m && Math.hypot(ctr(m)[0] - c0[0], ctr(m)[1] - c0[1]) < fwN(lastL) * 1.2) {
+        miss = 0; RS.roi = roiOf(pr[gm.indexOf(m)][0], ar); lastL = m;
+        const j = have.findIndex((q, x) => near(m, [q]) && hg.includes(x)); if (j < 0 && near(m, have)) break;   // 앞으로 이미 찾은 얼굴이면 그만
+        if (j >= 0) { have[j] = m; put(r.n, have, hg.filter((x) => x !== j)); } else put(r.n, [...have, m], hg); SC.fill++; continue;   // 기존 얼굴은 그대로 두고 더함
+      }
+      if (++miss > GUESS || near(lastL, have)) break;
+      put(r.n, [...have, lastL], [...hg, have.length]); SC.guess++;   // 찾지 못한 옆얼굴: 바로 뒤 얼굴 모양으로 추측(피부만)
     }
   } catch { /* 거꾸로 따라가기 실패해도 앞으로 찾은 것은 그대로 */ }
 }
@@ -252,15 +272,32 @@ function makeup(g, W, H, F, [, lip, blush], A = []) {
   g.save(); g.globalCompositeOperation = "soft-light"; g.globalAlpha = .6; g.drawImage(mu, 0, 0); g.globalCompositeOperation = "multiply"; g.globalAlpha = .05; g.drawImage(mu, 0, 0); g.restore();
 }
 /* 그린 그림(g) 위에 뷰티를 입힘. 자막보다 먼저 부름. live = 미리보기 */
+/* (12/16) 편집 화면 '빨간 네모': 미리보기에서 찾은 얼굴을 시간별로 기억해, 지금 못 찾은 자리에 3초 안 뒷장면(또는 0.5초 앞)에 얼굴이 있었으면 '추측'으로 표시 — 저장 때 거꾸로 따라가며 보정 */
+const LH = new Map();
+function hist(k, t, raw) {
+  let a = LH.get(k); if (!a) { if (LH.size > 40) LH.delete(LH.keys().next().value); LH.set(k, a = []); }
+  const q = Math.round(t * 10) / 10, b = raw.map((L) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const i of OVAL) { const p = L[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return [x0, y0, x1, y1]; });
+  let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].t < q) lo = m + 1; else hi = m; }
+  if (a[lo]?.t === q) a[lo].b = b; else { a.splice(lo, 0, { t: q, b }); if (a.length > 1200) a.splice(lo > 600 ? 0 : a.length - 1, 1); }   // 넘치면 지금 자리에서 먼 쪽부터 버림
+}
+function guessBoxes(k, t, now) {
+  const a = LH.get(k); if (!a) return []; const out = [], hit = (r) => [...now, ...out].some((q) => Math.max(0, Math.min(q[2], r[2]) - Math.max(q[0], r[0])) * Math.max(0, Math.min(q[3], r[3]) - Math.max(q[1], r[1])) > (r[2] - r[0]) * (r[3] - r[1]) * .2);
+  let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].t <= t + .05) lo = m + 1; else hi = m; }
+  let nx = null, pv = null; for (let i = lo; i < a.length && a[i].t <= t + 3; i++) if (a[i].b.length) { nx = a[i]; break; } for (let i = lo - 1; i >= 0 && a[i].t >= t - .5; i--) if (a[i].t < t - .05 && a[i].b.length) { pv = a[i]; break; }
+  for (const r of (nx || pv)?.b || []) if (!hit(r)) out.push(r);   /* 가장 가까운 뒷장면 하나(없으면 방금 장면) — 같은 사람 네모가 둘 생기지 않게 */
+  return out.slice(0, 3);
+}
 export function apply(g, W, H, fx, live = false, o = {}) {
   if (!any(fx)) return;
   if (face(fx) && !FL && !broken) ready();
   if (o.scan) { if (SC && FL && face(fx)) { const v = view(g, W, H, o); scanFrame(v.c, o.n, o.k, v.map, o.t); } return; }
   if (live) { if (!rawC) rawC = cvs(W, H); if (rawC.width !== W || rawC.height !== H) { rawC.width = W; rawC.height = H; } const r = rawC.getContext("2d"); r.globalCompositeOperation = "copy"; r.drawImage(g.canvas, 0, 0); }   // 미리보기 '보정 전' 비교용
-  const v = face(fx) && FL ? view(g, W, H, o) : null, raw = v ? (SC && !SC.on && o.n !== undefined && SC.raw[o.n] ? (SC.tagged || tagScan(fx), unpack(SC.raw[o.n]).map((L, i) => (L.tg = SC.tg?.[o.n]?.[i], L))) : mapF(find(v, live), v)) : [];
+  const v = face(fx) && FL ? view(g, W, H, o) : null, raw = v ? (SC && !SC.on && o.n !== undefined && SC.raw[o.n] ? (SC.tagged || tagScan(fx), unpack(SC.raw[o.n]).map((L, i) => { L.tg = SC.tg?.[o.n]?.[i]; if (SC.gs[o.n]?.includes(i)) L.syn = true; return L; })) : mapF(find(v, live), v)) : [];
   const pick = (q) => (q || []).filter((e) => e.k === o.k), raw2 = v ? addFaces(raw, pick(fx.add), v, live, W, H, o.n || 0) : raw;
   const T = face(fx) && FL ? track(raw2, o.t ?? performance.now() / 1000, o.k, live ? "live" : "save", { off: pick(fx.off), keep: pick(fx.keep), add: pick(fx.add), tagged: !live && !!SC?.tg, img: !!o.top?.kb, ar: W / H, fresh: live ? fresh : true }) : [], U = T.filter((x) => x.a > .01), F = U.map((x) => x.L), A = U.map((x) => x.a), SY = U.map((x) => x.syn);
-  if (live) LB = { at: performance.now(), on: face(fx) && !!FL, k: o.k, b: T.map((x) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const p of x.L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return { r: [x0, y0, x1, y1], a: x.v, off: x.off, keep: x.keep, auto: x.auto, syn: x.syn, add: x.add, c: x.c, w: x.w }; }) };
+  if (live && v && fresh && o.t !== undefined && !o.top?.kb) hist(o.k, o.t, raw);   /* 사진 장면(움직임 없음)은 뺌 */
+  if (live) { const BX = T.map((x) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const p of x.L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return [x0, y0, x1, y1]; });
+    LB = { at: performance.now(), on: face(fx) && !!FL, k: o.k, g: v && o.t !== undefined ? guessBoxes(o.k, o.t, BX) : [], b: T.map((x, i) => { return { r: BX[i], a: x.v, off: x.off, keep: x.keep, auto: x.auto, syn: x.syn, add: x.add, c: x.c, w: x.w }; }) }; }
   if (F.length && MAKEUP[fx.mk]) makeup(g, W, H, F.filter((_, i) => !SY[i]).slice(0, 3), MAKEUP[fx.mk], A.filter((_, i) => !SY[i]));   // 기본 얼굴 모양(누른 자리)엔 화장 안 함
   if (F.length) {
     const G = glInit(W, H);

@@ -86,18 +86,21 @@ const cv = $("#pv"), D = () => Math.min(2, devicePixelRatio || 1), RT = { "16:9"
 /* 얼굴 네모 자리(0~1, 화면 안까지만) */
 const fxBox = (b) => { const [x0, y0, x1, y1] = b.r, px = (x1 - x0) * .06, py = (y1 - y0) * .06; return [Math.max(0, x0 - px), Math.max(0, y0 - py), Math.min(1, x1 + px), Math.min(1, y1 + py)]; };
 function fxMarks(g, W, H) { const lb = FX.liveBoxes(), d = D(), fresh = lb && lb.on && performance.now() - lb.at < 1500; let msg = "";
-  if (FX.state() === "fail") msg = ""; else if (!fresh) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (!lb.b.length) msg = "얼굴을 못 찾았습니다 · 얼굴을 누르면 보정합니다";
+  if (FX.state() === "fail") msg = ""; else if (!fresh) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (lb.g?.length) msg = "빨간 네모: 얼굴로 추측 · 저장할 때 앞뒤 장면을 보고 보정합니다"; else if (!lb.b.length) msg = "얼굴을 못 찾았습니다 · 얼굴을 누르면 보정합니다";
   g.save(); if (fresh) for (const b of lb.b) { const q = fxBox(b), [x0, y0] = zmTo(q[0], q[1]), [x1, y1] = zmTo(q[2], q[3]), m = 2 * d, bx = Math.max(m, x0 * W), by = Math.max(m, y0 * H), bx1 = Math.min(W - m, x1 * W), by1 = Math.min(H - m, y1 * H); if (bx1 - bx < 8 || by1 - by < 8) continue;
     const no = b.off || b.auto; g.globalAlpha = no ? .7 : .55 * Math.max(.3, b.a); g.strokeStyle = no ? "#c8c8c8" : "#5dff8a"; g.lineWidth = 2 * d; g.setLineDash(no || b.syn ? [6 * d, 5 * d] : []); g.beginPath(); g.roundRect(bx, by, bx1 - bx, by1 - by, 8 * d); g.stroke();
     if (no) { g.setLineDash([]); g.font = `700 ${12 * d}px sans-serif`; g.fillStyle = "#000a"; const t = b.auto ? "사진 같아 뺌" : "보정 안 함", tw = g.measureText(t).width + 12 * d; g.fillRect(bx + 4 * d, by + 4 * d, tw, 20 * d); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(t, bx + 10 * d, by + 14 * d); } }
-  if (msg) { g.setLineDash([]); g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
+  if (fresh) for (const q of lb.g || []) { const [x0, y0] = zmTo(q[0], q[1]), [x1, y1] = zmTo(q[2], q[3]), m = 2 * d, bx = Math.max(m, x0 * W), by = Math.max(m, y0 * H), bx1 = Math.min(W - m, x1 * W), by1 = Math.min(H - m, y1 * H); if (bx1 - bx < 8 || by1 - by < 8) continue;   /* 빨간 점선: 얼굴로 추측(저장 때 보정) */
+    g.globalAlpha = .85; g.strokeStyle = "#ff4d4d"; g.lineWidth = 2 * d; g.setLineDash([6 * d, 5 * d]); g.beginPath(); g.roundRect(bx, by, bx1 - bx, by1 - by, 8 * d); g.stroke(); g.setLineDash([]); g.font = `700 ${12 * d}px sans-serif`; g.fillStyle = "#c62828"; const t = "추측", tw = g.measureText(t).width + 12 * d; g.fillRect(bx + 4 * d, by1 - 24 * d, tw, 20 * d); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(t, bx + 10 * d, by1 - 14 * d); }   /* 글씨는 네모 아래쪽(위쪽 안내 문구와 안 겹치게) */
+  if (msg) { g.setLineDash([]); g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const fz = Math.max(10, Math.min(15, 15 * (W - 40 * d) / g.measureText(msg).width)); g.font = `700 ${fz * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
   g.restore(); }
 /* (12/16) 뷰티 창에서 영상을 짧게 누르면: 초록 네모 → 그 얼굴 보정 끄기, 회색(끈 얼굴) → 다시 켜기, '사진 같아 뺌' → 다시 켜기, 점선(누른 자리) → 빼기, 빈 곳 → 그 자리를 얼굴로 보고 보정 */
 function fxTap(cx, cy) {
   const r = cv.getBoundingClientRect(), sx = (cx - r.left) / r.width, sy = (cy - r.top) / r.height, [x, y] = zmFrom(sx, sy), lb = FX.liveBoxes(); if (sx < 0 || sx > 1 || sy < 0 || sy > 1 || !lb || !lb.k) return;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), f = { ...S.fx }, drop = (n, v) => { f[n] = (f[n] || []).filter((e) => e.id !== v); if (!f[n].length) delete f[n]; };
   const hit = lb.b.filter((b) => { const [x0, y0, x1, y1] = fxBox(b); return x >= x0 && x <= x1 && y >= y0 && y <= y1; }).sort((a, b) => a.w - b.w)[0];
-  if (!hit) { f.add = [...(f.add || []), { id, k: lb.k, x, y, s: .2 }]; toast("이 자리를 얼굴로 보고 보정합니다. 다시 누르면 뺍니다."); }
+  const red = !hit && (lb.g || []).some((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]);
+  if (!hit) { f.add = [...(f.add || []), { id, k: lb.k, x, y, s: .2 }]; toast(red ? "이 자리를 얼굴로 보고 지금부터 보정합니다(저장할 때는 앞뒤 장면도 봅니다). 다시 누르면 뺍니다." : "이 자리를 얼굴로 보고 보정합니다. 다시 누르면 뺍니다."); }
   else if (hit.off) { drop("off", hit.off); toast("이 얼굴을 다시 보정합니다."); }
   else if (hit.add) { drop("add", hit.add); toast("누른 자리 보정을 뺐습니다."); }
   else if (hit.auto) { f.keep = [...(f.keep || []), { id, k: lb.k, x: hit.c[0], y: hit.c[1], s: hit.w, t: T }]; toast("사진처럼 보여 뺐던 얼굴을 다시 보정합니다."); }
