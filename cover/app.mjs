@@ -83,11 +83,27 @@ function videos() {
 /* ── 그리기 ── */
 const cv = $("#pv"), D = () => Math.min(2, devicePixelRatio || 1), RT = { "16:9": [16, 9], "9:16": [9, 16], "1:1": [1, 1] };
 /* (12/16) 뷰티 창이 열린 동안만: 찾은 얼굴에 연한 초록 네모, 못 찾으면 화면 위에 안내(저장 영상에는 안 들어감) */
-function fxMarks(g, W, H) { const lb = FX.liveBoxes(), d = D(); let msg = "";
-  if (FX.state() === "fail") msg = ""; else if (!lb || !lb.on || performance.now() - lb.at > 1500) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (!lb.b.length) msg = "얼굴을 찾지 못했습니다";
-  g.save(); if (lb && lb.on && performance.now() - lb.at < 1500) for (const [x0, y0, x1, y1, a] of lb.b) { const px = (x1 - x0) * W * .06, py = (y1 - y0) * H * .06; g.globalAlpha = .55 * Math.max(.3, a); g.strokeStyle = "#5dff8a"; g.lineWidth = 2 * d; g.beginPath(); g.roundRect(x0 * W - px, y0 * H - py, (x1 - x0) * W + 2 * px, (y1 - y0) * H + 2 * py, 8 * d); g.stroke(); }
-  if (msg) { g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
+/* 얼굴 네모 자리(0~1, 화면 안까지만) */
+const fxBox = (b) => { const [x0, y0, x1, y1] = b.r, px = (x1 - x0) * .06, py = (y1 - y0) * .06; return [Math.max(0, x0 - px), Math.max(0, y0 - py), Math.min(1, x1 + px), Math.min(1, y1 + py)]; };
+function fxMarks(g, W, H) { const lb = FX.liveBoxes(), d = D(), fresh = lb && lb.on && performance.now() - lb.at < 1500; let msg = "";
+  if (FX.state() === "fail") msg = ""; else if (!fresh) msg = FX.state() === "ok" ? "" : "얼굴 찾기 준비 중…"; else if (!lb.b.length) msg = "얼굴을 못 찾았습니다 · 얼굴을 누르면 보정합니다";
+  g.save(); if (fresh) for (const b of lb.b) { const [x0, y0, x1, y1] = fxBox(b), m = 2 * d, bx = Math.max(m, x0 * W), by = Math.max(m, y0 * H), bx1 = Math.min(W - m, x1 * W), by1 = Math.min(H - m, y1 * H); if (bx1 - bx < 8 || by1 - by < 8) continue;
+    const no = b.off || b.auto; g.globalAlpha = no ? .7 : .55 * Math.max(.3, b.a); g.strokeStyle = no ? "#c8c8c8" : "#5dff8a"; g.lineWidth = 2 * d; g.setLineDash(no || b.syn ? [6 * d, 5 * d] : []); g.beginPath(); g.roundRect(bx, by, bx1 - bx, by1 - by, 8 * d); g.stroke();
+    if (no) { g.setLineDash([]); g.font = `700 ${12 * d}px sans-serif`; g.fillStyle = "#000a"; const t = b.auto ? "사진 같아 뺌" : "보정 안 함", tw = g.measureText(t).width + 12 * d; g.fillRect(bx + 4 * d, by + 4 * d, tw, 20 * d); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(t, bx + 10 * d, by + 14 * d); } }
+  if (msg) { g.setLineDash([]); g.globalAlpha = 1; g.font = `700 ${15 * d}px sans-serif`; const w = g.measureText(msg).width + 28 * d, h = 34 * d, x = (W - w) / 2, y = 12 * d; g.fillStyle = "#000b"; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, y + h / 2); }
   g.restore(); }
+/* (12/16) 뷰티 창에서 영상을 짧게 누르면: 초록 네모 → 그 얼굴 보정 끄기, 회색(끈 얼굴) → 다시 켜기, '사진 같아 뺌' → 다시 켜기, 점선(누른 자리) → 빼기, 빈 곳 → 그 자리를 얼굴로 보고 보정 */
+function fxTap(cx, cy) {
+  const r = cv.getBoundingClientRect(), x = (cx - r.left) / r.width, y = (cy - r.top) / r.height, lb = FX.liveBoxes(); if (x < 0 || x > 1 || y < 0 || y > 1 || !lb || !lb.k) return;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), f = { ...S.fx }, drop = (n, v) => { f[n] = (f[n] || []).filter((e) => e.id !== v); if (!f[n].length) delete f[n]; };
+  const hit = lb.b.filter((b) => { const [x0, y0, x1, y1] = fxBox(b); return x >= x0 && x <= x1 && y >= y0 && y <= y1; }).sort((a, b) => a.w - b.w)[0];
+  if (!hit) { f.add = [...(f.add || []), { id, k: lb.k, x, y, s: .2 }]; toast("이 자리를 얼굴로 보고 보정합니다. 다시 누르면 뺍니다."); }
+  else if (hit.off) { drop("off", hit.off); toast("이 얼굴을 다시 보정합니다."); }
+  else if (hit.add) { drop("add", hit.add); toast("누른 자리 보정을 뺐습니다."); }
+  else if (hit.auto) { f.keep = [...(f.keep || []), { id, k: lb.k, x: hit.c[0], y: hit.c[1], s: hit.w, t: T }]; toast("사진처럼 보여 뺐던 얼굴을 다시 보정합니다."); }
+  else { f.off = [...(f.off || []), { id, k: lb.k, x: hit.c[0], y: hit.c[1], s: hit.w, t: T }]; toast("이 얼굴은 보정하지 않습니다. 다시 누르면 켭니다."); }
+  fxSet(f);
+}
 function frame() {
   const [rw, rh] = RT[S.ratio], vw = $("#vw"), k = Math.min((vw.clientWidth || 360) / rw, (vw.clientHeight || 200) / rh), w = Math.floor(rw * k), h = Math.floor(rh * k), d = D(), cw = Math.round(w * d), ch = Math.round(h * d);
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.width = w + "px"; cv.style.height = h + "px"; }
@@ -399,7 +415,7 @@ const A = {
   tapHit() { const f = S.mus ? S.mus.from : 0, p = S.ly.lines[S.ly.lines.length - 1]; S.ly.lines.push([Math.max(T + f, p ? p[0] + .3 : 0), tapQ.shift()]); S.ly.rest = [...tapQ]; keepPJ(); calc(); tl(playing); sheet("tap"); frame(); if (!tapQ.length) fonts(); },
   async tapBack() { const l = S.ly.lines.pop(); if (!l) return; tapQ.unshift(l[1]); S.ly.rest = [...tapQ]; keepPJ(); const on = playing; await play(false); T = Math.max(0, l[0] - (S.mus ? S.mus.from : 0) - 3); all(); sheet("tap"); if (on) { await play(true); if (shName === "tap") sheet("tap"); } },
   async tapMore() { snap(); tapQ = [...S.ly.rest]; const l = S.ly.lines[S.ly.lines.length - 1]; lyQ = "idle"; T = l ? Math.max(0, l[0] - (S.mus ? S.mus.from : 0) - 3) : 0; all(); sheet("tap"); await play(true); if (shName === "tap") sheet("tap"); },
-  fxP(k) { fxK = ""; fxSet({ ...(FX.PRESET[k]?.[1] || {}), lv: S.fx?.lv }); }, fxM(k) { fxSet({ ...(S.fx || {}), mk: k || undefined }); },
+  fxP(k) { fxK = ""; const o = S.fx || {}; fxSet({ ...(FX.PRESET[k]?.[1] || {}), lv: o.lv, off: o.off, keep: o.keep, add: o.add }); }, fxM(k) { fxSet({ ...(S.fx || {}), mk: k || undefined }); },
   fxT(k) { if ((S.fx || {})[k] && fxK === k) fxK = ""; fxSet({ ...(S.fx || {}), [k]: (S.fx || {})[k] ? 0 : 1 }); },
   snd() { ed(() => S.snd.on = !S.snd.on); if (S.snd.on && !S.clips.some((c) => M.get(c.m).aud)) toast("넣은 영상에 소리가 없습니다."); }, db(v) { ed(() => S.snd.db = +v); }, rat(v) { ed(() => S.ratio = v); }, save() { save(); }, saveX() { if (saving) saving.x = true; },
   down() { down(saving.file); }, async share() { try { await navigator.share({ files: [saving.file], title: saving.file.name }); } catch { /* 닫음 */ } },
@@ -486,10 +502,10 @@ function loop() {
     if (!playing && r && r.width === cv.width && r.height === cv.height) { keep = document.createElement("canvas"); keep.width = cv.width; keep.height = cv.height; keep.getContext("2d").drawImage(cv, 0, 0); const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "copy"; g.drawImage(r, 0, 0); g.restore(); }   // 멈춘 화면: 다시 그리지 않고 방금 화면의 보정 전 모습을 그대로(폰에서 영상이 다시 안 그려져 빈 화면 되던 문제)
     else { V.fx = null; frame(); }   // 뷰티 창이 열려 있어도 영상 누르면 비교(창은 안 닫음)
     eat = true; };
-  dm.addEventListener("pointerdown", (e) => { if (scr !== "edit" || !shName || saving || !inV(e)) return; if (sd) { clearTimeout(sd.h); sd.h = 0; return; } sd = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: T, mv: false, h: setTimeout(cmp, 250) }; });
+  dm.addEventListener("pointerdown", (e) => { if (scr !== "edit" || !shName || saving || !inV(e)) return; if (sd) { clearTimeout(sd.h); sd.h = 0; return; } sd = { id: e.pointerId, at: performance.now(), x: e.clientX, y: e.clientY, t0: T, mv: false, h: setTimeout(cmp, 250) }; });
   dm.addEventListener("pointermove", (e) => { if (!sd || e.pointerId !== sd.id) return; const dx = e.clientX - sd.x; if (!sd.mv && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - sd.y)) { sd.mv = true; sw = true; clearTimeout(sd.h); off(); if (playing) play(false); }
     if (sd.mv) { T = cl(sd.t0 - dx / 40, 0, P.end); TL.scrollLeft = T * pps; frame(); } });
-  for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, (e) => { if (sd && e.pointerId === sd.id) { clearTimeout(sd.h); if (sd.mv) setTimeout(() => { sw = false; }, 600); sd = null; } });
+  for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, (e) => { if (sd && e.pointerId === sd.id) { clearTimeout(sd.h); if (!sd.mv && k === "pointerup" && performance.now() - sd.at < 250 && shName === "fx" && FX.face(V.fx)) { sw = true; fxTap(e.clientX, e.clientY); } if (sd.mv || sw) setTimeout(() => { sw = false; }, 600); sd = null; } });
   dm.addEventListener("click", (x) => { if (eat || sw) { eat = sw = false; x.stopPropagation(); } });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) dm.addEventListener(k, off); }
 addEventListener("fx-ready", () => { if (scr === "edit") { if (shName === "fx") sheet("fx"); frame(); } });   // 얼굴 찾기를 CPU로 바꾼 뒤 다시 그림
