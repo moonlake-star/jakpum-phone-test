@@ -910,6 +910,7 @@
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
   }
   function draw(el, cv, t, lv, st) {
+    if (cv && cv._lp !== cv.pts) leapClean(cv);
     // (12/11 사용자 '노래 시작 1초 전으로 누르면 블롭·그래프·가사가 오른쪽에서 스크롤해 도착한 것처럼 짧은 애니') 0.42초 동안 1.2초 앞 시각에서 미끄러져 옴(시간 글자는 실제 시각 그대로)
     if (st && st.slide) { const k_ = (performance.now() - st.slide.at) / 420; if (k_ >= 1 || st.dragging) st.slide = null; else t = Math.max(0, t - 1.2 * Math.pow(1 - k_, 3)); }
     LT = !!(st && st.light);
@@ -2271,7 +2272,26 @@
     const watch = () => { if (!el.isConnected) return; const s = ss(); if (s.busy && Date.now() - t0 < 15000) { busyT = setTimeout(watch, 250); return; } paint(); if (!s.fail) { const b = el.querySelector(".teBar"); if (b) b.classList.add("go"); tm = setTimeout(close, 3000); } };
     watch(); setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
     return el; }
+  // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능') 앞뒤 1초 안의 부른 음(가운데값)과 12반음 넘게 떨어진 점 = 잘못 잡은 음 → 그래프에서 뺌(두 번 · 서버 pitch.leap_mask와 같은 규칙)
+  //   주변에 이어지는 음 없이 0.15초도 안 되는 외딴 조각도 뺌. 길게 이어 부른 곳(1초 넘게)은 자기 자신이 가운데값이 되므로 그대로. 화면 표시만 바꿈(원본 파일·소리는 그대로)
+  const LEAP_C = 1150, LEAP_W = 1.0;   // 1옥타브(1200) "이상" — 음정이 조금 모자란 옥타브 오류(11.5반음)까지
+  function leapClean(cv) {
+    if (!cv || !Array.isArray(cv.pts) || cv._lp === cv.pts) return; const P = cv.pts, n = P.length;
+    try { Object.defineProperty(cv, "_lp", { value: P, configurable: true, writable: true }); } catch { return; }
+    const T = P.map(p => +p[0]); let V = P.map(p => (p[1] == null || !Number.isFinite(+p[1]) ? null : +p[1])); const cut = new Set();
+    for (let pass = 0; pass < 2; pass++) { const nx = V.slice(); let lo = 0, hi = 0;
+      for (let i = 0; i < n; i++) { if (V[i] == null) continue; while (T[lo] < T[i] - LEAP_W) lo++; if (hi < i) hi = i; while (hi + 1 < n && T[hi + 1] <= T[i] + LEAP_W) hi++;
+        const v = []; for (let j = lo; j <= hi; j++) if (j !== i && V[j] != null) v.push(V[j]); if (v.length < 4) continue; v.sort((a, b) => a - b);
+        if (Math.abs(V[i] - v[v.length >> 1]) >= LEAP_C) { nx[i] = null; cut.add(i); } }
+      V = nx; }
+    for (let i = 0; i < n;) { if (V[i] == null) { i++; continue; } let j = i; while (j + 1 < n && V[j + 1] != null && T[j + 1] - T[j] < 0.06) j++;
+      if (T[j] - T[i] < 0.15) { const mid = (T[i] + T[j]) / 2; let near = false; for (let k = 0; k < n && !near; k++) if ((k < i || k > j) && V[k] != null && Math.abs(T[k] - mid) <= LEAP_W && Math.abs(V[k] - V[i]) < LEAP_C) near = true;
+        if (!near && n > 8) for (let k = i; k <= j; k++) { V[k] = null; cut.add(k); } }
+      i = j + 1; }
+    for (const i of cut) { const p = P[i]; for (let k = 1; k < p.length; k++) p[k] = null; }
+  }
   function openFull(src, cv, getT, getLv, seek, o) {
+    leapClean(cv);
     tonePre();
     if (document.getElementById("tuneFs")) return;
     if (o && typeof o.editLock === "function" && o.editLock()) return;   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 완성본을 만드는 중이면 고치기 화면을 열지 않음(안내는 부르는 쪽)
@@ -3177,5 +3197,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp };
+  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapClean = leapClean;
 })(typeof window !== "undefined" ? window : globalThis);
