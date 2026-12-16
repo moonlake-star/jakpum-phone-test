@@ -1,10 +1,10 @@
 // (11/16 S1·S3) 새 노트 한 줄 · 가장 최근 안 본 노트 강조 · 이전 안 본 노트 유지 — timeline() 실제 코드 실행
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
 const S = fs.readFileSync(__dirname + "/../student/index.html", "utf8");
-const a = S.indexOf("function timeline() {"), b = S.indexOf("\n}\n", a) + 3;
+const a = S.indexOf("function homeHtml("), b = S.indexOf("\n}\n", S.indexOf("function timeline() {")) + 3;
 const view = { innerHTML: "" };
 const ctx = { Brand: { bar() {} }, history: { replaceState() {}, state: null }, location: { pathname: "/x" }, seenLocal: () => ctx.__seen, esc: (x) => String(x), md: (x) => String(x || ""),
-  statusHtml: () => "<S>", goalHtml: () => "<G>", monthHtml: () => "<M>", growthHtml: () => "<R>", badgeCardHtml: () => "", badgeCheck() {}, clearTimeout() {}, setTimeout() {}, badgeT: 0, pitchLinkHtml: () => "<P>", albumHtml: () => "", albumTracks: () => [], fullSongsHtml: () => "", storyHtml: () => "", wirePlayers() {}, wireAlbum() {}, openLesson() {}, myLessons() {}, playSeries() {},
+  statusHtml: () => "<S>", goalHtml: () => "<G>", monthHtml: () => "<M>", growthHtml: (g) => (g && g.none ? "" : "<R>"), badgeCardHtml: () => "<B>", gcHtml: (c) => (c && c.ok ? "<GC>" : ""), pill: (id, lab) => `<PILL ${id}>`, badgeCheck() {}, clearTimeout() {}, setTimeout() {}, badgeT: 0, pitchLinkHtml: () => "<P>", albumHtml: () => "", albumTracks: () => [], fullSongsHtml: () => "", storyHtml: () => "", wirePlayers() {}, wireAlbum() {}, openLesson() {}, myLessons() {}, playSeries() {},
   $: (id) => (id === "view" ? view : null), document: { querySelectorAll: () => [] }, PitchEmbed: { hasRecord: () => ctx.__prac }, data: null, SN: { tab: "home" }, snTabsPaint(n) { ctx.__unseen = n; }, IC_CAL: "" };
 vm.createContext(ctx); vm.runInContext(S.slice(a, b), ctx);
 const L = (id, date, extra = {}) => ({ id, date, highlight: "h" + id, ...extra });
@@ -24,3 +24,11 @@ h = run([L("a", "11/01", { seen_at: "x" })], {}, false, "songs"); assert.ok(h.in
 h = run([L("a", "11/01", { seen_at: "x" })], {}, false, "home"); assert.ok(h.includes("<S>") && h.includes("<R>") && h.includes('id="goLesson"'), "홈: 다음 레슨·성장·최근 노트 바로가기");
 h = run([], {}, false); assert.ok(h.includes("아직 올라온 노트가 없어요"), "노트 없을 때");
 console.log("student-newnote OK");
+
+// (12/16 사용자 '수강생 첫 화면 — 최근에 개발한 성장 등 반영') 홈: 성장(기록 없어도 자리) · 그때와 지금 · 최근 노트 베스트 듣기 · 배지 · 연습 천재
+h = run([L("b", "11/26", { seen_at: "x", best: { file_id: "F1" } }), L("a", "11/12", { seen_at: "x", compare: { ok: 1 } })], {}, false, "home");
+assert.ok(h.includes("<R>") && h.includes("<GC>") && h.includes("<PILL F1#h>") && h.includes("<B>") && h.includes("<P>"), "홈에 성장 카드 모음");
+assert.ok(h.indexOf("<R>") < h.indexOf("<GC>") && h.indexOf("<GC>") < h.indexOf('id="goLesson"'), "성장 → 그때와 지금 → 최근 노트");
+ctx.SN.tab = "home"; ctx.data = { name: "하나", lessons: [L("a", "11/01", { seen_at: "x" })], status: {}, growth: { none: 1 }, months: [], goal: null }; ctx.__seen = {}; view.innerHTML = ""; vm.runInContext("timeline()", ctx);
+assert.ok(view.innerHTML.includes("🌱 나의 성장") && view.innerHTML.includes("3번 쌓이면"), "성장 기록이 없어도 자리와 안내");
+console.log("student home growth ok");

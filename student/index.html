@@ -744,6 +744,15 @@ async function songsPlay(x, mine) {
   const bc = $("sgBvC"); if (bc) bc.onchange = () => { sgKeep(f, { bv: bc.checked }); songsPlay(x, mine); };
   box.scrollIntoView({ block: "nearest" });
 }
+// (12/16 사용자 '수강생 첫 화면 — 최근에 개발한 성장 등 반영해줘') 홈 = 한눈에 보는 성장: 나의 성장(기록이 없어도 자리는 보임) · 같은 구절 그때와 지금(가장 최근 것) ·
+//   최근 레슨 노트(베스트 바로 듣기) · 나의 배지 · 연습 천재. 각 카드는 원래 탭·노트에 있던 것을 그대로 가져옴(새 숫자·지어낸 값 없음)
+function homeHtml(ls, newBar) {
+  const l0 = ls[0], gcL = typeof gcHtml === "function" ? ls.find(l => l && gcHtml(l.compare)) : null;
+  const grow = growthHtml(data.growth) || `<div class="card grow"><h2 style="margin:0">🌱 나의 성장</h2><p class="muted" style="margin:6px 0 0">레슨에서 부른 노래 기록이 3번 쌓이면 음 정확도가 어떻게 달라졌는지 여기에 보여 드려요</p></div>`;
+  const gc = gcL ? `<p class="muted" style="margin:14px 4px 4px;font-size:.85rem">${md(gcL.date)} 레슨에서 선생님이 골라 넣은 비교예요</p>${gcHtml(gcL.compare)}` : "";
+  const last = `<div class="card"><button class="ghost" id="goLesson" style="display:block;width:100%;text-align:left;border:0;padding:0;background:none"><b>📒 최근 레슨 노트</b><span class="muted"> · ${l0 ? md(l0.date) + " 레슨" : "아직 없어요"} ›</span>${l0 && (l0.highlight || l0.points?.[0]) ? `<div class="muted" style="margin-top:4px">${esc(String(l0.highlight || l0.points[0]).slice(0, 60))}</div>` : ""}</button>${l0?.best?.file_id ? `<div style="margin-top:8px">${pill(l0.best.file_id + "#h", md(l0.date) + " 베스트 듣기", l0.best.peaks)}</div>` : ""}</div>`;
+  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${grow}${gc}${last}${badgeCardHtml()}${pitchLinkHtml()}`;
+}
 function timeline() {
   try { Brand.bar(); } catch {}
   try { if (sgCur) songDestroy(); } catch {}   // 곡서랍 화면을 떠나면 곡 소리·타이머 정리
@@ -762,7 +771,7 @@ function timeline() {
       <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p><button class="ghost full" id="myLes" style="margin-top:10px">${IC_CAL} 달력으로 보기</button></div>${lessonsList}`
     : tab === "songs" ? `${data.songs_ok || data.songs_sent ? `<button class="card" id="goSongs" style="display:block;width:100%;text-align:left"><b>🎵 곡서랍</b><span class="muted"> · ${data.songs_ok ? "선생님 곡·내 곡을 MR로 연습" : `선생님이 보낸 곡 ${+data.songs_sent}곡`} ›</span></button>` : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${bests.length > 1 && !albumTracks(ls).length ? `<div class="card"><button class="ghost full" id="playAll">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button></div>` : ""}${albumHtml(ls)}${typeof fullSongsHtml === "function" ? fullSongsHtml(ls) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${storyHtml(ls)}`
     : tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}${badgeCardHtml()}`
-    : `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${growthHtml(data.growth)}<button class="card" id="goLesson" style="display:block;width:100%;text-align:left"><b>📒 최근 레슨 노트</b><span class="muted"> · ${ls[0] ? md(ls[0].date) + " 레슨" : "아직 없어요"} ›</span></button>`;
+    : homeHtml(ls, newBar);
   $("view").innerHTML = `<div id="snTabMark" hidden></div>${body || `<div class="card"><p class="muted">아직 보여 드릴 게 없어요. 레슨을 받으면 하나씩 쌓여요.</p></div>`}
     <audio id="allAu" class="hidden" controls></audio>`;
   snTabsPaint(unseen.length);
