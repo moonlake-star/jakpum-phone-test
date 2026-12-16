@@ -19,4 +19,11 @@ assert.ok(/<script src="\.\.\/lesson-mode\.js\?v=\w+"><\/script>/.test(H) && H.i
 // 윈드 서버 요청 이름 = 서버 lesson_mode.py와 같은 약속
 assert.ok(src.includes("`구간_${rid}.wav`") && src.includes("`요청_${rid}.json`") && src.includes('status: "queued"') && src.includes("r.vocal_id") && src.includes("r.mr_id"));
 assert.ok(src.includes("echoCancellation: false, noiseSuppression: false, autoGainControl: false"), "자동 음량·잡음 제거 끔");
+// 코덱스 [67] P1 고친 점이 그대로 있는지
+assert.ok(src.includes("frame(sr, base + i + 1)") && src.includes("if (end < WIN) return;"), "P1-2 분석 시각 = 실제 표본 자리");
+assert.ok(src.includes("m.stop(endAt)") && src.includes("v.stop(endAt)") && src.includes("Math.max(0, -mo)"), "P1-3·4 MR 음수 시작·같이 멈춤");
+assert.ok(src.includes("S.take.id === job.takeId") && src.includes("wav_id: wavId"), "P1-5 옛 서버 결과 버림 · 파일 ID 전달");
+assert.ok(src.includes("if (S.closed || id !== S.runId) { stream.getTracks().forEach(t => t.stop()); return; }"), "P1-1 늦게 온 마이크 끔");
+assert.ok((src.match(/BR\.layer\(/g) || []).length >= 2, "P1-9 레슨 창·음표 시트 모두 Brand.layer");
+assert.ok(src.includes('S.ab = "p"; rerender()') && src.includes("T.edits.push("), "P1-7 고치면 보정 후 · P1-10 고친 음 기억");
 console.log("lesson-mode ok");
