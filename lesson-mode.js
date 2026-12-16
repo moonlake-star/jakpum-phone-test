@@ -50,6 +50,8 @@
     for (let i = 0; i < out.length;) { if (out[i].m == null) { i++; continue; } let j = i; while (j + 1 < out.length && out[j + 1].m != null && out[j + 1].t - out[j].t < 0.05) j++;
       const a = out[i].t, b = out[j].t; if (b - a < 0.15) { let near = false; for (let k = 0; k < out.length; k++) if ((k < i || k > j) && out[k].m != null && Math.abs(out[k].t - (a + b) / 2) <= CTX && Math.abs(out[k].m - out[i].m) < LEAP) { near = true; break; } if (!near) for (let k = i; k <= j; k++) out[k].m = null; }
       i = j + 1; }
+    // (12/16 사용자 '둘 다 진행') 사람이 낼 수 없는 속도로 순간 꺾이는 선(0.12초 미만 · 3반음 넘게 벗어남 · 1초에 100반음 넘는 기울기) → 지움 (tune.js steepCut과 같은 규칙)
+    if (G.Tune && G.Tune._steepCut) for (const k of G.Tune._steepCut(out.map(f => f.t), out.map(f => f.m), 1, 3, 100)) out[k].m = null;
     return out; }
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -254,7 +256,7 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
 <div class="lmPB" hidden><button class="lmPlay" data-a="play" hidden>▶ 듣기</button><button class="lmBig" data-a="big" hidden>🔍 보컬 그래프 화면에서 확인</button></div>
 <div class="lmMix" data-a="mix" hidden><div><div class="lmMixH"><span>MR 음량</span><span data-a="mrvT"></span></div><input type="range" min="0" max="100" data-a="mrv" aria-label="MR 음량"></div>
 <div data-a="syncBox"><div class="lmMixH"><span>반주 싱크</span></div><div class="lmSync"><button data-a="sm">−10ms<small>반주 앞당김</small></button><span class="lmSv"><span data-a="sv"></span><button data-a="s0">0으로</button></span><button data-a="sp">+10ms<small>반주 늦춤</small></button></div><div class="lmSync2"><small data-a="latT"></small><button data-a="cal">🎯 싱크 자동 맞추기</button></div></div></div>
-<div class="lmWsCard" hidden><div class="lmWsT">반주가 섞인 임시 보정</div><button data-a="ws">☁ 윈드 서버로 분리</button><div class="lmWsD" data-a="wsd"></div><button data-a="wsx" hidden>대기 그만하기</button></div>
+<div class="lmWsCard" hidden><div class="lmWsT">반주가 섞여 있어요 · 분리 전엔 보정 소리 꺼짐</div><button data-a="ws">☁ 윈드 서버로 분리</button><div class="lmWsD" data-a="wsd"></div><button data-a="wsx" hidden>대기 그만하기</button></div>
 <button class="lmRec" data-a="rec">● 녹음 시작</button>
 </aside></div>
 <input type="file" accept="audio/*" hidden>`;
@@ -463,7 +465,8 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       if (S.mode === "spk") { const n = all.length; S.take.key = detectKey({ sampleRate: sr, numberOfChannels: 1, length: n, duration: n / sr, getChannelData: () => all }); if (S.take.key) S.take.key.auto = true; }
       if (S.n < sr * 1.5) { S.take = null; say("너무 짧아요 — 조금 더 불러 주세요"); paint(); draw(); return; }
       makeView(); paint();
-      if (S.view && S.view.notes.length && G.Tune && G.Tune.openFull) setTimeout(() => { if (S.view && !S.rec && !S.closed) openBig(); }, 60);   // (12/16 사용자 '확인할 땐 보컬 그래프와 같은 화면') 멈추면 바로 그 화면 · ✕·뒤로 = 레슨 화면
+      if (S.take && S.take.mode === "spk" && S.view && !S.view.sep && host.lmFolder && host.upload) setTimeout(() => { if (S.view && !S.rec && !S.closed && !S.pend) q("[data-a=ws]").click(); }, 60);   // 스피커·라이브: 멈추면 바로 윈드 서버 분리 → 끝나면 보컬 그래프 화면
+      else if (S.view && S.view.notes.length && G.Tune && G.Tune.openFull) setTimeout(() => { if (S.view && !S.rec && !S.closed) openBig(); }, 60);   // (12/16 사용자 '확인할 땐 보컬 그래프와 같은 화면') 멈추면 바로 그 화면 · ✕·뒤로 = 레슨 화면
     }
     // 강사가 고친 음표 = 녹음 전체 기준 표본 자리로 기억 → 구간·조를 바꿔도 다시 붙임(P1-10)
     const absOf = (V, nt) => [V.a + Math.round(V.fr[nt.a].t * V.sr), V.a + Math.round(V.fr[Math.min(V.fr.length - 1, nt.b - 1)].t * V.sr)];
@@ -488,7 +491,10 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     }
     function trackOffline(x, sr) { const fr = [], buf = new Float32Array(WIN); for (let i = 0; i + WIN <= x.length; i += HOP) { buf.set(x.subarray(i, i + WIN)); let e = 0; for (let k = 0; k < WIN; k += 4) e += buf[k] * buf[k]; const rms = Math.sqrt(e / (WIN / 4)), r = rms > 0.004 ? yin(buf, sr, 0.15) : null; fr.push({ t: (i + WIN / 2) / sr, m: r && r.clarity > 0.75 && r.freq > 70 && r.freq < 1100 ? f2m(r.freq) : null, rms }); } return fr; }
     function rerender() {   // 항상 원본(V.x)에서 다시 — 여러 번 고쳐도 소리가 닳지 않음
-      const V = S.view; if (!V) return; const { x, sr, fr, notes } = V, n = x.length, f0 = new Float32Array(n), rat = new Float32Array(n).fill(1), dt = HOP / sr;
+      const V = S.view; if (!V) return;
+      // (12/16 사용자 '반주 소리도 떨려 · 스피커일 땐 분리 없이 보정?') 스피커·라이브는 마이크에 반주가 섞임 → 분리 전엔 소리를 고치지 않음(반주까지 음이 바뀌므로) · 분리되면 목소리만 보정
+      if (S.take && S.take.mode === "spk" && !V.sep) { V.y = V.x; return; }
+      const { x, sr, fr, notes } = V, n = x.length, f0 = new Float32Array(n), rat = new Float32Array(n).fill(1), dt = HOP / sr;
       for (let k = 0; k < fr.length; k++) { const f = fr[k].m == null ? 0 : 440 * 2 ** ((fr[k].m - 69) / 12), i0 = Math.max(0, Math.round((fr[k].t - dt / 2) * sr)), i1 = Math.min(n, Math.round((fr[k].t + dt / 2) * sr)); for (let i = i0; i < i1; i++) f0[i] = f; }
       const R = Math.round(0.03 * sr);
       for (const nt of notes) { if (nt.tg == null) continue; const sh = nt.tg - nt.c; if (Math.abs(sh) < 0.03) continue; const r0 = 2 ** (sh / 12), i0 = Math.max(0, Math.round(fr[nt.a].t * sr - dt / 2 * sr)), i1 = Math.min(n, Math.round(fr[Math.min(fr.length - 1, nt.b - 1)].t * sr + dt / 2 * sr));
@@ -625,7 +631,9 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
           if (r.status === "done") { say("분리한 소리를 가져오고 있어요"); const ac = await ensureAc();
             const [vb, mb] = await Promise.all([withTO(host.readBlob(r.vocal_id), left(45000), "목소리 받기"), withTO(host.readBlob(r.mr_id), left(45000), "반주 받기")]); if (!alive()) return;
             const voc = await ac.decodeAudioData(await vb.arrayBuffer()), mr = await ac.decodeAudioData(await mb.arrayBuffer()); if (!alive()) return;
-            closePicker(); stopPlay(); S.pend = null; makeView(voc.getChannelData(0).slice(), mr); say(msg.textContent + ` · 분리 완료 ${el()}초 · 목소리만 보정했어요`); return; }
+            closePicker(); stopPlay(); S.pend = null; makeView(voc.getChannelData(0).slice(), mr); say(msg.textContent + ` · 분리 완료 ${el()}초 · 목소리만 보정했어요`);
+            { const tf = document.getElementById("tuneFs"), x_ = tf && tf.querySelector(".tfX"); if (x_) x_.click(); setTimeout(() => { if (!S.closed && S.view && S.view.sep && !S.rec) openBig(); }, x_ ? 400 : 60); }   // 분리 전 화면이 열려 있으면 닫고 분리된 목소리로 다시
+            return; }
           if (r.status === "error") throw new Error(r.error || "윈드 서버 오류");
           say(r.status === "working" ? `목소리와 반주를 나누고 있어요 · ${el()}초` : `윈드 서버 응답 대기 · ${el()}초${el() > 60 ? " (윈드 서버가 꺼져 있거나 바쁠 수 있어요)" : ""}`);
         }
@@ -701,7 +709,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       if (mw && S.ac) { const n = V.x.length, sr = V.sr, src = mw.buf, s0 = Math.round(mw.pos(0) * src.sampleRate); wave = S.ac.createBuffer(1, n, sr); const d = wave.getChannelData(0), a = src.getChannelData(0), k = src.sampleRate / sr;
         for (let i = 0; i < n; i++) { const j = s0 + Math.round(i * k); d[i] = j >= 0 && j < a.length ? a[j] : 0; } }
       const vbuf = () => { if (big.vb && big.vb.y === V.y) return big.vb.b; const b = S.ac.createBuffer(1, V.y.length, V.sr); b.copyToChannel(V.y, 0); big.vb = { y: V.y, b }; return b; };
-      const o = { title: `레슨 모드 · 방금 ${Math.round(V.segS)}초`, teacher: true, notes: () => [],
+      const o = { title: `레슨 모드 · 방금 ${Math.round(V.segS)}초${S.take && S.take.mode === "spk" && !V.sep ? " · 분리 전(대략 · 보정 소리 꺼짐)" : ""}`, teacher: true, notes: () => [],
         paused: () => !S.play, play: () => { if (S.play) { S.tPos = curT(); stopPlay(); } else play(S.tPos >= V.segS - 0.05 ? 0 : S.tPos); },
         mode: () => S.ab, setMode: (m) => { const t = S.play ? curT() : null; S.ab = m === "o" ? "o" : "p"; if (t != null) play(t); else paint(); draw(); },
         onFix: (f) => lmFix([f]), onFixMany: (l) => lmFix(l || []),
