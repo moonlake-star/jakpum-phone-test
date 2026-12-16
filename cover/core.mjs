@@ -56,7 +56,7 @@ export function plan(S) {
 }
 /* t초에 보이는 영상(아래→위)과 진하기 */
 /* (12/15) 영상이 노래보다 짧을 때 뒤로 늘린 만큼은 '고른 시작 ~ 영상 끝(lp)'을 되풀이 */
-export const srcT = (c, x) => c.lp && x >= c.lp && c.lp - c.a > .1 ? c.a + (x - c.a) % (c.lp - c.a) : x;
+export const srcT = (c, x) => { const a0 = c.la ?? c.a; return c.lp && x >= c.lp && c.lp - a0 > .1 ? a0 + (x - a0) % (c.lp - a0) : x; };   /* la: 나누기 전 처음 고른 시작(나눠도 되풀이 구간이 그대로) */
 export const layersAt = (P, t) => t >= P.C ? [] : P.filter((q) => t >= q.s && t < q.e).map((q) => ({ q, al: q.gx ? cl((t - q.gs) / q.gx, 0, 1) : 1, t: srcT(q.c, q.c.a + t - q.s) }));
 /* 사진은 켄 번스: 천천히 다가가거나 물러나며 옆으로 흐름. 사진마다 네 가지를 번갈아 씀. 돌려주는 값은 그릴 자리 [x, y, w, h](화면을 늘 꽉 채움) */
 export const kbOf = (q, t) => q.c.img ? [q.c.kb || 0, cl((t - q.s) / q.len, 0, 1), Math.min(.14, q.len * .03)] : null;
