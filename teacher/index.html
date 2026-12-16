@@ -739,6 +739,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <script src="../songdeck.js?v=eecb908e3a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
+<script src="../lesson-mode.js?v=03e9b18d35"></script>
 <script src="../pitch-embed.js?v=4876e4a4e3"></script>
 
 <script>
@@ -1567,6 +1568,12 @@ const isTeacher = (st) => st.status === "teacher";
 const fbLate = (r) => { const n = Math.floor(daysAgo(r?.l?.name)); return n >= 2 && n < 99 ? ` · ⏰ ${n}일째` : ""; };
 const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); return isNaN(d) ? 99 : (Date.now() - d) / 864e5; };
 // (11/05 사용자) 선생님도 발성 연습 화면으로 들어갈 수 있게 목록 맨 위에 입구 — 선생님 계정으로 열면 기록은 저장하지 않고 연습 도구로만 써요
+// (12/16 사용자 '이어폰 기본, 윈드서버 분리는 예비로 레슨 모드') 레슨 모드 — 화면·처리는 ../lesson-mode.js, 여기선 드라이브 연결만 넘김
+async function lmFolder() { const db = cfg?.system?.db_backup; if (!db) throw new Error("설정에서 _시스템 DB 폴더를 찾지 못했어요");
+  const f = (await list(db)).find(x => x.name === "레슨모드" && x.mimeType === "application/vnd.google-apps.folder"); return f ? f.id : newFolder("레슨모드", db); }
+function lmOpen() { if (typeof LessonMode === "undefined") return toast("레슨 모드를 불러오지 못했어요 — 새로고침해 주세요");
+  LessonMode.open({ lmFolder, upload: (fd, name, blob) => uploadFile(fd, name, blob), writeJSON: (fd, name, obj) => writeJSON(fd, name, obj), readJSON: (id) => readJSON(id), readBlob: (id) => readBlob(id, true, true), toast }); }
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#lmOpen")) lmOpen(); });
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──
 const BOT_TABS = [["today", "🏠", "홈"], ["cal", "", "캘린더"], ["stu", "👥", "수강생"], ["songs", "🎵", "곡서랍"], ["prac", "📈", "연습천재"], ["more", "⋯", "더보기"]];   // (12/06 밤 사용자 "연습천재 아이콘 성장그래프") (12/06 사용자 '홈 캘린더 수강생 곡서랍 연습 더보기')
@@ -1664,7 +1671,7 @@ function paintList(data, stale) {
   $("vList").innerHTML =
     `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap;justify-content:flex-end"><button class="ghost topBtn" id="calBtn" style="max-width:190px">${IC_CAL} 레슨 캘린더</button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
     `<div class="pane" data-p="stu">` + segHtml + blocks.join("") + (isStaffApp() ? "" : `<button class="ghost" id="nsBtn" style="width:100%;margin:4px 0 8px">＋ 신규 수강생 등록</button>`) + `<div id="joinReq">${lastJoinHtml}</div><div id="retBox"></div></div>` +
-    `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
+    `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><button type="button" class="card" id="lmOpen" style="width:100%;text-align:left;font:inherit;cursor:pointer"><b>🎙 레슨 모드</b> <span class="muted">레슨 중 방금 부른 곳 — 실시간 음정 그래프 · 즉석 보정 · 음표 톡 고치기 (🎧 이어폰 기본 · ☁ 윈드 서버 분리 예비)</span></button><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
     `<div class="pane" data-p="more">${jamRow}${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>` +
     `<p class="muted">${stale ? "최신 내용 확인 중…" : "최신 상태"} · <a href="#" id="reload">새로고침</a> · 앱 버전 ${typeof BUILD === "string" ? BUILD : ""}</p></div>`;
   ensureBotNav(tabNow, bells);

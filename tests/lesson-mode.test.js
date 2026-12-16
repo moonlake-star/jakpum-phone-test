@@ -1,0 +1,22 @@
+// (12/16 사용자 '이어폰 기본, 윈드서버 분리는 예비로 레슨 모드 · 윈드서버 사용 버튼') lesson-mode.js: 음표 나누기·목표 음·확신 없는 음 · 선생님 앱 연결
+const fs = require("fs"), assert = require("assert"), vm = require("vm");
+const src = fs.readFileSync(__dirname + "/../lesson-mode.js", "utf8"), ctx = { globalThis: {}, localStorage: { getItem: () => null, setItem() {} } };
+ctx.window = ctx.globalThis; vm.runInNewContext(src.replace('typeof window !== "undefined" ? window : globalThis', "globalThis"), ctx);
+const LM = ctx.globalThis.LessonMode; assert.ok(LM && LM.open);
+// 0.04초 칸: C4 정확 · D4 +25¢ · E4 −45¢(확신 없음) · 쉼 · F4 +10¢
+const fr = []; const put = (m, k) => { for (let i = 0; i < k; i++) fr.push({ t: fr.length * 0.01, m }); };
+put(60, 20); put(62.25, 20); put(63.55, 20); put(null, 5); put(65.1, 20);
+const N = LM._notesOf(fr, { t: 0, minor: false });
+assert.strictEqual(N.length, 4, "음표 4개");
+assert.strictEqual(JSON.stringify(N.map(n => n.tg)), "[60,62,null,65]", "확신 없는 음(45¢)은 기계가 안 정함 → 원음");
+assert.ok(N[2].unsure && N[2].auto === 64, "자동 후보는 E4(조 안)");
+const N2 = LM._notesOf(fr, null); assert.strictEqual(N2[2].auto, 64);
+// 조 밖 음: C장조에서 C#4(+0¢) 부르면 가까운 조 음(C/D)까지 100¢ → 확신 없음
+const fr2 = []; for (let i = 0; i < 20; i++) fr2.push({ t: i * 0.01, m: 61 }); assert.ok(LM._notesOf(fr2, { t: 0, minor: false })[0].unsure);
+// 선생님 앱: 스크립트·버튼·윈드 서버 연결(레슨모드 폴더)
+const H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
+assert.ok(/<script src="\.\.\/lesson-mode\.js\?v=\w+"><\/script>/.test(H) && H.includes('id="lmOpen"') && H.includes('x.name === "레슨모드"') && H.includes("LessonMode.open({ lmFolder"));
+// 윈드 서버 요청 이름 = 서버 lesson_mode.py와 같은 약속
+assert.ok(src.includes("`구간_${rid}.wav`") && src.includes("`요청_${rid}.json`") && src.includes('status: "queued"') && src.includes("r.vocal_id") && src.includes("r.mr_id"));
+assert.ok(src.includes("echoCancellation: false, noiseSuppression: false, autoGainControl: false"), "자동 음량·잡음 제거 끔");
+console.log("lesson-mode ok");
