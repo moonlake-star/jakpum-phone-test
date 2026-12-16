@@ -1,5 +1,5 @@
 // 노래 영상 — 화면 없이 시험할 수 있는 계산: 시간표·가사·mp3 정보·리미터
-export const XF = 2, TAIL = 7, FADE = 3, MIN = 1, PIC = 5, PICMAX = 600;   // PIC: 사진 기본 5초(다음 것과 겹치는 시간은 따로 더해져 5초마다 넘어감)
+export const XF = 2, TAIL = 7, FADE = 3, MIN = 1, PIC = 8, PICMAX = 600;   // PIC: 사진 기본 8초(12/17 사용자 '사진 기본 8초', 다음 것과 겹치는 시간은 따로 더해져 8초마다 넘어감)
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 /* 자동 맞춤에 걸리는 시간(초): 노래를 보내고 윈드 서버가 듣는 시간(4분짜리 75~100초 실측) × 이 폰에서 지난번들에 실제로 걸린 비율 */
 export const fitEst = (dur, past = []) => { const a = past.filter((v) => v > 0), k = a.length ? a.reduce((x, y) => x + y, 0) / a.length : 1; return Math.round((40 + dur * .25) * cl(k, .4, 5) / 5) * 5; };
