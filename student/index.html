@@ -196,7 +196,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=7f560d5e5f"></script>
 <script src="../songdeck.js?v=eecb908e3a"></script>
-<script src="../pitch-embed.js?v=29b27ae20d"></script>
+<script src="../pitch-embed.js?v=4876e4a4e3"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
 <script src="../play.js?v=6faf58ac6d"></script>
@@ -754,7 +754,6 @@ let ppReady = false;
 function praiseCardHtml() {
   if (typeof PracticePraise === "undefined") return ""; try { const r = PracticePraise.check(praiseIn(), { toast: ppReady }); ppReady = true; return PracticePraise.cardHtml(r.s, r.line); } catch (e) { console.warn("연습 칭찬", e); return ""; }
 }
-const playGoHtml = () => `<button class="card" id="goPlay" style="display:block;width:100%;text-align:left"><b>🎮 놀이터에서 게임하기</b><span class="muted"> · 게임 한 판도 연습으로 쌓여요 ›</span></button>`;
 function praiseRecheck() {   // 연습 창·다른 앱에서 돌아오면: 홈이면 다시 그리고(새 칭찬은 축하 카드), 아니면 칭찬만 확인
   if (typeof PracticePraise === "undefined" || !data || !idToken) return;
   if ((SN.tab || "home") === "home" && $("ppSay")) timeline(); else try { PracticePraise.check(praiseIn(), { toast: true }); } catch {}
@@ -763,10 +762,10 @@ document.addEventListener("pitch:closed", () => setTimeout(praiseRecheck, 150));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(praiseRecheck, 600); });
 function homeHtml(ls, newBar) {
   const l0 = ls[0], gcL = typeof gcHtml === "function" ? ls.find(l => l && gcHtml(l.compare)) : null;
-  const grow = growthHtml(data.growth) || `<div class="card grow"><h2 style="margin:0">🌱 나의 성장</h2><p class="muted" style="margin:6px 0 0">레슨에서 부른 노래 기록이 3번 쌓이면 음 정확도가 어떻게 달라졌는지 여기에 보여 드려요</p></div>`;
+  const grow = growthHtml(data.growth);   /* (12/16 사용자 '이것도 중복') 기록이 없을 때 빈 안내 칸은 안 보임 — 연습 카드와 겹침 */
   const gc = gcL ? `<p class="muted" style="margin:14px 4px 4px;font-size:.85rem">${md(gcL.date)} 레슨에서 선생님이 골라 넣은 비교예요</p>${gcHtml(gcL.compare)}` : "";
   const last = `<div class="card"><button class="ghost" id="goLesson" style="display:block;width:100%;text-align:left;border:0;padding:0;background:none"><b>📒 최근 레슨 노트</b><span class="muted"> · ${l0 ? md(l0.date) + " 레슨" : "아직 없어요"} ›</span>${l0 && (l0.highlight || l0.points?.[0]) ? `<div class="muted" style="margin-top:4px">${esc(String(l0.highlight || l0.points[0]).slice(0, 60))}</div>` : ""}</button>${l0?.best?.file_id ? `<div style="margin-top:8px">${pill(l0.best.file_id + "#h", md(l0.date) + " 베스트 듣기", l0.best.peaks)}</div>` : ""}</div>`;
-  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml()}${pitchLinkHtml()}${playGoHtml()}${grow}${gc}${last}${badgeCardHtml()}`;
+  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml()}${pitchLinkHtml()}${grow}${gc}${last}${badgeCardHtml()}`;
 }
 function timeline() {
   try { Brand.bar(); } catch {}
@@ -791,14 +790,13 @@ function timeline() {
     <audio id="allAu" class="hidden" controls></audio>`;
   snTabsPaint(unseen.length);
   if ($("goLesson")) $("goLesson").onclick = () => snTab("lesson");
-  if ($("goPlay")) $("goPlay").onclick = () => snTab("play");
   if ($("goSongs")) $("goSongs").onclick = () => songsView();
   document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => openLesson(b.dataset.l));
   try { pushPaint(); } catch {}
   if ($("myLes")) $("myLes").onclick = () => myLessons();
   if ($("gbHome")) $("gbHome").onclick = () => { myLessons(); setTimeout(() => $("myBadges")?.scrollIntoView({ block: "start" }), 50); };
   clearTimeout(badgeT); badgeT = setTimeout(() => badgeCheck(), 900);   // 첫 화면이 그려진 뒤 새 배지 알림
-  wirePlayers(); wireAlbum(ls);
+  wirePlayers(); wireAlbum(ls); try { if (typeof wireCompare === "function") wireCompare(); } catch {}   /* (12/16 윈드 서버 검토) 홈의 '같은 구절 그때와 지금' 번갈아 듣기 */
   if ($("playAll")) $("playAll").onclick = () => playSeries(bests.slice().reverse().map(l => l.best.file_id), $("allAu"), $("playAll"));
 }
 
@@ -863,7 +861,7 @@ function wirePills() {
       if (!b.classList.contains("open")) { document.querySelectorAll(".lp.open").forEach(x => x !== b && lpClose(x)); lpOpen(b); }
       else if (e.target.closest(".wv") && au.duration) { const r = b.querySelector(".wv").getBoundingClientRect(); au.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / (r.width || 1))) * au.duration; if (au.paused) au.play().catch(() => {}); return; }
       else if (!au.paused) { au.pause(); return; }
-      try { if (!au.getAttribute("src")) { ic.textContent = "…"; au.src = await audioUrl(b.dataset.lp.replace(/#[bsmpc]$/, "")); } await au.play(); } catch { paint(); }
+      try { if (!au.getAttribute("src")) { ic.textContent = "…"; au.src = await audioUrl(b.dataset.lp.replace(/#[bsmpch]$/, "")); } await au.play(); } catch { paint(); }
     };
   });
 }
@@ -933,11 +931,11 @@ function wirePlayers() {
       for (const ev of ["play", "pause", "ended", "timeupdate", "loadedmetadata"]) au.addEventListener(ev, ico);
       au.onerror = () => { b.textContent = "!"; if (tm) tm.textContent = "소리를 불러오지 못했어요. 선생님께 알려 주세요"; };
       b.onclick = async () => {
-        try { if (!au.getAttribute("src")) { b.textContent = "…"; au.src = await audioUrl(b.dataset.au.replace(/#[bsmpc]$/, "")); }
+        try { if (!au.getAttribute("src")) { b.textContent = "…"; au.src = await audioUrl(b.dataset.au.replace(/#[bsmpch]$/, "")); }
           if (au.paused) await au.play(); else au.pause(); } catch (e) { ico(); }
       };
     } else b.onclick = async () => {
-      try { b.textContent = "불러오는 중…"; au.src = await audioUrl(b.dataset.au.replace(/#[bsmpc]$/, "")); au.classList.remove("hidden"); b.classList.add("hidden"); await au.play(); }
+      try { b.textContent = "불러오는 중…"; au.src = await audioUrl(b.dataset.au.replace(/#[bsmpch]$/, "")); au.classList.remove("hidden"); b.classList.add("hidden"); await au.play(); }
       catch (e) { if (au.error) return; b.textContent = label; au.classList.add("hidden"); b.classList.remove("hidden"); }
     };
     const wv = [...document.querySelectorAll("[data-wv]")].find(x => x.dataset.wv === b.dataset.au);
@@ -1444,7 +1442,7 @@ function openLesson(id) {
       request: (action, extra = {}) => call(action, { lesson: id, ...extra }),
       getClip: () => {
         const a = [...document.querySelectorAll("audio")].find(a => !a.paused && a.id.startsWith("au_"));
-        const file_id = a?.id.slice(3).replace(/#[bsmpc]$/, "");
+        const file_id = a?.id.slice(3).replace(/#[bsmpch]$/, "");
         return allowed.includes(file_id) && Number.isFinite(a.currentTime) ? { file_id, seconds: Math.floor(a.currentTime) } : null;
       },
       playClip: async clip => {

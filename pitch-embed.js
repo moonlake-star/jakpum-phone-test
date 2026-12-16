@@ -34,7 +34,7 @@
   function cardInner(who) {
     if (!document.getElementById("pitchGoCss")) { const c = document.createElement("style"); c.id = "pitchGoCss"; c.textContent = CARD_CSS; document.head.appendChild(c); }
     const t = statText(who);
-    return `<span class="pgHd"><span class="pgIc">${MIC}</span><span class="pgTt"><b>연습 천재</b><small>음정 · 비브라토 · 발성</small></span><span class="pgCh" aria-hidden="true">›</span></span><span class="pgLb"><span>최근 14일 정확도</span>${t.lb}</span>${curveSvg(t.pts)}<span class="pgFt"><span class="pgL">${t.l}</span><span class="pgR">${t.r}</span></span>`;
+    return `<span class="pgHd"><span class="pgIc">${MIC}</span><span class="pgTt"><b>연습 천재</b><small>음정 · 비브라토 · 발성 · 게임</small></span><span class="pgCh" aria-hidden="true">›</span></span><span class="pgLb"><span>최근 14일 정확도</span>${t.lb}</span>${curveSvg(t.pts)}<span class="pgFt"><span class="pgL">${t.l}</span><span class="pgR">${t.r}</span></span>`;
   }
   function paint() { document.querySelectorAll("a.pitchGo[data-pitch-open]").forEach((a) => { a.innerHTML = cardInner(a.dataset.pitchOpen); }); }
   function open(who) {
