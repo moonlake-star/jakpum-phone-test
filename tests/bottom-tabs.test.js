@@ -5,12 +5,13 @@ const i = T.indexOf('const tab0 = LS.get("vn_tab")'), j = T.indexOf("ensureBotNa
 const panes = blk.split('<div class="pane" data-p="').slice(1).map((x) => ({ name: x.slice(0, x.indexOf('"')), html: x }));
 assert.deepStrictEqual(panes.map((p) => p.name), ["today", "stu", "prac", "more"], "목록 안 칸 순서");
 const where = (id) => panes.filter((p) => p.html.includes(`id="${id}"`)).map((p) => p.name);
-const must = { calBtn: "today", oneLine: null, todoCard: null, careBox: "today", nsBtn: "stu", joinReq: "stu", retBox: "stu", practiceBox: "prac", pitchAll: "prac", pitchRec: "prac", prefsBox: "more", advPermBox: "more", reload: "more" };
+const must = { vgBtn: "today", oneLine: null, todoCard: null, careBox: "today", nsBtn: "stu", joinReq: "stu", retBox: "stu", practiceBox: "prac", pitchAll: "prac", pitchRec: "prac", prefsBox: "more", advPermBox: "more", reload: "more" };
 for (const [id, p] of Object.entries(must)) if (p) assert.deepStrictEqual(where(id), [p], id + " 위치"); 
 assert.ok(!blk.includes('id="songBtn"') && panes[3].html.includes("${jamRow}"), "곡 서랍은 하단 칸, 합주는 더보기");
 assert.ok(blk.includes("oneLine + segHtml + todoHtml") && blk.includes("blocks.join"), "오늘 할 일·수강생 카드 배치");
 assert.ok(blk.split("segHtml").length - 1 === 2, "강사 필터는 오늘·수강생 양쪽");
-for (const id of ["calBtn", "nsBtn", "reload"]) assert.ok(T.includes(`$("${id}").onclick`), id + " 연결 유지");
+for (const id of ["nsBtn", "reload"]) assert.ok(T.includes(`$("${id}").onclick`), id + " 연결 유지");
+assert.ok(!blk.includes("레슨 캘린더</button>") && T.includes('closest("#lmOpen, #vgBtn")) lmOpen()') && T.includes("📈 보컬 그래프"), "(12/16 사용자) 홈 맨 위: 레슨 캘린더 버튼 → 보컬 그래프(레슨 모드)");
 assert.ok(T.includes("function setBotTab") && T.includes("function ensureBotNav") && /BOT_TABS = \[\["today", "🏠", "홈"\], \["cal"[^\]]*\], \["stu"[^\]]*\], \["songs"[^\]]*\], \["prac"[^\]]*\], \["more"/.test(T), "탭 함수");
 assert.ok(T.includes('#vList:not(.hidden)[data-tab="more"] ~ #lgFoot{display:block}'), "로그아웃은 더보기에서만");
 assert.ok(T.includes("#vList:not(.hidden) ~ #botNav { display:flex; }") && T.includes('#vList .pane { display:none; }'), "목록 화면에서만 하단 바");
