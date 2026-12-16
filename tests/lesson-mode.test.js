@@ -15,7 +15,7 @@ const N2 = LM._notesOf(fr, null); assert.strictEqual(N2[2].auto, 64);
 const fr2 = []; for (let i = 0; i < 20; i++) fr2.push({ t: i * 0.01, m: 61 }); assert.ok(LM._notesOf(fr2, { t: 0, minor: false })[0].unsure);
 // 선생님 앱: 스크립트·버튼·윈드 서버 연결(레슨모드 폴더)
 const H = fs.readFileSync(__dirname + "/../teacher/index.html", "utf8");
-assert.ok(/<script src="\.\.\/lesson-mode\.js\?v=\w+"><\/script>/.test(H) && H.includes('id="lmOpen"') && H.includes('x.name === "레슨모드"') && H.includes("LessonMode.open({ lmFolder"));
+assert.ok(/<script src="\.\.\/lesson-mode\.js\?v=\w+"><\/script>/.test(H) && !H.includes('id="lmOpen"') && H.includes('id="vgBtn"') && H.includes('x.name === "레슨모드"') && H.includes("LessonMode.open({ lmFolder"));
 // 윈드 서버 요청 이름 = 서버 lesson_mode.py와 같은 약속
 assert.ok(src.includes("`구간_${rid}.wav`") && src.includes("`요청_${rid}.json`") && src.includes('status: "queued"') && src.includes("r.vocal_id") && src.includes("r.mr_id"));
 assert.ok(src.includes("echoCancellation: false, noiseSuppression: false, autoGainControl: false"), "자동 음량·잡음 제거 끔");
