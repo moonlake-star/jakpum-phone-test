@@ -29,29 +29,23 @@
       for (let k = 0; k < 12; k++) chroma[k] += fr[k]; }
     if (!chroma.some(v => v > 0)) return null;
     const corr = (a, b) => { const ma = a.reduce((p, v) => p + v, 0) / 12, mb = b.reduce((p, v) => p + v, 0) / 12; let n = 0, da = 0, db = 0; for (let i = 0; i < 12; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; } return n / Math.sqrt(da * db || 1); };
-    let best = null; for (let t = 0; t < 12; t++) for (const minor of [false, true]) { const prof = (minor ? KP.min : KP.maj).map((_, i) => (minor ? KP.min : KP.maj)[(i - t + 12) % 12]), r = corr(Array.from(chroma), prof); if (!best || r > best.r) best = { t, minor, r }; }
-    return best && best.r > 0.3 ? { t: best.t, minor: best.minor, auto: true } : null;
+    let best = null; const all = []; for (let t = 0; t < 12; t++) for (const minor of [false, true]) { const prof = (minor ? KP.min : KP.maj).map((_, i) => (minor ? KP.min : KP.maj)[(i - t + 12) % 12]), r = corr(Array.from(chroma), prof); all.push({ t, minor, r }); if (!best || r > best.r) best = { t, minor, r }; }
+    if (!best || best.r <= 0.3) return null;
+    // (코덱스 [70] P1) 1위와 음계가 다른 조(나란한조 = 같은 음계라 제외) 중 2위와 점수 차가 작으면 '조 미확정' — 피아노로 한 코드만 반복할 때 등
+    const pcs = (k) => new Set((k.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map(x => (x + k.t) % 12)), bs = [...pcs(best)].sort().join(), r2 = Math.max(-1, ...all.filter(k => [...pcs(k)].sort().join() !== bs).map(k => k.r));
+    return { t: best.t, minor: best.minor, auto: true, amb: best.r - r2 < 0.05 };
   }
   function pkOf(buf) {   // MR 크기 파형(0.05초) — 보컬 그래프 화면과 같은 반투명 막대
     if (!buf || !buf.getChannelData) return null; if (buf._lmw) return buf._lmw; const sr = buf.sampleRate, hop = Math.round(sr * 0.05), n = Math.floor(buf.length / hop), d = buf.getChannelData(0), pk = new Float32Array(n); let mx = 0;
     for (let i = 0; i < n; i++) { let m = 0; for (let j = i * hop, e = j + hop; j < e; j += 8) { const v = Math.abs(d[j]); if (v > m) m = v; } pk[i] = m; if (m > mx) mx = m; } if (mx > 0) for (let i = 0; i < n; i++) pk[i] /= mx;
     return (buf._lmw = { pk, hop: 0.05 }); }
   // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능') 앞뒤 1초 안의 부른 음(가운데값)과 12반음 넘게 떨어진 점 = 잘못 잡은 음(숨·잡음·배음) → 지움
-  const LEAP = 11.5, CTX = 1.0;   // 1옥타브 "이상"(tune.js·서버와 같은 기준)
-  function leapOk(fr, i, t, m) { const v = []; for (let j = i - 1; j >= 0 && t - fr[j].t <= CTX; j--) if (fr[j].m != null) v.push(fr[j].m); if (v.length < 4) return true; v.sort((a, b) => a - b); return Math.abs(m - v[v.length >> 1]) < LEAP; }   // 녹음 중(앞만 봄)
-  function despike(fr) {   // 멈춘 뒤: 앞뒤 1초를 함께 보고 두 번 · 주변 음이 없는 0.15초 미만 외딴 조각도 지움
-    let out = fr.map(f => ({ ...f }));
-    for (let pass = 0; pass < 2; pass++) { const nx = out.map(f => ({ ...f }));
-      for (let i = 0; i < out.length; i++) { const f = out[i]; if (f.m == null) continue; const v = [];
-        for (let j = i - 1; j >= 0 && f.t - out[j].t <= CTX; j--) if (out[j].m != null) v.push(out[j].m);
-        for (let j = i + 1; j < out.length && out[j].t - f.t <= CTX; j++) if (out[j].m != null) v.push(out[j].m);
-        if (v.length >= 4) { v.sort((a, b) => a - b); if (Math.abs(f.m - v[v.length >> 1]) >= LEAP) nx[i].m = null; } }
-      out = nx; }
-    for (let i = 0; i < out.length;) { if (out[i].m == null) { i++; continue; } let j = i; while (j + 1 < out.length && out[j + 1].m != null && out[j + 1].t - out[j].t < 0.05) j++;
-      const a = out[i].t, b = out[j].t; if (b - a < 0.15) { let near = false; for (let k = 0; k < out.length; k++) if ((k < i || k > j) && out[k].m != null && Math.abs(out[k].t - (a + b) / 2) <= CTX && Math.abs(out[k].m - out[i].m) < LEAP) { near = true; break; } if (!near) for (let k = i; k <= j; k++) out[k].m = null; }
-      i = j + 1; }
-    // (12/16 사용자 '둘 다 진행') 사람이 낼 수 없는 속도로 순간 꺾이는 선(0.12초 미만 · 3반음 넘게 벗어남 · 1초에 100반음 넘는 기울기) → 지움 (tune.js steepCut과 같은 규칙)
-    if (G.Tune && G.Tune._steepCut) for (const k of G.Tune._steepCut(out.map(f => f.t), out.map(f => f.m), 1, 3, 100)) out[k].m = null;
+  // (12/16 사용자 '한 번에 1옥타브 이상 도약은 불가능' · 코덱스 [70]) 규칙은 tune.js leapIdx와 같음(보컬 그래프 화면과 똑같이 보이게)
+  const LEAP = 12, CTX = 1.0;
+  function leapOk(fr, i, t, m) { const v = []; for (let j = i - 1; j >= 0 && t - fr[j].t <= CTX; j--) if (fr[j].m != null) v.push(fr[j].m); if (v.length < 4) return true; v.sort((a, b) => a - b); const h = v.length >> 1; return Math.abs(m - (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2)) < LEAP; }   // 녹음 중 화면만(원래 높이는 m0에 보관)
+  function despike(fr) {   // 멈춘 뒤: 원래 높이(m0)로 다시 판정
+    const out = fr.map(f => ({ ...f, m: f.m0 !== undefined ? f.m0 : f.m })); const TU = G.Tune;
+    if (TU && TU._leapIdx) for (const k of TU._leapIdx(out.map(f => f.t), out.map(f => f.m), LEAP)) out[k].m = null;
     return out; }
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -392,7 +386,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         say("MR을 못 바꿨어요 — 그 전 설정 그대로예요 · " + (e && e.message || e)); }
     }
     // 지금 음표를 맞출 조: 이어폰 = 고른 MR의 조 · 스피커·라이브 = 그 녹음에서 자동 인식한 조(곡서랍 MR과 무관)
-    function kNow() { const T = S.take; return T && T.mode === "spk" ? T.key || null : S.mode === "spk" ? null : S.key; }
+    function kNow() { const T = S.take; return T && T.mode === "spk" ? (S.view && S.view.key) || null : S.mode === "spk" ? null : S.key; }
     function syncKeySel() { ks.value = S.key == null ? "" : (S.key.minor ? "m" : "") + S.key.t; }
     const stuSel = q("[data-a=stu]"), stuList = typeof host.students === "function" ? (host.students() || []) : [];
     const stuName = () => (stuList.find(x => x.id === S.stu) || {}).name || "";
@@ -450,7 +444,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     function frame(sr, end) { if (end < WIN) return;   // 창이 다 차기 전엔 건너뜀(윈드 서버 분리 뒤 다시 잰 것과 시간 기준이 같게)
       for (let i = 0; i < WIN; i++) lin[i] = S.ring[(S.rp + i) % WIN]; let e = 0; for (let i = 0; i < WIN; i += 4) e += lin[i] * lin[i]; const rms = Math.sqrt(e / (WIN / 4));
       const r = rms > 0.004 ? yin(lin, sr, 0.15) : null, m = r && r.clarity > 0.75 && r.freq > 70 && r.freq < 1100 ? f2m(r.freq) : null;
-      const t = (end - WIN / 2) / sr; S.fr.push({ t, m: m == null ? null : leapOk(S.fr, S.fr.length, t, m) ? m : null, rms }); }
+      const t = (end - WIN / 2) / sr; S.fr.push({ t, m: m == null ? null : leapOk(S.fr, S.fr.length, t, m) ? m : null, m0: m, rms }); }
     function stopMic() { try { S.node && (S.node.src.disconnect(), S.node.node.disconnect(), S.node.mute.disconnect()); } catch {} S.node = null; try { S.stream && S.stream.getTracks().forEach(t => t.stop()); } catch {} S.stream = null;
       if (S.mrSrc) { try { S.mrSrc.stop(); } catch {} S.mrSrc = null; } S.recG = null; }
     function stop() {
@@ -462,7 +456,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       S.take = { id: S.takeId, pcm: all, sr, fr: S.fr, mrOff: S.mrAt0 != null && S.t0ctx >= 0 ? S.t0ctx - S.mrAt0 + S.recOfs - lat : null, lat, mode: S.mode, mr: S.recMr || null, edits: [] };
       S.recMr = null;
       // (12/16 사용자 '곡서랍 MR 안 쓰고 다른 스피커로 틀거나 피아노·기타를 직접 치면서') 스피커·라이브 = 곡서랍 MR·키와 무관 → 조는 이번 녹음(반주가 섞인 소리)에서 자동 인식
-      if (S.mode === "spk") { const n = all.length; S.take.key = detectKey({ sampleRate: sr, numberOfChannels: 1, length: n, duration: n / sr, getChannelData: () => all }); if (S.take.key) S.take.key.auto = true; }
+
       if (S.n < sr * 1.5) { S.take = null; say("너무 짧아요 — 조금 더 불러 주세요"); paint(); draw(); return; }
       makeView(); paint();
       if (S.take && S.take.mode === "spk" && S.view && !S.view.sep && host.lmFolder && host.upload) setTimeout(() => { if (S.view && !S.rec && !S.closed && !S.pend) { q("[data-a=ws]").click(); if (S.view.notes.length) openBig(); } }, 60);   // (12/16 사용자 '분리 기다리는 동안 그래프 볼 수 있게') 분리 전 그래프(대략)를 바로 띄우고, 분리가 끝나면 목소리만의 그래프로 바꿔 띄움 · 그 사이 고친 음은 그대로 옮겨 붙음   // 스피커·라이브: 멈추면 바로 윈드 서버 분리 → 끝나면 보컬 그래프 화면
@@ -478,10 +472,12 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     function makeView(voc, mrBuf) {
       const T = S.take; if (!T) return; const sr = T.sr, segS = Math.min(S.seg, T.pcm.length / sr), a = Math.max(0, T.pcm.length - Math.round(segS * sr));
       let x = T.pcm.subarray(a), fr;
-      if (voc) { x = voc; fr = trackOffline(voc, sr); if (T.mode === "spk" && mrBuf && mrBuf.getChannelData) T.key = detectKey(mrBuf) || T.key; /* 분리된 반주가 있으면 그걸로 조를 다시 봄(더 정확) */ } else fr = T.fr.filter(f => f.t >= a / sr).map(f => ({ ...f, t: f.t - a / sr }));
+      if (voc) { x = voc; fr = trackOffline(voc, sr); } else fr = T.fr.filter(f => f.t >= a / sr).map(f => ({ ...f, t: f.t - a / sr }));
       fr = despike(fr);
       const t0 = performance.now();
-      S.view = { x, sr, fr, notes: [], a, segS, mrBuf: mrBuf || null, sep: !!voc, ms: 0 };
+      // (12/16 사용자 '피아노·기타를 직접 치면서' · 코덱스 [70] P1) 스피커·라이브 = 이 구간 소리(분리됐으면 반주)에서 조를 따로 인식 · 애매하면 '조 미확정'(가까운 반음으로만 맞춤)
+      let vk = null; if (T.mode === "spk") { const src = mrBuf && mrBuf.getChannelData ? mrBuf : { sampleRate: sr, numberOfChannels: 1, length: x.length, duration: x.length / sr, getChannelData: () => x }; const k = detectKey(src); vk = k && !k.amb ? k : null; }
+      S.view = { x, sr, fr, notes: [], a, segS, mrBuf: mrBuf || null, sep: !!voc, ms: 0, key: vk };
       S.view.notes = applyEdits(notesOf(fr, kNow()), S.view); S.sel = null;
       rerender(); S.view.ms = performance.now() - t0;
       const notes = S.view.notes, unsure = notes.filter(n => n.unsure && n.tg == null).length;

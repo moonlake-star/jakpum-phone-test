@@ -909,8 +909,10 @@
     let i = 0; while (i < n - 1 && t >= bd[i + 1]) i++;
     return i + Math.min(1, (t - bd[i]) / Math.max(0.04, bd[i + 1] - bd[i]));
   }
-  function draw(el, cv, t, lv, st) {
-    if (cv && cv._lp !== cv.pts) leapClean(cv);
+  function draw(el, cv, t, lv, st) {   // 그릴 때만 1옥타브 도약·급꺾임 숨긴 사본으로 바꿔 끼웠다가 바로 원본으로(원본 자료는 그대로)
+    const raw = cv && cv.pts, D = raw ? leapView(cv) : raw; if (D === raw) return draw0(el, cv, t, lv, st);
+    cv.pts = D; try { return draw0(el, cv, t, lv, st); } finally { cv.pts = raw; } }
+  function draw0(el, cv, t, lv, st) {
     // (12/11 사용자 '노래 시작 1초 전으로 누르면 블롭·그래프·가사가 오른쪽에서 스크롤해 도착한 것처럼 짧은 애니') 0.42초 동안 1.2초 앞 시각에서 미끄러져 옴(시간 글자는 실제 시각 그대로)
     if (st && st.slide) { const k_ = (performance.now() - st.slide.at) / 420; if (k_ >= 1 || st.dragging) st.slide = null; else t = Math.max(0, t - 1.2 * Math.pow(1 - k_, 3)); }
     LT = !!(st && st.light);
@@ -2272,38 +2274,44 @@
     const watch = () => { if (!el.isConnected) return; const s = ss(); if (s.busy && Date.now() - t0 < 15000) { busyT = setTimeout(watch, 250); return; } paint(); if (!s.fail) { const b = el.querySelector(".teBar"); if (b) b.classList.add("go"); tm = setTimeout(close, 3000); } };
     watch(); setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
     return el; }
-  // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능') 앞뒤 1초 안의 부른 음(가운데값)과 12반음 넘게 떨어진 점 = 잘못 잡은 음 → 그래프에서 뺌(두 번 · 서버 pitch.leap_mask와 같은 규칙)
-  //   주변에 이어지는 음 없이 0.15초도 안 되는 외딴 조각도 뺌. 길게 이어 부른 곳(1초 넘게)은 자기 자신이 가운데값이 되므로 그대로. 화면 표시만 바꿈(원본 파일·소리는 그대로)
-  const LEAP_C = 1150, LEAP_W = 1.0;   // 1옥타브(1200) "이상" — 음정이 조금 모자란 옥타브 오류(11.5반음)까지
+  // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능' · 코덱스 [70] 반영) 화면에서만 숨김 — 원본 cv.pts(미리듣기 보정·저장에 쓰임)는 절대 안 바꿈
+  //   ① 앞뒤 1초 다른 부른 점 가운데값(짝수면 두 값 평균)과 1옥타브(OCT) 이상 떨어진 점 — 단 0.3초 넘게 이어진 덩어리는 진짜 음일 수 있어 그대로(두 번)
+  //   ② 0.15초 미만 외딴 조각: 앞뒤 1초에 다른 부른 음이 있는데 1옥타브 안 이웃이 하나도 없을 때만(앞뒤가 다 조용한 짧은 음은 그대로)
+  //   ③ steepCut: 0.12초 미만 · 3반음 넘게 벗어나며 1초에 100반음보다 빠르게 꺾이는 선
+  function leapIdx(T, V0, OCT) {
+    const n = V0.length, H = new Set(), W = V0.slice();
+    for (let pass = 0; pass < 2; pass++) { const cand = new Uint8Array(n); let lo = 0, hi = 0;
+      for (let i = 0; i < n; i++) { if (W[i] == null) continue; while (T[lo] < T[i] - 1) lo++; if (hi < i) hi = i; while (hi + 1 < n && T[hi + 1] <= T[i] + 1) hi++;
+        const v = []; for (let j = lo; j <= hi; j++) if (j !== i && W[j] != null) v.push(W[j]); if (v.length < 4) continue; v.sort((a, b) => a - b);
+        const h = v.length >> 1, m = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; if (Math.abs(W[i] - m) >= OCT) cand[i] = 1; }
+      for (let i = 0; i < n;) { if (!cand[i]) { i++; continue; } let j = i; while (j + 1 < n && cand[j + 1] && T[j + 1] - T[j] < 0.06) j++;
+        if (T[j] - T[i] < 0.3) for (let k = i; k <= j; k++) { W[k] = null; H.add(k); } i = j + 1; } }
+    for (let i = 0; i < n;) { if (W[i] == null) { i++; continue; } let j = i; while (j + 1 < n && W[j + 1] != null && T[j + 1] - T[j] < 0.06) j++;
+      if (T[j] - T[i] < 0.15) { const mid = (T[i] + T[j]) / 2; let any = false, near = false;
+        for (let k = i - 1; k >= 0 && mid - T[k] <= 1 && !near; k--) if (W[k] != null) { any = true; if (Math.abs(W[k] - W[i]) < OCT) near = true; }
+        for (let k = j + 1; k < n && T[k] - mid <= 1 && !near; k++) if (W[k] != null) { any = true; if (Math.abs(W[k] - W[i]) < OCT) near = true; }
+        if (any && !near) for (let k = i; k <= j; k++) { W[k] = null; H.add(k); } }
+      i = j + 1; }
+    for (const k of steepCut(T, W, 1, OCT / 4, OCT * 100 / 12)) H.add(k);
+    return H; }
   function steepCut(T, V, _u, DEV, RATE) {   // V = 값 배열(null = 소리 없음) · DEV = 벗어난 양 · RATE = 1초당 변화 한도(같은 단위)
-    const n = V.length, out = [], dev = new Array(n).fill(false); let lo = 0, hi = 0;
+    const n = V.length, out = [], dev = new Uint8Array(n); let lo = 0, hi = 0;
     for (let i = 0; i < n; i++) { if (V[i] == null) continue; while (T[lo] < T[i] - 0.5) lo++; if (hi < i) hi = i; while (hi + 1 < n && T[hi + 1] <= T[i] + 0.5) hi++;
-      const v = []; for (let j = lo; j <= hi; j++) if (V[j] != null) v.push(V[j]); if (v.length < 6) continue; v.sort((a, b) => a - b); dev[i] = Math.abs(V[i] - v[v.length >> 1]) > DEV; }
+      const v = []; for (let j = lo; j <= hi; j++) if (V[j] != null) v.push(V[j]); if (v.length < 6) continue; v.sort((a, b) => a - b); dev[i] = Math.abs(V[i] - v[v.length >> 1]) > DEV ? 1 : 0; }
     const rate = (i, j) => (V[i] != null && V[j] != null && T[j] - T[i] > 0 && T[j] - T[i] < 0.05) ? Math.abs(V[j] - V[i]) / (T[j] - T[i]) : 0;
     for (let i = 0; i < n;) { if (!dev[i]) { i++; continue; } let j = i; while (j + 1 < n && dev[j + 1]) j++;
       if (T[j] - T[i] < 0.12) { let r = Math.max(i > 0 ? rate(i - 1, i) : 0, j + 1 < n ? rate(j, j + 1) : 0); for (let k = i; k < j; k++) r = Math.max(r, rate(k, k + 1)); if (r > RATE) for (let k = i; k <= j; k++) out.push(k); }
       i = j + 1; }
     return out; }
-  function leapClean(cv) {
-    if (!cv || !Array.isArray(cv.pts) || cv._lp === cv.pts) return; const P = cv.pts, n = P.length;
-    try { Object.defineProperty(cv, "_lp", { value: P, configurable: true, writable: true }); } catch { return; }
-    const T = P.map(p => +p[0]); let V = P.map(p => (p[1] == null || !Number.isFinite(+p[1]) ? null : +p[1])); const cut = new Set();
-    for (let pass = 0; pass < 2; pass++) { const nx = V.slice(); let lo = 0, hi = 0;
-      for (let i = 0; i < n; i++) { if (V[i] == null) continue; while (T[lo] < T[i] - LEAP_W) lo++; if (hi < i) hi = i; while (hi + 1 < n && T[hi + 1] <= T[i] + LEAP_W) hi++;
-        const v = []; for (let j = lo; j <= hi; j++) if (j !== i && V[j] != null) v.push(V[j]); if (v.length < 4) continue; v.sort((a, b) => a - b);
-        if (Math.abs(V[i] - v[v.length >> 1]) >= LEAP_C) { nx[i] = null; cut.add(i); } }
-      V = nx; }
-    for (let i = 0; i < n;) { if (V[i] == null) { i++; continue; } let j = i; while (j + 1 < n && V[j + 1] != null && T[j + 1] - T[j] < 0.06) j++;
-      if (T[j] - T[i] < 0.15) { const mid = (T[i] + T[j]) / 2; let near = false; for (let k = 0; k < n && !near; k++) if ((k < i || k > j) && V[k] != null && Math.abs(T[k] - mid) <= LEAP_W && Math.abs(V[k] - V[i]) < LEAP_C) near = true;
-        if (!near && n > 8) for (let k = i; k <= j; k++) { V[k] = null; cut.add(k); } }
-      i = j + 1; }
-    // (12/16 사용자 '둘 다 진행') 사람이 낼 수 없는 속도로 순간 꺾이는 선: 앞뒤 0.5초 가운데값에서 3반음 넘게 벗어난 0.12초 미만 덩어리 중
-    //   들어가거나 나오는 기울기가 1초에 100반음(10ms에 1반음)을 넘는 것 → 뺌. 천천히 미끄러지는 꺾기·스쿱은 그대로
-    for (const i of steepCut(T, V, 100, 300, 10000)) { V[i] = null; cut.add(i); }
-    for (const i of cut) { const p = P[i]; for (let k = 1; k < p.length; k++) p[k] = null; }
-  }
+  // 화면용 사본: 숨길 줄만 새 배열(값 없음), 나머지 줄은 원본 줄을 그대로 공유(고친 값이 바로 보임)
+  function leapView(cv) {
+    const P = cv && cv.pts; if (!Array.isArray(P) || P.length < 9) return P; const c = cv._lpV;
+    if (c && c.P === P && c.n === P.length) return c.D;
+    const H = leapIdx(P.map(p => +p[0]), P.map(p => (p[1] == null || !Number.isFinite(+p[1]) ? null : +p[1])), 1200);
+    const D = H.size ? P.map((p, i) => (H.has(i) ? [p[0], ...p.slice(1).map(() => null)] : p)) : P;
+    try { Object.defineProperty(cv, "_lpV", { value: { P, n: P.length, D }, configurable: true, writable: true }); } catch {}
+    return D; }
   function openFull(src, cv, getT, getLv, seek, o) {
-    leapClean(cv);
     tonePre();
     if (document.getElementById("tuneFs")) return;
     if (o && typeof o.editLock === "function" && o.editLock()) return;   // (12/06 사용자 '만드는 동안엔 고치면 안 되지') 완성본을 만드는 중이면 고치기 화면을 열지 않음(안내는 부르는 쪽)
@@ -3209,5 +3217,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapClean = leapClean; G.Tune._steepCut = steepCut;
+  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapIdx = leapIdx; G.Tune._leapView = leapView; G.Tune._steepCut = steepCut;
 })(typeof window !== "undefined" ? window : globalThis);
