@@ -10,7 +10,8 @@ label{display:flex;gap:8px;align-items:center;margin-top:10px;color:#c9d1dc}</st
 <h2 style="margin:0 0 6px">레슨 모드 · 폰 속도 재기</h2>
 <p style="margin:0 0 8px;color:#9aa4b2">레슨 중 '방금 부른 30초'를 이 기기 안에서 처리하면 몇 초 걸리는지 잽니다. 합성 소리만 쓰고, 녹음·개인정보는 없어요.</p>
 <p style="margin:0 0 8px;color:#9aa4b2">① 음정 그래프 ② 즉석 보정 ③ 보컬 분리(MR 빼기, 모델 67MB를 처음 한 번 내려받음 — 와이파이 권장) 순서예요. 끝나면 '결과 복사'를 눌러 채팅에 붙여 넣거나 화면을 캡처해 주세요.</p>
-<label><input type="checkbox" id="sep" checked> ③ 보컬 분리도 재기 (2~5분 걸릴 수 있음)</label>
+<label>③ 보컬 분리: <select id="sep" style="font:inherit;padding:6px;border-radius:8px"><option value="auto">그래픽 가속 되면 그것만(권장)</option><option value="wasm">일반 처리(WASM)만</option><option value="both">둘 다</option><option value="off">안 재기</option></select></label>
+<div id="prev"></div>
 <button id="go">속도 재기 시작</button><button id="cp" class="s" disabled>결과 복사</button><div id="out"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
 <script>
@@ -62,7 +63,12 @@ function pvPsola(x, sr, f0, rat) {   // TD-PSOLA: 분석 표시(주기마다 봉
 }
 
 
-const out = document.getElementById("out"), log = [], add = (h, t) => { const d = document.createElement("div"); d.className = "r"; d.innerHTML = h; out.appendChild(d); if (t) log.push(t); return d; };
+const out = document.getElementById("out"), log = [], add = (h, t) => { const d = document.createElement("div"); d.className = "r"; d.innerHTML = h; out.appendChild(d); if (t) { log.push(t); try { localStorage.setItem("spd_log", JSON.stringify(log)); } catch {} } return d; };
+// (12/16 아이폰 사파리 '문제가 반복적으로 발생') 브라우저가 메모리 부족으로 탭을 닫아도 어디서 멈췄는지 남김
+const stage = (n) => { try { n ? localStorage.setItem("spd_stage", n) : localStorage.removeItem("spd_stage"); } catch {} };
+{ let st_ = null, lg = []; try { st_ = localStorage.getItem("spd_stage"); lg = JSON.parse(localStorage.getItem("spd_log") || "[]"); } catch {}
+  if (st_) { const d = document.getElementById("prev"); d.className = "r"; d.innerHTML = `<span class=bad>지난번에 '${st_}' 도중 브라우저가 멈췄어요</span> <small>(이 기기 메모리로는 그 단계가 버거움 — 그것도 측정 결과예요)</small><br><small>${lg.join("<br>")}</small><br><button class=s id=cpPrev>지난번 결과 복사</button>`;
+    document.getElementById("cpPrev").onclick = async () => { const t = "[레슨모드 속도]\n" + lg.join("\n") + "\n멈춤: " + st_; try { await navigator.clipboard.writeText(t); } catch { prompt("길게 눌러 복사", t); } }; } }
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
 function voice(sr, dur) { const n = Math.round(sr * dur), y = new Float32Array(n), f0 = new Float32Array(n); let ph = 0;
   for (let i = 0; i < n; i++) { const st = Math.floor(i / sr / 0.5) % 8, base = 220 * 2 ** ([0, 2, 4, 5, 7, 5, 4, 2][st] / 12 + 0.3 / 12), f = base * 2 ** (0.4 / 12 * Math.sin(2 * Math.PI * 5.5 * i / sr)); f0[i] = f; ph += 2 * Math.PI * f / sr;
@@ -79,16 +85,16 @@ async function fixTest(sr) {
   const t0 = performance.now(); for (let i = 0; i < y.length; i++) { const m = 69 + 12 * Math.log2(f0[i] / 440), tg = Math.round(m); rat[i] = 2 ** ((tg - m) / 12); }
   pvPsola(y, sr, f0, rat); const ms = performance.now() - t0;
   add(`② 즉석 보정(30초 분량, 스냅+다시 만들기): <span class=big>${s1(ms)}</span>`, `보정30초 ${s1(ms)}`); return ms; }
-async function getModel(st) {
+async function getModel(st) {   // (12/16 아이폰 사파리 멈춤) 조각을 모았다 다시 붙이면 모델이 메모리에 두 벌 → 처음부터 한 벌짜리 칸에 바로 씀
   const url = "models/UVR-MDX-NET-Voc_FT.onnx", t0 = performance.now(), res = await fetch(url); if (!res.ok) throw new Error("모델 내려받기 실패 " + res.status);
-  const len = +res.headers.get("content-length") || 66762490, rd = res.body.getReader(), parts = []; let got = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; st.innerHTML = `③ 모델 내려받는 중 ${Math.round(got / len * 100)}%`; }
-  const a = new Uint8Array(got); let o = 0; for (const p of parts) { a.set(p, o); o += p.length; }
+  const len = +res.headers.get("content-length") || 66762490; let a = new Uint8Array(len), got = 0; const rd = res.body.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) break; if (got + value.length > a.length) { const b = new Uint8Array(Math.max(a.length * 1.2, got + value.length) | 0); b.set(a.subarray(0, got)); a = b; } a.set(value, got); got += value.length; st.innerHTML = `③ 모델 내려받는 중 ${Math.round(got / len * 100)}%`; }
+  if (got !== a.length) a = a.subarray(0, got);
   const ms = performance.now() - t0; add(`③ 모델 받기(${(got / 1e6).toFixed(0)}MB): ${s1(ms)} <small>(두 번째부터는 기기 저장분을 써서 빨라짐)</small>`, `모델받기 ${s1(ms)}`); return a; }
 async function sepTest(model, ep) {
   const st = add(`③ 보컬 분리 — ${ep} 준비 중…`);
   try {
-    const t0 = performance.now(); const ses = await ort.InferenceSession.create(model, { executionProviders: [ep], graphOptimizationLevel: "all" }); const tl = performance.now() - t0;
+    const t0 = performance.now(); const ses = await ort.InferenceSession.create(model, { executionProviders: [ep], graphOptimizationLevel: "all", enableCpuMemArena: false, enableMemPattern: false }); const tl = performance.now() - t0;
     const shape = [1, 4, 3072, 256], data = new Float32Array(4 * 3072 * 256); for (let i = 0; i < data.length; i++) data[i] = (Math.random() - 0.5) * 0.1;
     const feed = { [ses.inputNames[0]]: new ort.Tensor("float32", data, shape) }, runs = [];
     for (let k = 0; k < 2; k++) { st.innerHTML = `③ 보컬 분리 — ${ep} 시험 ${k + 1}/2…`; await wait(); const a = performance.now(); const r = await ses.run(feed); const o = r[ses.outputNames[0]]; if (o.getData) await o.getData(); runs.push(performance.now() - a); }
@@ -100,22 +106,24 @@ async function sepTest(model, ep) {
   } catch (e) { st.innerHTML = `③ 보컬 분리 — ${ep}: <span class=bad>안 됨</span> <small>${String(e && e.message || e).slice(0, 160)}</small>`; log.push(`분리[${ep}] 안 됨 ${String(e && e.message || e).slice(0, 80)}`); }
 }
 document.getElementById("go").onclick = async (ev) => {
-  const btn = ev.target; btn.disabled = true; out.innerHTML = ""; log.length = 0;
+  const btn = ev.target; btn.disabled = true; out.innerHTML = ""; log.length = 0; try { localStorage.removeItem("spd_log"); } catch {} const pv = document.getElementById("prev"); pv.innerHTML = ""; pv.className = "";
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)(), sr = ac.sampleRate; try { ac.close(); } catch {}
     const gpu = !!navigator.gpu; let gpuOk = false; if (gpu) { try { gpuOk = !!(await navigator.gpu.requestAdapter()); } catch {} }
     const info = `${navigator.hardwareConcurrency || "?"}코어 · 메모리 ${navigator.deviceMemory ? navigator.deviceMemory + "GB↑" : "?"} · ${sr}Hz · WebGPU ${gpuOk ? "됨" : gpu ? "어댑터 없음" : "없음"} · 여러 스레드 ${self.crossOriginIsolated ? "됨" : "안 됨"}`;
     add("기기: " + info + "<br><small>" + navigator.userAgent.slice(0, 140) + "</small>", "기기 " + info + " | " + navigator.userAgent.slice(0, 120));
-    await wait(); const a = await pitchTest(sr); await wait(); const b = await fixTest(sr);
+    stage("① 음정 그래프"); await wait(); const a = await pitchTest(sr); stage("② 즉석 보정"); await wait(); const b = await fixTest(sr); stage(null);
     add(`①+② 합계(분리 없이 = 이어폰·인터페이스로 목소리만 받을 때): <span class=big>${s1(a + b)}</span>`, `분리없이합계 ${s1(a + b)}`);
-    if (document.getElementById("sep").checked) {
+    const mode = document.getElementById("sep").value;
+    if (mode !== "off") {
       if (!window.ort) throw new Error("분리 엔진(onnxruntime-web)을 못 불러옴");
       ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/"; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-      const st = add("③ 모델 내려받는 중…"); const model = await getModel(st); st.remove();
-      if (gpuOk) await sepTest(model, "webgpu");
-      await sepTest(model, "wasm");
+      stage("③ 모델 내려받기"); const st = add("③ 모델 내려받는 중…"); const model = await getModel(st); st.remove();
+      const eps = mode === "wasm" ? ["wasm"] : mode === "both" ? (gpuOk ? ["webgpu", "wasm"] : ["wasm"]) : [gpuOk ? "webgpu" : "wasm"];
+      for (const ep of eps) { stage("③ 보컬 분리 " + ep); await sepTest(model, ep); }
+      stage(null);
     }
-    add("끝. '결과 복사'를 눌러 채팅에 붙여 넣어 주세요.");
+    stage(null); add("끝. '결과 복사'를 눌러 채팅에 붙여 넣어 주세요.");
   } catch (e) { add(`<span class=bad>멈춤: ${String(e && e.message || e).slice(0, 200)}</span>`, "멈춤 " + String(e && e.message || e).slice(0, 100)); }
   btn.disabled = false; document.getElementById("cp").disabled = false;
 };
