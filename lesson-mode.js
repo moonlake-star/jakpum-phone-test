@@ -465,7 +465,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       if (S.mode === "spk") { const n = all.length; S.take.key = detectKey({ sampleRate: sr, numberOfChannels: 1, length: n, duration: n / sr, getChannelData: () => all }); if (S.take.key) S.take.key.auto = true; }
       if (S.n < sr * 1.5) { S.take = null; say("너무 짧아요 — 조금 더 불러 주세요"); paint(); draw(); return; }
       makeView(); paint();
-      if (S.take && S.take.mode === "spk" && S.view && !S.view.sep && host.lmFolder && host.upload) setTimeout(() => { if (S.view && !S.rec && !S.closed && !S.pend) q("[data-a=ws]").click(); }, 60);   // 스피커·라이브: 멈추면 바로 윈드 서버 분리 → 끝나면 보컬 그래프 화면
+      if (S.take && S.take.mode === "spk" && S.view && !S.view.sep && host.lmFolder && host.upload) setTimeout(() => { if (S.view && !S.rec && !S.closed && !S.pend) { q("[data-a=ws]").click(); if (S.view.notes.length) openBig(); } }, 60);   // (12/16 사용자 '분리 기다리는 동안 그래프 볼 수 있게') 분리 전 그래프(대략)를 바로 띄우고, 분리가 끝나면 목소리만의 그래프로 바꿔 띄움 · 그 사이 고친 음은 그대로 옮겨 붙음   // 스피커·라이브: 멈추면 바로 윈드 서버 분리 → 끝나면 보컬 그래프 화면
       else if (S.view && S.view.notes.length && G.Tune && G.Tune.openFull) setTimeout(() => { if (S.view && !S.rec && !S.closed) openBig(); }, 60);   // (12/16 사용자 '확인할 땐 보컬 그래프와 같은 화면') 멈추면 바로 그 화면 · ✕·뒤로 = 레슨 화면
     }
     // 강사가 고친 음표 = 녹음 전체 기준 표본 자리로 기억 → 구간·조를 바꿔도 다시 붙임(P1-10)
