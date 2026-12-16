@@ -78,7 +78,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 수동 입력·붙여 넣기 창에 '넣고 자동 싱크'
   assert(app.includes('data-a="pasteAuto"') && app.includes("again = S.mus && S.song"));
   // (12/15) 가사 설계 재검토: 확인 필요 알림·고치기 화면(그 줄만 옮김)·넣지 못한 줄·저장 전 알림
-  assert(app.includes('data-a="fix"') && app.includes("지금 이 줄 시작") && app.includes("이 줄만 옮겨지고") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
+  assert(app.includes('data-a="fix"') && app.includes("이 가사줄을 이 위치에 옮기기") && app.includes("이 줄만 옮겨지고") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
@@ -88,5 +88,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/17) 긴 줄 안에 충분히 쉬는 곳이 있으면 두 줄로, 고르게 부르면 그대로
   { const w = "굽이 굽이 살아온 자욱마다 가시발길 서러운 내 인생", a = C.splitLong([[44, w, [44, 44.8, 45.6, 46.8, 50.5, 51.7, 52.7, 53.3], 0]]); assert.deepStrictEqual(a.map((l) => [l[0], l[1]]), [[44, "굽이 굽이 살아온 자욱마다"], [50.5, "가시발길 서러운 내 인생"]]); near(a[0][3], 50.4); assert.strictEqual(C.splitLong([[44, w, [44, 44.8, 45.6, 46.8, 50.5, "x", 52.7, 53.3], 0]]).length, 1);
     assert.strictEqual(C.splitLong([[10, w, [10, 10.8, 11.6, 12.8, 14.4, 15.6, 16.6, 17.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, "운명이 나를 안고 살았나", [5, 6, 6.6, 7.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, w, null]]).length, 1); }
+  // (12/17) 시각 없는 줄은 이 곡의 실제 빠르기(맞춘 줄의 음절당 초)로 지나감
+  { const ws = (t) => [t, t + 2, t + 4, t + 6]; const s = { ...S([]), ly: { lines: [[0, "가나 다라 마바 사아", ws(0)], [10, "가나 다라 마바 사아", ws(10)], [20, "가나 다라 마바 사아", ws(20)], [30, "가나 다라 마바", 0, 0, 1], [60, "끝"]] } }, l = C.lyricLines(s); near(l[3].e, 36); }
   console.log("cover-core ok");
 })().catch((e) => { console.error(e); process.exit(1); });
