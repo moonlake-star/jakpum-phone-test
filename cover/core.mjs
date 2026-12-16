@@ -101,10 +101,13 @@ export function splitLong(lines, gap = .8, minCh = 12) {
 export function lyricLines(S) {
   if (!S.ly) return [];
   const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0, q: !!l[4] }));
+  /* (12/17) 이 곡의 실제 부르는 빠르기(음절당 초): 노래에 맞춘 줄들의 중앙값. 시각 없는 줄(확인 필요 등)도 이 빠르기로 자막이 지나감 */
+  const rs = L.filter((l) => l.ws && l.ws.length > 1).map((l) => { const w = l.x.split(" "), n = w.slice(0, -1).reduce((a, x) => a + Math.max(1, sylOf(x)), 0); return (l.ws.at(-1) - l.ws[0]) / n; }).filter((v) => v > .1 && v < 2).sort((a, b) => a - b),
+    m = rs.length >> 1, rate = rs.length >= 3 ? cl(rs.length % 2 ? rs[m] : (rs[m - 1] + rs[m]) / 2, .25, 1.2) : .36;
   L.forEach((l, i) => {
     const n = L[i + 1], su = (w) => w ? sylOf(w) : 0, ch = l.x.split(" ").reduce((a, w) => a + su(w), 0) || 1;
     if (l.ws) { l.e = Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z || l.ws.at(-1) + .8)); l.w = l.x.split(" ").map((w, k) => [l.ws[k], w, Math.min(l.ws[k + 1] ?? l.e, l.ws[k] + Math.max(.4, [...w].length * .6))]); return; }   // 노래 소리에 맞춘 낱말 시각
-    l.e = l.z ? Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z)) : Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * .36))); let t = l.t;   // 끝을 끌어 정했으면 그대로
+    l.e = l.z ? Math.min(n ? n.t : 1e9, Math.max(l.t + .3, l.z)) : Math.min(n ? n.t : 1e9, Math.max(l.t + .5, Math.min(n ? n.t - .25 : 1e9, l.t + ch * rate))); let t = l.t;   // 끝을 끌어 정했으면 그대로
     l.w = l.x.split(" ").map((w) => { const d = (l.e - l.t) * su(w) / ch, r = [t, w, t + d]; t += d; return r; });
   });
   return L;
