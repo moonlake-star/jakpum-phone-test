@@ -107,7 +107,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
       FX.scanStart(F); const sv = { ...V, scan: true }; V.pre = 0;
       for (let n = 0; n < F; n++) {
         if (stop()) throw new Error("stop"); const t = n / FPS;
-        const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
+        const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, fit: l.q.c.fit, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
         for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
         sv.n = n; compose(g, W, H, t, sv, ls); if (n % 6 === 0) { onP(n / F * .4, cv, "얼굴 찾는 중"); await new Promise((r) => setTimeout(r)); }
       }
@@ -116,7 +116,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
     await out.start();
     for (let n = 0; n < F; n++) {
       if (stop()) throw new Error("stop"); const t = n / FPS; if (n % FPS === 0) await audio(SR);
-      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
+      const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, fit: l.q.c.fit, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
       for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
       V.n = n; compose(g, W, H, t, V, ls); await vs.add(t, 1 / FPS); if (n % 6 === 0) { onP((V.pre || 0) + n / F * (1 - (V.pre || 0)), cv); await new Promise((r) => setTimeout(r)); }
     }
