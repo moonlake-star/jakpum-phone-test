@@ -29,4 +29,11 @@ assert.ok(src.includes('S.ab = "p"; rerender()') && src.includes("T.edits.push("
 // (12/16) 시트 ✕ 뒤 연결 끊긴 시트가 남아 버튼이 안 먹던 것 · 곡서랍 MR
 assert.ok(src.includes('S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); if (p && p.ly) p.ly.close();'), "시트 닫기 = 화면에서도 지움");
 assert.ok(src.includes("host.songs()") && src.includes("host.readBlob(it.mr)") && H.includes("songs: async () =>") && H.includes("x.d.stems.mr"), "곡서랍 MR");
+// (12/16) MR 설정 창(원키 자동 인식·수강생·키·템포) · 노래 시작 5초 전 · 싱크(지연 보정·자동 맞추기) · 확인 = 보컬 그래프 화면 · 기기 설정 팝업
+assert.ok(src.includes("function detectKey(") && src.includes("function tuneSheet(") && src.includes("host.renderKey(src, n, r)") && H.includes("songRenderKey(await stretchLib(), [{ buf, formant: false }], semis, +rate || 1)"), "MR 설정 창 · 반주는 포먼트 없이");
+assert.ok(H.includes("keyMem: {") && H.includes("vstart:") && src.includes("const skipFrom = ()"), "수강생×곡 키 기억 · 노래 시작 시각");
+assert.ok(src.includes("S.t0ctx - S.mrAt0 + S.recOfs - lat") && src.includes("function calib()"), "MR 지연 보정 · 싱크 자동 맞추기");
+assert.ok(src.includes("Tu.openFull(null, cv,") && !/openFull\([^)]*lyr/.test(src) && src.includes("onFix: (f) => lmFix([f])"), "확인 = 보컬 그래프 화면(가사 없음 · 보정창 살림)");
+assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('setLy = BR ? BR.layer('), "녹음 버튼 겹침 · 기기 설정 팝업");
+{ const B = fs.readFileSync(__dirname + "/../brand.js", "utf8"); assert.ok(B.includes("e.state.brLayer === tp.id") && B.includes("function backFor(id)"), "닫기·뒤로 = 직전 화면(Brand)"); }
 console.log("lesson-mode ok");

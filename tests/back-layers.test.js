@@ -26,4 +26,13 @@ H.back(); assert.deepStrictEqual(closed, [["b", true]]); assert.ok(H.last.layerC
 a.close(); assert.deepStrictEqual(closed[1], ["a", false]); assert.strictEqual(hist.length, 1, "✕로 닫아도 기록 정리"); assert.ok(H.last.layerClosed, "정리용 뒤로는 화면 이동 아님");
 H.back(); assert.ok(!H.last.layerClosed, "작은 창이 없으면 원래 뒤로 가기");
 hist.push({ base: 1 }); B.layer(() => {}); B.layer(() => {}); assert.strictEqual(B.dropLayers(), 2); assert.strictEqual(B.dropLayers(), 0);
+// (12/16) 두 창을 한꺼번에 ✕(위 창 정리용 뒤로가 아직 안 끝남) → 두 칸 다 정리돼야(남으면 다음 뒤로가 홈으로)
+{ const h2 = [{ base: 1 }], l2 = [], q2 = [];
+  const H2 = { get state() { return h2[h2.length - 1]; }, pushState(s) { h2.push(s); }, back() { q2.push(1); } };   // 진짜 브라우저처럼 뒤로는 나중에 처리
+  const flush = () => { while (q2.length) { q2.shift(); h2.pop(); const e = {}; l2.forEach(f => f(e)); H2.last = e; } };
+  const G2 = Object.assign({}, G, { history: H2, addEventListener: (k, f) => { if (k === "popstate") l2.push(f); } }); G2.window = G2; G2.self = G2;
+  vm.createContext(G2); vm.runInContext(br, G2); const B2 = G2.Brand;
+  const lo = B2.layer(() => {}), up = B2.layer(() => {}); assert.strictEqual(h2.length, 3);
+  up.close(); lo.close(); flush();
+  assert.strictEqual(h2.length, 1, "시트+레슨 창을 연달아 닫아도 기록 두 칸 모두 정리"); assert.ok(H2.last.layerClosed, "정리용 뒤로는 화면 이동 아님"); }
 console.log("back-layers ok");
