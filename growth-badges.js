@@ -38,7 +38,11 @@
     const lessonDays = days.filter((d) => d && (d.s === "done" || d.s === "makeup_done") && isDay(d.date)).map((d) => d.date).sort();
     const seen = o.seen || {};
     const P = o.pitch || null, pb = (G.Play && G.Play.pitchDays && P) ? G.Play.pitchDays(P) : {};
-    const pdays = Object.keys(pb).filter((k) => isDay(k) && pb[k].sec >= 30).sort();
+    const vdays = Object.keys(pb).filter((k) => isDay(k) && pb[k].sec >= 30);
+    const gm = o.games && typeof o.games === "object" ? o.games : {}, pa = {};   // (12/16 사용자 '게임도 연습 참여로') 연습 습관 배지 = 발성 연습 + 게임 시간
+    for (const k in pb) if (isDay(k)) pa[k] = { sec: +pb[k].sec || 0 };
+    for (const k in gm) if (isDay(k) && +(gm[k] && gm[k].sec) > 0) (pa[k] = pa[k] || { sec: 0 }).sec += +gm[k].sec;
+    const pdays = Object.keys(pa).filter((k) => pa[k].sec >= 30).sort();
     const sess = P && Array.isArray(P.sessions) ? P.sessions.filter((x) => x && x.uid === P.me) : [];
     const hours = sess.map((x) => { const d = new Date(+x.start || 0); return Number.isFinite(d.getTime()) && +x.start ? d.getHours() : null; }).filter((h) => h != null);
     const co = sess.flatMap((x) => (x.st && Array.isArray(x.st.co) ? x.st.co : []));
@@ -65,8 +69,8 @@
       pairs: notes.filter((l) => Array.isArray(l.pairs) && l.pairs.length).length,
       cheers: notes.filter((l) => l.cheer).length,
       goal: !!o.goal, gN: g ? +g.n || 0 : 0, gUp: g && Array.isArray(g.same) ? Math.max(0, ...g.same.filter((x) => x && x.first && x.last && x.first.d !== x.last.d).map((x) => (+x.last.v || 0) - (+x.first.v || 0))) : 0,   // (12/07 사용자) 같은 곡끼리만 — 다른 곡 비교는 난이도 차이라 성장 근거 아님
-      pDays: pdays.length, pRun: runBest(pdays), pSec: Object.values(pb).reduce((a, d) => a + (+d.sec || 0), 0),
-      dayMax: Math.max(0, ...Object.values(pb).map((d) => +d.sec || 0)),
+      pDays: pdays.length, vDays: vdays.length, pRun: runBest(pdays), pSec: Object.values(pa).reduce((a, d) => a + (+d.sec || 0), 0),
+      dayMax: Math.max(0, ...Object.values(pa).map((d) => +d.sec || 0)),
       week2: Object.values(wk).some((ks) => ks.length >= 2), week3: Object.values(wk).some((ks) => ks.length >= 3),
       monHalf: (() => { const m = {}; pdays.forEach((k) => { m[k.slice(0, 7)] = (m[k.slice(0, 7)] || 0) + 1; }); return Object.values(m).some((n) => n >= 15); })(),
       week5: Object.values(wk).some((ks) => ks.length >= 5), weekend, comeback,
@@ -118,7 +122,7 @@
   add("grow_up", "📈", "같은 곡, 더 정확하게", "같은 곡을 다시 불렀을 때 음정 정확도가 처음보다 높게 나왔어요", "growth", (c) => c.gUp > 0 ? 1 : 0);
   add("grow_up10", "🚀", "쑥쑥 성장", "같은 곡을 다시 불렀을 때 음정 정확도가 처음보다 10%p 넘게 높게 나왔어요", "growth", (c) => c.gUp >= 10 ? 1 : 0);
   // 연습 습관
-  add("first_voice", "🎤", "첫 목소리", "연습 천재에서 첫 연습을 했어요", "practice", (c) => c.pDays, 1);
+  add("first_voice", "🎤", "첫 목소리", "연습 천재에서 첫 연습을 했어요", "practice", (c) => c.vDays, 1);
   [[3, "🌼", "연습 3일"], [5, "🌷", "연습 5일"], [7, "🌻", "연습 7일"], [15, "🌺", "끊겨도 쌓이는 15일"], [30, "🌹", "연습 30일"], [50, "💐", "연습 50일"], [100, "🏵️", "연습 100일"]].forEach(([n, ic, nm]) => add("pday" + n, ic, nm, `이어서 하지 않아도 괜찮아요 — 연습한 날이 모두 ${n}일이에요`, "practice", (c) => c.pDays, n));
   [[2, "✌️", "이틀 연속"], [3, "🔥", "3일 연속"], [7, "💪", "일주일 연속"], [14, "🏃", "2주 연속"], [30, "🏆", "한 달 연속"]].forEach(([n, ic, nm]) => add("prun" + n, ic, nm, `${n}일 이어서 연습했어요`, "practice", (c) => c.pRun, n));
   add("dmin1", "☕", "1분의 목 풀기", "하루에 1분 넘게 연습했어요", "practice", (c) => Math.min(1, Math.floor(c.dayMax / 60)), 1);

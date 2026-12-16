@@ -44,7 +44,7 @@
     const f = document.createElement("iframe"); f.setAttribute("allow", "microphone; autoplay"); f.title = "연습 천재";
     f.src = "../pitch/?embed=1" + (who === "student" ? "&from=student" : "&as=teacher");
     d.appendChild(f); document.body.appendChild(d);
-    const shut = () => { try { f.src = "about:blank"; } catch (e) {} d.remove(); cur = null; paint(); };
+    const shut = () => { try { f.src = "about:blank"; } catch (e) {} d.remove(); cur = null; paint(); try { document.dispatchEvent(new Event("pitch:closed")); } catch (e) {} };   // (12/16) 연습·게임 창을 닫으면 → 수강생 앱 칭찬 확인
     const ly = G.Brand && G.Brand.layer ? G.Brand.layer(shut) : null;
     cur = { d, f, close: () => (ly ? ly.close() : shut()) };
   }
