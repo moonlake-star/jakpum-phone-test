@@ -134,11 +134,17 @@ html[data-theme=light] #lmBox .lmWsCard{background:#f4f0ff;border-color:#c7b5ee}
 #lmBox.rec .lmMode,#lmBox.rec .lmRow2,#lmBox.rec .lmSetPane,#lmBox.rec .lmAB,#lmBox.rec .lmPlay,#lmBox.rec .lmMix,#lmBox.rec .lmWsCard,#lmBox.rec .lmLeg{display:none!important}
 #lmBox.rec .lmGraph{flex:1}#lmBox.rec .lmCv{flex:1;height:auto;min-height:240px}
 .lmSheet{position:fixed;left:0;right:0;bottom:0;z-index:9001;background:var(--card,#22262c);color:var(--fg,#eceff3);border-top:1px solid var(--line,#363c45);border-radius:22px 22px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:min(420px,60dvh);overflow:auto;box-shadow:0 -8px 30px #0008;font:17px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-.lmSongSh{position:fixed;left:0;right:0;bottom:0;z-index:9001;background:var(--card,#22262c);color:var(--fg,#eceff3);border-top:1px solid var(--line,#363c45);border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80dvh;overflow:auto;box-shadow:0 -8px 30px #0008;font:17px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-.lmSongSh *{box-sizing:border-box}.lmSongSh button,.lmSongSh input{font:inherit;color:inherit;border:1px solid var(--line,#363c45);border-radius:12px;background:var(--bg,#17191d);min-height:48px;padding:0 14px;width:100%}
-.lmSongSh .lmShH{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.lmSongSh .lmShH b{font-size:20px;font-weight:750}.lmSongSh .lmShH button{width:48px;padding:0;flex:none}
-.lmSongSh .lmSL{display:flex;flex-direction:column;gap:6px;margin-top:8px}.lmSongSh .lmSL button{text-align:left;padding:8px 14px}.lmSongSh .lmSL small{color:var(--muted,#a9b1bc)}.lmSongSh .lmSL button.on{border-color:var(--accent,#9cc3ff);box-shadow:inset 0 0 0 1px var(--accent,#9cc3ff)}
-@media (min-width:700px){.lmSongSh{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);border-radius:18px;border:1px solid var(--line,#363c45);max-height:80dvh}}
+.lmSongSh{position:fixed;left:0;right:0;bottom:0;z-index:9001;display:flex;flex-direction:column;gap:10px;background:var(--card,#22262c);color:var(--fg,#eceff3);border-top:1px solid var(--line,#424b58);border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:85dvh;box-shadow:0 -8px 30px #0008;font:17px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.lmSongSh *{box-sizing:border-box}.lmSongSh button,.lmSongSh input{font:inherit;color:inherit;border:1px solid var(--line,#424b58);border-radius:14px;background:var(--bg,#17191d);width:100%}
+.lmSongSh .lmShH{display:flex;align-items:center;justify-content:space-between;gap:8px}.lmSongSh .lmShH b{font-size:22px;font-weight:750}.lmSongSh .lmShH button{width:48px;height:48px;padding:0;flex:none;border-radius:12px}
+.lmSongSh .lmFile{min-height:56px;background:#6fd0ff;color:#102431;border:0;font-size:18px;font-weight:750}
+.lmSongSh input{min-height:54px;font-size:18px;padding:0 16px}
+.lmSongSh .lmSL{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.lmSongSh .lmSL button{min-height:68px;text-align:left;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;gap:2px;flex:none}
+.lmSongSh .lmSL b{font-size:18px;font-weight:700}.lmSongSh .lmSL small{font-size:16px;color:var(--muted,#b5bec9)}
+.lmSongSh .lmSL button.on{background:#382e1c;border:2px solid #ffaa00}.lmSongSh .lmSL em{font-style:normal;font-size:14px;font-weight:750;color:#ffaa00}
+html[data-theme=light] .lmSongSh .lmSL button.on{background:#fff3d8}html[data-theme=light] .lmSongSh .lmSL em{color:#895000}
+@media (min-width:700px){.lmSongSh{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:78dvh;border-radius:20px;border:1px solid var(--line,#424b58);padding:24px}.lmSongSh .lmSL button{min-height:64px}}
 .lmSheet .lmGrab{width:44px;height:5px;border-radius:3px;background:var(--line,#363c45);margin:0 auto 8px}
 .lmSheet .lmShH{display:flex;align-items:center;justify-content:space-between}.lmSheet .lmShH b{font-size:20px;font-weight:750}.lmSheet .lmShH button{width:48px;padding:0}
 .lmSheet .lmNotes{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin:4px 0 10px}
@@ -217,15 +223,15 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
     function songSheet() {
       if (document.querySelector(".lmSongSh")) return;
       const sh = document.createElement("div"); sh.className = "lmSongSh";
-      sh.innerHTML = `<div class="lmShH"><b>MR 고르기</b><button data-k="x" aria-label="닫기">✕</button></div><button data-k="file">📁 기기 파일에서 고르기</button>
-<input data-k="q" placeholder="🔍 곡서랍에서 찾기" style="margin-top:10px"><div class="lmSL"><small>곡서랍 목록 불러오는 중…</small></div>`;
+      sh.innerHTML = `<div class="lmShH"><b>MR 고르기</b><button data-k="x" aria-label="닫기">✕</button></div><button data-k="file" class="lmFile">📁 기기 파일에서 고르기</button>
+<input data-k="q" placeholder="🔍 곡서랍에서 찾기"><div class="lmSL"><small>곡서랍 목록 불러오는 중…</small></div>`;
       document.body.appendChild(sh);
       const ly = BR ? BR.layer(() => sh.remove()) : null, shut = () => ly ? ly.close() : sh.remove();
       sh.querySelector("[data-k=x]").onclick = shut;
       sh.querySelector("[data-k=file]").onclick = () => { shut(); file.click(); };
       let L = [];
       const last = LS.get("lm_song", null), paint_ = () => { const qq = sh.querySelector("[data-k=q]").value.trim().toLowerCase(), F = L.filter(x => !qq || `${x.title} ${x.artist}`.toLowerCase().includes(qq)).slice(0, 80);
-        sh.querySelector(".lmSL").innerHTML = F.length ? F.map(x => `<button data-i="${L.indexOf(x)}"${last && last.mr === x.mr ? ' class="on"' : ""}><b>${esc(x.title)}</b>${x.artist ? ` <small>— ${esc(x.artist)}</small>` : ""}</button>`).join("") : `<small>${L.length ? "찾는 곡이 없어요" : "곡서랍에 MR이 준비된 곡이 없어요 · 곡서랍 탭을 한 번 열면 목록이 생겨요"}</small>`;
+        sh.querySelector(".lmSL").innerHTML = F.length ? F.map(x => `<button data-i="${L.indexOf(x)}"${last && last.mr === x.mr ? ' class="on"' : ""}>${last && last.mr === x.mr ? "<em>✓ 최근 고른 곡</em>" : ""}<b>${esc(x.title)}</b>${x.artist ? `<small>${esc(x.artist)}</small>` : ""}</button>`).join("") : `<small>${L.length ? "찾는 곡이 없어요" : "곡서랍에 MR이 준비된 곡이 없어요 · 곡서랍 탭을 한 번 열면 목록이 생겨요"}</small>`;
         sh.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const it = L[+b.dataset.i]; shut(); useSongMr(it); }); };
       sh.querySelector("[data-k=q]").oninput = paint_;
       Promise.resolve().then(() => host.songs()).then((r) => { L = (r || []).filter(x => x && x.mr); if (last) L.sort((a, b) => (b.mr === last.mr) - (a.mr === last.mr)); paint_(); }).catch(() => { sh.querySelector(".lmSL").innerHTML = "<small>곡서랍 목록을 못 불러왔어요 · 기기 파일로 골라 주세요</small>"; });
