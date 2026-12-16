@@ -27,8 +27,8 @@ console.log("student-newnote OK");
 
 // (12/16 사용자 '수강생 첫 화면 — 최근에 개발한 성장 등 반영') 홈: 성장(기록 없어도 자리) · 그때와 지금 · 최근 노트 베스트 듣기 · 배지 · 연습 천재
 h = run([L("b", "11/26", { seen_at: "x", best: { file_id: "F1" } }), L("a", "11/12", { seen_at: "x", compare: { ok: 1 } })], {}, false, "home");
-assert.ok(h.includes("<R>") && h.includes("<GC>") && h.includes("<PILL F1#h>") && h.includes("<B>") && h.includes("<P>") && h.includes("<PP>"), "홈에 성장 카드 모음");
-assert.ok(h.indexOf("<PP>") < h.indexOf("<P>") && h.indexOf("<P>") < h.indexOf("<R>"), "(12/16) 나의 연습(칭찬) → 연습 천재 → 정확도 성장");
+assert.ok(h.includes("<R>") && h.includes("<GC>") && h.includes("<PILL F1#h>") && h.includes("<PP>") && !h.includes("<B>") && !h.includes("<P>"), "홈에 성장 카드 모음");
+assert.ok(h.indexOf("<PP>") < h.indexOf("<R>"), "(12/16 통합) 나의 연습 한 장(연습 천재·배지 포함) → 정확도 성장");
 assert.ok(h.indexOf("<R>") < h.indexOf("<GC>") && h.indexOf("<GC>") < h.indexOf('id="goLesson"'), "성장 → 그때와 지금 → 최근 노트");
 ctx.SN.tab = "home"; ctx.data = { name: "하나", lessons: [L("a", "11/01", { seen_at: "x" })], status: {}, growth: { none: 1 }, months: [], goal: null }; ctx.__seen = {}; view.innerHTML = ""; vm.runInContext("timeline()", ctx);
 assert.ok(!view.innerHTML.includes("3번 쌓이면"), "(12/16 사용자 '중복') 성장 기록이 없으면 빈 안내 칸 없음");

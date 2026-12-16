@@ -7,7 +7,7 @@
    새 칭찬이 생기면(①~⑤) 아래쪽 작은 축하 카드 한 장(4초, 눌러 닫기) — 하루 6장까지, 처음 켤 땐 띄우지 않고 기준만 저장 */
 (function (G) {
   "use strict";
-  const SNAP = "sn_praise", DAY_CAP = 6, MIN_DAY = 30;   // 하루 30초 넘게 하면 '연습한 날'
+  const SNAP = "sn_praise", DAY_CAP = 3, MIN_DAY = 30;   // (12/16 코덱스 의견) 축하 카드는 하루 3장까지   // 하루 30초 넘게 하면 '연습한 날'
   const pad = (n) => String(n).padStart(2, "0");
   const dk = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const isDay = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k || ""));
@@ -80,33 +80,35 @@
     else line = pick([`🌱 지금까지 ${s.dayN}일 · 모두 ${fmt(s.total)} 쌓았어요. 오늘 1분만 해 볼까요?`, `💪 쌓아 온 ${fmt(s.total)}, 목소리는 기억하고 있어요. 오늘 다시 이어 가요`], s.today);
     return { line, fresh };
   }
-  function chartSvg(s) {   // 14일: 하루 막대(발성 파랑 + 게임 보라) + 지금까지 쌓인 시간 선(초록, 줄지 않음)
-    const L = s.last14, W = 320, H = 118, top = 14, base = H - 20, bw = (W - 16) / 14;
-    const mx = Math.max(60, ...L.map((d) => d.v + d.g)), c0 = L[0].cum - (L[0].v + L[0].g), c1 = Math.max(c0 + 1, L[L.length - 1].cum);
-    const y = (sec) => base - (Math.min(sec, mx) / mx) * (base - top - 8), yc = (c) => base - ((c - c0) / (c1 - c0)) * (base - top - 8);
-    const bars = L.map((d, i) => { const x = 8 + i * bw + bw * 0.18, w = bw * 0.64, hv = base - y(d.v), hg = base - y(d.g);
-      return `${d.v ? `<rect x="${x.toFixed(1)}" y="${(base - hv).toFixed(1)}" width="${w.toFixed(1)}" height="${hv.toFixed(1)}" rx="2" fill="#6fb3ff"/>` : ""}${d.g ? `<rect x="${x.toFixed(1)}" y="${(base - hv - hg).toFixed(1)}" width="${w.toFixed(1)}" height="${hg.toFixed(1)}" rx="2" fill="#c49bff"/>` : ""}${d.on ? `<text x="${(x + w / 2).toFixed(1)}" y="${(base - hv - hg - 4).toFixed(1)}" font-size="9" text-anchor="middle">⭐</text>` : ""}`; }).join("");
-    const line = L.map((d, i) => `${i ? "L" : "M"}${(8 + i * bw + bw / 2).toFixed(1)} ${yc(d.cum).toFixed(1)}`).join(" ");
+  function chartSvg(s) {   // (12/16 코덱스 의견: 겹친 선·별을 빼고 막대 하나로) 14일 하루 막대(발성 파랑 + 게임 보라)
+    const L = s.last14, W = 320, H = 96, top = 8, base = H - 18, bw = (W - 16) / 14;
+    const mx = Math.max(60, ...L.map((d) => d.v + d.g)), y = (sec) => (Math.min(sec, mx) / mx) * (base - top);
+    const bars = L.map((d, i) => { const x = 8 + i * bw + bw * 0.16, w = bw * 0.68, hv = y(d.v), hg = y(d.g);
+      return `${!d.v && !d.g ? `<rect x="${x.toFixed(1)}" y="${base - 2}" width="${w.toFixed(1)}" height="2" rx="1" fill="#363c45"/>` : ""}${d.v ? `<rect x="${x.toFixed(1)}" y="${(base - hv).toFixed(1)}" width="${w.toFixed(1)}" height="${hv.toFixed(1)}" rx="3" fill="#6fb3ff"/>` : ""}${d.g ? `<rect x="${x.toFixed(1)}" y="${(base - hv - hg).toFixed(1)}" width="${w.toFixed(1)}" height="${hg.toFixed(1)}" rx="3" fill="#c49bff"/>` : ""}`; }).join("");
     const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8, 10)}`;
-    return `<svg class="ppChart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="최근 14일 연습 막대와 지금까지 쌓인 연습 시간 선"><line x1="4" x2="${W - 4}" y1="${base}" y2="${base}" stroke="#363c45"/>${bars}
-      <path d="${line}" fill="none" stroke="#6fe0a0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
-      <text x="8" y="${H - 5}" fill="#8b93a0" font-size="10">${md(L[0].day)}</text><text x="${W - 8}" y="${H - 5}" fill="#8b93a0" font-size="10" text-anchor="end">오늘</text></svg>`;
+    return `<svg class="ppChart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="최근 14일 하루 연습 시간 막대">${bars}
+      <text x="8" y="${H - 3}" fill="#8b93a0" font-size="11">${md(L[0].day)}</text><text x="${W - 8}" y="${H - 3}" fill="#8b93a0" font-size="11" text-anchor="end">오늘</text></svg>`;
   }
   const CSS = `.ppCard h2{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ppCard .ppChip{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(196,155,255,.16);color:#d8c2ff}
-.ppSay{margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(255,199,94,.16),rgba(255,140,90,.10));border:1px solid rgba(255,199,94,.28);font-weight:600;line-height:1.45}
-.ppNums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0}.ppNums div{text-align:center;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.04)}.ppNums b{display:block;font-size:1.35rem}.ppNums span{font-size:.78rem;color:#a9b1bc}
-.ppLeg{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:#a9b1bc;margin:2px 0 0}.ppLeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.ppSay{margin:10px 0 8px;padding:12px 14px;font-size:1.05rem;border-radius:12px;background:linear-gradient(135deg,rgba(255,199,94,.16),rgba(255,140,90,.10));border:1px solid rgba(255,199,94,.28);font-weight:600;line-height:1.45}
+.ppNums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0}.ppNums div{text-align:center;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.04)}.ppNums b{display:block;font-size:1.65rem;line-height:1.2}.ppNums span{font-size:1rem;color:#a9b1bc}
+.ppLeg{display:flex;gap:14px;flex-wrap:wrap;font-size:1rem;color:#a9b1bc;margin:2px 0 0}.ppLeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .ppToast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,24px);opacity:0;z-index:10040;width:min(420px,calc(100% - 32px));padding:14px 16px;border-radius:16px;background:#1f2430;border:1px solid rgba(255,199,94,.4);box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .3s,opacity .3s;display:flex;gap:12px;align-items:center}
 .ppToast.on{transform:translate(-50%,0);opacity:1}.ppToast .ic{font-size:2rem;animation:ppPop .6s ease}.ppToast b{display:block}.ppToast small{color:#c9ced6}
+
+.ppSay small{display:block;margin-top:3px;font-weight:500;font-size:.95rem;color:#e9d7b0}.ppAcc{margin:8px 0 0;font-size:1rem}.ppGo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;word-break:keep-all;margin:12px 0 0;padding:14px;border-radius:14px;background:#ffb547;color:#1a1305;font-weight:800;font-size:1.1rem;text-decoration:none}.ppBadge{display:block;width:100%;margin:10px 0 0;padding:10px 12px;border-radius:12px;border:1px solid #363c45;background:rgba(255,255,255,.03);color:inherit;font:inherit;font-size:1rem;text-align:left}
 @keyframes ppPop{0%{transform:scale(.3)}60%{transform:scale(1.25)}100%{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.ppToast,.ppToast .ic{transition:none;animation:none}}`;
   function css() { if (!G.document || G.document.getElementById("ppCss")) return; const c = G.document.createElement("style"); c.id = "ppCss"; c.textContent = CSS; G.document.head.appendChild(c); }
-  function cardHtml(s, line) {
-    css();
-    const nums = `<div class="ppNums"><div><b>${s.dayN}일</b><span>연습한 날</span></div><div><b>${s.streak ? s.streak + "일" : "–"}</b><span>${s.streak ? "연속 중 🔥" : "연속"}</span></div><div><b>${fmt(s.total)}</b><span>모두 쌓은 시간</span></div></div>`;
+  function cardHtml(s, line, o) {   // (12/16 사용자 '두 카드 겹침 — 깔끔하게 통합') 나의 연습 + 연습 천재 입구 + 배지 한 장 · 코덱스 의견(막대만·큰 글씨·이번 주 칸·칭찬 두 줄)
+    css(); o = o || {};
+    const [l1, l2] = String(line).split(/ (?:—|-) /);
+    const nums = `<div class="ppNums"><div><b>${s.week}일</b><span>이번 주</span></div><div><b>${s.dayN}일</b><span>연습한 날</span></div><div><b>${fmt(s.total)}</b><span>쌓은 시간</span></div></div>`;
+    const acc = o.acc && o.acc.n >= 2 ? `<p class="ppAcc">🎯 음정 정확도 ${o.acc.last > o.acc.first ? `${o.acc.first}% → <b>${o.acc.last}%</b> 올랐어요` : `최근 <b>${o.acc.best}%</b>까지 맞췄어요`}</p>` : "";
+    const bd = o.badge ? `<button type="button" class="ppBadge" id="gbHome">🏆 배지 <b>${o.badge.got}개</b>${o.badge.near ? ` · 곧: ${esc(o.badge.near.ic)} ${esc(o.badge.near.nm)}` : ""} <span style="float:right">›</span></button>` : "";
     return `<div class="card ppCard" role="region" aria-label="나의 연습"><h2>🔥 나의 연습 <span class="ppChip">🎮 게임도 연습이에요</span></h2>
-      <div class="ppSay" id="ppSay">${esc(line)}</div>${nums}${chartSvg(s)}
-      <p class="ppLeg"><span><i style="background:#6fb3ff"></i>발성 연습</span><span><i style="background:#c49bff"></i>게임</span><span><i style="background:#6fe0a0;height:3px"></i>쌓인 시간</span><span>⭐ 연습한 날</span></p>
-      ${s.week ? `<p class="muted" style="margin:6px 0 0;font-size:.85rem">이번 주 ${s.week}일 연습${s.week >= s.lastWeek && s.lastWeek ? " · 지난주만큼 해냈어요!" : ""}</p>` : ""}</div>`;
+      <div class="ppSay" id="ppSay">${esc(l1)}${l2 ? `<small>${esc(l2)}</small>` : ""}</div>${nums}${chartSvg(s)}
+      <p class="ppLeg"><span><i style="background:#6fb3ff"></i>발성 연습</span><span><i style="background:#c49bff"></i>게임</span></p>${acc}
+      <a class="ppGo" href="../pitch/?from=student" data-pitch-open="student" aria-label="연습 천재 열기 — 음정·비브라토·발성·게임"><span>🎤 연습 천재 열기</span><span style="font-weight:600;font-size:.9rem">음정 · 비브라토 · 발성 · 게임</span></a>${bd}</div>`;
   }
   function toast(f, more) {
     if (!G.document) return; css(); const d = G.document.createElement("div"); d.className = "ppToast"; d.setAttribute("role", "status");

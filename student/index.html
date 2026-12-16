@@ -201,7 +201,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 <script src="../game-snd.js?v=72b8cb4a4d"></script>
 <script src="../play.js?v=6faf58ac6d"></script>
 <script src="../growth-badges.js?v=9a814df634"></script>
-<script src="../practice-praise.js?v=4bf00afdd4"></script>
+<script src="../practice-praise.js?v=6349a078e5"></script>
 <script>
 // ── 설정(비밀값 아님): 수강생 로그인용 구글 클라이언트 ID, 노트 연결(Apps Script 웹 앱) 주소 ──
 const STUDENT_CLIENT_ID = "712936245254-2itl2rolhhcsq9cdqnhku4u43hpdv2mk.apps.googleusercontent.com";
@@ -752,7 +752,10 @@ async function songsPlay(x, mine) {
 function praiseIn() { let who = null; try { who = typeof GameLog !== "undefined" && idToken ? GameLog.sub(idToken) : null; } catch {} return { pitch: LS.get("vn_pitch_me"), who }; }
 let ppReady = false;
 function praiseCardHtml() {
-  if (typeof PracticePraise === "undefined") return ""; try { const r = PracticePraise.check(praiseIn(), { toast: ppReady }); ppReady = true; return PracticePraise.cardHtml(r.s, r.line); } catch (e) { console.warn("연습 칭찬", e); return ""; }
+  if (typeof PracticePraise === "undefined") return ""; try { const r = PracticePraise.check(praiseIn(), { toast: ppReady }); ppReady = true;
+    let acc = null; try { const pts = (PitchEmbed.statText("student").pts || []).map(p => +p.v).filter(Number.isFinite); if (pts.length) acc = { n: pts.length, first: pts[0], last: pts[pts.length - 1], best: Math.max(...pts) }; } catch {}
+    let badge = null; try { if (typeof GrowthBadges !== "undefined") badge = GrowthBadges.summary(badgeInput()); } catch {}
+    return PracticePraise.cardHtml(r.s, r.line, { acc, badge }); } catch (e) { console.warn("연습 칭찬", e); return ""; }
 }
 function praiseRecheck() {   // 연습 창·다른 앱에서 돌아오면: 홈이면 다시 그리고(새 칭찬은 축하 카드), 아니면 칭찬만 확인
   if (typeof PracticePraise === "undefined" || !data || !idToken) return;
@@ -765,7 +768,7 @@ function homeHtml(ls, newBar) {
   const grow = growthHtml(data.growth);   /* (12/16 사용자 '이것도 중복') 기록이 없을 때 빈 안내 칸은 안 보임 — 연습 카드와 겹침 */
   const gc = gcL ? `<p class="muted" style="margin:14px 4px 4px;font-size:.85rem">${md(gcL.date)} 레슨에서 선생님이 골라 넣은 비교예요</p>${gcHtml(gcL.compare)}` : "";
   const last = `<div class="card"><button class="ghost" id="goLesson" style="display:block;width:100%;text-align:left;border:0;padding:0;background:none"><b>📒 최근 레슨 노트</b><span class="muted"> · ${l0 ? md(l0.date) + " 레슨" : "아직 없어요"} ›</span>${l0 && (l0.highlight || l0.points?.[0]) ? `<div class="muted" style="margin-top:4px">${esc(String(l0.highlight || l0.points[0]).slice(0, 60))}</div>` : ""}</button>${l0?.best?.file_id ? `<div style="margin-top:8px">${pill(l0.best.file_id + "#h", md(l0.date) + " 베스트 듣기", l0.best.peaks)}</div>` : ""}</div>`;
-  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml()}${pitchLinkHtml()}${grow}${gc}${last}${badgeCardHtml()}`;
+  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml() || pitchLinkHtml() + badgeCardHtml()}${grow}${gc}${last}`;   /* (12/16 사용자 '겹침 — 통합') 나의 연습 한 장에 연습 천재 입구·배지까지 */
 }
 function timeline() {
   try { Brand.bar(); } catch {}
