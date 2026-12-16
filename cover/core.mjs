@@ -9,7 +9,8 @@ export const minSec = (s) => { s = Math.max(0, Math.round(s)); const m = Math.fl
 /* (12/17) 줄 글을 고쳐도 바뀌지 않은 낱말은 노래에 맞춘 시각 그대로, 새 낱말만 앞뒤 낱말 사이에 음절 수만큼 끼움.
    고친 줄은 '확인 필요'(5번째 칸)로 두어 노래에 다시 맞출 때 이 줄만 새 시각을 받음 */
 const wk = (w) => String(w).toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]/g, "");
-export function keepWords(o, x, lo = 0) {
+export function keepWords(o, x, lo = 0) { const pn = o[5] || "", r = keepW(o, x, lo); if (pn.includes("s") && Array.isArray(r[2])) { r[2][0] = o[0]; for (let j = 1; j < r[2].length; j++) r[2][j] = Math.max(r[2][j], r[2][j - 1]); } if (pn.includes("s")) r[0] = o[0]; if (pn.includes("e") && o[3]) r[3] = o[3]; return pn ? [...r, pn] : r; }   /* 손으로 정한 시작·끝(6번째 칸 "s"·"e")은 그대로 */
+function keepW(o, x, lo) {
   const ow = String(o[1]).split(" "), nw = String(x).split(" "), ws = Array.isArray(o[2]) && o[2].length === ow.length && o[2].every((v) => typeof v === "number" && isFinite(v)) ? o[2] : null;
   if (!ws) return [o[0], x, 0, 0, 1];
   const n = ow.length, m = nw.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)), t = new Array(m).fill(NaN);
@@ -33,10 +34,30 @@ export function mergeFit(cur, got) {
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = a[i] && a[i] === b[j] ? D[i + 1][j + 1] + 1 : Math.max(D[i + 1][j], D[i][j + 1]);
   for (let i = 0, j = 0; i < n && j < m;) {
     if (a[i] && a[i] === b[j]) { const l = cur[i], g = got[j], lo = i ? cur[i - 1][0] : -1, hi = i + 1 < n ? cur[i + 1][0] : Infinity;
-      if (l[4] && !g[4] && isFinite(g[0]) && g[0] > lo + .1 && g[0] < hi - .1) { const ok = Array.isArray(g[2]) && g[2].length === String(l[1]).split(" ").length; cur[i] = [g[0], l[1], ok ? g[2] : null, ok && g[3] ? Math.min(g[3], hi) : 0]; k++; }
+      if (l[4] && !g[4] && isFinite(g[0]) && ((l[5] || "").includes("s") || g[0] > lo + .1) && g[0] < hi - .1) { const ok = Array.isArray(g[2]) && g[2].length === String(l[1]).split(" ").length; cur[i] = pinFit(l, g, ok, hi); k++; }
       i++; j++; } else if (D[i + 1][j] >= D[i][j + 1]) i++; else j++;
   }
   return k;
+}
+/* 다시 맞춘 결과를 넣되 손으로 정한 시작·끝은 그대로: 낱말은 그 안으로 */
+function pinFit(l, g, ok, hi) {
+  const pn = l[5] || "", pe = pn.includes("e") && l[3], a = pn.includes("s") || (pe && g[0] > l[3] - .3) ? l[0] : g[0], e = pe ? l[3] : ok && g[3] ? Math.min(g[3], hi) : 0;
+  let w = ok ? g[2].slice() : null; if (w) { w[0] = a; for (let j = 1; j < w.length; j++) w[j] = Math.max(w[j], w[j - 1] + .05); if (e) for (let j = w.length - 1; j > 0; j--) w[j] = Math.min(w[j], (j + 1 < w.length ? w[j + 1] : e) - .05); if (w.some((v, j) => j && v <= w[j - 1]) || w[0] >= (e || 1e9)) w = null; }
+  return pn ? [a, l[1], w, e, 0, pn] : [a, l[1], w, e];
+}
+/* (12/17 가사 화면) 시작만 옮김 — 끝은 그대로(e = 지금 보이는 실제 끝). 시작보다 앞에 있던 낱말만 새 시작~다음 낱말 사이에 음절 수로 다시 놓고, 뒤 낱말은 그대로 */
+export function startAt(l, a, e) {
+  const w = String(l[1]).split(" "), ws = Array.isArray(l[2]) && l[2].length === w.length ? l[2].slice() : null, sy = w.map((x) => Math.max(1, sylOf(x)));
+  if (ws) { let j = ws.findIndex((v) => v > a + .15); if (j < 0) j = ws.length; if (!j) j = 1;   /* 첫 낱말은 언제나 새 시작부터(‘아~’를 앞에 더하고 당긴 경우) */ const b = j < ws.length ? ws[j] : e, tot = sy.slice(0, j).reduce((x, y) => x + y, 0) || 1; let c = 0; for (let k = 0; k < j; k++) { ws[k] = a + (b - a) * c / tot; c += sy[k]; } }
+  const pn = l[5] || "";
+  return [a, l[1], ws ? ws.map((v) => Math.round(v * 100) / 100) : null, Math.round(e * 100) / 100, l[4] ? 1 : 0, pn.includes("s") ? pn : pn + "s"];
+}
+/* 끝만 옮김 — 시작은 그대로. 끝 0.3초 안쪽을 넘는 낱말만 앞 낱말~끝 사이로 */
+export function endAt(l, e) {
+  const w = String(l[1]).split(" "), ws = Array.isArray(l[2]) && l[2].length === w.length ? l[2].slice() : null;
+  if (ws) { const sy = w.map((x) => Math.max(1, sylOf(x))); let j = ws.findIndex((v) => v > e - .3); if (j === 0) j = 1; if (j > 0 && j < ws.length) { const a = ws[j - 1], tot = sy.slice(j - 1).reduce((x, y) => x + y, 0) || 1; let c = sy[j - 1]; for (let k = j; k < ws.length; k++) { ws[k] = a + (e - .2 - a) * c / tot; c += sy[k]; } } }
+  const pn = l[5] || "";
+  return [l[0], l[1], ws ? ws.map((v) => Math.round(v * 100) / 100) : null, Math.round(e * 100) / 100, l[4] ? 1 : 0, pn.includes("e") ? pn : pn + "e"];
 }
 export function editLines(old, texts, end = 0) {
   const n = old.length, m = texts.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
@@ -122,7 +143,7 @@ export const sylOf = (x) => { let n = 0; for (const w of String(x).split(/\s+/))
 export function splitLong(lines, gap = .8, minCh = 12) {
   const out = [], go = (l) => {
     const w = String(l[1]).split(" "), ws = l[2], n = w.length, sy = w.map((x) => Math.max(1, sylOf(x)));
-    if (!Array.isArray(ws) || ws.length !== n || n < 4 || String(l[1]).replace(/\s/g, "").length < minCh || !ws.every((v, i) => typeof v === "number" && isFinite(v) && (!i || v >= ws[i - 1]))) return out.push(l);
+    if (l[5] || !Array.isArray(ws) || ws.length !== n || n < 4 || String(l[1]).replace(/\s/g, "").length < minCh || !ws.every((v, i) => typeof v === "number" && isFinite(v) && (!i || v >= ws[i - 1]))) return out.push(l);
     const r = []; for (let k = 1; k < n; k++) r.push((ws[k] - ws[k - 1]) / sy[k - 1]); const o = [...r].sort((x, y) => x - y), m = o.length >> 1, b = o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
     let bk = 0, bg = gap; for (let k = 2; k <= n - 2; k++) { const g = ws[k] - ws[k - 1] - sy[k - 1] * b, L = sy.slice(0, k).reduce((x, y) => x + y, 0), R = sy.slice(k).reduce((x, y) => x + y, 0); if (g >= bg && L >= 5 && R >= 5) { bg = g; bk = k; } }
     if (!bk) return out.push(l);
