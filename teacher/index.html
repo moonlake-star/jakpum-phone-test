@@ -90,6 +90,23 @@
   button:disabled { opacity:.55; cursor:default; }
   #v2Save.tsClean, #v3Save.tsClean { opacity:.45; filter:grayscale(1); box-shadow:none; }
   /* (11/08 사용자) 목록 맨 위 3버튼: 같은 너비·한 줄(글자가 중간에서 꺾이지 않게) */
+  /* (12/16 사용자 '눈으로 듣는 레슨 — 2배 크게, 코덱스 디자인') 코덱스 안(요청 34): 원형 마이크 · 큰 제목 · 부제 · 아래 음정 곡선(음표 막대 위 굴곡선, 노란 현재 점) · 테마 변수 */
+  .eyeLesson { display:flex; flex-direction:column; justify-content:space-between; gap:10px; width:100%; min-height:132px; margin:0 0 8px; padding:16px 18px 12px; border-radius:18px; border:1px solid var(--line); text-align:left; font:inherit; color:var(--fg); cursor:pointer;
+    background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%), var(--card); box-shadow:0 6px 18px rgba(0,0,0,.18); transition:transform .12s, box-shadow .12s; }
+  .eyeLesson:active { transform:scale(.985); box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .eyeLesson:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .eyeLesson .elTop { display:flex; align-items:center; gap:12px; }
+  .eyeLesson .elIc { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:var(--on-accent); }
+  .eyeLesson .elTx { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .eyeLesson .elTx b { font-size:1.3rem; line-height:1.2; word-break:keep-all; }
+  .eyeLesson .elTx small { font-size:.86rem; line-height:1.35; color:var(--muted); word-break:keep-all; }
+  .eyeLesson .elGo { flex:none; font-size:1.8rem; color:var(--muted); line-height:1; }
+  .eyeLesson .elCv { width:100%; height:40px; display:block; }
+  .eyeLesson .elBars rect { fill:var(--chip); }
+  .eyeLesson .elLine { fill:none; stroke:var(--accent); stroke-width:3; stroke-linecap:round; stroke-dasharray:420; stroke-dashoffset:420; animation:elDraw 1.4s ease-out .15s forwards; }
+  .eyeLesson .elNow { fill:var(--now, #ffd27a); }
+  @keyframes elDraw { to { stroke-dashoffset:0; } }
+  @media (prefers-reduced-motion: reduce) { .eyeLesson, .eyeLesson .elLine { transition:none; animation:none; stroke-dashoffset:0; } }
   button.topBtn { flex:1 1 0; min-width:0; padding:0 4px; white-space:nowrap; word-break:keep-all; font-size:clamp(.78rem,3.8vw,.95rem); display:inline-flex; align-items:center; justify-content:center; gap:4px; }
   button.ghost { background:linear-gradient(135deg, rgba(156,195,255,.14), rgba(156,195,255,.05)); color:var(--accent); border:0; box-shadow:inset 0 0 0 1.5px rgba(156,195,255,.42); }
   button.ghost:active:not(:disabled) { box-shadow:inset 0 0 0 1.5px rgba(156,195,255,.6); }
@@ -1676,7 +1693,7 @@ function paintList(data, stale) {
   $("vList").dataset.tab = tabNow;
   const jamRow = isStaffApp() ? "" : `<div class="card tabRow" id="jamBtn" role="button"><div><b>🎸 연습/합주</b><small class="muted" style="display:block">녹음에서 대화는 빼고 테이크별로 · 같은 곡끼리 묶어서</small></div><span>›</span></div>`;   // (12/06 사용자) 원장 개인 기능 → 더보기
   $("vList").innerHTML =
-    `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap"><button class="ghost topBtn" id="vgBtn" style="width:100%;max-width:none;flex:1;min-height:96px;font-size:1.15rem;font-weight:700" aria-label="눈으로 듣는 레슨 — 실시간 음정 그래프(레슨 모드) 열기">🎙 눈으로 듣는 레슨</button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
+    `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap"><button type="button" class="eyeLesson" id="vgBtn" aria-label="눈으로 듣는 레슨 — 실시간 음정 그래프(레슨 모드) 열기"><span class="elTop"><span class="elIc" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="elTx"><b>눈으로 듣는 레슨</b><small>실시간 음정 확인 · 보정 · 음표 고치기</small></span><span class="elGo" aria-hidden="true">›</span></span><svg class="elCv" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true"><g class="elBars"><rect x="8" y="26" width="46" height="6" rx="3"/><rect x="62" y="18" width="40" height="6" rx="3"/><rect x="110" y="22" width="52" height="6" rx="3"/><rect x="170" y="10" width="44" height="6" rx="3"/><rect x="222" y="16" width="40" height="6" rx="3"/><rect x="270" y="8" width="42" height="6" rx="3"/></g><path class="elLine" d="M6 30 C22 27 40 31 56 28 S80 19 100 21 S128 27 150 24 S178 11 200 13 S232 20 252 18 S284 9 300 11"/><circle class="elNow" cx="300" cy="11" r="4.5"/></svg></button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
     `<div class="pane" data-p="stu">` + segHtml + blocks.join("") + (isStaffApp() ? "" : `<button class="ghost" id="nsBtn" style="width:100%;margin:4px 0 8px">＋ 신규 수강생 등록</button>`) + `<div id="joinReq">${lastJoinHtml}</div><div id="retBox"></div></div>` +
     `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
     `<div class="pane" data-p="more">${jamRow}${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>` +
