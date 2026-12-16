@@ -21,7 +21,10 @@ const s1 = P.summary({ today: "2026-12-20", voice, plays });
 const l1 = P.praise(s1, { total: 290, dayN: 3, streak: 0, bt: 2 }).line;
 assert.ok(!/못|줄었|떨어|안 했|빠졌/.test(l1) && /쌓|이어|해 볼까|어때/.test(l1), "쉬었을 때도 질책 없이 쌓인 것으로");
 const h = P.cardHtml(s, "칭찬");
-assert.ok(h.includes("게임도 연습이에요") && h.includes("연습한 날") && h.includes("연속 중") && h.includes("<svg") && h.includes("발성 연습") && h.includes("쌓인 시간"), "카드: 칭찬·숫자·그래프·범례");
+assert.ok(h.includes("게임도 연습이에요") && h.includes("이번 주") && h.includes("연습한 날") && h.includes("쌓은 시간") && h.includes("<svg") && h.includes("발성 연습") && !h.includes("쌓인 시간"), "카드: 칭찬·숫자(이번 주·연습한 날·쌓은 시간)·막대만·범례");
+const h2 = P.cardHtml(s, "🏅 새 기록! — 지난번의 나를 넘었어요", { acc: { n: 3, first: 60, last: 72, best: 72 }, badge: { got: 6, total: 108, near: { ic: "🌼", nm: "연습 3일" } } });
+assert.ok(h2.includes("<small>지난번의 나를 넘었어요</small>") && h2.includes("60% → <b>72%</b>") && h2.includes('data-pitch-open="student"') && h2.includes('id="gbHome"') && h2.includes("배지 <b>6개</b>"), "(12/16 통합) 칭찬 두 줄 · 정확도 · 연습 천재 입구 · 배지");
+assert.ok(P.cardHtml(s, "x", { acc: { n: 3, first: 80, last: 70, best: 80 } }).includes("최근 <b>80%</b>까지"), "정확도가 내려가도 떨어진 말 없이 최고");
 // 계정별 게임 기록: 다른 계정 기록은 안 셈
 store.sn_games = JSON.stringify({ days: { "A|2026-12-16": [{ t: 5, g: "quiz", s: 40, e: 1, v: 3 }], "B|2026-12-16": [{ t: 6, g: "quiz", s: 999 }] } });
 assert.strictEqual(P.gamePlays("A").length, 1); assert.strictEqual(P.gameSecs("A")["2026-12-16"].sec, 40);
