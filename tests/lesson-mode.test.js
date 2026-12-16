@@ -45,7 +45,7 @@ assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('set
 assert.ok(src.includes('onclick = () => file.click();'), "기기 파일 → MR 설정 ✕ = MR 목록으로(직전 화면)");
 console.log("lesson-mode ok");
 assert.ok(src.includes('function kNow()') && src.includes('#lmBox.spk .lmRow2') && src.includes('S.take.key = detectKey('), "스피커·라이브: 곡서랍 MR 칸 숨김 · 조는 녹음에서 자동 인식(사용자 12/16)");
-assert.ok(src.includes('if (S.take && S.take.mode === "spk" && !V.sep) { V.y = V.x; return; }') && src.includes('q("[data-a=ws]").click(); }, 60);'), "스피커·라이브: 분리 전엔 보정 소리 없음 · 멈추면 자동 분리(사용자 12/16)");
+assert.ok(src.includes('if (S.take && S.take.mode === "spk" && !V.sep) { V.y = V.x; return; }') && src.includes('q("[data-a=ws]").click(); if (S.view.notes.length) openBig(); } }, 60);'), "스피커·라이브: 분리 전엔 보정 소리 없음 · 멈추면 자동 분리(사용자 12/16)");
 { global.document = global.document || { getElementById: () => null, addEventListener() {}, createElement: () => ({ style: {} }) }; require("../tune.js"); const D = globalThis.LessonMode._despike; const fr = [];
   for (let i = 0; i < 300; i++) { let m = 52; if (i >= 150 && i < 160) m = 52 - (i - 150) * 2.8; if (i >= 160 && i < 163) m = 26; if (i >= 163) m = 55; fr.push({ t: i * 0.0116, m }); }
   const o = D(fr); assert.strictEqual(o.slice(152, 163).filter(f => f.m != null).length, 0, "순간 급강하 선 지움");
