@@ -85,5 +85,8 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert.deepStrictEqual(C.songFromTags(null, "눈이 내리네.mp3".normalize("NFD")), ["눈이 내리네", ""]); assert.deepStrictEqual(C.songFromTags({ title: "눈이 내리네".normalize("NFD"), artist: "가수".normalize("NFD") }, ""), ["눈이 내리네", "가수"]);
   // 노래에 맞춘 가사: 낱말 시각을 그대로 쓰고 시작 자리를 빼 줌
   { const s = { ...S([]), mus: { dur: 60, from: 2 }, ly: { lines: [[10, "비 내리는 거리에서", [10, 10.5, 11.4], 13], [14, "그대 모습"]] } }, l = C.lyricLines(s); near(l[0].t, 8); near(l[0].w[1][0], 8.5); near(l[0].w[2][0], 9.4); near(l[0].e, 11); assert.strictEqual(l[1].w.length, 2); }
+  // (12/17) 긴 줄 안에 충분히 쉬는 곳이 있으면 두 줄로, 고르게 부르면 그대로
+  { const w = "굽이 굽이 살아온 자욱마다 가시발길 서러운 내 인생", a = C.splitLong([[44, w, [44, 44.8, 45.6, 46.8, 50.5, 51.7, 52.7, 53.3], 0]]); assert.deepStrictEqual(a.map((l) => [l[0], l[1]]), [[44, "굽이 굽이 살아온 자욱마다"], [50.5, "가시발길 서러운 내 인생"]]); near(a[0][3], 50.4); assert.strictEqual(C.splitLong([[44, w, [44, 44.8, 45.6, 46.8, 50.5, "x", 52.7, 53.3], 0]]).length, 1);
+    assert.strictEqual(C.splitLong([[10, w, [10, 10.8, 11.6, 12.8, 14.4, 15.6, 16.6, 17.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, "운명이 나를 안고 살았나", [5, 6, 6.6, 7.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, w, null]]).length, 1); }
   console.log("cover-core ok");
 })().catch((e) => { console.error(e); process.exit(1); });

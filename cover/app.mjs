@@ -1,5 +1,5 @@
 // 노래 영상 — 화면과 조작
-import { editLines, fillMiss, guessSong, plan, layersAt, srcT, clipGain, mEnd, musGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
+import { editLines, fillMiss, splitLong, guessSong, plan, layersAt, srcT, clipGain, mEnd, musGain, lyricLines, cardEnd, fetchLyrics, songFromTags, nfc, sameSong, kbOf, picFit, cl, MIN, TAIL, PIC, PICMAX, fitEst, minSec } from "./core.mjs";
 import { compose, title, loadFonts, FONTS } from "./draw.mjs";
 import * as GD from "./drive.mjs";
 import * as FX from "./beauty.mjs";
@@ -218,7 +218,7 @@ let wt = 0, seen = [0, ""]; async function waitLy() {
   const near = seen[1] === j.id && Date.now() - seen[0] < 15e3; let r = null; if (!document.hidden) try { r = await GD.result(j.id); } catch { /* 다음에 다시 */ } if (PJ !== pj || pj.job !== j) return; if (S.mus?.m !== j.m) { pj.job = null; return; } if (!r) { if (!document.hidden) seen = [Date.now(), j.id]; wt = setTimeout(waitLy, Date.now() - j.at > 9e5 ? 3e4 : 5e3); return; }
   if (near) LS.set("fit", JSON.stringify([...past3(), (Date.now() - j.at) / 1000 / fitEst(S.mus.dur)].slice(-3)));   // 계속 지켜본 것만 실제 걸린 시간으로 셈
   pj.job = null; if (j.sig && nfc(j.sig) !== nfc(lySig())) { keepPJ(); setLy(""); return toast("그사이 가사를 고쳐서 고친 가사를 그대로 두었습니다. 가사 창 ‘더 보기’에서 다시 맞출 수 있습니다."); }
-  if (r.lines?.length) { const f = S.mus ? S.mus.from : 0, lines = fillMiss(r.lines.map((l) => Array.isArray(l) ? l : [NaN, ""]), r.miss, f, S.mus ? S.mus.dur - 1 : Infinity).filter((l) => l[1] && isFinite(l[0])), ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); const k = qN(); toast(k ? `가사를 맞췄습니다. ${k}줄은 확인이 필요합니다.` : "가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); if (scr === "edit" && !shName && lyCut().some(Boolean)) setTimeout(() => PJ === pj && scr === "edit" && !shName && lyCut().some(Boolean) && sheet("lycut"), 1500); }
+  if (r.lines?.length) { const f = S.mus ? S.mus.from : 0, lines = splitLong(fillMiss(r.lines.map((l) => Array.isArray(l) ? l : [NaN, ""]), r.miss, f, S.mus ? S.mus.dur - 1 : Infinity).filter((l) => l[1] && isFinite(l[0]))),   /* 쉬는 곳이 있는 긴 줄은 둘로 */ ly = { title: S.song?.[0] || "", artist: S.song?.[1] || "", lines, sp: 1 }; if (j.force) { snap(); S.ly = ly; } else putLy(ly); setLy("done"); fonts(); const k = qN(); toast(k ? `가사를 맞췄습니다. ${k}줄은 확인이 필요합니다.` : "가사를 노래에 맞췄습니다."); if (scr === "edit") re(); keepPJ(); setTimeout(() => lyS === "done" && setLy(""), 8000); if (scr === "edit" && !shName && lyCut().some(Boolean)) setTimeout(() => PJ === pj && scr === "edit" && !shName && lyCut().some(Boolean) && sheet("lycut"), 1500); }
   else { if (S.ly?.raw && !S.ly.fit) putLy(null); setLy(S.ly ? "" : "none"); if (j.force || !S.ly) toast(S.ly ? "자동으로 맞추지 못했습니다. '가사 고치기'에서 줄마다 맞춰 주세요." : "이 노래에서는 가사를 맞추지 못했습니다."); if (scr === "edit") re(); keepPJ(); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) waitLy(); });
@@ -242,7 +242,7 @@ async function openPJ(p) {
   for (const id of ids) { const [m, f] = got.get(id) || []; if (m) M.set(id, m); if (f) F.set(id, f); else if (!F.has(id)) lost++; }
   for (const [id, [m, f]] of got) if (!ids.has(id)) { if (m) M.set(id, m); if (f) F.set(id, f); }
   const ok = (a) => hsOf(a).filter(([, s]) => stIds(s).every((id) => F.has(id) && M.has(id))).map(([x]) => x); H = ok(p.H); RD = ok(p.RD);
-  S.clips = S.clips.filter((c) => F.has(c.m)); if (S.mus && !F.has(S.mus.m)) S.mus = null; if (S.mus) await loadMus(S.mus.m); else loadMus("");
+  S.clips = S.clips.filter((c) => F.has(c.m)); if (S.mus && !F.has(S.mus.m)) S.mus = null; if (S.ly && !S.ly.raw && !S.ly.sp) { const n = S.ly.lines.length; S.ly.lines = splitLong(S.ly.lines); S.ly.sp = 1; if (S.ly.lines.length > n) { H = []; RD = []; keepPJ(); } }   /* (12/17) 예전 영상도 쉬는 곳 있는 긴 줄을 한 번 나눔(되돌리기 기록은 줄 번호가 달라져 비움) */ if (S.mus) await loadMus(S.mus.m); else loadMus("");
   busy(); show("edit"); fit(); for (const c of S.clips) mkThumbs(c.m); fonts(); if (lost) toast("폰에 남아 있지 않은 파일 " + lost + "개를 뺐습니다.");
 }
 const fit = () => { calc(); if (P.end) { pps = cl(($("#tl").clientWidth || 360) * (mOnly() ? .44 : .9) / P.end, mOnly() ? .5 : 2.5, 26); all(); } };   /* 음악만 있을 땐 한 곡이 한눈에 */
