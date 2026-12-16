@@ -6,11 +6,43 @@ export const fitEst = (dur, past = []) => { const a = past.filter((v) => v > 0),
 export const minSec = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), r = s % 60; return (m ? m + "분" : "") + (m && r ? " " : "") + (r || !m ? r + "초" : ""); };
 /* 가사 글을 고쳤을 때: 같은 자리 줄은 시각을 그대로(글이 바뀌면 낱말 시각만 버림), 더한 줄은 앞 줄 4초 뒤부터 이어 붙임 */
 /* 가사 글 고치기: 같은 줄은 시각 그대로, 글자만 고친 줄도 그 자리, 새로 더한 줄은 앞뒤 줄 사이에 두고 '확인 필요'(다섯째 칸 1) */
+/* (12/17) 줄 글을 고쳐도 바뀌지 않은 낱말은 노래에 맞춘 시각 그대로, 새 낱말만 앞뒤 낱말 사이에 음절 수만큼 끼움.
+   고친 줄은 '확인 필요'(5번째 칸)로 두어 노래에 다시 맞출 때 이 줄만 새 시각을 받음 */
+const wk = (w) => String(w).toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]/g, "");
+export function keepWords(o, x, lo = 0) {
+  const ow = String(o[1]).split(" "), nw = String(x).split(" "), ws = Array.isArray(o[2]) && o[2].length === ow.length && o[2].every((v) => typeof v === "number" && isFinite(v)) ? o[2] : null;
+  if (!ws) return [o[0], x, 0, 0, 1];
+  const n = ow.length, m = nw.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)), t = new Array(m).fill(NaN);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = wk(ow[i]) && wk(ow[i]) === wk(nw[j]) ? D[i + 1][j + 1] + 1 : Math.max(D[i + 1][j], D[i][j + 1]);
+  for (let i = 0, j = 0; i < n && j < m;) { if (wk(ow[i]) && wk(ow[i]) === wk(nw[j])) { t[j++] = ws[i++]; } else if (D[i + 1][j] >= D[i][j + 1]) i++; else j++; }
+  if (t.every((v) => !isFinite(v))) return [o[0], x, 0, 0, 1];
+  const sy = nw.map((w) => Math.max(1, sylOf(w))), rs = ws.slice(1).map((v, k) => (v - ws[k]) / Math.max(1, sylOf(ow[k]))).filter((v) => v > .05).sort((a, b) => a - b), rate = rs.length ? cl(rs[rs.length >> 1], .15, 1.2) : .4;
+  if (!isFinite(t[0])) { const k = t.findIndex(isFinite), need = sy.slice(0, k).reduce((a, b) => a + b, 0) * rate * .6; t[0] = Math.max(lo, Math.min(o[0], t[k] - need)); }   // 앞에 새 낱말: 줄 시작(모자라면 조금 앞)부터
+  for (let a = 0; a < m;) {
+    let b = a + 1; while (b < m && !isFinite(t[b])) b++; if (b === a + 1) { a = b; continue; }
+    const tot = sy.slice(a, b).reduce((x, y) => x + y, 0); let c = 0;
+    for (let j = a + 1; j < b; j++) { c += sy[j - 1]; t[j] = b < m ? t[a] + (t[b] - t[a]) * c / tot : t[a] + c * rate; }
+    a = b;
+  }
+  const e = o[3] && o[3] > t[m - 1] + .1 ? o[3] : 0; for (let j = 1; j < m; j++) t[j] = Math.max(t[j], t[j - 1]);
+  return [t[0], x, t.map((v) => Math.round(v * 100) / 100), e, 1];
+}
+/* (12/17) 노래에 다시 맞춘 결과에서 '확인 필요' 줄만 새 시각을 받음(다른 줄은 손으로 맞춘 그대로). 글이 같은 줄끼리 순서대로 짝지음 · 앞뒤 줄 사이에 들어갈 때만 */
+export function mergeFit(cur, got) {
+  const a = cur.map((l) => wk(l[1])), b = got.map((l) => wk(l[1])), n = a.length, m = b.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); let k = 0;
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = a[i] && a[i] === b[j] ? D[i + 1][j + 1] + 1 : Math.max(D[i + 1][j], D[i][j + 1]);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[i] && a[i] === b[j]) { const l = cur[i], g = got[j], lo = i ? cur[i - 1][0] : -1, hi = i + 1 < n ? cur[i + 1][0] : Infinity;
+      if (l[4] && !g[4] && isFinite(g[0]) && g[0] > lo + .1 && g[0] < hi - .1) { const ok = Array.isArray(g[2]) && g[2].length === String(l[1]).split(" ").length; cur[i] = [g[0], l[1], ok ? g[2] : null, ok && g[3] ? Math.min(g[3], hi) : 0]; k++; }
+      i++; j++; } else if (D[i + 1][j] >= D[i][j + 1]) i++; else j++;
+  }
+  return k;
+}
 export function editLines(old, texts, end = 0) {
   const n = old.length, m = texts.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i][j] = old[i][1] === texts[j] ? D[i + 1][j + 1] + 1 : Math.max(D[i + 1][j], D[i][j + 1]);
   const out = []; let i = 0, j = 0, gi = [], gj = [];
-  const flush = () => { gj.forEach((x, k) => { const o = gi[k]; out.push(o && isFinite(o[0]) ? (o[4] ? [o[0], x, 0, 0, 1] : [o[0], x]) : [NaN, x, 0, 0, 1]); }); gi = []; gj = []; };
+  const flush = () => { gj.forEach((x, k) => { const o = gi[k]; out.push(o && isFinite(o[0]) ? keepWords(o, x, out.length && isFinite(out[out.length - 1][0]) ? out[out.length - 1][0] + .1 : 0) : [NaN, x, 0, 0, 1]); }); gi = []; gj = []; };
   while (i < n || j < m) {
     if (i < n && j < m && old[i][1] === texts[j]) { flush(); out.push(old[i]); i++; j++; } else if (j >= m || (i < n && D[i + 1][j] >= D[i][j + 1])) gi.push(old[i++]); else gj.push(texts[j++]);
   }
