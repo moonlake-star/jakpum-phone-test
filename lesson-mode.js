@@ -512,7 +512,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       if (!S.rec) rec.disabled = S.starting || !!S.keyBusy;
       q(".lmHint").textContent = S.rec ? (S.mode === "ear" ? (S.recMr ? "🎧 이어폰 · MR 재생 중" : "🎧 이어폰 · MR 없이 녹음 중") : "🔊 스피커 MR · 반주와 함께 녹음 중")
         : S.mode === "ear" ? "반주는 이어폰으로, 목소리만 녹음해요." : "반주가 함께 녹음돼요. 필요하면 서버에서 분리하세요.";
-      q(".lmAB").hidden = !has; q("[data-a=play]").hidden = !has; q("[data-a=play]").textContent = S.play ? "■ 멈춤" : "▶ 듣기";
+      q(".lmAB").hidden = true;   /* (12/16 사용자 '이 버튼 삭제') 보정 전/후는 보컬 그래프 화면에서만 — 듣기는 그 화면에서 고른 쪽 */ q("[data-a=play]").hidden = !has; q("[data-a=play]").textContent = S.play ? "■ 멈춤" : "▶ 듣기";
       box.querySelectorAll(".lmAB button").forEach(b => b.classList.toggle("on", b.dataset.ab === S.ab));
       const segSel = q("[data-a=seg]"), len = T ? T.pcm.length / T.sr : 0, opts = SEGS.filter(s => s < len + 0.5);
       segSel.hidden = !has || opts.length < 2 || !!(V && V.sep);
