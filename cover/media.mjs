@@ -1,6 +1,6 @@
 // 노래 영상 — 파일 보관(폰 안에만) · 장면 조각 · 저장(인코딩)
 import * as MB from "./vendor/mediabunny.min.mjs";
-import { layersAt, srcT, clipGain, kbOf, Limiter, TAIL, PICMAX } from "./core.mjs";
+import { layersAt, srcT, clipGain, kbOf, Limiter, TAIL, PICMAX, mEnd, musGain } from "./core.mjs";
 import { compose } from "./draw.mjs";
 import * as FX from "./beauty.mjs";
 const SR = 48000, FPS = 30;
@@ -92,7 +92,7 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   };
   const audio = async (n) => {   // n표본을 섞어 리미터를 지나 저장. 리미터가 늦는 만큼은 맨 앞에서 버림
     const s0 = audio.p || 0, L = new Float32Array(n), R = new Float32Array(n);
-    if (music) { const a = music.getChannelData(0), b = music.getChannelData(Math.min(1, music.numberOfChannels - 1)), o = Math.round(S.mus.from * SR) + s0; for (let i = 0; i < n && o + i < a.length; i++) { L[i] = a[o + i]; R[i] = b[o + i]; } const e = N - s0; if (e < n + 1440) for (let i = Math.max(0, e - 1440); i < n; i++) { const k = Math.max(0, (e - i) / 1440); L[i] *= k; R[i] *= k; } }   // 파일 맨 끝 0.03초만 정리('딱' 소리 방지)
+    if (music) { const a = music.getChannelData(0), b = music.getChannelData(Math.min(1, music.numberOfChannels - 1)), o = Math.round(S.mus.from * SR) + s0, lim2 = Math.min(a.length, Math.round(mEnd(S.mus) * SR)); for (let i = 0; i < n && o + i < lim2; i++) { const k = musGain(S, P, (s0 + i) / SR); L[i] = a[o + i] * k; R[i] = b[o + i] * k; }   /* 끝 자른 곳까지만, 소리·서서히 */ const e = N - s0; if (e < n + 1440) for (let i = Math.max(0, e - 1440); i < n; i++) { const k = Math.max(0, (e - i) / 1440); L[i] *= k; R[i] *= k; } }   // 파일 맨 끝 0.03초만 정리('딱' 소리 방지)
     if (S.snd.on) for (const q of P) { if (q.c.img) continue;
       const a = Math.max(s0, Math.round(q.s * SR)), b = Math.min(s0 + n, Math.round(Math.min(q.e, P.C) * SR)); if (b <= a) { if (au.get(q) && s0 > q.e * SR) { await au.get(q).end(); au.set(q, null); } continue; }
       if (!au.has(q)) au.set(q, await clipAudio(file(q.c.m), q.c.a + a / SR - q.s)); const r = au.get(q); if (r) await r.add(L, R, a - s0, b - a, q.c.a + a / SR - q.s, (i) => clipGain(P, q, (a + i) / SR, S.snd));

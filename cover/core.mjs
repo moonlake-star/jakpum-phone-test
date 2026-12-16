@@ -51,7 +51,7 @@ export function plan(S) {
     g.q.forEach(([c, i], m) => { const len = c.b - c.a + more; o.push({ c, i, s: t, e: t + len, len, x: m ? 0 : x, gs, gx: x, ge, ox: 0 }); t += len; }); e = t;
   });
   o.forEach((q, j) => { const n = o.slice(j + 1).find((r) => r.gs > q.gs); q.nx = n ? n.gx : 0; });   // 뒤 영상과 겹치는 길이
-  o.vend = e; o.mend = S.mus ? Math.max(0, S.mus.dur - S.mus.from) : Infinity;
+  o.vend = e; o.mend = S.mus ? Math.max(0, mEnd(S.mus) - S.mus.from) : Infinity;
   o.C = Math.min(e, o.mend); o.end = o.C > 0 ? o.C + TAIL : 0; o.fade = Math.max(.01, Math.min(FADE, o.C / 2)); return o;
 }
 /* t초에 보이는 영상(아래→위)과 진하기 */
@@ -67,10 +67,13 @@ export function kenBurns([n, p, amt], w, h, W, H, pan = 0) {
 }
 /* 노래 끝에 딱 맞는 사진 한 장의 길이(모든 사진을 같은 길이로) */
 export function picFit(S) {
-  const end = (n) => plan({ ...S, clips: S.clips.map((c) => c.img ? { ...c, a: 0, b: n } : c) }).vend, goal = S.mus.dur - S.mus.from; let a = MIN / 2, b = PICMAX;
+  const end = (n) => plan({ ...S, clips: S.clips.map((c) => c.img ? { ...c, a: 0, b: n } : c) }).vend, goal = mEnd(S.mus) - S.mus.from; let a = MIN / 2, b = PICMAX;
   if (end(a) >= goal) return a; if (end(b) <= goal) return b; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (end(m) < goal) a = m; else b = m; } return Math.ceil(b * 100) / 100;
 }
 /* 영상 소리 크기: 겹치는 동안 교차(크기 합이 일정하게 들리도록 제곱근) · 화면이 어두워질 때 같이 작아짐 */
+/* (12/16) 음악 끝 자르기(to)·소리(v 0~100, 기본 100)·서서히 커지기(fi)/작아지기(fo, 기본 3초). t는 영상 시각 */
+export const mEnd = (m) => Math.min(m.dur, m.to ?? m.dur);
+export function musGain(S, P, t) { const m = S.mus; if (!m) return 0; const E = Math.min(P.end || Infinity, P.mend), fi = Math.min(m.fi ?? 0, E / 3), fo = Math.min(m.fo ?? 3, E / 3); let g = (m.v ?? 100) / 100; if (fi > 0) g *= cl(t / fi, 0, 1); if (fo > 0) g *= cl((E - t) / fo, 0, 1); return t >= E ? 0 : g; }
 export function clipGain(P, q, t, snd) {
   if (!snd.on || t < q.s || t >= q.e || t >= P.C) return 0;
   const i = q.gx ? cl((t - q.gs) / q.gx, 0, 1) : 1, o = q.nx ? cl((q.ge - t) / q.nx, 0, 1) : 1;
