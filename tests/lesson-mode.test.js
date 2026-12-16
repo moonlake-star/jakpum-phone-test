@@ -44,3 +44,4 @@ assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('set
   assert.strictEqual(D(f2).filter(f => f.m != null).length, 190, "1옥타브 안의 도약은 그대로"); }
 assert.ok(src.includes('onclick = () => file.click();'), "기기 파일 → MR 설정 ✕ = MR 목록으로(직전 화면)");
 console.log("lesson-mode ok");
+assert.ok(src.includes('function kNow()') && src.includes('#lmBox.spk .lmRow2') && src.includes('S.take.key = detectKey('), "스피커·라이브: 곡서랍 MR 칸 숨김 · 조는 녹음에서 자동 인식(사용자 12/16)");
