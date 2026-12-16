@@ -61,7 +61,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   assert(app.includes('data-a="ren:') && app.includes("async renOk(id)") && app.includes("const nameOf = "));
   // (12/15) 가사 맞추기 창의 '가사 수동 입력': 고친 줄은 시각 유지, 더한 줄은 앞 줄 4초 뒤
   { const o = [[1, "가", [1, 2], 3], [5, "나"], [9, "다"]], e = C.editLines(o, ["가", "나 고침", "다", "라"]);
-    assert.deepStrictEqual(e, [[1, "가", [1, 2], 3], [5, "나 고침"], [9, "다"], [13, "라", 0, 0, 1]]); assert.deepStrictEqual(C.editLines(o, ["가"]), [o[0]]); assert.deepStrictEqual(C.editLines([], ["가", "나"]), [[0, "가", 0, 0, 1], [4, "나", 0, 0, 1]]);
+    assert.deepStrictEqual(e, [[1, "가", [1, 2], 3], [5, "나 고침", 0, 0, 1], [9, "다"], [13, "라", 0, 0, 1]]); assert.deepStrictEqual(C.editLines(o, ["가"]), [o[0]]); assert.deepStrictEqual(C.editLines([], ["가", "나"]), [[0, "가", 0, 0, 1], [4, "나", 0, 0, 1]]);
     // (12/15) 가운데 줄을 더해도 뒤 줄 시각은 그대로 · 더한 줄은 앞뒤 사이에 '확인 필요'로
     assert.deepStrictEqual(C.editLines(o, ["가", "새 줄", "나", "다"]), [o[0], [3, "새 줄", 0, 0, 1], [5, "나"], [9, "다"]]);
     assert.deepStrictEqual(C.editLines(o, ["가", "다"]), [o[0], [9, "다"]]);
@@ -90,5 +90,14 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
     assert.strictEqual(C.splitLong([[10, w, [10, 10.8, 11.6, 12.8, 14.4, 15.6, 16.6, 17.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, "운명이 나를 안고 살았나", [5, 6, 6.6, 7.2], 0]]).length, 1); assert.strictEqual(C.splitLong([[5, w, null]]).length, 1); }
   // (12/17) 시각 없는 줄은 이 곡의 실제 빠르기(맞춘 줄의 음절당 초)로 지나감
   { const ws = (t) => [t, t + 2, t + 4, t + 6]; const s = { ...S([]), ly: { lines: [[0, "가나 다라 마바 사아", ws(0)], [10, "가나 다라 마바 사아", ws(10)], [20, "가나 다라 마바 사아", ws(20)], [30, "가나 다라 마바", 0, 0, 1], [60, "끝"]] } }, l = C.lyricLines(s); near(l[3].e, 36); }
+  // (12/17) 줄 글을 고쳐도 남은 낱말 시각은 그대로, 새 낱말은 사이에 · 다시 맞춘 결과는 고친 줄에만
+  { const o = [10, "다시 가라하면 나는 못가네", [10, 11.2, 12.6, 13.4], 15];
+    assert.deepStrictEqual(C.keepWords(o, "다시 가라하면 나는 정말 못가네"), [10, "다시 가라하면 나는 정말 못가네", [10, 11.2, 12.6, 13, 13.4], 15, 1]);
+    assert.deepStrictEqual(C.keepWords(o, "가라하면 나는 못가네").slice(0, 3), [11.2, "가라하면 나는 못가네", [11.2, 12.6, 13.4]]);
+    assert.deepStrictEqual(C.keepWords(o, "전혀 다른 글"), [10, "전혀 다른 글", 0, 0, 1]);
+    assert.deepStrictEqual(C.editLines([[0, "가"], o, [20, "끝"]], ["가", "다시 가라하면 나는 정말 못가네", "끝"])[1][2], [10, 11.2, 12.6, 13, 13.4]);
+    const cur = [[0, "가", [0], 0], [10, "다시 가라하면", [10, 11], 0, 1], [20, "끝"]]; assert.strictEqual(C.mergeFit(cur, [[0.5, "가"], [10.4, "다시 가라하면", [10.4, 11.3], 12], [21, "끝"]]), 1);
+    assert.deepStrictEqual(cur, [[0, "가", [0], 0], [10.4, "다시 가라하면", [10.4, 11.3], 12], [20, "끝"]]);
+    const c2 = [[0, "가"], [10, "나", 0, 0, 1], [12, "다"]]; assert.strictEqual(C.mergeFit(c2, [[0, "가"], [30, "나"], [12, "다"]]), 0); }
   console.log("cover-core ok");
 })().catch((e) => { console.error(e); process.exit(1); });
