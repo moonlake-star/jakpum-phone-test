@@ -37,18 +37,18 @@
     for (let i = 0; i < n; i++) { let m = 0; for (let j = i * hop, e = j + hop; j < e; j += 8) { const v = Math.abs(d[j]); if (v > m) m = v; } pk[i] = m; if (m > mx) mx = m; } if (mx > 0) for (let i = 0; i < n; i++) pk[i] /= mx;
     return (buf._lmw = { pk, hop: 0.05 }); }
   // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능') 앞뒤 1초 안의 부른 음(가운데값)과 12반음 넘게 떨어진 점 = 잘못 잡은 음(숨·잡음·배음) → 지움
-  const LEAP = 12, CTX = 1.0;
-  function leapOk(fr, i, t, m) { const v = []; for (let j = i - 1; j >= 0 && t - fr[j].t <= CTX; j--) if (fr[j].m != null) v.push(fr[j].m); if (v.length < 4) return true; v.sort((a, b) => a - b); return Math.abs(m - v[v.length >> 1]) <= LEAP; }   // 녹음 중(앞만 봄)
+  const LEAP = 11.5, CTX = 1.0;   // 1옥타브 "이상"(tune.js·서버와 같은 기준)
+  function leapOk(fr, i, t, m) { const v = []; for (let j = i - 1; j >= 0 && t - fr[j].t <= CTX; j--) if (fr[j].m != null) v.push(fr[j].m); if (v.length < 4) return true; v.sort((a, b) => a - b); return Math.abs(m - v[v.length >> 1]) < LEAP; }   // 녹음 중(앞만 봄)
   function despike(fr) {   // 멈춘 뒤: 앞뒤 1초를 함께 보고 두 번 · 주변 음이 없는 0.15초 미만 외딴 조각도 지움
     let out = fr.map(f => ({ ...f }));
     for (let pass = 0; pass < 2; pass++) { const nx = out.map(f => ({ ...f }));
       for (let i = 0; i < out.length; i++) { const f = out[i]; if (f.m == null) continue; const v = [];
         for (let j = i - 1; j >= 0 && f.t - out[j].t <= CTX; j--) if (out[j].m != null) v.push(out[j].m);
         for (let j = i + 1; j < out.length && out[j].t - f.t <= CTX; j++) if (out[j].m != null) v.push(out[j].m);
-        if (v.length >= 4) { v.sort((a, b) => a - b); if (Math.abs(f.m - v[v.length >> 1]) > LEAP) nx[i].m = null; } }
+        if (v.length >= 4) { v.sort((a, b) => a - b); if (Math.abs(f.m - v[v.length >> 1]) >= LEAP) nx[i].m = null; } }
       out = nx; }
     for (let i = 0; i < out.length;) { if (out[i].m == null) { i++; continue; } let j = i; while (j + 1 < out.length && out[j + 1].m != null && out[j + 1].t - out[j].t < 0.05) j++;
-      const a = out[i].t, b = out[j].t; if (b - a < 0.15) { let near = false; for (let k = 0; k < out.length; k++) if ((k < i || k > j) && out[k].m != null && Math.abs(out[k].t - (a + b) / 2) <= CTX && Math.abs(out[k].m - out[i].m) <= LEAP) { near = true; break; } if (!near) for (let k = i; k <= j; k++) out[k].m = null; }
+      const a = out[i].t, b = out[j].t; if (b - a < 0.15) { let near = false; for (let k = 0; k < out.length; k++) if ((k < i || k > j) && out[k].m != null && Math.abs(out[k].t - (a + b) / 2) <= CTX && Math.abs(out[k].m - out[i].m) < LEAP) { near = true; break; } if (!near) for (let k = i; k <= j; k++) out[k].m = null; }
       i = j + 1; }
     return out; }
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
