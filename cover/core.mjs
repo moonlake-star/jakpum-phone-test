@@ -85,6 +85,19 @@ export const blackAt = (P, t) => t >= P.C ? 1 : 1 - Math.min(ease(t / P.fade), e
 /* 가사 한 줄 = [시작, 글, 낱말 시작들, 끝] (뒤 둘은 노래에 맞춘 것만). 줄 시작만 있으면 줄 안 차오름은 글자 수에 비례해 나눔 */
 /* (12/15) 부르는 데 걸리는 소리 수: 한글은 글자마다, 영어·프랑스어 등은 모음 덩어리(음절)마다. 전에는 로마자도 글자마다 세어 자막이 너무 느렸음(26글자 줄 → 7.6초) */
 export const sylOf = (x) => { let n = 0; for (const w of String(x).split(/\s+/)) { if (!w) continue; const h = (w.match(/[\uac00-\ud7a3]/g) || []).length, o = w.replace(/[\uac00-\ud7a3]/g, ""), v = (o.toLowerCase().match(/[aeiouyàáâãäåèéêëìíîïòóôõöùúûüýÿœæ]+/g) || []).length, c = o.replace(/[^\p{L}\p{N}]/gu, "").length; n += h + (c ? Math.max(1, v || Math.ceil(c / 2)) : 0); } return n || 1; };
+/* (12/17) 긴 줄 안에 노래가 충분히 쉬는 곳이 있으면 거기서 두 줄로 나눔(노래에 맞춘 낱말 시각으로 판단).
+   쉬는 길이 = 다음 낱말 시작 - 이 낱말 시작 - (이 낱말 음절 수 × 이 줄의 보통 음절 길이). 0.8초 넘게 쉬고, 나눈 양쪽이 낱말 2개·5음절 이상일 때만 */
+export function splitLong(lines, gap = .8, minCh = 12) {
+  const out = [], go = (l) => {
+    const w = String(l[1]).split(" "), ws = l[2], n = w.length, sy = w.map((x) => Math.max(1, sylOf(x)));
+    if (!Array.isArray(ws) || ws.length !== n || n < 4 || String(l[1]).replace(/\s/g, "").length < minCh || !ws.every((v, i) => typeof v === "number" && isFinite(v) && (!i || v >= ws[i - 1]))) return out.push(l);
+    const r = []; for (let k = 1; k < n; k++) r.push((ws[k] - ws[k - 1]) / sy[k - 1]); const o = [...r].sort((x, y) => x - y), m = o.length >> 1, b = o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+    let bk = 0, bg = gap; for (let k = 2; k <= n - 2; k++) { const g = ws[k] - ws[k - 1] - sy[k - 1] * b, L = sy.slice(0, k).reduce((x, y) => x + y, 0), R = sy.slice(k).reduce((x, y) => x + y, 0); if (g >= bg && L >= 5 && R >= 5) { bg = g; bk = k; } }
+    if (!bk) return out.push(l);
+    const e = Math.round((ws[bk] - .1) * 100) / 100;   /* 앞줄은 다음 줄 직전까지 보임(끝음을 길게 끌어도 자막이 먼저 사라지지 않게) */
+    go([l[0], w.slice(0, bk).join(" "), ws.slice(0, bk), e, ...(l[4] ? [l[4]] : [])]); go([ws[bk], w.slice(bk).join(" "), ws.slice(bk), l[3] || 0, ...(l[4] ? [l[4]] : [])]);
+  }; lines.forEach(go); return out;
+}
 export function lyricLines(S) {
   if (!S.ly) return [];
   const f = S.mus ? S.mus.from : 0, L = S.ly.lines.map((l, i) => ({ i, t: l[0] - f, x: l[1], ws: l[2] && l[2].length === l[1].split(" ").length ? l[2].map((v) => v - f) : null, z: l[3] ? l[3] - f : 0, q: !!l[4] }));
