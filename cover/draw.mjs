@@ -7,9 +7,19 @@ const fl = (t, a, d) => ease((t - a) / d), TF = (w, z) => `${w} ${z}px "Gowun Ba
 export const FONTS = { dasi: ["보컬 그래프", "JkLyr", 400, 1, .04], jua: ["주아", "Jua", 400, .92, 0], dohyeon: ["도현", "Do Hyeon", 400, .95, 0], dodum: ["고운돋움", "Gowun Dodum", 400, .86, .03], batang: ["고운바탕", "Gowun Batang", 700, .86, 0], pen: ["나눔펜", "Nanum Pen Script", 400, 1.22, .02], yeonsung: ["연성", "Yeon Sung", 400, 1, 0], gamja: ["감자꽃", "Gamja Flower", 400, 1.08, .03] };
 
 /* V = {P 시간표, L 가사 줄, ce 제목 끝, song, sg}. layers = [{al, w, h, pan, draw(g,x,y,w,h)}] */
+/* (12/16) 전체 보이기: 영상을 다 보이게 놓고 남는 곳은 같은 영상을 아주 작게 줄였다 키운 흐린 배경(블러 필터 없이 가볍게) */
+let BG = null, FA = null;
+function fitAll(g0, W, H, l) {   /* 겹칠 때(al<1)는 한 장으로 다 그린 뒤 한 번에 흐리게(배경이 비치거나 빨리 사라지지 않게) */
+  let g = g0; if (l.al < 1) { FA ||= typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H }); if (FA.width !== W || FA.height !== H) { FA.width = W; FA.height = H; } g = FA.getContext("2d"); }
+  const bw = 24, bh = Math.max(8, Math.round(bw * H / W)); BG ||= typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(bw, bh) : Object.assign(document.createElement("canvas"), { width: bw, height: bh }); if (BG.width !== bw || BG.height !== bh) { BG.width = bw; BG.height = bh; }
+  const b = BG.getContext("2d"), s0 = Math.max(bw / l.w, bh / l.h); b.globalAlpha = 1; b.fillStyle = "#000"; b.fillRect(0, 0, bw, bh); b.imageSmoothingQuality = "low"; l.draw(b, (bw - l.w * s0) / 2, (bh - l.h * s0) / 2, l.w * s0, l.h * s0);
+  g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(BG, 0, 0, W, H); g.globalAlpha = .45; g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  const s = Math.min(W / l.w, H / l.h), w = l.w * s, h = l.h * s; g.globalAlpha = 1; l.r = [(W - w) / 2, (H - h) / 2, w, h]; l.draw(g, ...l.r); g.imageSmoothingQuality = "low";
+  if (g !== g0) { g0.globalAlpha = l.al; g0.drawImage(FA, 0, 0); }
+}
 export function compose(g, W, H, t, V, layers) {
   g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); if (!(V.P.C > 0)) return;
-  for (const l of layers) { if (!l.draw || !l.w) continue; if (l.kb) { g.globalAlpha = l.al; g.imageSmoothingQuality = "high"; l.r = kenBurns(l.kb, l.w, l.h, W, H, l.pan); l.draw(g, ...l.r); g.imageSmoothingQuality = "low"; continue; } const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; g.globalAlpha = l.al; l.r = [(W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h]; l.draw(g, ...l.r); }   // l.r: 화면에 놓인 자리(뷰티가 잘리기 전 원본에서 얼굴을 찾을 때 씀)
+  for (const l of layers) { if (!l.draw || !l.w) continue; if (l.fit === "all") { fitAll(g, W, H, l); continue; } if (l.kb) { g.globalAlpha = l.al; g.imageSmoothingQuality = "high"; l.r = kenBurns(l.kb, l.w, l.h, W, H, l.pan); l.draw(g, ...l.r); g.imageSmoothingQuality = "low"; continue; } const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; g.globalAlpha = l.al; l.r = [(W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h]; l.draw(g, ...l.r); }   // l.r: 화면에 놓인 자리(뷰티가 잘리기 전 원본에서 얼굴을 찾을 때 씀)
   g.globalAlpha = 1; if (V.fx) { let top = null; for (const l of layers) if (l.draw && l.w && (!top || l.al >= top.al)) top = l; FX.apply(g, W, H, V.fx, !!V.live, { t, k: top ? top.k : null, n: V.n, scan: V.scan, top }); if (V.scan) return; }   // 뷰티는 영상에만(자막·제목 전)
   const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (t < V.P.C) {
