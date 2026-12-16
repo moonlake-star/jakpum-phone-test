@@ -129,7 +129,7 @@
 #lmBox .lmX{width:48px;padding:0;font-size:20px}
 #lmBox .lmMain{display:flex;flex-direction:column;gap:10px;padding:6px 12px calc(12px + env(safe-area-inset-bottom,0px));flex:1}
 #lmBox .lmSide{display:contents}
-#lmBox .lmMode,#lmBox .lmHint{order:1}#lmBox .lmRow2,#lmBox .lmSetPane{order:2}#lmBox .lmGraph{order:3}#lmBox .lmAB{order:4}#lmBox .lmPlay{order:5}#lmBox .lmMix{order:6}#lmBox .lmWsCard{order:7}#lmBox .lmRec{order:8}#lmBox .lmSkip{order:2}#lmBox .lmPB{order:5}
+#lmBox.spk .lmRow2,#lmBox.spk .lmKeyRow,#lmBox.spk .lmSkip{display:none!important}#lmBox .lmMode,#lmBox .lmHint{order:1}#lmBox .lmRow2,#lmBox .lmSetPane{order:2}#lmBox .lmGraph{order:3}#lmBox .lmAB{order:4}#lmBox .lmPlay{order:5}#lmBox .lmMix{order:6}#lmBox .lmWsCard{order:7}#lmBox .lmRec{order:8}#lmBox .lmSkip{order:2}#lmBox .lmPB{order:5}
 #lmBox .lmSeg2{display:flex;background:var(--chip,#2e343d);border-radius:12px;padding:4px;gap:4px}
 #lmBox .lmSeg2 button{flex:1;border:0;background:transparent;min-height:46px;font-weight:700;font-size:17px}
 #lmBox .lmMode button.on{background:var(--accent,#9cc3ff);color:var(--on-accent,#10141a)}
@@ -244,7 +244,7 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
 <section class="lmGraph"><div class="lmStat"><span class="lmClock" data-a="clock"></span><label class="lmRecV" hidden>🎧 MR<input type="range" min="0" max="100" data-a="recv" aria-label="녹음 중 MR 음량"><b data-a="recvT"></b></label><select data-a="seg" aria-label="구간" hidden></select><span class="lmLeg" data-a="leg" hidden><span><i style="background:${GC.pre}"></i>보정 전</span><span><i style="background:${GC.post}"></i>보정 후</span><button class="lmQ" data-a="unsure" hidden></button></span></div>
 <div class="lmCv"><canvas></canvas></div><div class="lmMsg" role="status"></div></section>
 <aside class="lmSide">
-<div class="lmSeg2 lmMode" role="group" aria-label="녹음 방식"><button data-m="ear" aria-pressed="false">🎧 이어폰</button><button data-m="spk" aria-pressed="false">🔊 스피커 MR</button></div>
+<div class="lmSeg2 lmMode" role="group" aria-label="녹음 방식"><button data-m="ear" aria-pressed="false">🎧 이어폰</button><button data-m="spk" aria-pressed="false">🔊 스피커·라이브</button></div>
 <div class="lmHint"></div>
 <div class="lmRow2"><button data-a="mr">♫ MR 고르기</button><select data-a="key" aria-label="조" hidden></select></div>
 <div class="lmKeyRow" hidden><select data-a="stu" aria-label="수강생" hidden></select><div class="lmKey" data-a="keyBox" hidden><button data-a="km" aria-label="MR 키 내리기">−</button><span><b data-a="kv"></b><small data-a="kn"></small></span><button data-a="kp" aria-label="MR 키 올리기">+</button></div></div>
@@ -276,7 +276,7 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
       if (S.view) { S.view.notes = applyEdits(notesOf(S.view.fr, S.key), S.view); rerender(); paint(); } draw(); };
     const modeBtns = box.querySelectorAll(".lmMode button");
     const setMode = (m) => { S.mode = m; LS.set("lm_mode", m); modeBtns.forEach(b => { b.classList.toggle("on", b.dataset.m === m); b.setAttribute("aria-pressed", b.dataset.m === m); }); paint(); };
-    modeBtns.forEach(b => b.onclick = () => { if (!S.rec && !S.starting) setMode(b.dataset.m); });
+    modeBtns.forEach(b => b.onclick = () => { if (!S.rec && !S.starting) { setMode(b.dataset.m); if (b.dataset.m === "spk") say("🔊 스피커·라이브 — 반주는 다른 스피커·피아노·기타로 · 녹음 시작만 누르세요"); draw(); } });
     // (12/16 사용자 '기기 설정 버튼에서 바로 풀다운되거나 팝업으로') 버튼 바로 아래 팝업 · ✕·바깥 톡·뒤로 = 닫기
     let setLy = null; const setB = q("[data-a=set]"), setP = q(".lmSetPane");
     const setClose = () => { if (setLy) setLy.close(); else { setP.hidden = true; setB.setAttribute("aria-expanded", "false"); } };
@@ -365,7 +365,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       let t = tune; if (!t) { t = { semi: 0, rate: 1 }; if (S.stu) { const m = (await memLoad()).data[memKey()]; if (m) t = { semi: Number.isFinite(m.semi) ? m.semi : 0, rate: Number.isFinite(m.rate) ? m.rate : 1 }; } }
       if (S.songKey) { S.key = S.songKey; LS.set("lm_key", S.key); syncKeySel(); }
       await applyTune(t.semi, t.rate, !tune);
-      if (!S.keyBusy) say(`MR 준비됨 · ‘${song.title}’${S.songKey ? ` · 원키 ${keyLabel(S.songKey)}` : ""}${S.semi ? ` · 키 ${S.semi > 0 ? "+" : ""}${S.semi}` : ""}${S.rate !== 1 ? ` · 템포 ${Math.round(S.rate * 100)}%` : ""} · ${S.mode === "ear" ? "녹음을 누르면 같이 재생돼요" : "스피커 MR 모드에선 MR을 따로 틀어 주세요(이 MR은 이어폰 모드에서 재생돼요)"}`);
+      if (!S.keyBusy) say(`MR 준비됨 · ‘${song.title}’${S.songKey ? ` · 원키 ${keyLabel(S.songKey)}` : ""}${S.semi ? ` · 키 ${S.semi > 0 ? "+" : ""}${S.semi}` : ""}${S.rate !== 1 ? ` · 템포 ${Math.round(S.rate * 100)}%` : ""} · ${S.mode === "ear" ? "녹음을 누르면 같이 재생돼요" : "🎧 이어폰 모드에서 재생돼요"}`);
     }
     // 키·템포·시작점을 바꾸면 그 MR을 만듦(원래 그대로면 원본을 그 자리부터 재생)
     // 코덱스 [69] P1: 요청 번호(tuneReq)는 늘기만 · 성공한 뒤에만 기억 저장 · 실패하면 조·음표·MR 모두 이전으로
@@ -389,6 +389,8 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         S.semi = pS; S.rate = pR; setKeyBy(pS - n); if (!pMr) { setKeyBy(-pS); S.semi = 0; S.rate = 1; } S.mr = pMr || S.mrBase; S.mrOfs = pMr ? pOfs : skipFrom(); S.keyBusy = 0; paint(); draw();
         say("MR을 못 바꿨어요 — 그 전 설정 그대로예요 · " + (e && e.message || e)); }
     }
+    // 지금 음표를 맞출 조: 이어폰 = 고른 MR의 조 · 스피커·라이브 = 그 녹음에서 자동 인식한 조(곡서랍 MR과 무관)
+    function kNow() { const T = S.take; return T && T.mode === "spk" ? T.key || null : S.mode === "spk" ? null : S.key; }
     function syncKeySel() { ks.value = S.key == null ? "" : (S.key.minor ? "m" : "") + S.key.t; }
     const stuSel = q("[data-a=stu]"), stuList = typeof host.students === "function" ? (host.students() || []) : [];
     const stuName = () => (stuList.find(x => x.id === S.stu) || {}).name || "";
@@ -457,6 +459,8 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       const lat = latS();
       S.take = { id: S.takeId, pcm: all, sr, fr: S.fr, mrOff: S.mrAt0 != null && S.t0ctx >= 0 ? S.t0ctx - S.mrAt0 + S.recOfs - lat : null, lat, mode: S.mode, mr: S.recMr || null, edits: [] };
       S.recMr = null;
+      // (12/16 사용자 '곡서랍 MR 안 쓰고 다른 스피커로 틀거나 피아노·기타를 직접 치면서') 스피커·라이브 = 곡서랍 MR·키와 무관 → 조는 이번 녹음(반주가 섞인 소리)에서 자동 인식
+      if (S.mode === "spk") { const n = all.length; S.take.key = detectKey({ sampleRate: sr, numberOfChannels: 1, length: n, duration: n / sr, getChannelData: () => all }); if (S.take.key) S.take.key.auto = true; }
       if (S.n < sr * 1.5) { S.take = null; say("너무 짧아요 — 조금 더 불러 주세요"); paint(); draw(); return; }
       makeView(); paint();
       if (S.view && S.view.notes.length && G.Tune && G.Tune.openFull) setTimeout(() => { if (S.view && !S.rec && !S.closed) openBig(); }, 60);   // (12/16 사용자 '확인할 땐 보컬 그래프와 같은 화면') 멈추면 바로 그 화면 · ✕·뒤로 = 레슨 화면
@@ -471,11 +475,11 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     function makeView(voc, mrBuf) {
       const T = S.take; if (!T) return; const sr = T.sr, segS = Math.min(S.seg, T.pcm.length / sr), a = Math.max(0, T.pcm.length - Math.round(segS * sr));
       let x = T.pcm.subarray(a), fr;
-      if (voc) { x = voc; fr = trackOffline(voc, sr); } else fr = T.fr.filter(f => f.t >= a / sr).map(f => ({ ...f, t: f.t - a / sr }));
+      if (voc) { x = voc; fr = trackOffline(voc, sr); if (T.mode === "spk" && mrBuf && mrBuf.getChannelData) T.key = detectKey(mrBuf) || T.key; /* 분리된 반주가 있으면 그걸로 조를 다시 봄(더 정확) */ } else fr = T.fr.filter(f => f.t >= a / sr).map(f => ({ ...f, t: f.t - a / sr }));
       fr = despike(fr);
       const t0 = performance.now();
       S.view = { x, sr, fr, notes: [], a, segS, mrBuf: mrBuf || null, sep: !!voc, ms: 0 };
-      S.view.notes = applyEdits(notesOf(fr, S.key), S.view); S.sel = null;
+      S.view.notes = applyEdits(notesOf(fr, kNow()), S.view); S.sel = null;
       rerender(); S.view.ms = performance.now() - t0;
       const notes = S.view.notes, unsure = notes.filter(n => n.unsure && n.tg == null).length;
       say(!notes.length ? "목소리가 잘 안 들렸어요 — 기기 설정에서 마이크를 확인하거나 조금 가까이에서 불러 주세요"
@@ -511,7 +515,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     function paint() {
       if (S.closed) return;
       const rec = q("[data-a=rec]"), has = !!S.view && !S.rec && !S.starting, T = S.take, V = S.view;
-      box.classList.toggle("rec", S.rec || S.starting); box.classList.toggle("has", has);
+      box.classList.toggle("rec", S.rec || S.starting); box.classList.toggle("spk", S.mode === "spk"); box.classList.toggle("has", has);
       { const sk = q("[data-a=skip]"); sk.hidden = !(S.song && S.song.vstart > 6 && S.mode === "ear" && S.mrBase); sk.classList.toggle("on", !!S.skip); sk.setAttribute("aria-pressed", !!S.skip);
         sk.textContent = `노래 시작 5초 전부터${S.skip ? ` (${mmss(skipFrom())})` : ""}`;
         q("[data-a=big]").hidden = !has || !(G.Tune && G.Tune.openFull); q(".lmPB").hidden = !has;
@@ -526,8 +530,8 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         
         q("[data-a=km]").disabled = q("[data-a=kp]").disabled = !!S.keyBusy || S.rec || S.starting; }
       if (!S.rec) rec.disabled = S.starting || !!S.keyBusy;
-      q(".lmHint").textContent = S.rec ? (S.mode === "ear" ? (S.recMr ? "🎧 이어폰 · MR 재생 중" : "🎧 이어폰 · MR 없이 녹음 중") : "🔊 스피커 MR · 반주와 함께 녹음 중")
-        : S.mode === "ear" ? "반주는 이어폰으로, 목소리만 녹음해요." : "반주가 함께 녹음돼요. 필요하면 서버에서 분리하세요.";
+      q(".lmHint").textContent = S.rec ? (S.mode === "ear" ? (S.recMr ? "🎧 이어폰 · MR 재생 중" : "🎧 이어폰 · MR 없이 녹음 중") : "🔊 스피커·라이브 · 반주와 함께 녹음 중")
+        : S.mode === "ear" ? "반주는 이어폰으로, 목소리만 녹음해요." : "다른 스피커·피아노·기타 반주와 함께 녹음해요. 조는 녹음에서 자동으로 알아내요.";
       q(".lmAB").hidden = true;   /* (12/16 사용자 '이 버튼 삭제') 보정 전/후는 보컬 그래프 화면에서만 — 듣기는 그 화면에서 고른 쪽 */ q("[data-a=play]").hidden = true;   /* (12/16 사용자 '듣기 버튼도 삭제 · 무조건 그래프 화면에 들어가서 확인') */ q("[data-a=play]").textContent = S.play ? "■ 멈춤" : "▶ 듣기";
       box.querySelectorAll(".lmAB button").forEach(b => b.classList.toggle("on", b.dataset.ab === S.ab));
       const segSel = q("[data-a=seg]"), len = T ? T.pcm.length / T.sr : 0, opts = SEGS.filter(s => s < len + 0.5);
@@ -642,7 +646,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       const V = !S.rec && S.view, fr = V ? V.fr : S.fr, span = V ? V.segS : 8, tEnd = V ? V.segS : (S.n / (S.ac ? S.ac.sampleRate : 48000)), t0 = V ? 0 : S.rec && S.recMr ? tEnd - 6 : Math.max(0, tEnd - span);   // MR과 녹음할 땐 앞으로 나올 2초의 MR 파형도 보이게
       const ms = fr.filter(f => f.m != null && f.t >= t0).map(f => f.m); let mid = ms.length ? ms.slice().sort((a, b) => a - b)[ms.length >> 1] : 64; mid = Math.round(mid);
       const pad = W >= 700, L = pad ? 52 : 44, B = 20, top = 18, lo = mid - 9, hi = mid + 9, y = (m) => H - B - (m - lo) / (hi - lo) * (H - B - top), x = (t) => L + (t - t0) / span * (W - L - 8), rowH = (H - B - top) / (hi - lo);
-      const sc = S.key ? (S.key.minor ? MIN : MAJ).map(k => (k + S.key.t) % 12) : null;
+      const K_ = kNow(), sc = K_ ? (K_.minor ? MIN : MAJ).map(k => (k + K_.t) % 12) : null;
       g.font = `${pad ? 16 : 13}px system-ui`; g.textBaseline = "middle";
       for (let m = lo; m <= hi; m++) { const inS = !sc || sc.includes(((m % 12) + 12) % 12); g.fillStyle = inS ? GC.row : GC.rowOut; g.fillRect(L, y(m) - rowH / 2 + 0.5, W - L, rowH - 1); g.fillStyle = inS ? GC.name : GC.nameOut; g.fillText(m2n(m), 4, y(m)); }
       g.strokeStyle = GC.hline; g.lineWidth = 1; g.beginPath(); g.moveTo(L, H - B + 0.5); g.lineTo(W, H - B + 0.5); g.stroke();
@@ -663,7 +667,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         if (S.ab === "p") { path(GC.pre, wCmp); path(GC.halo, wSel + 3, shOf); path(GC.post, wSel, shOf); } else { path(GC.post, wCmp, shOf); path(GC.halo, wSel + 3); path(GC.pre, wSel); } }
       else { path(GC.halo, wSel + 3); path(GC.pre, wSel); }
       if (S.play && V) { const pt = S.ac.currentTime - S.playAt, X = x(pt); g.fillStyle = GC.play; g.fillRect(X - 1, top - 6, 2, H - B - top + 6); }
-      if (!fr.length && !S.rec) { g.fillStyle = GC.name; g.font = `${pad ? 17 : 15}px system-ui`; g.textAlign = "center"; g.fillText(S.mode === "ear" ? "녹음을 누르면 여기에 음정 선이 그려져요" : "스피커로 MR을 틀고 녹음 → 멈춘 뒤 윈드 서버 분리", (W + L) / 2, H / 2); g.textAlign = "start"; }
+      if (!fr.length && !S.rec) { g.fillStyle = GC.name; g.font = `${pad ? 17 : 15}px system-ui`; g.textAlign = "center"; g.fillText(S.mode === "ear" ? "녹음을 누르면 여기에 음정 선이 그려져요" : "반주와 함께 녹음 → 멈춘 뒤 확인", (W + L) / 2, H / 2); g.textAlign = "start"; }
     }
     function mrWave(V, tEnd) {   // 그래프 시각 t → MR 버퍼 안 자리
       if (S.rec) return S.recMr && S.t0ctx >= 0 ? { buf: S.recMr, pos: (t) => t + S.t0ctx - S.mrAt0 + S.recOfs - latS(), now: tEnd } : null;
@@ -691,7 +695,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     function openBig() {
       const V = S.view, Tu = G.Tune; if (!V || S.rec || !Tu || !Tu.openFull || document.getElementById("tuneFs")) return; closePicker(); stopPlay(); S.tPos = 0;
       const pts = bigPts(V);
-      const cv = { v: 2, fps: V.sr / HOP, levels: [3], target: true, pts, dur: V.segS, ...(S.key ? { key: { name: keyLabel(S.key).replace(" ", ""), tonic: S.key.t, mode: S.key.minor ? "minor" : "major" } } : {}) };
+      const cv = { v: 2, fps: V.sr / HOP, levels: [3], target: true, pts, dur: V.segS, ...(kNow() ? { key: { name: keyLabel(kNow()).replace(" ", ""), tonic: kNow().t, mode: kNow().minor ? "minor" : "major" } } : {}) };
       big.cv = cv; big.V = V;
       let wave = null; const mw = mrWave(V, 0);
       if (mw && S.ac) { const n = V.x.length, sr = V.sr, src = mw.buf, s0 = Math.round(mw.pos(0) * src.sampleRate); wave = S.ac.createBuffer(1, n, sr); const d = wave.getChannelData(0), a = src.getChannelData(0), k = src.sampleRate / sr;
