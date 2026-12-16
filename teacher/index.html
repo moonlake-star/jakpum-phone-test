@@ -107,6 +107,7 @@
   .eyeLesson .elNow { fill:var(--now, #ffd27a); }
   @keyframes elDraw { to { stroke-dashoffset:0; } }
   @media (prefers-reduced-motion: reduce) { .eyeLesson, .eyeLesson .elLine { transition:none; animation:none; stroke-dashoffset:0; } }
+  .slRow.slSel { outline:3px solid var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--card)); }
   button.topBtn { flex:1 1 0; min-width:0; padding:0 4px; white-space:nowrap; word-break:keep-all; font-size:clamp(.78rem,3.8vw,.95rem); display:inline-flex; align-items:center; justify-content:center; gap:4px; }
   button.ghost { background:linear-gradient(135deg, rgba(156,195,255,.14), rgba(156,195,255,.05)); color:var(--accent); border:0; box-shadow:inset 0 0 0 1.5px rgba(156,195,255,.42); }
   button.ghost:active:not(:disabled) { box-shadow:inset 0 0 0 1.5px rgba(156,195,255,.6); }
@@ -7604,6 +7605,54 @@ function noteSongShare(sid, rv, note) {   // 공개·예약 뒤 조용히(실패
     item: { t: rv.song.title || "", a: rv.song.artist || "", dur: lib.dur || 0, sj: lib.sj, mr: lib.mr, voc: lib.voc, orig: lib.orig, mrb: lib.mrb, vl: lib.vl } })
     .catch((e) => toast("노트는 공개됐고, 추천 곡을 곡서랍으로 보내지는 못했어요: " + errMsg(e)));
 }
+// (12/17 사용자 '목록에서 길게 누르면 여러 곡을 골라 공유(강사/수강생 구분·색 구분)·삭제') 여러 곡 고르기
+//   길게 누르기(0.5초) → 고르기 시작 · 누르면 선택/해제 · 아래 띠: 🎓 수강생에게(초록) · 👥 강사에게(보라) · 🗑 지우기(빨강) · ✕ / 뒤로 = 고르기 끝(직전 화면)
+function songSelWire(row, x) {
+  let t0 = null, sx = 0, sy = 0;
+  const cancel = () => { clearTimeout(t0); t0 = null; };
+  row.addEventListener("touchstart", (e) => { if (e.target.closest("button, .slPl, input, a")) return; const p = e.touches[0]; sx = p.clientX; sy = p.clientY; cancel();
+    t0 = setTimeout(() => { t0 = null; songLib.longAt = Date.now(); try { navigator.vibrate?.(25); } catch {} songSelToggle(x.folder, true); }, 500); }, { passive: true });
+  row.addEventListener("touchmove", (e) => { const p = e.touches[0]; if (Math.hypot(p.clientX - sx, p.clientY - sy) > 8) cancel(); }, { passive: true });
+  row.addEventListener("touchend", cancel); row.addEventListener("touchcancel", cancel);
+  row.addEventListener("contextmenu", (e) => { if (e.target.closest(".slPl")) return; e.preventDefault(); songSelToggle(x.folder, true); });
+  row.addEventListener("click", (e) => { if (Date.now() - (songLib.longAt || 0) < 800) { songLib.longAt = 0; e.preventDefault(); e.stopPropagation(); return; }   // 길게 누른 뒤 손 뗄 때 오는 클릭(다시 그린 줄에 옴)은 버림
+    if (!songLib.sel || e.target.closest(".slPl")) return; e.preventDefault(); e.stopPropagation(); songSelToggle(x.folder); }, true);
+}
+function songSelToggle(folder, start) {
+  if (!songLib.sel) { if (!start) return; songLib.sel = new Set(); songSelBar(); }
+  if (songLib.sel.has(folder)) songLib.sel.delete(folder); else songLib.sel.add(folder);
+  songPaintList(); songSelBar();
+}
+function songSelEnd() { songLib.sel = null; const b = $("slSelBar"); if (b) b.remove(); songPaintList(); }
+function songSelBar() {
+  let bar = $("slSelBar");
+  if (!songLib.sel) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement("div"); bar.id = "slSelBar"; bar.style.cssText = "position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:8000;display:flex;justify-content:center;padding:0 10px";
+    document.body.appendChild(bar); bar._ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { songLib.sel = null; bar.remove(); songPaintList(); }) : { close: () => songSelEnd() }; }
+  const n = songLib.sel.size, X = () => songLib.list.filter(y => songLib.sel?.has(y.folder));
+  const btn = (k, bg, fg, t) => `<button type="button" data-ssb="${k}" style="flex:1;min-width:0;padding:12px 6px;border-radius:12px;border:0;background:${bg};color:${fg};font-weight:800;font-size:.95rem">${t}</button>`;
+  bar.innerHTML = `<div class="card" style="width:min(560px,100%);margin:0;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)"><div class="row" style="justify-content:space-between;align-items:center;margin:0 2px 8px"><b>${n}곡 골랐어요</b><button type="button" class="ghost small" data-ssb="x" aria-label="고르기 끝">✕</button></div>
+    <div class="row" style="gap:6px;flex-wrap:nowrap">${btn("stu", "#2fbf71", "#06210f", "🎓 수강생에게")}${!isStaffApp() && !songLib.who && Object.keys(staffOf()).length ? btn("tch", "#9b5cff", "#fff", "👥 강사에게") : ""}${btn("del", "#ff5c5c", "#fff", "🗑 지우기")}</div></div>`;
+  bar.querySelector('[data-ssb="x"]').onclick = () => bar._ly.close();
+  bar.querySelectorAll("[data-ssb]").forEach(b => { if (b.dataset.ssb === "x") return; b.onclick = () => { const xs = X(); if (!xs.length) return toast("곡을 눌러 골라 주세요");
+    if (b.dataset.ssb === "stu") return songSendSheet(xs);
+    if (b.dataset.ssb === "tch") return songShareMany(xs);
+    songDeleteMany(xs); }; });
+}
+async function songShareMany(xs) {   // 여러 곡 → 강사 한 명(복사 없이 보기 권한 + 바로가기)
+  const S = staffOf(), ids = Object.keys(S), ok = xs.filter(x => !x.ref && x.d.status === "done"); if (!ids.length) return toast("등록된 강사가 없어요"); if (!ok.length) return toast("보낼 수 있는 곡이 없어요(준비된 내 곡만)");
+  songRowSheet(`👥 ${ok.length}곡을 강사에게`, ids.map(t => [`${S[t].name || t} 강사에게`, async () => { let n = 0, bad = 0; toast("보내는 중…");
+    for (const x of ok) { try { await songShareTo(x, t); n++; } catch { bad++; } }
+    toast(`👥 ${S[t].name || "강사"}에게 ${n}곡 보냈어요${bad ? ` · ${bad}곡 실패` : ""}`); songSelEnd(); }]));
+}
+function songDeleteMany(xs) {   // 내 곡은 휴지통(30일 안 되살리기) · 공유받은 곡은 하나씩 빼기로
+  const own = xs.filter(x => !x.ref), refN = xs.length - own.length; if (!own.length) return toast("공유받은 곡은 곡마다 🗑로 빼 주세요");
+  if (!confirm(`${own.length}곡을 곡 서랍에서 지울까요?\n(드라이브 휴지통으로 — 30일 안엔 되살릴 수 있어요)${refN ? `\n· 공유받은 곡 ${refN}개는 그대로 둬요` : ""}`)) return;
+  const keep = songLib.list.slice(); songLib.list = songLib.list.filter(y => !own.includes(y)); if (own.some(x => x.folder === songLib.open)) { songDestroy(); songLib.open = null; }
+  const bar = $("slSelBar"); songLib.sel = null; if (bar) bar._ly.close(); else songPaintList(); toast(`${own.length}곡 지웠어요(휴지통)`);
+  Promise.all(own.map(x => api(`${DRIVE}/files/${x.folder}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).then(() => null, () => x)))
+    .then(bad => { bad = bad.filter(Boolean); if (bad.length) { for (const x of bad) if (!songLib.list.includes(x)) songLib.list.splice(Math.max(0, keep.indexOf(x)), 0, x); songPaintList(); toast(`${bad.length}곡 지우기 실패 · 다시 넣어 뒀어요`); } });
+}
 function songRowSheet(title, items) {   // (12/17) 곡 줄 보내기·더보기 고르기 창 — 닫기·뒤로 = 곡서랍 그대로(Brand.layer)
   const sh = document.createElement("div"); sh.className = "attSheet"; sh.dataset.ly = "1"; sh.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
   sh.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:16px 16px 0 0;padding:14px 14px 18px"><b>${esc(title)}</b>${items.map((it, i) => `<button type="button" class="ghost" data-ri="${i}" style="display:block;width:100%;text-align:left;margin-top:8px;padding:14px 16px;font-size:1.05rem">${esc(it[0])}</button>`).join("")}<button type="button" class="ghost" data-rx style="display:block;width:100%;margin-top:10px">닫기</button></div>`;
@@ -7611,11 +7660,12 @@ function songRowSheet(title, items) {   // (12/17) 곡 줄 보내기·더보기 
   sh.onclick = (e) => { if (e.target === sh) ly.close(); }; sh.querySelector("[data-rx]").onclick = () => ly.close();
   sh.querySelectorAll("[data-ri]").forEach(b => b.onclick = () => { const f = items[+b.dataset.ri][1]; ly.close(); setTimeout(f, 250); });   // 이 창이 닫힌 뒤 다음 창(보내기 시트·확인 창)
 }
-async function songSendSheet(x) {
+async function songSendSheet(x) {   // (12/17) x = 곡 하나 또는 여러 곡(고르기 모드)
+  const xs = (Array.isArray(x) ? x : [x]).filter(y => y.d.status === "done" && y.d.stems?.mr && y.fileId); if (!xs.length) return toast("보낼 수 있는 곡이 없어요(준비된 곡만)"); x = xs[0];
   const st = x.d.stems || {}, sids = Object.keys(cfg.students || {}).filter(sid => { const s_ = cfg.students[sid]; return s_ && !isTeacher(s_) && enrollOf(s_) === "active" && s_.status !== "test"; });
   if (!sids.length) return toast("보낼 수 있는 수강생이 없어요");
   const sh = document.createElement("div"); sh.className = "attSheet"; sh.dataset.ly = "1"; sh.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center";
-  sh.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:16px 16px 0 0;padding:14px 14px 18px;max-height:80vh;overflow:auto"><b>🎓 ‘${esc(x.d.title || "이 곡")}’ 수강생에게 보내기</b>
+  sh.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:16px 16px 0 0;padding:14px 14px 18px;max-height:80vh;overflow:auto"><b>🎓 ${xs.length > 1 ? `${xs.length}곡을` : `‘${esc(x.d.title || "이 곡")}’`} 수강생에게 보내기</b>
     <p class="muted" style="font-size:.8rem;margin:4px 0 8px">받은 수강생 앱 곡서랍의 ‘선생님이 보낸 곡’에 떠요(곡서랍 허용이 없어도 이 곡만) · 키·속도·가사·코드 악보 그대로</p>
     <div id="ssS">${sids.map(sid => `<label class="row" style="gap:8px;align-items:center;margin:5px 0"><input type="checkbox" value="${esc(sid)}"> ${esc(cfg.students[sid].name || sid)}</label>`).join("")}</div>
     <input id="ssN" maxlength="200" placeholder="한마디(선택) · 예: 다음 레슨까지 후렴만" style="width:100%;margin-top:8px">
@@ -7624,9 +7674,10 @@ async function songSendSheet(x) {
   sh.onclick = (e) => { if (e.target === sh) ly.close(); }; sh.querySelector("#ssX").onclick = () => ly.close();
   sh.querySelector("#ssGo").onclick = async () => { const pick = [...sh.querySelectorAll("#ssS input:checked")].map(i => i.value); if (!pick.length) return toast("받을 수강생을 골라 주세요");
     const b = sh.querySelector("#ssGo"); b.disabled = true; b.textContent = "보내는 중…";
-    try { const j = await portal("t_song_send", { sids: pick, note: sh.querySelector("#ssN").value.trim(), by: isStaffApp() ? (cfg.name || "선생님") : "원장님",
-        item: { t: x.d.title || "", a: x.d.artist || "", dur: +x.d.dur || 0, sj: x.fileId, mr: st.mr, voc: st.voc, orig: st.orig, mrb: st.mr_bv, vl: st.voc_lead } });
-      toast(`🎓 ${j.n}명에게 보냈어요${j.dup ? ` · ${j.dup}명은 이미 받은 곡` : ""}`); ly.close(); }
+    try { let n = 0, dup = 0; for (const y of xs) { const sy = y.d.stems || {};
+        const j = await portal("t_song_send", { sids: pick, note: sh.querySelector("#ssN").value.trim(), by: isStaffApp() ? (cfg.name || "선생님") : "원장님",
+          item: { t: y.d.title || "", a: y.d.artist || "", dur: +y.d.dur || 0, sj: y.fileId, mr: sy.mr, voc: sy.voc, orig: sy.orig, mrb: sy.mr_bv, vl: sy.voc_lead } }); n += +j.n || 0; dup += +j.dup || 0; }
+      toast(xs.length > 1 ? `🎓 ${xs.length}곡을 ${pick.length}명에게 보냈어요${dup ? ` · 이미 받은 곡 ${dup}건 빼고` : ""}` : `🎓 ${n}명에게 보냈어요${dup ? ` · ${dup}명은 이미 받은 곡` : ""}`); ly.close(); if (xs.length > 1 && songLib.sel) songSelEnd(); }
     catch (e) { toast("보내지 못했어요: " + errMsg(e)); b.disabled = false; b.textContent = "보내기"; } };
 }
 async function songInbox() {
@@ -8002,23 +8053,23 @@ function songPaintList0() {
   if (!L.length) { if (keep) songDestroy(); box.innerHTML = `<p class="muted">${songLib.list.length ? "찾는 곡이 없어요" : "아직 곡이 없어요 · 위에서 곡을 넣어 보세요"}</p>`; return; }
   const mm = (t) => (t ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "");
   box.innerHTML = L.map(x => { const d = x.d, [ic, lab] = SONG_ST[d.status] || ["·", d.status || ""], op = songLib.open === x.folder && d.status === "done";
-    return `<div class="card slRow${op ? " op" : ""}" data-sl="${esc(x.folder)}" style="padding:10px 12px;margin:8px 0">
+    return `<div class="card slRow${op ? " op" : ""}${songLib.sel?.has(x.folder) ? " slSel" : ""}" data-sl="${esc(x.folder)}" style="padding:10px 12px;margin:8px 0">
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end"><div style="flex:1 1 100%;min-width:0${d.status === "done" ? ";cursor:pointer" : ""}" data-slt><b>${esc(d.title || (d.youtube ? "유튜브 곡 · 제목은 받은 뒤 채워져요" : "(이름 없음)"))}</b>${d.artist ? ` <span class="muted">— ${esc(d.artist)}</span>` : ""}
         <div class="muted" style="font-size:.8rem">${ic} ${esc(lab)}${songSrcNote(x)}${d.status === "done" && d.dur ? ` · ${mm(d.dur)}` : ""}${d.by === "makeup" ? " · 메이크업에서" : ""}${x.ref ? " · 👥 원장 곡 공유" : ""}${d.status === "error" && d.error ? ` · ${esc(String(d.error).slice(0, 80))}` : ""}</div></div>
-        ${d.status === "done" ? `<button type="button" class="small" data-slp>${op ? "접기" : "▶ 듣기"}</button>` : d.status === "error" && !x.ref ? `<button type="button" class="small" data-slr>다시</button>` : ["queued", "home_wait", "working"].includes(d.status) ? `<div class="sgSp" style="width:16px;height:16px;border:2px solid #444;border-top-color:#ffb86b;border-radius:50%;animation:sgSpin 1s linear infinite"></div>` : ""}
-        <span hidden>${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}${!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId ? `<button type="button" class="ghost small" data-slst aria-label="수강생에게 보내기" style="flex:none">🎓</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button><button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button></span>${(!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length) || (!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId) ? `<button type="button" class="ghost small" data-slsend aria-label="보내기 — 강사·수강생에게" style="flex:none">📤 보내기</button>` : ""}<button type="button" class="ghost small" data-slmore aria-label="더보기 — 제목·가수 고치기, 곡 지우기" style="flex:none;min-width:44px">⋯</button></div>
+        ${d.status === "done" ? (op ? `<button type="button" class="small" data-slp>접기</button>` : "") : d.status === "error" && !x.ref ? `<button type="button" class="small" data-slr>다시</button>` : ["queued", "home_wait", "working"].includes(d.status) ? `<div class="sgSp" style="width:16px;height:16px;border:2px solid #444;border-top-color:#ffb86b;border-radius:50%;animation:sgSpin 1s linear infinite"></div>` : ""}
+        <span ${op ? 'style="display:contents"' : "hidden"}>${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}${!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId ? `<button type="button" class="ghost small" data-slst aria-label="수강생에게 보내기" style="flex:none">🎓</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button></span>${op ? "" : `<button type="button" class="ghost small" data-slmore aria-label="메뉴 — 보내기·제목 고치기" style="flex:none;min-width:48px">⋯</button>`}<button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button></div>
       ${op ? `<div class="slPl" style="margin-top:8px"></div>` : ""}</div>`; }).join("");
   box.querySelectorAll("[data-sl]").forEach(row => { const x = songLib.list.find(y => y.folder === row.dataset.sl); if (!x) return;
     const pb = row.querySelector("[data-slp]"); if (pb) pb.onclick = () => { const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = opening ? x.folder : null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };
-    const tt = row.querySelector("[data-slt]"); if (tt && x.d.status === "done") tt.onclick = () => { const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };   // 제목을 누르면 재생은 시작 없이 그 곡 페이지만 열림/접힘(11/19)
+    const tt = row.querySelector("[data-slt]"); if (tt && x.d.status === "done") tt.onclick = () => { if (songLib.sel) return; const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };   // 제목을 누르면 재생은 시작 없이 그 곡 페이지만 열림/접힘(11/19)
     const sb = row.querySelector("[data-sls]"); if (sb) sb.onclick = () => songShareSheet(x);
-    // (12/17 사용자 '이 버튼들을 기능을 보고 잘 통합') 👥·🎓 → 📤 보내기 하나 · ✎·🗑 → ⋯ 하나(원래 버튼은 숨겨 두고 그대로 누름)
-    const sendB = row.querySelector("[data-slsend]"); if (sendB) sendB.onclick = (e) => { e.stopPropagation(); const o = [];
+    // (12/17 사용자 '듣기 삭제 · 수정·보내기 합체 · 목록은 메뉴·지우기만 · 펼치면 모두') 목록의 ⋯ = 보내기(수강생·강사)·제목 고치기 — 숨긴 원래 버튼을 그대로 누름
+    const moreB = row.querySelector("[data-slmore]"); if (moreB) moreB.onclick = (e) => { e.stopPropagation(); const o = [];
       if (row.querySelector("[data-slst]")) o.push(["🎓 수강생에게 보내기", () => row.querySelector("[data-slst]").click()]);
       if (row.querySelector("[data-sls]")) o.push(["👥 강사에게 보내기", () => row.querySelector("[data-sls]").click()]);
-      if (o.length === 1) return o[0][1](); songRowSheet(`📤 ‘${x.d.title || "이 곡"}’ 보내기`, o); };
-    const moreB = row.querySelector("[data-slmore]"); if (moreB) moreB.onclick = (e) => { e.stopPropagation();
-      songRowSheet(`‘${x.d.title || "이 곡"}’`, [["✎ 제목·가수 고치기", () => row.querySelector("[data-sle]").click()], ["🗑 곡 지우기", () => row.querySelector("[data-sld]").click()]]); };
+      o.push(["✎ 제목·가수 고치기", () => row.querySelector("[data-sle]").click()]);
+      songRowSheet(`‘${x.d.title || "이 곡"}’`, o); };
+    songSelWire(row, x);
     const st_ = row.querySelector("[data-slst]"); if (st_) st_.onclick = (e) => { e.stopPropagation(); songSendSheet(x); };
     const ob = row.querySelector("[data-slo]"); if (ob) ob.onclick = async (e) => { e.preventDefault(); e.stopPropagation();
       if (!confirm(`‘${x.d.title || "이 곡"}’을 유튜브 뮤직 공식 음원으로 다시 받을까요?\n\n· 지금 음원은 ${String(x.d.src?.title || "").slice(0, 60)}\n· 보컬·반주를 다시 나누고 코드·가사도 새 소리에 맞춰 다시 찾아요(몇 분)\n· 직접 고친 코드·가사는 지우지 않고 보관해 둬요`)) return;
