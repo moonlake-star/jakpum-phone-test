@@ -36,7 +36,7 @@ export function ready() {
       const mk = (d) => V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: "VIDEO", numFaces: 3, minFaceDetectionConfidence: .4, minTrackingConfidence: .4 });
       let d = "GPU"; try { FL = await mk(d); gpu = true; } catch (e) { err = "GPU: " + (e?.message || e); d = "CPU"; FL = await mk(d); }
       CPU = () => mk("CPU");
-      mk(d).then((x) => { RV = x; }, () => {});   // 저장 때 거꾸로 따라가기용(따로)
+      mk(d).then((x) => { x.cpu = d === "CPU"; RV = x; }, () => {});   // 저장 때 거꾸로 따라가기용(따로)
       return true;
     } catch (e) { console.error(e); broken = true; return false; } finally { loading = null; }
   })();
@@ -54,7 +54,8 @@ function crop(inst, st, src, r, side = 320) {   // r = 정규화 자리 {x,y,w,h
   const SW = src.width, SH = src.height, pw = r.w * SW, ph = r.h * SH, s = Math.min(1, side / Math.max(pw, ph)), w = Math.max(16, Math.round(pw * s)), h = Math.max(16, Math.round(ph * s));
   dc ||= cvs(16, 16); if (dc.width !== w || dc.height !== h) { dc.width = w; dc.height = h; } const dg = dc.getContext("2d"); if (r.x < 0 || r.y < 0 || r.x + r.w > 1 || r.y + r.h > 1) { dg.fillStyle = "#000"; dg.fillRect(0, 0, w, h); const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(1, r.x + r.w), y1 = Math.min(1, r.y + r.h); dg.drawImage(src, x0 * SW, y0 * SH, (x1 - x0) * SW, (y1 - y0) * SH, (x0 - r.x) / r.w * w, (y0 - r.y) / r.h * h, (x1 - x0) / r.w * w, (y1 - y0) / r.h * h); } else dg.drawImage(src, r.x * SW, r.y * SH, pw, ph, 0, 0, w, h);   // 범위 밖은 검은 여백
   st.ts = Math.max(st.ts + 1, (TSI.get(inst) || 0) + 1, Math.round(performance.now())); TSI.set(inst, st.ts); let f = [];   /* (12/16) 시각은 '찾기 도구'마다 하나로 계속 늘어야 함 — 저장 때 미리보기보다 앞서 나간 시각 때문에 그다음 미리보기에서 MediaPipe 오류(Graph has errors)가 나던 문제 */
-  try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; } catch (e) { console.error("얼굴 찾기 오류", e); err = String(e?.message || e).slice(0, 300); f = [];
+  try { f = inst.detectForVideo(dc, st.ts).faceLandmarks || []; if (inst === FL) err = ""; } catch (e) { console.error("얼굴 찾기 오류", e); err = String(e?.message || e).slice(0, 300); f = [];
+    if (inst === RV && RV && CPU && !RV.cpu) { const old = RV; RV = null; CPU().then((x) => { x.cpu = true; RV = x; try { old.close(); } catch { /* 닫힘 */ } }, () => { old.cpu = true; RV = old; }); }   /* CPU도 실패하면 예전 것 그대로(다시 바꾸려 들지 않음) */   /* (12/16) 거꾸로 따라가기 도구도 그래픽 오류면 CPU로(미리보기 도구만 바뀌고 이건 계속 오류 내던 문제) */
     if (gpu && inst === FL && CPU) { gpu = false; const old = FL; CPU().then((x) => { FL = x; try { old.close(); } catch { /* 닫힘 */ } dispatchEvent(new Event("fx-ready")); }, () => { broken = true; FL = null; dispatchEvent(new Event("fx-ready")); }); } }   // 폰 그래픽으로 안 되면 CPU로 바꿈
   return f.map((L) => L.map((q) => ({ x: r.x + q.x * r.w, y: r.y + q.y * r.h })));
 }
@@ -160,7 +161,7 @@ function scanFrame(src, n, k, map, t) {
     let lastL = mapF([b], { map })[0] || b, miss = 0;
     for (let i = SC.ring.length - 2; i >= 0; i--) {
       const r = SC.ring[i]; if (r.k !== k || r.n !== n - (SC.ring.length - 1 - i)) break;
-      if (!RS.roi) break; let g = crop(RV, RS, r.c, RS.roi); if (!g.length) g = crop(RV, RS, r.c, wide(RS.roi));   // 놓치면 넓게 한 번 더(옆얼굴)
+      if (!RS.roi || !RV) break; let g = crop(RV, RS, r.c, RS.roi); if (!g.length && RV) g = crop(RV, RS, r.c, wide(RS.roi));   /* RV가 오류로 바뀌는 중이면 멈춤 */   // 놓치면 넓게 한 번 더(옆얼굴)
       const have = SC.raw[r.n] ? unpack(SC.raw[r.n]) : [], hg = SC.gs[r.n] || [];
       const pr = g.map((L) => [L, mapF([L], { map: r.map })[0]]).filter((x) => x[1]), gm = pr.map((x) => x[1]), c0 = ctr(lastL), m = gm.length ? gm.reduce((a, q) => Math.hypot(ctr(q)[0] - c0[0], ctr(q)[1] - c0[1]) < Math.hypot(ctr(a)[0] - c0[0], ctr(a)[1] - c0[1]) ? q : a) : null;   // 따라가던 그 얼굴만
       if (m && Math.hypot(ctr(m)[0] - c0[0], ctr(m)[1] - c0[1]) < fwN(lastL) * 1.2) {
