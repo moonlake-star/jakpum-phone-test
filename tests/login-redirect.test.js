@@ -14,3 +14,7 @@ assert.ok(te.includes('if (!window.google?.accounts) { $("loginMsg").textContent
 console.log("login-redirect ok");
 // (11/03 10:20) 창이 막혔던 기기는 '이어서 연결'도 페이지 이동으로
 assert.ok(te.includes('LS.set("vn_popup_bad", 1);') && te.includes('if (IOS_APP) { bar.textContent = "구글로 이동 중…"; return loginRedirect(); }') && !te.includes('IOS_APP || LS.get("vn_popup_bad")'), '페이지 이동 로그인은 아이폰 홈 화면 앱만(11/10 redirect_uri_mismatch)');
+// (12/16 아이패드 redirect_uri_mismatch) 페이지 이동 로그인(조용한 재로그인·'페이지 이동으로 로그인' 버튼)은 아이폰 홈 화면 앱에서만
+assert.ok(te.includes("if (IOS_APP && hasDeepLink() && !(Date.now()"), "조용한 재로그인은 아이폰 앱만");
+assert.ok((te.match(/\$\("btnLoginRd"\)\?\.classList\.remove\("hidden"\)/g) || []).length === (te.match(/IOS_APP\) \$\("btnLoginRd"\)\?\.classList\.remove\("hidden"\)/g) || []).length, "버튼도 아이폰 앱만");
+console.log("ipad login ok");

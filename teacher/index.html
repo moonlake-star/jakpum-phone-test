@@ -875,7 +875,7 @@ function resumeOnTap() {
     resumeMode = false;
     // (11/10 08:09 사용자 윈드 서버 '액세스 차단됨 redirect_uri_mismatch') 페이지 이동 로그인은 구글 설정에 이 주소가 없어 막힘 → 아이폰 홈 화면 앱만 그 방식, 나머지는 늘 로그인 창
     if (IOS_APP) { bar.textContent = "구글로 이동 중…"; return loginRedirect(); }   // (11/03 10:20 사용자) 이 기기는 창이 막힘 → 바로 페이지 이동 로그인(돌아오면 이어서)
-    getToken(false).then(() => { bar.remove(); start(); }).catch(err => { bar.remove(); $("loginMsg").textContent = err.message; $("btnLoginRd")?.classList.remove("hidden"); show("vLogin"); }); };
+    getToken(false).then(() => { bar.remove(); start(); }).catch(err => { bar.remove(); $("loginMsg").textContent = err.message; if (IOS_APP) $("btnLoginRd")?.classList.remove("hidden"); show("vLogin"); }); };
   document.addEventListener("click", go, true);
 }
 async function start() {
@@ -894,7 +894,7 @@ async function start() {
 }
 async function login() {
   $("loginMsg").textContent = "";
-  if (!window.google?.accounts) { $("loginMsg").textContent = "구글 로그인 준비 중이에요 — 2~3초 뒤 다시 눌러 주세요"; $("btnLoginRd")?.classList.remove("hidden"); gisReady().catch(() => {}); return; }   // 준비 전에 기다렸다 열면 '누른 순간'이 지나 창이 막힘
+  if (!window.google?.accounts) { $("loginMsg").textContent = "구글 로그인 준비 중이에요 — 2~3초 뒤 다시 눌러 주세요"; if (IOS_APP) $("btnLoginRd")?.classList.remove("hidden"); gisReady().catch(() => {}); return; }   // 준비 전에 기다렸다 열면 '누른 순간'이 지나 창이 막힘
   try { await getToken(true); await start(); } catch (e) { $("loginMsg").textContent = e.message; }
 }
 // ── 드라이브 호출 재시도 ─────────────────────────────────
@@ -11026,7 +11026,8 @@ if (savedToken()) {
 }
 else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.get("vn_cfg"); show("vList"); try { paintList(LS.get("vn_list"), true); } catch {}
   // (12/14 사용자 '1시간 넘은 뒤 알림이 페이지와 연결 안 되는 건 치명적 — 꼭 해결') 알림으로 열렸고 출입증이 끝났으면: 누르기를 기다리지 않고 바로 조용한 재로그인(페이지 이동) → 돌아오면 그 화면
-  if (hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔔 알림 화면 여는 중…"; document.body.appendChild(bar); loginRedirect(true); }
+  // (12/16 사용자 아이패드 '액세스 차단됨 redirect_uri_mismatch') 페이지 이동 로그인은 구글 설정상 아이폰 홈 화면 앱에서만 됨(11/10 결정) → 다른 기기는 '화면 한 번 누르기'(로그인 창)
+  if (IOS_APP && hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔔 알림 화면 여는 중…"; document.body.appendChild(bar); loginRedirect(true); }
   else resumeOnTap(); }
 else document.documentElement.classList.remove("bootHide");   // (12/09 사용자 '삼성 브라우저에서 보컬노트 글자만 뜨고 진행 안 됨') 그릴 저장본이 없으면 로그인 칸을 가리지 않음
 let goBack = () => renderList();

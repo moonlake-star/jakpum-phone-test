@@ -88,7 +88,7 @@ const win = (url, o = {}) => { const w = { url, msgs: [], focused: 0, navigated:
   { const L3 = { LS, URL, URLSearchParams, Date, CLIENT_ID: "c", SCOPE: "s", hasDeepLink: () => true, location: { origin: "https://x", pathname: "/teacher/index.html", search: "?go=stu&sid=S1", hash: "", href: "" } };
     ls.vn_hint = "t@x"; vm.createContext(L3); vm.runInContext(lr, L3); vm.runInContext("loginRedirect(true)", L3);
     const q3 = new URL(L3.location.href).searchParams; assert.ok(q3.get("prompt") === "none" && q3.get("redirect_uri") === "https://x/teacher/" && q3.get("login_hint") === "t@x", "조용한 재로그인 주소(index.html 떼고)");
-    assert.ok(T.includes('if (hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000))') && T.includes("loginRedirect(true); }"), "출입증 끝난 채 알림으로 열리면 바로 재로그인");
+    assert.ok(T.includes('if (IOS_APP && hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000))') && T.includes("loginRedirect(true); }") && T.includes("else resumeOnTap(); }"), "출입증 끝난 채 알림으로 열리면: 아이폰 앱은 바로 재로그인 · 다른 기기는 한 번 누르기(12/16 아이패드 redirect_uri_mismatch)");
     // 구글이 확인을 원해 error로 돌아오면: 알림 주소는 되살리고 10분 동안은 '한 번 누르기'로
     const L4 = { LS, URLSearchParams, Date, history: { state: null, replaceState: (a, b, u) => (L4.last = u) }, location: { hash: "#error=interaction_required&state=vn_rd", search: "", pathname: "/teacher/" } };
     LS.set("vn_rd_q", { s: "?go=stu&sid=S1", at: Date.now() }); vm.createContext(L4); vm.runInContext(tk, L4);
