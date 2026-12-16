@@ -25,7 +25,7 @@ assert.ok(src.includes("m.stop(endAt)") && src.includes("v.stop(endAt)") && src.
 assert.ok(src.includes("S.take.id === job.takeId") && src.includes("wav_id: wavId"), "P1-5 옛 서버 결과 버림 · 파일 ID 전달");
 assert.ok(src.includes("if (S.closed || id !== S.runId) { stream.getTracks().forEach(t => t.stop()); return; }"), "P1-1 늦게 온 마이크 끔");
 assert.ok((src.match(/BR\.layer\(/g) || []).length >= 2, "P1-9 레슨 창·음표 시트 모두 Brand.layer");
-assert.ok(src.includes('S.ab = "p"; rerender()') && src.includes("T.edits.push("), "P1-7 고치면 보정 후 · P1-10 고친 음 기억");
+assert.ok(src.includes("T.edits.push(") && src.includes("function pick(nt) { void nt; openBig(); }") && src.includes("#lmBox.has .lmCv,#lmBox.has .lmLeg{display:none}"), "P1-10 고친 음 기억 · (12/16 사용자) 음표 고치기는 보컬 그래프 화면에서만");
 // (12/16) 시트 ✕ 뒤 연결 끊긴 시트가 남아 버튼이 안 먹던 것 · 곡서랍 MR
 assert.ok(src.includes('S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); if (p && p.ly) p.ly.close();'), "시트 닫기 = 화면에서도 지움");
 assert.ok(src.includes("host.songs()") && src.includes("host.readBlob(it.mr)") && H.includes("songs: async () =>") && H.includes("x.d.stems.mr"), "곡서랍 MR");

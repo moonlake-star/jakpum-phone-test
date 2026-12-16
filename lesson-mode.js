@@ -160,6 +160,7 @@
 html[data-theme=light] #lmBox .lmWsCard{background:#f4f0ff;border-color:#c7b5ee}html[data-theme=light] #lmBox .lmWsCard button[data-a=ws]{background:#6333bc}html[data-theme=light] #lmBox .lmWsD{color:#574174}
 #lmBox .lmRec{min-height:62px;border-radius:16px;font-size:21px;font-weight:800;letter-spacing:-.3px;background:#c62832;color:#fff;border:0}
 #lmBox .lmRec{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2;box-shadow:0 6px 18px #0009}
+#lmBox.has .lmCv,#lmBox.has .lmLeg{display:none}#lmBox.has .lmPB{order:3;grid-template-columns:1.5fr 1fr}#lmBox.has .lmBig{font-size:17px;white-space:nowrap;padding:0 8px}   /* 녹음 뒤 확인은 보컬 그래프 화면에서만 */
 #lmBox.has .lmRec{position:static;box-shadow:none;min-height:50px;background:transparent;border:2px solid #c62832;color:#ff7a82;font-size:18px}html[data-theme=light] #lmBox.has .lmRec{color:#b3202a}
 #lmBox{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}   /* (12/16 사용자 '버튼 겹치지 않게') 녹음이 끝난 뒤엔 아래 버튼과 겹치지 않게 제자리 */
 #lmBox .lmSkip{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;text-align:left}#lmBox .lmSkip::after{content:"";flex:none;width:52px;height:30px;border-radius:15px;background:#465466;box-shadow:inset -22px 0 0 2px #465466,inset 0 0 0 30px #8a94a3;transition:box-shadow .15s}
@@ -462,7 +463,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
       rerender(); S.view.ms = performance.now() - t0;
       const notes = S.view.notes, unsure = notes.filter(n => n.unsure && n.tg == null).length;
       say(!notes.length ? "목소리가 잘 안 들렸어요 — 기기 설정에서 마이크를 확인하거나 조금 가까이에서 불러 주세요"
-        : `방금 ${segS.toFixed(0)}초 · 음표 ${notes.length}개${unsure ? ` · 확인할 음 ${unsure}개(노란 ?를 눌러 정하기)` : ""} · 보정 ${(S.view.ms / 1000).toFixed(1)}초${T.mode === "spk" && !voc ? " · 반주가 섞인 임시 보정" : ""}`);
+        : `방금 ${segS.toFixed(0)}초 · 음표 ${notes.length}개${unsure ? ` · 확인할 음 ${unsure}개(보컬 그래프 화면에서 정하기)` : ""} · 보정 ${(S.view.ms / 1000).toFixed(1)}초${T.mode === "spk" && !voc ? " · 반주가 섞인 임시 보정" : ""}`);
       S.ab = "p"; paint(); draw();
     }
     function trackOffline(x, sr) { const fr = [], buf = new Float32Array(WIN); for (let i = 0; i + WIN <= x.length; i += HOP) { buf.set(x.subarray(i, i + WIN)); let e = 0; for (let k = 0; k < WIN; k += 4) e += buf[k] * buf[k]; const rms = Math.sqrt(e / (WIN / 4)), r = rms > 0.004 ? yin(buf, sr, 0.15) : null; fr.push({ t: (i + WIN / 2) / sr, m: r && r.clarity > 0.75 && r.freq > 70 && r.freq < 1100 ? f2m(r.freq) : null, rms }); } return fr; }
@@ -575,7 +576,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         finally { try { srcN && srcN.disconnect(); node && node.disconnect(); } catch {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch {} if (my === run && sh.isConnected) { $("go").disabled = false; $("go").textContent = "▶ 다시 하기"; } }
       };
     }
-    q("[data-a=unsure]").onclick = () => { const V = S.view; if (!V) return; const L = V.notes.filter(n => n.unsure && n.tg == null); if (!L.length) return; const i = S.sel ? L.findIndex(n => n.a > S.sel.a) : 0; pick(L[i < 0 ? 0 : i]); };
+    q("[data-a=unsure]").onclick = () => openBig();
     q("[data-a=x]").onclick = () => closeLesson();
 
     // ── 윈드 서버 분리(예비) — 요청마다 녹음·구간을 묶어 두고, 다른 녹음이 되면 결과를 버림(P1-5) · 단계별 시간 제한(P1-8) ──
@@ -691,36 +692,8 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     q("[data-a=big]").onclick = () => openBig();
     // ── 음표 고치기 시트(폰: 아래에서 올라옴 · 패드·노트북: 음표 옆 말풍선) — 뒤로 가기 기록 칸은 시트 하나에 하나 ──
     function closePicker() { const p = S.pk; S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); if (p && p.ly) p.ly.close(); }   // (12/16 사용자 '버튼은 눌리는데 반응이 없어') 화면의 시트는 항상 같이 지움 — 연결 끊긴 시트가 남지 않게
-    function pick(nt) {
-      const V = S.view; if (!V || S.rec || !V.notes.includes(nt)) return;
-      let ly = null; if (S.pk) ly = S.pk.ly; document.querySelectorAll(".lmSheet").forEach(x => x.remove());
-      S.sel = nt; draw();
-      const el = document.createElement("div"); el.className = "lmSheet"; const cur = nt.tg, cents = Math.round((nt.c - Math.round(nt.c)) * 100);
-      el.innerHTML = `<div class="lmGrab"></div><div class="lmShH"><b>음표 고치기</b><button data-k="x" aria-label="닫기">✕</button></div>
-<div class="lmNotes"><div><small>부른 음</small><span class="lmSung">${m2n(nt.c)}</span><span class="lmCent">${cents >= 0 ? "+" : ""}${cents}¢</span></div><span class="lmArr">→</span><div><small>목표 음</small><span class="lmTgt">${cur == null ? "원음" : m2n(cur)}</span><span class="lmCent">${cur == null ? "그대로" : "&nbsp;"}</span></div></div>
-<div class="lmGrid semi"><button data-d="-1">▼ 반음 내림</button><button data-d="1">▲ 반음 올림</button></div>
-<div class="lmGrid alt"><button data-k="keep"${cur == null ? ' class="on"' : ""}>원음 유지</button><button data-k="auto"${cur === nt.auto ? ' class="on"' : ""}>자동으로 ${m2n(nt.auto)}</button></div>
-<div class="lmNav"><button data-k="prev">◀ 이전 음</button><button data-k="hear">▶ 다시 듣기</button><button data-k="next">다음 ▶</button></div>`;
-      document.body.appendChild(el);
-      const pk = { el, nt, ly: null }; S.pk = pk;
-      pk.ly = ly || (BR ? BR.layer(() => { S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); S.sel = null; draw(); }) : null);
-      if (G.innerWidth >= 700) { const h = hit.find(o => o.nt === nt), r = cv.getBoundingClientRect(); el.classList.add("pop");
-        const w = G.innerWidth >= 1100 ? 350 : 380, gap = G.innerWidth >= 1100 ? 12 : 16, ph = el.offsetHeight || 330;
-        const cx = r.left + (h ? (h.a + h.b) / 2 : r.width / 2), ny = r.top + (h ? h.yy : r.height / 2);
-        el.style.left = Math.max(8, Math.min(G.innerWidth - w - 8, cx - w / 2)) + "px";
-        el.style.top = Math.max(8, ny - ph - gap > 8 ? ny - ph - gap : Math.min(G.innerHeight - ph - 8, ny + gap)) + "px"; }
-      const owner = V, idx = V.notes.indexOf(nt);
-      const valid = () => S.pk === pk && S.view === owner && !S.rec && owner.notes.includes(nt);
-      const preview = () => { const t0 = owner.fr[nt.a].t, t1 = owner.fr[Math.min(owner.fr.length - 1, nt.b - 1)].t; play(Math.max(0, t0 - 1), t1 + 1); };   // 음표 앞 1초 ~ 뒤 1초만
-      const apply = () => { if (!valid()) return closePicker(); remember(nt); S.ab = "p"; rerender(); paint(); draw(); preview(); pick(nt); };   // P1-7: 고치면 보정 후 소리로
-      el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { if (!valid()) return closePicker(); const nx = (nt.tg != null ? nt.tg : Math.round(nt.c)) + +b.dataset.d; if (Math.abs(nx - nt.c) > 12) return; nt.tg = nx; nt.unsure = false; apply(); });
-      el.querySelector("[data-k=keep]").onclick = () => { nt.tg = null; nt.unsure = false; apply(); };
-      el.querySelector("[data-k=auto]").onclick = () => { nt.tg = nt.auto; nt.unsure = false; apply(); };
-      el.querySelector("[data-k=hear]").onclick = () => { if (!valid()) return closePicker(); preview(); };
-      el.querySelector("[data-k=prev]").onclick = () => { if (!valid()) return closePicker(); if (idx > 0) pick(owner.notes[idx - 1]); };
-      el.querySelector("[data-k=next]").onclick = () => { if (!valid()) return closePicker(); if (idx < owner.notes.length - 1) pick(owner.notes[idx + 1]); };
-      el.querySelector("[data-k=x]").onclick = () => { closePicker(); S.sel = null; draw(); };
-    }
+    // (12/16 사용자 그림 · '음표 고치기는 보컬 그래프 화면 진입해서 할 거야') 레슨 화면의 작은 그래프·음표 고치기 창은 쓰지 않음 → 보컬 그래프 화면으로
+    function pick(nt) { void nt; openBig(); }
     // 닫기: ✕ = 시트부터 닫고 레슨 창(기록 칸도 정리) · 뒤로 밀기 = Brand가 맨 위 하나만 닫음
     function closeLesson() { closePicker(); if (lessonLy) lessonLy.close(); else dispose(); }
     function dispose() {
