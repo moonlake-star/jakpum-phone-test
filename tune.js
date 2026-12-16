@@ -2275,6 +2275,15 @@
   // (12/16 사용자 '한 번에 1옥타브 이상 도약 상승·하강은 불가능') 앞뒤 1초 안의 부른 음(가운데값)과 12반음 넘게 떨어진 점 = 잘못 잡은 음 → 그래프에서 뺌(두 번 · 서버 pitch.leap_mask와 같은 규칙)
   //   주변에 이어지는 음 없이 0.15초도 안 되는 외딴 조각도 뺌. 길게 이어 부른 곳(1초 넘게)은 자기 자신이 가운데값이 되므로 그대로. 화면 표시만 바꿈(원본 파일·소리는 그대로)
   const LEAP_C = 1150, LEAP_W = 1.0;   // 1옥타브(1200) "이상" — 음정이 조금 모자란 옥타브 오류(11.5반음)까지
+  function steepCut(T, V, _u, DEV, RATE) {   // V = 값 배열(null = 소리 없음) · DEV = 벗어난 양 · RATE = 1초당 변화 한도(같은 단위)
+    const n = V.length, out = [], dev = new Array(n).fill(false); let lo = 0, hi = 0;
+    for (let i = 0; i < n; i++) { if (V[i] == null) continue; while (T[lo] < T[i] - 0.5) lo++; if (hi < i) hi = i; while (hi + 1 < n && T[hi + 1] <= T[i] + 0.5) hi++;
+      const v = []; for (let j = lo; j <= hi; j++) if (V[j] != null) v.push(V[j]); if (v.length < 6) continue; v.sort((a, b) => a - b); dev[i] = Math.abs(V[i] - v[v.length >> 1]) > DEV; }
+    const rate = (i, j) => (V[i] != null && V[j] != null && T[j] - T[i] > 0 && T[j] - T[i] < 0.05) ? Math.abs(V[j] - V[i]) / (T[j] - T[i]) : 0;
+    for (let i = 0; i < n;) { if (!dev[i]) { i++; continue; } let j = i; while (j + 1 < n && dev[j + 1]) j++;
+      if (T[j] - T[i] < 0.12) { let r = Math.max(i > 0 ? rate(i - 1, i) : 0, j + 1 < n ? rate(j, j + 1) : 0); for (let k = i; k < j; k++) r = Math.max(r, rate(k, k + 1)); if (r > RATE) for (let k = i; k <= j; k++) out.push(k); }
+      i = j + 1; }
+    return out; }
   function leapClean(cv) {
     if (!cv || !Array.isArray(cv.pts) || cv._lp === cv.pts) return; const P = cv.pts, n = P.length;
     try { Object.defineProperty(cv, "_lp", { value: P, configurable: true, writable: true }); } catch { return; }
@@ -2288,6 +2297,9 @@
       if (T[j] - T[i] < 0.15) { const mid = (T[i] + T[j]) / 2; let near = false; for (let k = 0; k < n && !near; k++) if ((k < i || k > j) && V[k] != null && Math.abs(T[k] - mid) <= LEAP_W && Math.abs(V[k] - V[i]) < LEAP_C) near = true;
         if (!near && n > 8) for (let k = i; k <= j; k++) { V[k] = null; cut.add(k); } }
       i = j + 1; }
+    // (12/16 사용자 '둘 다 진행') 사람이 낼 수 없는 속도로 순간 꺾이는 선: 앞뒤 0.5초 가운데값에서 3반음 넘게 벗어난 0.12초 미만 덩어리 중
+    //   들어가거나 나오는 기울기가 1초에 100반음(10ms에 1반음)을 넘는 것 → 뺌. 천천히 미끄러지는 꺾기·스쿱은 그대로
+    for (const i of steepCut(T, V, 100, 300, 10000)) { V[i] = null; cut.add(i); }
     for (const i of cut) { const p = P[i]; for (let k = 1; k < p.length; k++) p[k] = null; }
   }
   function openFull(src, cv, getT, getLv, seek, o) {
@@ -3197,5 +3209,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapClean = leapClean;
+  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapClean = leapClean; G.Tune._steepCut = steepCut;
 })(typeof window !== "undefined" ? window : globalThis);
