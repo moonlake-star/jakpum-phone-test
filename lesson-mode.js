@@ -125,7 +125,7 @@
 #lmBox .lmX{width:48px;padding:0;font-size:20px}
 #lmBox .lmMain{display:flex;flex-direction:column;gap:10px;padding:6px 12px calc(12px + env(safe-area-inset-bottom,0px));flex:1}
 #lmBox .lmSide{display:contents}
-#lmWsBadge{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 104px);transform:translateX(-50%);z-index:20;max-width:calc(100% - 24px);padding:7px 14px;border-radius:16px;background:rgba(112,65,200,.94);color:#fff;font:700 13px/1.35 system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}#lmWsBadge.end{background:rgba(190,60,60,.96)}#lmBox.spk .lmRow2,#lmBox.spk .lmKeyRow,#lmBox.spk .lmSkip{display:none!important}#lmBox .lmMode,#lmBox .lmHint{order:1}#lmBox .lmRow2,#lmBox .lmSetPane{order:2}#lmBox .lmGraph{order:3}#lmBox .lmAB{order:4}#lmBox .lmPlay{order:5}#lmBox .lmMix{order:6}#lmBox .lmWsCard{order:7}#lmBox .lmRec{order:8}#lmBox .lmSkip{order:2}#lmBox .lmPB{order:5}
+#lmWsBadge{flex:0 0 36px;align-self:center;width:100%;max-width:520px;box-sizing:border-box;margin:0 auto 4px;padding:0 12px;border-radius:9px;font:700 15px/36px system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;animation:lmWsIn .15s ease-out;transition:opacity .25s}#lmWsBadge.out{opacity:0}#lmWsBadge.run{background:#342653;color:#E5D5FF}#lmWsBadge.ok{background:#163D31;color:#A7F3D0}#lmWsBadge.err{background:#51252C;color:#FFD0D3}#tuneFs.lt #lmWsBadge.run{background:#EDE4FF;color:#50258C}#tuneFs.lt #lmWsBadge.ok{background:#D9F7E7;color:#11613E}#tuneFs.lt #lmWsBadge.err{background:#FFE0E2;color:#991B2C}#lmWsBadge.run .ic{display:inline-block;animation:lmWsP 1.4s ease-in-out infinite alternate}@keyframes lmWsP{from{opacity:.55}to{opacity:1}}@keyframes lmWsIn{from{opacity:0}to{opacity:1}}@media (min-width:700px){#lmWsBadge{flex-basis:40px;font-size:16px;line-height:40px}}#lmBox.spk .lmRow2,#lmBox.spk .lmKeyRow,#lmBox.spk .lmSkip{display:none!important}#lmBox .lmMode,#lmBox .lmHint{order:1}#lmBox .lmRow2,#lmBox .lmSetPane{order:2}#lmBox .lmGraph{order:3}#lmBox .lmAB{order:4}#lmBox .lmPlay{order:5}#lmBox .lmMix{order:6}#lmBox .lmWsCard{order:7}#lmBox .lmRec{order:8}#lmBox .lmSkip{order:2}#lmBox .lmPB{order:5}
 #lmBox .lmSeg2{display:flex;background:var(--chip,#2e343d);border-radius:12px;padding:4px;gap:4px}
 #lmBox .lmSeg2 button{flex:1;border:0;background:transparent;min-height:46px;font-weight:700;font-size:17px}
 #lmBox .lmMode button.on{background:var(--accent,#9cc3ff);color:var(--on-accent,#10141a)}
@@ -606,16 +606,24 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
     // ── 윈드 서버 분리(예비) — 요청마다 녹음·구간을 묶어 두고, 다른 녹음이 되면 결과를 버림(P1-5) · 단계별 시간 제한(P1-8) ──
     q("[data-a=wsx]").onclick = () => { S.pend = null; say("기다리기를 그만뒀어요 — 이 기기의 녹음은 그대로예요"); paint(); };
     // (12/16 사용자 '그래프 화면에도 분리 진행 상황') 보컬 그래프 화면(#tuneFs)이 떠 있으면 위쪽 가운데에 같은 진행 글을 띄움 · 끝나면 사라짐
-    function wsBadge(t, end) { const tf = document.getElementById("tuneFs"); let b = document.getElementById("lmWsBadge");
-      if (!tf || t == null) { if (b) b.remove(); return; }
-      if (!b || b.parentNode !== tf) { if (b) b.remove(); b = document.createElement("div"); b.id = "lmWsBadge"; b.setAttribute("role", "status"); b.setAttribute("aria-live", "polite"); tf.appendChild(b); }
-      b.textContent = "☁ " + t; b.classList.toggle("end", !!end); }
-    const sayW = (t) => { say(t); wsBadge(t); };
+    // 코덱스 [71] 디자인: 파형 띠 바로 아래·그래프 위에 가로 띠 한 줄(그래프를 가리지 않음) · 진행=보라 · 완료=초록 3초 · 실패=빨강 8초 · 구름 아이콘만 천천히 깜빡
+    //   st = "run"|"ok"|"err" · 숫자 = 걸린 초 · 좁은 화면(380px 미만)은 줄인 글
+    let wsBT = 0;
+    function wsBadge(st, sec, note) { const tf = document.getElementById("tuneFs"); let b = document.getElementById("lmWsBadge"); clearTimeout(wsBT);
+      if (!tf || st == null) { if (b) b.remove(); return; }
+      const box = tf.querySelector(".tfBox"), cvb = tf.querySelector(".tfCvBox");
+      if (!b || !tf.contains(b)) { if (b) b.remove(); b = document.createElement("div"); b.id = "lmWsBadge"; b.setAttribute("role", "status"); b.setAttribute("aria-live", "polite");
+        if (box && cvb && cvb.parentNode === box) box.insertBefore(b, cvb); else tf.appendChild(b); try { G.dispatchEvent(new Event("resize")); } catch {} }
+      const nar = (G.innerWidth || 400) < 380, s_ = Math.max(0, Math.round(sec || 0));
+      const [ic, tx] = st === "ok" ? ["✓", nar ? `분리 완료 · ${s_}초` : `분리 완료 · ${s_}초 걸렸어요`] : st === "err" ? ["⚠", "분리 실패 · 녹음은 그대로 있어요"] : ["☁", (nar ? `분리 중 · ${s_}초` : `목소리와 반주 분리 중 · ${s_}초`) + (note ? ` · ${note}` : "")];
+      b.className = st; b.innerHTML = ""; const i_ = document.createElement("span"); i_.className = "ic"; i_.textContent = ic; b.append(i_, document.createTextNode(" " + tx));
+      if (st !== "run") wsBT = setTimeout(() => { const x = document.getElementById("lmWsBadge"); if (x) { x.classList.add("out"); setTimeout(() => { if (x.classList.contains("out")) { x.remove(); try { G.dispatchEvent(new Event("resize")); } catch {} } }, 260); } }, st === "ok" ? 3000 : 8000); }
+    let wsT0 = 0; const sayW = (t, note) => { say(t); wsBadge("run", (Date.now() - wsT0) / 1000, note); };
     q("[data-a=ws]").onclick = async () => {
       const V = S.view, T = S.take; if (!V || !T || S.pend) return;
       if (!host.lmFolder || !host.upload) { sayW("이 화면에선 윈드 서버에 보낼 수 없어요(선생님 앱에서 열어 주세요)"); return; }
       const rid = new Date().toISOString().replace(/\D/g, "").slice(2, 14) + Math.random().toString(36).slice(2, 5), t0 = Date.now(), deadline = t0 + 240000;
-      const job = { rid, takeId: T.id, a: V.a, len: V.x.length }; S.pend = job; paint();
+      const job = { rid, takeId: T.id, a: V.a, len: V.x.length }; S.pend = job; wsT0 = t0; paint();
       const alive = () => !S.closed && S.pend === job && S.take && S.take.id === job.takeId && S.view && S.view.a === job.a && S.view.x.length === job.len && !S.view.sep;
       const left = (ms) => Math.min(ms, deadline - Date.now()), el = () => Math.round((Date.now() - t0) / 1000);
       try {
@@ -633,13 +641,13 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
           if (r.status === "done") { sayW("분리한 소리를 가져오고 있어요"); const ac = await ensureAc();
             const [vb, mb] = await Promise.all([withTO(host.readBlob(r.vocal_id), left(45000), "목소리 받기"), withTO(host.readBlob(r.mr_id), left(45000), "반주 받기")]); if (!alive()) return;
             const voc = await ac.decodeAudioData(await vb.arrayBuffer()), mr = await ac.decodeAudioData(await mb.arrayBuffer()); if (!alive()) return;
-            closePicker(); stopPlay(); S.pend = null; makeView(voc.getChannelData(0).slice(), mr); say(msg.textContent + ` · 분리 완료 ${el()}초 · 목소리만 보정했어요`); wsBadge(`분리 완료(${el()}초) · 목소리만 보정한 그래프로 바꿔요`);
-            { const tf = document.getElementById("tuneFs"), x_ = tf && tf.querySelector(".tfX"); if (x_) x_.click(); setTimeout(() => { if (!S.closed && S.view && S.view.sep && !S.rec) openBig(); }, x_ ? 400 : 60); }   // 분리 전 화면이 열려 있으면 닫고 분리된 목소리로 다시
+            closePicker(); stopPlay(); S.pend = null; makeView(voc.getChannelData(0).slice(), mr); say(msg.textContent + ` · 분리 완료 ${el()}초 · 목소리만 보정했어요`);
+            { const tf = document.getElementById("tuneFs"), x_ = tf && tf.querySelector(".tfX"); if (x_) x_.click(); const sec_ = el(); setTimeout(() => { if (!S.closed && S.view && S.view.sep && !S.rec) { openBig(); setTimeout(() => wsBadge("ok", sec_), 50); } }, x_ ? 400 : 60); }   // 완료 띠는 새 화면이 열린 뒤(코덱스 [71])   // 분리 전 화면이 열려 있으면 닫고 분리된 목소리로 다시
             return; }
           if (r.status === "error") throw new Error(r.error || "윈드 서버 오류");
-          sayW(r.status === "working" ? `목소리와 반주를 나누고 있어요 · ${el()}초` : `윈드 서버 응답 대기 · ${el()}초${el() > 60 ? " (윈드 서버가 꺼져 있거나 바쁠 수 있어요)" : ""}`);
+          sayW(r.status === "working" ? `목소리와 반주를 나누고 있어요 · ${el()}초` : `윈드 서버 응답 대기 · ${el()}초${el() > 60 ? " (윈드 서버가 꺼져 있거나 바쁠 수 있어요)" : ""}`, r.status !== "working" && el() > 60 ? "윈드 서버 꺼짐?" : "");
         }
-      } catch (e) { if (S.pend === job && !S.closed) { const t = "분리에 실패했어요. 기기의 녹음은 그대로 있어요 — " + (e && e.message || e); say(t); wsBadge(t, true); setTimeout(() => { const b = document.getElementById("lmWsBadge"); if (b && b.classList.contains("end")) b.remove(); }, 8000); } }
+      } catch (e) { if (S.pend === job && !S.closed) { const t = "분리에 실패했어요. 기기의 녹음은 그대로 있어요 — " + (e && e.message || e); say(t); wsBadge("err"); } }
       finally { if (S.pend === job) { S.pend = null; paint(); } }
     };
     function wav16(x, sr) { const n = x.length, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
@@ -720,7 +728,7 @@ ${canKey ? `<div class="lmStep"><span>키</span><button data-k="km" aria-label="
         wave: () => wave, vbuf };
       try { Tu.openFull(null, cv, curT, () => (S.ab === "p" ? 3 : 0), (t) => { S.tPos = Math.max(0, Math.min(V.segS, +t || 0)); if (S.play) play(S.tPos); }, o); }
       catch (e) { say("보컬 그래프 화면을 못 열었어요 — " + (e && e.message || e)); }
-      if (S.pend) wsBadge(msg.textContent);   // 분리 기다리는 중에 열면 진행 글도 바로
+      if (S.pend) wsBadge("run", (Date.now() - wsT0) / 1000);   // 분리 기다리는 중에 열면 진행 띠도 바로
     }
     q("[data-a=big]").onclick = () => openBig();
     // ── 음표 고치기 시트(폰: 아래에서 올라옴 · 패드·노트북: 음표 옆 말풍선) — 뒤로 가기 기록 칸은 시트 하나에 하나 ──
