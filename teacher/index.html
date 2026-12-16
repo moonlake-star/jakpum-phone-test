@@ -739,7 +739,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <script src="../songdeck.js?v=eecb908e3a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
-<script src="../lesson-mode.js?v=e977b10610"></script>
+<script src="../lesson-mode.js?v=21d71054ca"></script>
 <script src="../pitch-embed.js?v=4876e4a4e3"></script>
 
 <script>
@@ -1572,7 +1572,9 @@ const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); ret
 async function lmFolder() { const db = cfg?.system?.db_backup; if (!db) throw new Error("설정에서 _시스템 DB 폴더를 찾지 못했어요");
   const f = (await list(db)).find(x => x.name === "레슨모드" && x.mimeType === "application/vnd.google-apps.folder"); return f ? f.id : newFolder("레슨모드", db); }
 function lmOpen() { if (typeof LessonMode === "undefined") return toast("레슨 모드를 불러오지 못했어요 — 새로고침해 주세요");
-  LessonMode.open({ lmFolder, upload: (fd, name, blob) => uploadFile(fd, name, blob), writeJSON: (fd, name, obj) => writeJSON(fd, name, obj), readJSON: (id) => readJSON(id), readBlob: (id) => readBlob(id, true, true), toast }); }
+  LessonMode.open({ lmFolder, upload: (fd, name, blob) => uploadFile(fd, name, blob), writeJSON: (fd, name, obj) => writeJSON(fd, name, obj), readJSON: (id) => readJSON(id), readBlob: (id) => readBlob(id, true, true), toast,
+    songs: async () => { let L = songLib.list.length && !songLib.who ? songLib.list : songCacheGet(); if (!L || !L.length) { try { L = await songLoad([]); } catch { L = []; } }   // (12/16 사용자 '곡서랍의 곡의 엠알도') 내 곡서랍 완료 곡의 반주
+      return (L || []).filter(x => x?.d?.status === "done" && x.d.stems?.mr).map(x => ({ title: x.d.title || "", artist: x.d.artist || "", mr: x.d.stems.mr, dur: +x.d.dur || 0 })); } }); }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#lmOpen, #vgBtn")) lmOpen(); });   // (12/16 사용자 '레슨 캘린더 버튼 삭제 → 그 자리에 보컬 그래프(실시간)') 홈 맨 위 버튼도 레슨 모드로
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──

@@ -4,7 +4,7 @@
    - 예비(🔊 스피커 MR): 녹음에 MR이 섞임 → '☁ 윈드 서버로 분리' 버튼 → _시스템/db_backup/레슨모드/ 에 올리면 윈드 서버가 가벼운 엔진으로 나눠 돌려줌(서버 lesson_mode.py)
    - 오늘의 베스트(최고 정확도 자동화)와는 섞지 않음(DECISIONS 2026-12-16). 녹음은 이 기기 메모리에만 — 윈드 서버 버튼을 누른 구간만 올라가고 하루 뒤 서버가 지움
    - 겉모습 = 코덱스 [67] 디자인 안(docs/reviews/2026-12-16_codex_67_lesson_mode.md, vocalnote) · 고친 점: 마이크 준비 중 닫기, 분석 시각, MR 끝 맞춤, 윈드 서버 결과 섞임, 뒤로 가기, 고친 음 보존
-   host = { upload(folder, name, blob), writeJSON(folder, name, obj), readJSON(id), readBlob(id), lmFolder() → 레슨모드 폴더 id, toast(msg) } */
+   host = { upload(folder, name, blob), writeJSON(folder, name, obj), readJSON(id), readBlob(id), lmFolder() → 레슨모드 폴더 id, songs() → [{title, artist, mr(파일 id)}] 곡서랍, toast(msg) } */
 (function (G) {
   "use strict";
   const NN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
@@ -12,6 +12,7 @@
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
   const m2n = (m) => NN[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
   const f2m = (f) => 69 + 12 * Math.log2(f / 440);
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   // ── 음정(연습 천재 yin 그대로) ──
   let cmBuf = null;
@@ -133,6 +134,11 @@ html[data-theme=light] #lmBox .lmWsCard{background:#f4f0ff;border-color:#c7b5ee}
 #lmBox.rec .lmMode,#lmBox.rec .lmRow2,#lmBox.rec .lmSetPane,#lmBox.rec .lmAB,#lmBox.rec .lmPlay,#lmBox.rec .lmMix,#lmBox.rec .lmWsCard,#lmBox.rec .lmLeg{display:none!important}
 #lmBox.rec .lmGraph{flex:1}#lmBox.rec .lmCv{flex:1;height:auto;min-height:240px}
 .lmSheet{position:fixed;left:0;right:0;bottom:0;z-index:9001;background:var(--card,#22262c);color:var(--fg,#eceff3);border-top:1px solid var(--line,#363c45);border-radius:22px 22px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:min(420px,60dvh);overflow:auto;box-shadow:0 -8px 30px #0008;font:17px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.lmSongSh{position:fixed;left:0;right:0;bottom:0;z-index:9001;background:var(--card,#22262c);color:var(--fg,#eceff3);border-top:1px solid var(--line,#363c45);border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80dvh;overflow:auto;box-shadow:0 -8px 30px #0008;font:17px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.lmSongSh *{box-sizing:border-box}.lmSongSh button,.lmSongSh input{font:inherit;color:inherit;border:1px solid var(--line,#363c45);border-radius:12px;background:var(--bg,#17191d);min-height:48px;padding:0 14px;width:100%}
+.lmSongSh .lmShH{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.lmSongSh .lmShH b{font-size:20px;font-weight:750}.lmSongSh .lmShH button{width:48px;padding:0;flex:none}
+.lmSongSh .lmSL{display:flex;flex-direction:column;gap:6px;margin-top:8px}.lmSongSh .lmSL button{text-align:left;padding:8px 14px}.lmSongSh .lmSL small{color:var(--muted,#a9b1bc)}.lmSongSh .lmSL button.on{border-color:var(--accent,#9cc3ff);box-shadow:inset 0 0 0 1px var(--accent,#9cc3ff)}
+@media (min-width:700px){.lmSongSh{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);border-radius:18px;border:1px solid var(--line,#363c45);max-height:80dvh}}
 .lmSheet .lmGrab{width:44px;height:5px;border-radius:3px;background:var(--line,#363c45);margin:0 auto 8px}
 .lmSheet .lmShH{display:flex;align-items:center;justify-content:space-between}.lmSheet .lmShH b{font-size:20px;font-weight:750}.lmSheet .lmShH button{width:48px;padding:0}
 .lmSheet .lmNotes{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin:4px 0 10px}
@@ -204,7 +210,26 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
     modeBtns.forEach(b => b.onclick = () => { if (!S.rec && !S.starting) setMode(b.dataset.m); });
     q("[data-a=set]").onclick = (e) => { const p = q(".lmSetPane"); p.hidden = !p.hidden; e.currentTarget.setAttribute("aria-expanded", !p.hidden); };
     // MR (녹음 중엔 못 바꿈 — 그 녹음의 MR은 take에 따로 보관)
-    q("[data-a=mr]").onclick = () => { if (!S.rec && !S.starting) file.click(); };
+    // (12/16 사용자 '곡서랍의 곡의 엠알도 쓸 수 있게') MR = 곡서랍 곡(서버가 나눈 반주) 또는 기기 파일
+    q("[data-a=mr]").onclick = () => { if (S.rec || S.starting) return; if (typeof host.songs === "function") songSheet(); else file.click(); };
+    async function useSongMr(it) { say(`곡서랍 ‘${it.title}’ MR 받는 중…`); try { await ensureAc(); const blob = await withTO(host.readBlob(it.mr), 60000, "MR 받기"); const buf = await S.ac.decodeAudioData(await blob.arrayBuffer()); if (S.closed) return;
+      S.mr = buf; q("[data-a=mr]").textContent = "♫ " + it.title.slice(0, 16); LS.set("lm_song", { mr: it.mr, title: it.title }); say(`MR 준비됨 · ‘${it.title}’ · 녹음을 누르면 처음부터 같이 재생돼요`); } catch (e) { say("곡서랍 MR을 못 받았어요 — " + (e && e.message || e)); } }
+    function songSheet() {
+      if (document.querySelector(".lmSongSh")) return;
+      const sh = document.createElement("div"); sh.className = "lmSongSh";
+      sh.innerHTML = `<div class="lmShH"><b>MR 고르기</b><button data-k="x" aria-label="닫기">✕</button></div><button data-k="file">📁 기기 파일에서 고르기</button>
+<input data-k="q" placeholder="🔍 곡서랍에서 찾기" style="margin-top:10px"><div class="lmSL"><small>곡서랍 목록 불러오는 중…</small></div>`;
+      document.body.appendChild(sh);
+      const ly = BR ? BR.layer(() => sh.remove()) : null, shut = () => ly ? ly.close() : sh.remove();
+      sh.querySelector("[data-k=x]").onclick = shut;
+      sh.querySelector("[data-k=file]").onclick = () => { shut(); file.click(); };
+      let L = [];
+      const last = LS.get("lm_song", null), paint_ = () => { const qq = sh.querySelector("[data-k=q]").value.trim().toLowerCase(), F = L.filter(x => !qq || `${x.title} ${x.artist}`.toLowerCase().includes(qq)).slice(0, 80);
+        sh.querySelector(".lmSL").innerHTML = F.length ? F.map(x => `<button data-i="${L.indexOf(x)}"${last && last.mr === x.mr ? ' class="on"' : ""}><b>${esc(x.title)}</b>${x.artist ? ` <small>— ${esc(x.artist)}</small>` : ""}</button>`).join("") : `<small>${L.length ? "찾는 곡이 없어요" : "곡서랍에 MR이 준비된 곡이 없어요 · 곡서랍 탭을 한 번 열면 목록이 생겨요"}</small>`;
+        sh.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const it = L[+b.dataset.i]; shut(); useSongMr(it); }); };
+      sh.querySelector("[data-k=q]").oninput = paint_;
+      Promise.resolve().then(() => host.songs()).then((r) => { L = (r || []).filter(x => x && x.mr); if (last) L.sort((a, b) => (b.mr === last.mr) - (a.mr === last.mr)); paint_(); }).catch(() => { sh.querySelector(".lmSL").innerHTML = "<small>곡서랍 목록을 못 불러왔어요 · 기기 파일로 골라 주세요</small>"; });
+    }
     file.onchange = async () => { const f = file.files[0]; if (!f) return; try { await ensureAc(); say("MR 읽는 중…"); S.mr = await S.ac.decodeAudioData(await f.arrayBuffer()); q("[data-a=mr]").textContent = "♫ " + f.name.slice(0, 16); say("MR 준비됨 · 녹음을 누르면 처음부터 같이 재생돼요"); } catch (e) { say("이 MR 파일을 못 읽었어요"); } };
     // 마이크 목록
     const dev = q("[data-a=dev]");
@@ -396,8 +421,8 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
         if (qq) { const cx = Math.min(W - 13, a + 12), cy = Math.max(13, yy - rowH / 2 - 13); g.fillStyle = GC.unsure; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill(); g.fillStyle = "#302500"; g.font = "900 17px system-ui"; g.textAlign = "center"; g.fillText("?", cx, cy + 1); g.textAlign = "start"; }
         hit.push({ a, b, yy, nt }); }
       const wSel = pad && W < 1100 ? 3.5 : 3, wCmp = pad && W < 1100 ? 2 : 1.8;
-      const path = (col, wd, sh) => { g.strokeStyle = col; g.lineWidth = wd; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false;
-        for (let i = 0; i < fr.length; i++) { const f = fr[i]; if (f.t < t0 || f.m == null) { on = false; continue; } let m = f.m; if (sh) { const d = sh(i); if (d != null) m += d; } const X = x(f.t), Y = y(m); if (on) g.lineTo(X, Y); else g.moveTo(X, Y); on = true; } g.stroke(); };
+      const path = (col, wd, sh) => { g.strokeStyle = col; g.lineWidth = wd; g.lineJoin = g.lineCap = "round"; g.beginPath(); let on = false, pm = 0;
+        for (let i = 0; i < fr.length; i++) { const f = fr[i]; if (f.t < t0 || f.m == null) { on = false; continue; } let m = f.m; if (sh) { const d = sh(i); if (d != null) m += d; } const X = x(f.t), Y = y(m); if (on && Math.abs(m - pm) < 1.5) g.lineTo(X, Y); else g.moveTo(X, Y); on = true; pm = m; } g.stroke(); };
       if (V) { const shOf = (i) => { const nt = V.notes.find(n => i >= n.a && i < n.b); return nt && nt.tg != null ? nt.tg - nt.c : 0; };
         if (S.ab === "p") { path(GC.pre, wCmp); path(GC.halo, wSel + 3, shOf); path(GC.post, wSel, shOf); } else { path(GC.post, wCmp, shOf); path(GC.halo, wSel + 3); path(GC.pre, wSel); } }
       else { path(GC.halo, wSel + 3); path(GC.pre, wSel); }
@@ -410,10 +435,10 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
       if (best) pick(best.nt); });
 
     // ── 음표 고치기 시트(폰: 아래에서 올라옴 · 패드·노트북: 음표 옆 말풍선) — 뒤로 가기 기록 칸은 시트 하나에 하나 ──
-    function closePicker() { const p = S.pk; if (!p) return; S.pk = null; if (p.ly) p.ly.close(); else p.el.remove(); }
+    function closePicker() { const p = S.pk; S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); if (p && p.ly) p.ly.close(); }   // (12/16 사용자 '버튼은 눌리는데 반응이 없어') 화면의 시트는 항상 같이 지움 — 연결 끊긴 시트가 남지 않게
     function pick(nt) {
       const V = S.view; if (!V || S.rec || !V.notes.includes(nt)) return;
-      let ly = null; if (S.pk) { ly = S.pk.ly; S.pk.el.remove(); }
+      let ly = null; if (S.pk) ly = S.pk.ly; document.querySelectorAll(".lmSheet").forEach(x => x.remove());
       S.sel = nt; draw();
       const el = document.createElement("div"); el.className = "lmSheet"; const cur = nt.tg, cents = Math.round((nt.c - Math.round(nt.c)) * 100);
       el.innerHTML = `<div class="lmGrab"></div><div class="lmShH"><b>음표 고치기</b><button data-k="x" aria-label="닫기">✕</button></div>
@@ -423,7 +448,7 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
 <div class="lmNav"><button data-k="prev">◀ 이전 음</button><button data-k="hear">▶ 다시 듣기</button><button data-k="next">다음 ▶</button></div>`;
       document.body.appendChild(el);
       const pk = { el, nt, ly: null }; S.pk = pk;
-      pk.ly = ly || (BR ? BR.layer(() => { const p = S.pk; if (p) { p.el.remove(); S.pk = null; } S.sel = null; draw(); }) : null);
+      pk.ly = ly || (BR ? BR.layer(() => { S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove()); S.sel = null; draw(); }) : null);
       if (G.innerWidth >= 700) { const h = hit.find(o => o.nt === nt), r = cv.getBoundingClientRect(); el.classList.add("pop");
         const w = G.innerWidth >= 1100 ? 350 : 380, gap = G.innerWidth >= 1100 ? 12 : 16, ph = el.offsetHeight || 330;
         const cx = r.left + (h ? (h.a + h.b) / 2 : r.width / 2), ny = r.top + (h ? h.yy : r.height / 2);
@@ -445,10 +470,10 @@ html[data-theme=light] .lmSheet .lmSung{color:#00658f}html[data-theme=light] .lm
     function closeLesson() { closePicker(); if (lessonLy) lessonLy.close(); else dispose(); }
     function dispose() {
       if (S.closed) return; S.closed = true; ++S.runId; S.pend = null; S.rec = false;
-      if (S.pk) { const p = S.pk; S.pk = null; p.el.remove(); }
+      S.pk = null; document.querySelectorAll(".lmSheet").forEach(x => x.remove());
       stopMic();
       if (S.play) { S.play.forEach(s => { try { s.onended = null; s.stop(); } catch {} }); S.play = null; }
-      cancelAnimationFrame(raf); try { S.ac && S.ac.close(); } catch {} box.remove(); G.removeEventListener("resize", draw);
+      document.querySelectorAll(".lmSongSh").forEach(x => x.remove()); cancelAnimationFrame(raf); try { S.ac && S.ac.close(); } catch {} box.remove(); G.removeEventListener("resize", draw);
     }
     G.addEventListener("resize", draw);
     setMode(S.mode); draw();
