@@ -29,5 +29,5 @@ assert.strictEqual(S.celebHtml({ celebrate: [] }, all), "");
 const fsH = S.fullSongsHtml([l, { id: "L1", date: "2026-10-01", celebrate: [{ kind: "full_song", title: "사랑으로" }] }]);
 assert.ok(fsH.includes("끝까지 부른 노래") && fsH.includes("2곡") && fsH.includes('data-l="L1"'));
 assert.strictEqual(S.fullSongsHtml([{ id: "x" }]), "");
-assert.ok(s.includes("celebHtml(l,") && s.includes("fullSongsHtml(ls)") && s.includes("#[bsmpc]$"));
+assert.ok(s.includes("celebHtml(l,") && s.includes("fullSongsHtml(ls)") && s.includes("#[bsmpch]$"));
 console.log("celebrate ok");
