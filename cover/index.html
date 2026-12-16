@@ -62,12 +62,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 #phone .tg button{display:grid;justify-items:center;align-content:center;gap:8px;height:96px;border-radius:18px;background:var(--p2);font-size:15px;letter-spacing:-.3px;font-weight:600;padding:0 2px}
 #phone .tg button.on{background:#4a3a08;color:var(--sel)}
 /* 구간 */
-.strip{position:relative;height:84px;margin:8px 26px 0;touch-action:none}.strip.big{filter:drop-shadow(0 0 10px #ffd34d)}.strip>canvas{position:absolute;inset:8px 0;width:100%;height:68px;border-radius:6px}
 .hat{position:absolute;top:8px;height:68px;background:repeating-linear-gradient(135deg,#fffb 0 2px,#0000 2px 8px)}
-.shade{position:absolute;top:8px;height:68px;background:#101114c9}.win{position:absolute;top:6px;height:72px;border:3px solid var(--sel);border-radius:8px}
-.strip .hd{top:0;height:84px}.strip .now{position:absolute;top:2px;height:80px;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px #000;z-index:7;pointer-events:none}
-.io{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}.io>div{background:var(--p2);border-radius:16px;padding:10px;display:grid;gap:8px;text-align:center}.io output{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
-#phone .io .set{background:var(--sel);color:#231a00;font-weight:800;font-size:19px;border-radius:20px;min-height:104px;display:grid;place-content:center;gap:4px}#phone .io .grid2 button{background:var(--p3);border-radius:12px;font-weight:600}
 /* 시트 */
 #dim{position:absolute;inset:0;background:#0009;z-index:20;display:none}#dim.on{display:block}#dim.clear{background:none}#zm0{position:absolute;right:10px;top:10px;z-index:22;height:40px;padding:0 14px;border-radius:20px;background:#000a;color:#fff;font-size:15px;font-weight:700;border:1px solid #fff6}.view canvas{transform-origin:center}#sheet header{position:relative}#sheet .hc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:6px;align-items:center}#sheet .hc button.sk{width:42px;height:38px;border-radius:19px;font-size:13px;font-weight:800;color:#fff;background:#ffffff1f}#sheet header strong.sm{font-size:16px;white-space:nowrap}#sheet .hc button{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;background:var(--p3)}#sheet .hc button:disabled{opacity:.35}#sheet .hc #hp{background:#fff;color:#111}#sheet .hc svg{width:24px;height:24px}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 72px);overflow:auto;background:var(--p2);border-radius:24px 24px 0 0;padding:8px 16px 22px;z-index:21;display:none;gap:14px}#sheet.on{display:grid}
@@ -90,7 +85,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 #phone .fonts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#phone .fonts button{background:var(--p3);border-radius:14px;min-height:62px;padding:2px 6px;line-height:1.2;overflow:hidden;white-space:nowrap}#phone .fonts [aria-pressed=true]{background:var(--sel);color:#231a00}
 #phone .clip.off{opacity:.3}
 #busy{position:absolute;inset:0;background:#000b;z-index:40;display:none;place-items:center;font-size:18px;font-weight:800;text-align:center}#busy.on{display:grid}
-#s-range .view video{width:100%;height:100%;object-fit:contain;display:block}
 #list{flex:1;overflow:auto;padding:0 14px;display:grid;gap:10px;align-content:start}
 .pj{display:grid;grid-template-columns:minmax(0,1fr) 46px 46px;align-items:center;background:var(--p3);border-radius:14px}.pj .rowb{background:none!important}.pj img,.pj i{width:96px;height:72px;object-fit:cover;border-radius:8px;background:#000;flex:none}
 #s-edit>.view{position:relative}
@@ -103,7 +97,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visib
 <div id="phone">
   <div class="scr" id="s-hello"></div>
   <div class="scr" id="s-home"></div>
-  <div class="scr" id="s-range"></div>
   <div class="scr" id="s-edit">
     <div class="bar"><button data-a="home" aria-label="내 영상" data-i="l"></button><strong id="pname"></strong><button class="pri" id="sv" data-a="sheet:save">저장</button></div>
     <div class="view" id="vw"><canvas id="pv" role="img" aria-label="만든 영상 미리보기"></canvas></div>

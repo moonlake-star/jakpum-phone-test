@@ -122,7 +122,7 @@ function frame() {
 }
 /* 장면 조각 */
 function near(id, t) { const a = TH.get(id); if (!a || !a.length) return null; let b = a[0]; for (const x of a) if (Math.abs(x.t - t) < Math.abs(b.t - t)) b = x; return b.c; }
-let rt; const refilm = () => { clearTimeout(rt); rt = setTimeout(() => { if (scr === "edit" && !drag) tl(playing); if (scr === "range") rfilm(); }, 250); };
+let rt; const refilm = () => { clearTimeout(rt); rt = setTimeout(() => { if (scr === "edit" && !drag) tl(playing); }, 250); };
 let tq = Promise.resolve(); function mkThumbs(id) { if (TH.has(id)) return; TH.set(id, []); if (M.get(id).kind === "img") { const go = TH.get(id), f = F.get(id); tq = tq.then(() => picThumb(f)).then((x) => { go.push(x); refilm(); }).catch(() => {}); return; } const d = M.get(id).dur, n = Math.round(cl(d / 3, 8, 36)); const go = TH.get(id), f = F.get(id); tq = tq.then(() => thumbs(f, Array.from({ length: n }, (_, i) => d * (i + .5) / n), (x) => { go.push(x); refilm(); }, () => TH.get(id) === go)); }
 function film(c, id, a, b, w, h, lp = 0) { const d = D(), m = M.get(id); c.width = Math.max(1, Math.min(6000, w * d)); c.height = h * d; c.style.width = w + "px"; const g = c.getContext("2d"), W = c.width, HH = c.height, tw0 = HH * cl(m.w / m.h, .6, 1.6), n = Math.max(1, Math.ceil(W / tw0)), tw = W / n; g.fillStyle = "#2b2e36"; g.fillRect(0, 0, W, HH); for (let i = 0; i < n; i++) { const t = near(id, srcT({ a, lp }, a + (b - a) * (i + .5) / n)); if (!t) continue; const s = Math.max(tw / t.width, HH / t.height); g.save(); g.beginPath(); g.rect(i * tw, 0, tw + 1, HH); g.clip(); g.drawImage(t, i * tw + (tw - t.width * s) / 2, (HH - t.height * s) / 2, t.width * s, t.height * s); g.restore(); } }
 
@@ -155,7 +155,7 @@ function tl(hold) {
 function tools() {
   const c = S.clips[sel], b = (a, i, t, o = "") => `<button data-a="${a}" ${o}>${ic(i)}${t}</button>`, left = P.mend - P.vend, m = c && M.get(c.m), [rw, rh] = RT[S.ratio];
   $("#tools").innerHTML = !c && msel && S.mus ? `<div class="tg">${b("musFrom", "mfrom", "앞 자르기")}${b("musTo", "mfrom", "뒤 자르기")}${b("sheet:musv", "fade", "서서히")}${mOnly() ? "" : b("unsel", "ok", "완료")}</div><p>양끝 노란 손잡이를 끌거나, 빨간 선을 두고 ‘앞 자르기’·‘뒤 자르기’를 누르면 음악이 잘립니다. 가사 자막도 함께 맞춰집니다.</p>`
-    : c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("range1", "rng", "구간") + b("split", "cut", "분리", `aria-label="빨간 선 자리에서 둘로 나누기"`)}${b("move:-1", "l", "순서", `aria-label="앞 순서로"${sel ? "" : " disabled"}`)}${b("move:1", "r", "순서", `aria-label="뒤 순서로"${sel < S.clips.length - 1 ? "" : " disabled"}`)}${b("del", "del", "지우기")}${b("unsel", "ok", "완료")}</div>${m && (Math.abs(m.w / m.h - rw / rh) > .03 || c.fit === "all") ? `<div class="tg">${b("fit:fill", "fill", "꽉 채우기", c.fit === "all" ? "" : 'class="on"')}${b("fit:all", "fitall", "전체 보이기", c.fit === "all" ? 'class="on"' : "")}</div><p>${c.fit === "all" ? "영상 전체가 보이고 남는 곳은 흐린 배경으로 채웁니다." : "위 화면을 밀면 보이는 자리가 바뀝니다."}</p>` : ""}`
+    : c ? `<div class="tg">${c.img ? b("sheet:len", "rng", "길이") : b("split", "cut", "분리", `aria-label="빨간 선 자리에서 둘로 나누기"`)}${b("move:-1", "l", "순서", `aria-label="앞 순서로"${sel ? "" : " disabled"}`)}${b("move:1", "r", "순서", `aria-label="뒤 순서로"${sel < S.clips.length - 1 ? "" : " disabled"}`)}${b("del", "del", "지우기")}${b("unsel", "ok", "완료")}</div>${m && (Math.abs(m.w / m.h - rw / rh) > .03 || c.fit === "all") ? `<div class="tg">${b("fit:fill", "fill", "꽉 채우기", c.fit === "all" ? "" : 'class="on"')}${b("fit:all", "fitall", "전체 보이기", c.fit === "all" ? 'class="on"' : "")}</div><p>${c.fit === "all" ? "영상 전체가 보이고 남는 곳은 흐린 배경으로 채웁니다." : "위 화면을 밀면 보이는 자리가 바뀝니다."}</p>` : ""}`
     : `<div class="tg">${b("pick", "film", "영상/사진")}${b(S.mus ? "sheet:mus" : "mus", "mus", "음악")}${b("sheet:ly", "ly", "가사")}${b("sheet:snd", S.snd.on ? "snd" : "mute", "영상 소리", S.snd.on ? 'class="on"' : "")}${b("sheet:fx", "fx", "뷰티", FX.any(S.fx) ? 'class="on"' : "")}</div>${kn ? "<p>파일을 앱 안에 담는 중입니다. 잠시 이 앱을 켜 두세요.</p>"  : ["find", "send", "fit"].includes(lyS) || (["raw", "login", "seek"].includes(lyS) && S.mus && !GD.hasToken()) || qN() ? '<div class="lyst" role="status"></div>' : P.C && S.mus && left > TAIL ? `<p>노래가 ${mm(left)} 남습니다. 영상이나 사진을 더 넣으면 끝까지 나옵니다.</p>` : P.C && S.mus && left < -1 ? "<p>노래가 끝나는 곳에서 영상도 끝납니다.</p>" : ""}`;
   $("#undo").disabled = !H.length; $("#sv").disabled = !P.C; $("#redo").disabled = !RD.length; if ($("#hu")) { $("#hu").disabled = !H.length; $("#hr").disabled = !RD.length; } step(); lyst(); $("#pname").textContent = nameOf(PJ, S);
 }
@@ -226,7 +226,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) wait
 
 const all = (hold) => { if (sel >= 0 || !S.mus) msel = false; if (mOnly()) msel = true; else if (wasMF) msel = false;   /* 영상을 넣으면 음악 고름은 풀림 */ calc(); tl(hold); tools(); frame(); };
 const re = () => { all(); if (shName) sheet(shName, shArg); };
-function show(n) { play(false); scr = n; queueMicrotask(hsync); if (n !== "edit") shutAll(); const rv = $("#rv"); if (rv && n !== "range") { rv.pause(); rv.removeAttribute("src"); rv.load(); $("#s-range").innerHTML = ""; } document.querySelectorAll(".scr").forEach((e) => e.classList.toggle("on", e.id === "s-" + n)); if (n === "edit") all(); if (n === "home") home(); if (n === "hello") hello(); if (n === "range") range(); if (n === "edit") waitLy(); }
+function show(n) { play(false); scr = n; queueMicrotask(hsync); if (n !== "edit") shutAll(); document.querySelectorAll(".scr").forEach((e) => e.classList.toggle("on", e.id === "s-" + n)); if (n === "edit") all(); if (n === "home") home(); if (n === "hello") hello(); if (n === "edit") waitLy(); }
 
 /* ── 내 영상 · 첫 실행 ── */
 async function home() {
@@ -274,26 +274,6 @@ async function musFile(f) {
   fit(); fonts(); if (rep) toast(same ? "노래를 바꿨습니다. 제목과 가사는 그대로입니다." : had ? "다른 노래라 가사를 비웠습니다. 되돌릴 수 있습니다." : "노래를 바꿨습니다."); if (PJ && !same) PJ.job = null; if (!S.ly) autoLy(); else fitLy();
 }
 
-/* ── 구간 고르기 ── */
-const rc = () => S.clips[R.q[R.i]], rd0 = () => M.get(rc().m).dur, rview = () => R.z || [0, rd0()];
-function range() {
-  const c = rc(); if (!c) return show("edit"); const m = M.get(c.m);
-  $("#s-range").innerHTML = `<div class="bar"><button data-a="rBack" aria-label="뒤로">${ic("x")}</button><strong>쓸 구간 <span style="color:var(--m);font-weight:400">${R.q.length > 1 ? `${R.i + 1}/${R.q.length}번째 · ` : ""}${mm(m.dur)}</span></strong></div>
-  <div class="view"><video id="rv" playsinline preload="auto"></video></div>
-  <div class="tr"><div id="rt"></div><button class="play" data-a="rPlay" id="rp" aria-label="재생">${ic("play")}</button><div></div></div>
-  <div class="strip" id="strip"><canvas></canvas><div class="shade" id="sh0"></div><div class="shade" id="sh1"></div><div class="win" id="rw"></div><div class="hd" data-h="a" id="ha"></div><div class="hd" data-h="b" id="hb"></div><div class="now" id="rn"></div></div>
-  <p id="rl" style="text-align:center;margin:8px 14px 12px;font-size:18px;font-weight:800"></p>
-  <div class="io"><button class="set" data-a="rSet:a">여기부터<output id="oa"></output></button><button class="set" data-a="rSet:b">여기까지<output id="ob"></output></button></div>
-  <div class="foot"><button class="sec" data-a="rMore">이 영상에서 하나 더</button><div style="display:grid;grid-template-columns:${R.i ? "1fr 2fr" : "1fr"};gap:8px">${R.i ? '<button class="sec" data-a="rPrev">이전 영상</button>' : ""}<button class="pri" data-a="rNext">${R.i < R.q.length - 1 ? "다음 영상" : "편집 화면으로"}</button></div></div>`;
-  const v = $("#rv"); v.src = url(c.m); v.currentTime = R.t; v.addEventListener("seeked", () => { if (Math.abs(v.currentTime - R.t) > .05 && v.paused) v.currentTime = R.t; }); for (const n of ["play", "pause"]) v.addEventListener(n, () => { const b = $("#rp"); if (b) b.innerHTML = ic(v.paused ? "play" : "pause"); }); rfilm(); rdraw();
-}
-const rseek = (t) => { const v = $("#rv"); R.t = cl(t, 0, rd0()); if (v && !v.seeking) v.currentTime = Math.min(R.t, rd0() - .03); };
-function rfilm() { const c = rc(), v = rview(), e = $("#strip canvas"); if (!e) return; film(e, c.m, v[0], v[1], $("#strip").clientWidth || 320, 68); e.style.width = "100%"; }
-function rdraw() {
-  const c = rc(), v = rview(), w = $("#strip").clientWidth, X = (t) => cl((t - v[0]) / (v[1] - v[0]), 0, 1) * w, a = X(c.a), b = X(c.b), s = (i, o) => Object.assign($(i).style, o), ins = (k) => c[k] >= v[0] && c[k] <= v[1];
-  s("#ha", { display: ins("a") ? "" : "none", left: a - 31 + "px" }); s("#hb", { display: ins("b") ? "" : "none", left: b - 13 + "px" }); s("#sh0", { left: 0, width: a + "px" }); s("#sh1", { left: b + "px", width: w - b + "px" }); s("#rw", { left: a + "px", width: b - a + "px" }); s("#rn", { left: X(R.t) + "px" });
-  $("#oa").textContent = m1(c.a); $("#ob").textContent = m1(c.b); $("#rt").textContent = m1(R.t); $("#rl").textContent = `${+(c.b - c.a).toFixed(1)}초 사용`;
-}
 function setIO(c, k, v) { const d = M.get(c.m).dur; const mn = c.img ? MIN / 2 : MIN; v = Math.round(v * 10) / 10; if (k === "a") c.a = cl(v, c.img ? c.b - d : 0, (c.img ? c.b : Math.min(c.b, d)) - mn); else { c.b = cl(v, c.a + mn, c.img ? d : Math.max(d, 3600)); if (!c.img) { if (c.b > d + .05) c.lp = d; else { c.b = Math.min(c.b, d); delete c.lp; } } } }
 
 /* ── 아래에서 올라오는 창 ── */
@@ -372,7 +352,7 @@ const VF = ["index.html", "app.mjs", "core.mjs", "draw.mjs", "drive.mjs", "media
 const verNow = async () => (await Promise.all(VF.map(async (f) => { const r = await fetch(f, { method: "HEAD", cache: "no-store" }); return r.ok ? r.headers.get("etag") || r.headers.get("last-modified") || "?" : "?"; }))).join("|");
 async function newVer() {
   if (verGo || navigator.onLine === false) return; let v; try { v = await verNow(); } catch { return; } if (v.includes("?")) return; if (ver0 === null) { ver0 = v; return; } if (v === ver0 || document.hidden) return;
-  const idle = () => !((saving && !saving.done) || kn || UPS.size || playing || drag || scr === "range" || $("#busy").classList.contains("on") || (shName && $("#sheet input, #sheet textarea")) || document.hidden); if (!idle()) return;
+  const idle = () => !((saving && !saving.done) || kn || UPS.size || playing || drag || $("#busy").classList.contains("on") || (shName && $("#sheet input, #sheet textarea")) || document.hidden); if (!idle()) return;
   verGo = true; const k = JSON.stringify(S); try { await putPJ(); } catch { verGo = false; return; } if (!idle() || JSON.stringify(S) !== k) { verGo = false; return; } try { sessionStorage.setItem("cover.back", JSON.stringify({ id: scr === "edit" && PJ ? PJ.id : "", T })); } catch { /* 그냥 처음 화면 */ } location.reload();
 }
 async function save(size) {
@@ -411,19 +391,12 @@ const A = {
   clip(i) { play(false); msel = false; sel = sel === +i ? -1 : +i; const q = P[sel]; if (q && (T < q.s || T > q.e)) T = Math.min(q.s + q.x + .3, P.C - .1); all(); }, async xf(i) { const q = P[i]; sel = -1; T = Math.max(0, q.s - 1); all(); await play(true); stopAt = q.s + q.x + 1; },
   len(v) { ed(() => { const c = S.clips[sel]; c.a = 0; c.b = +v; }); },
   lenFit() { const n = picFit(S); ed(() => { for (const c of S.clips) if (c.img) { c.a = 0; c.b = n; } }); sheet(""); sel = -1; fit(); toast(`사진을 ${+n.toFixed(1)}초씩으로 맞췄습니다.`); },
-  range1() { snap(); R = { q: [sel], i: 0, t: S.clips[sel].a }; show("range"); },
   split() { /* (12/16) 빨간 선 자리에서 고른 클립을 둘로 나누고 뒤쪽을 고름(같은 영상이 이어지므로 겹침 없이 그대로 이어 보임) */ const c = S.clips[sel], q = plan(S)[sel]; if (!c || !q) return; if (c.img) return toast("사진은 ‘길이’로 늘이거나 줄여 주세요."); const u = Math.round((c.a + T - q.s) * 10) / 10, mn = c.img ? MIN / 2 : MIN;
     if (T < q.s || T > q.s + (c.b - c.a) || u - c.a < mn || c.b - u < mn) return toast(`빨간 선을 이 클립 안쪽으로 옮긴 뒤 눌러 주세요. 앞뒤가 ${mn}초 넘게 남아야 나눌 수 있습니다.`);
     ed(() => { const k0 = c.m + ":" + q.s, n = structuredClone(c); n.id = uid(); n.a = u; c.b = u; S.clips.splice(sel + 1, 0, n); sel += 1; if (c.lp) n.la = c.la ?? c.a; const k1 = c.m + ":" + plan(S)[sel].s, F = S.fx; T = plan(S)[sel].s;   /* 빨간 선을 실제 나눈 자리(뒤쪽 시작)에 맞춤 */   /* 얼굴 끄기·직접 넣은 얼굴은 장면 시작 시각에 묶여 있어 뒤쪽에도 복사 */
       if (F) for (const nm of ["off", "keep", "add"]) if (Array.isArray(F[nm])) F[nm].push(...F[nm].filter((e) => String(e.k).startsWith(k0 + "|")).map((e) => ({ ...e, id: uid(), k: k1 + e.k.slice(k0.length) }))); }); toast("둘로 나눴습니다. 뒤쪽 클립이 골라져 있습니다."); },
   del() { ed(() => { S.clips.splice(sel, 1); sel = -1; }); toast("지웠습니다. 재생 단추 왼쪽 화살표로 되돌릴 수 있습니다."); },
   move(d) { const j = sel + +d; ed(() => { const [c] = S.clips.splice(sel, 1); S.clips.splice(j, 0, c); sel = j; T = plan(S)[j].s + .01; }); },
-  rPlay() { const v = $("#rv"); if (!v.paused) return v.pause(); if (R.t >= rd0() - .1) { R.t = 0; v.currentTime = 0; } v.play().catch(() => {}); },
-  rBack() { if (R.add) { const n = R.i, dr = new Set(R.q.slice(n)); S.clips = S.clips.filter((_, i) => !dr.has(i)); if (n) toast("구간을 고르지 않은 영상은 뺐습니다."); else S = JSON.parse(H.pop()); } else if (H.length) S = JSON.parse(H.pop()); sel = -1; show("edit"); keepPJ(); },
-  rPrev() { R.i--; R.z = null; R.t = rc().a; range(); },
-  rSet(k) { const c = rc(); if (k === "a" && R.t > c.b - MIN) c.b = rd0(); if (k === "b" && R.t < c.a + MIN) return toast("시작보다 뒤에서 눌러 주세요."); setIO(c, k, R.t); if (k === "b") $("#rv").pause(); rdraw(); },
-  rMore() { const n = R.q[R.i], c = S.clips[n], d = rd0(); if (c.b + MIN >= d) return toast("‘여기까지’를 먼저 눌러 앞 구간을 정해 주세요."); const a = Math.min(d - MIN, c.b + .5); S.clips.splice(n + 1, 0, { id: uid(), m: c.m, a, b: d, ox: c.ox, ...(c.fit ? { fit: c.fit } : {}) }); R.q = R.q.slice(0, R.i + 1).concat(n + 1, R.q.slice(R.i + 1).map((x) => x + 1)); R.i++; R.t = a; R.z = null; range(); toast("같은 영상의 다음 구간입니다."); },
-  rNext() { if (R.i < R.q.length - 1) { R.i++; R.t = rc().a; R.z = null; range(); } else { sel = -1; calc(); T = Math.min(P[R.q[0]].s, P.C); show("edit"); fit(); keepPJ(); } },
   sheet(n, arg) { if (n === "ly") lyQ = "idle"; if (n === "paste") R0 = [$("#lt")?.value, $("#la")?.value]; play(false); if (n === "save") { saving = null; sel = -1; all(); } if (n === "sync" && L.length) lyI = L.reduce((b, l, i) => Math.abs(l.t - T) < Math.abs(L[b].t - T) ? i : b, 0); sheet(n, arg); },
   async lyFind() {
     const q = [$("#lt").value.trim(), $("#la").value.trim()]; if (!q[0]) return toast("제목을 넣어 주세요."); if (!q[1]) return toast("가수도 넣어야 다른 곡 가사가 들어가지 않습니다."); R0 = q; lyQ = "wait"; const my = ++lyTry; sheet("ly"); const r = await fetchLyrics(q[0], q[1], S.mus ? S.mus.dur : 0); if (my !== lyTry) return;
@@ -460,9 +433,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]
 let mf = 0; document.addEventListener("input", (e) => { const i = e.target.id; if (i === "hn") { $("#hg").disabled = !e.target.value.trim(); card("#hc", "#hn"); } if (i === "sn") card("#sc", "#sn"); if (i === "pt") paste = e.target.value; if (i === "mf") { if (!mf) { mf = 1; snap(); play(false); } mfSet(+e.target.value); T = 0; all(); waveAt(); } });
 document.addEventListener("change", (e) => { if (e.target.id === "na" || e.target.id === "nb") { const v = [$("#na").value.trim(), $("#nb").value.trim()]; if (v.join("\n") === (S.song || []).join("\n")) return; S.song = v[0] ? v : null; S.ly = null; if (PJ) PJ.job = null; calc(); tools(); keepPJ(); fonts(); autoLy(); } if (e.target.id === "mf") { mf = 0; keepPJ(); T = 0; all(); waveAt(); play(true); } });
 /* 뒤로 가기: 맨 위에 떠 있는 것 하나만 닫음 */
-const back = () => { if (saving && !saving.done) { toast("저장하는 중입니다."); return true; } if (shName) { A.close(); return true; } if (scr === "range") { A.rBack(); return true; } if (scr === "edit" && sel >= 0) { sel = -1; all(); return true; } if (scr === "edit") { A.home(); return true; } return false; };
+const back = () => { if (saving && !saving.done) { toast("저장하는 중입니다."); return true; } if (shName) { A.close(); return true; } if (scr === "edit" && sel >= 0) { sel = -1; all(); return true; } if (scr === "edit") { A.home(); return true; } return false; };
 /* 열린 단계 수만큼 방문 기록을 맞춰 두어 연달아 눌러도 한 단계씩 닫힘 */
-let hk = history.state?.k || 0, hb = false; const depth = () => { const w = shName ? 1 + SB.length : 0; return scr === "edit" ? 1 + (sel >= 0) + w : scr === "range" ? 2 : w; };
+let hk = history.state?.k || 0, hb = false; const depth = () => { const w = shName ? 1 + SB.length : 0; return scr === "edit" ? 1 + (sel >= 0) + w : w; };
 function hsync() { if (hb) return; const w = depth(); if (w > hk) while (hk < w) history.pushState({ k: ++hk }, ""); else if (w < hk) { const d = w - hk; hk = w; hb = true; history.go(d); } }
 addEventListener("popstate", (e) => { if (hb) { hb = false; return hsync(); } hk = e.state?.k || 0; for (let n = 5; n-- && depth() > hk && back();); hsync(); });
 
@@ -519,20 +492,8 @@ const up = (e) => { tp.delete(e.pointerId); if (pz) { if (pz.r) { cancelAnimatio
   if (d.mk) { const m = S.mus; if (e.type === "pointerup" && d.mv && d.v !== undefined && m && Math.abs(d.v - (d.mk === "a" ? d.f0 : d.tb)) > .05) { play(false); ed(() => { if (d.mk === "a") m.from = d.v; else if (d.v >= m.dur - .05) delete m.to; else m.to = d.v; }); if (d.mk === "a") T = 0; all(); toast(cutMsg(d.mk === "a" ? "여기부터 음악이 시작됩니다. 가사 자막도 같이 당겨집니다." : mOnly() ? "여기서 음악이 끝납니다." : "여기서 음악이 끝나고, 이어서 마지막 인사 장면이 나옵니다.")); } else { T = d.T0; all(true); } return; }
   if (d.pan) { if (d.mv) { let v = e.type === "pointerup" && performance.now() - d.lt < 60 ? d.v : 0, lt = performance.now(); const go = (n) => { const dt = n - lt; lt = n; if (Math.abs(v) < .03 || drag || pz || playing || scr !== "edit") return; TL.scrollLeft += v * dt; v *= Math.pow(.996, dt); fl = requestAnimationFrame(go); }; fl = requestAnimationFrame(go); const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
 TL.addEventListener("pointerup", up); TL.addEventListener("pointercancel", up);
-/* 구간 막대: 손잡이를 꾹 누르면 그 자리 6초가 크게 펴짐 */
-const SR = $("#s-range"); let rd = null;
-const rAt = (e) => { const r = $("#strip").getBoundingClientRect(), v = rview(); return v[0] + cl((e.clientX - r.left) / r.width, 0, 1) * (v[1] - v[0]); };
-const rmv = (e) => {
-  if (!rd) return; const c = rc(); if (rd.k) {
-    if (rd.x === undefined || Math.abs(e.clientX - rd.x) > 5) { rd.x = e.clientX; clearTimeout(rd.tm); if (!R.z && rd0() > 9) rd.tm = setTimeout(() => { if (!rd) return; const r = $("#strip").getBoundingClientRect(), f = cl((rd.x - r.left) / r.width, 0, 1); R.z = [c[rd.k] - f * 6, c[rd.k] + (1 - f) * 6]; rd.o = 0; rfilm(); rdraw(); $("#strip").classList.add("big"); const id = c.m, z = R.z; thumbs(F.get(id), [0, 1, 2, 3, 4, 5].map((i) => z[0] + i + .5).filter((t) => t >= 0 && t <= rd0()), (x) => { x.z = 1; TH.get(id).push(x); if (R.z === z) rfilm(); }, () => R && R.z === z, true); }, 450); }
-    setIO(c, rd.k, rAt(e) + rd.o); rseek(c[rd.k]);
-  } else rseek(rAt(e)); rdraw();
-};
-SR.addEventListener("pointerdown", (e) => { if (!e.target.closest("#strip")) return; e.preventDefault(); SR.setPointerCapture(e.pointerId); $("#rv").pause(); const h = e.target.closest(".hd"); rd = h ? { k: h.dataset.h, o: rc()[h.dataset.h] - rAt(e) } : {}; rmv(e); });
-SR.addEventListener("pointermove", rmv); for (const n of ["pointerup", "pointercancel"]) SR.addEventListener(n, () => { if (!rd) return; clearTimeout(rd.tm); rd = null; if (R.z) { R.z = null; const id = rc().m; TH.set(id, TH.get(id).filter((x) => !x.z)); $("#strip").classList.remove("big"); rfilm(); rdraw(); } });
 
 function loop() {
-  if (scr === "range" && R) { const v = $("#rv"); if (v && !v.paused && !v.seeking) { R.t = cl(v.currentTime, 0, rd0()); rdraw(); } }
   if (playing && scr === "edit") { T = Math.min(P.end, clock()); if ((stopAt && T >= stopAt) || T >= P.end) { stopAt = 0; play(false); if (shName === "sync" || shName === "tap") sheet(shName); } TL.scrollLeft = T * pps; frame(); waveAt(); } if (depth() !== hk) hsync(); requestAnimationFrame(loop);
 }
 /* (12/15) 뷰티: 영상을 누르고 있는 동안 보정 전 모습 */
@@ -590,7 +551,7 @@ function zmSet(z, x, y) { const W = cv.clientWidth, H = cv.clientHeight; ZM.z = 
   for (const el of [vw, dmz]) el.addEventListener("pointerdown", (e) => { if (e.target.id === "zm0" || !onV(e)) return; const zb = el === dmz && $("#zm0")?.getBoundingClientRect(); if (zb && e.clientX >= zb.left && e.clientX <= zb.right && e.clientY >= zb.top && e.clientY <= zb.bottom) { zEat = true; setTimeout(() => { zEat = false; }, 600); e.stopImmediatePropagation(); zmSet(1, 0, 0); return; }   /* 창이 열려 덮개가 '원래 크기'를 가려도 그 자리를 누르면 원래 크기(창은 안 닫힘) */ ZM.p.set(e.pointerId, [e.clientX, e.clientY]); if (ZM.p.size === 2) { pd = null; const [x, y, d] = mid(); ZM.d0 = d; ZM.z0 = ZM.z; ZM.m0 = [x, y, ZM.x, ZM.y]; } else if (ZM.p.size === 1 && ZM.z > 1) ZM.m0 = [e.clientX, e.clientY, ZM.x, ZM.y]; }, true);
   for (const el of [vw, dmz]) el.addEventListener("pointermove", (e) => { if (!ZM.p.has(e.pointerId)) return; ZM.p.set(e.pointerId, [e.clientX, e.clientY]); if (ZM.p.size === 2 && ZM.d0 > 10) { const [x, y, d] = mid(), z = ZM.z0 * d / ZM.d0; zmSet(z, ZM.m0[2] * z / ZM.z0 + x - ZM.m0[0], ZM.m0[3] * z / ZM.z0 + y - ZM.m0[1]); } else if (ZM.p.size === 1 && ZM.z > 1 && ZM.m0) zmSet(ZM.z, ZM.m0[2] + e.clientX - ZM.m0[0], ZM.m0[3] + e.clientY - ZM.m0[1]); }, true);
   for (const el of [vw, dmz]) for (const k of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(k, (e) => { ZM.p.delete(e.pointerId); ZM.m0 = null; if (ZM.p.size === 1 && ZM.z > 1) { const [q] = ZM.p.values(); ZM.m0 = [q[0], q[1], ZM.x, ZM.y]; } }, true); }
-let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $("#vw").clientHeight; if (w !== rw && !saving) { rw = w; if (scr === "edit") { if (playing) frame(); else all(); } if (scr === "range") { rfilm(); rdraw(); } } }).observe($("#vw")); addEventListener("resize", () => { if (scr === "range") { rfilm(); rdraw(); } });
+let rw = ""; new ResizeObserver(() => { const w = $("#vw").clientWidth + "x" + $("#vw").clientHeight; if (w !== rw && !saving) { rw = w; if (scr === "edit") { if (playing) frame(); else all(); } } }).observe($("#vw"));
 
 /* 시작 */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.storage?.persist?.().catch(() => {}); pbtn();
