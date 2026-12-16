@@ -51,3 +51,4 @@ assert.ok(src.includes('if (S.take && S.take.mode === "spk" && !V.sep) { V.y = V
   const o = D(fr); assert.strictEqual(o.slice(152, 163).filter(f => f.m != null).length, 0, "순간 급강하 선 지움");
   const f2 = []; for (let i = 0; i < 300; i++) f2.push({ t: i * 0.0116, m: i < 150 ? 52 : i < 190 ? 52 + (i - 150) * 0.125 : 57 }); assert.strictEqual(D(f2).filter(f => f.m != null).length, 300, "천천히 미끄러짐은 그대로"); }
 console.log("lesson-mode spk/steep ok");
+assert.ok(src.includes('function wsBadge(') && src.includes('if (S.pend) wsBadge(msg.textContent);'), "보컬 그래프 화면에도 분리 진행 상황(사용자 12/16)");
