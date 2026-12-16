@@ -574,7 +574,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap" media="print" onload="this.media='all'"><!-- (12/09 사용자 '앱이 로고 화면에서 안 켜짐') 글꼴 서버가 늦어도 화면 그리기를 막지 않게 -->
-<script src="../brand.js?v=6425dbf969"></script>
+<script src="../brand.js?v=f245cc3d67"></script>
 <script src="../theme.js?v=f4870d4fe6"></script>
 <script>
 /* (12/06 사용자 '위아래 스크롤 하려고 터치했을 때 값들이 움직이지 않게') 모든 슬라이더: 손가락이 옆으로 움직였을 때만 값이 바뀜.
@@ -739,7 +739,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <script src="../songdeck.js?v=eecb908e3a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
-<script src="../lesson-mode.js?v=9c27ac0417"></script>
+<script src="../lesson-mode.js?v=16a875d09e"></script>
 <script src="../pitch-embed.js?v=4876e4a4e3"></script>
 
 <script>
@@ -1574,7 +1574,12 @@ async function lmFolder() { const db = cfg?.system?.db_backup; if (!db) throw ne
 function lmOpen() { if (typeof LessonMode === "undefined") return toast("레슨 모드를 불러오지 못했어요 — 새로고침해 주세요");
   LessonMode.open({ lmFolder, upload: (fd, name, blob) => uploadFile(fd, name, blob), writeJSON: (fd, name, obj) => writeJSON(fd, name, obj), readJSON: (id) => readJSON(id), readBlob: (id) => readBlob(id, true, true), toast,
     songs: async () => { let L = songLib.list.length && !songLib.who ? songLib.list : songCacheGet(); if (!L || !L.length) { try { L = await songLoad([]); } catch { L = []; } }   // (12/16 사용자 '곡서랍의 곡의 엠알도') 내 곡서랍 완료 곡의 반주
-      return (L || []).filter(x => x?.d?.status === "done" && x.d.stems?.mr).map(x => ({ title: x.d.title || "", artist: x.d.artist || "", mr: x.d.stems.mr, dur: +x.d.dur || 0 })); } }); }
+      return (L || []).filter(x => x?.d?.status === "done" && x.d.stems?.mr).map(x => ({ title: x.d.title || "", artist: x.d.artist || "", mr: x.d.stems.mr, dur: +x.d.dur || 0, key: x.d.analysis?.key || "", mode: x.d.analysis?.mode || "", bpm: +x.d.bpm || 0, vstart: Array.isArray(x.d.lyrics) && x.d.lyrics.length ? Math.max(0, +(Array.isArray(x.d.lyrics[0]) ? x.d.lyrics[0][0] : x.d.lyrics[0]?.t) || 0) : 0 })); },   // vstart = 첫 가사 시각(노래 시작 5초 전 버튼)
+    // (12/16 사용자 '수강생에 따라 트랜스포즈') MR 키 = 곡서랍과 같은 엔진(반주라 포먼트 보정 없음) · 수강생 × 곡별 키는 _시스템/db_backup/레슨모드/키기억.json
+    renderKey: async (buf, semis, rate) => { const ch = await songRenderKey(await stretchLib(), [{ buf, formant: false }], semis, +rate || 1); const ab = new AudioBuffer({ length: ch[0].length, numberOfChannels: 2, sampleRate: buf.sampleRate }); ab.copyToChannel(ch[0], 0); ab.copyToChannel(ch[1], 1); return ab; },
+    students: () => Object.entries(cfg?.students || {}).filter(([, st]) => st && !isTeacher(st) && !st.consent_withdrawn).map(([id, st]) => ({ id, name: st.name || id })).sort((a, b) => a.name.localeCompare(b.name, "ko")),
+    keyMem: { load: async () => { const fd = await lmFolder(), f = (await list(fd)).find(x => x.name === "키기억.json"); return f ? { id: f.id, data: await readJSON(f.id) } : null; },
+      save: async (data, id) => writeJSON(await lmFolder(), "키기억.json", data, id) } }); }
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#lmOpen, #vgBtn")) lmOpen(); });   // (12/16 사용자 '레슨 캘린더 버튼 삭제 → 그 자리에 보컬 그래프(실시간)') 홈 맨 위 버튼도 레슨 모드로
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/" data-pitch-open="teacher" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("teacher") : "연습 천재"}</a>`;
 // ── 하단 탭(11/16) ──

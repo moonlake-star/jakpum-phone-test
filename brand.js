@@ -73,11 +73,17 @@ body.brTipOn::after{content:"";display:block;height:calc(58px + env(safe-area-in
   // (11/03 22:22 사용자) 뒤로 가기(갤럭시 뒤로 밀기)는 어느 화면에서나 같은 규칙: '맨 위에 떠 있는 것 하나만' 닫힘
   //   (팁 목록·확인 창 같은 작은 창 → 고치기 창 → 전체화면 → 화면). 새 창·시트·팝업은 꼭 Brand.layer(닫는 함수)로 열 것 — AGENTS.md 규칙
   const layers = []; let lSkip = 0;
-  function layer(closeFn) { const L = { id: Math.random().toString(36).slice(2), closeFn }; layers.push(L);
+  const fsOpen = () => { try { return !!document.getElementById("tuneFs"); } catch { return false; } };
+  // (12/16 사용자 '닫기·뒤로 = 무조건 직전 화면') 음정선 전체화면(tune.js, 자기 기록 칸을 따로 씀)이 이 창들 위에 떠 있으면 뒤로 가기는 전체화면만 닫음(inFs = 전체화면 안에서 연 창)
+  function layer(closeFn) { const L = { id: Math.random().toString(36).slice(2), closeFn, inFs: fsOpen() }; layers.push(L);
     try { history.pushState(Object.assign({}, history.state || {}, { brLayer: L.id }), ""); } catch {}
     return { close() { const i = layers.indexOf(L); if (i < 0) return; layers.splice(i, 1); try { L.closeFn(false); } catch {}   // 화면 버튼(✕·바깥 톡)으로 닫음 → 기록 한 칸도 정리
-      try { if (history.state && history.state.brLayer === L.id) { lSkip++; history.back(); } } catch {} } }; }
-  function dropLayers() { const n = layers.length; while (layers.length) { const L = layers.pop(); try { L.closeFn(false); } catch {} } return n; }   // 아래 창(전체화면 등)이 버튼으로 닫힐 때: 위 작은 창들을 기록 없이 닫고 개수 알려줌 → 그만큼 더 뒤로
+      backFor(L.id); } }; }
+  // (12/16 사용자 '닫기 눌렀는데 홈화면으로 — 무조건 직전 화면으로') 창 두 개를 한꺼번에 닫으면(시트 → 레슨 모드) 첫 정리용 뒤로가 끝나기 전엔
+  //   기록 맨 위가 아직 위 창 칸이라 두 번째 칸을 못 지우고 남김 → 다음 뒤로 밀기가 그 빈 칸을 지나 홈·앱 밖으로. 정리 중이면 줄 세워 두고 끝난 뒤 차례로.
+  const lQ = [];
+  function backFor(id) { if (lSkip > 0) { lQ.push(id); return; } try { if (history.state && history.state.brLayer === id) { lSkip++; history.back(); } } catch {} }
+  function dropLayers() { let n = 0; const fs = fsOpen(); while (layers.length && (!fs || layers[layers.length - 1].inFs)) { const L = layers.pop(); try { L.closeFn(false); } catch {} n++; } return n; }   // 전체화면 안에서 연 창만(아래 화면의 창은 그대로 — 직전 화면으로)   // 아래 창(전체화면 등)이 버튼으로 닫힐 때: 위 작은 창들을 기록 없이 닫고 개수 알려줌 → 그만큼 더 뒤로
   const lMark = (e) => { try { e.layerClosed = true; e.tuneClosed = true; } catch {} };   // 다른 뒤로 가기 처리(전체화면·화면 이동)는 건너뛰게
   // (11/09 01:38 사용자 '뒤로 가기에 앱이 꺼지는 경우가 있음') 크롬 규칙: 화면을 만지지 않은 채(뒤로 가기 직후 등) 만든 기록 칸은 '건너뛸 칸'이 되어,
   //   다음 뒤로 가기가 이 앱의 칸을 통째로 건너뛰고 앱을 닫음. 예전엔 뒤로 가기를 처리하면서 칸을 다시 만들었음(= 건너뛸 칸) → 두 번째 뒤로에 종료.
@@ -96,7 +102,8 @@ body.brTipOn::after{content:"";display:block;height:calc(58px + env(safe-area-in
     try { L.closeFn(true); } catch {}
     if (!mo) return; setTimeout(() => { try { mo.disconnect(); } catch {} if (n === 0) { try { history.back(); } catch {} } }, 150);
   }
-  if (typeof G.addEventListener === "function") G.addEventListener("popstate", (e) => { if (e && e.jkSkip) return; if (lSkip > 0) { lSkip--; lMark(e); return; } if (layers.length) { const L = layers.pop(); popVisible(L); lMark(e); } });
+  if (typeof G.addEventListener === "function") G.addEventListener("popstate", (e) => { if (e && e.jkSkip) return; if (lSkip > 0) { lSkip--; lMark(e); while (!lSkip && lQ.length) backFor(lQ.shift()); return; } if (layers.length) { const tp = layers[layers.length - 1]; if ((e && e.state && e.state.brLayer === tp.id) || (fsOpen() && !tp.inFs)) return;   // 맨 위 창의 칸이 그대로 = 그 위의 다른 화면(전체화면 등)이 닫힌 것 → 이 창은 그대로
+    const L = layers.pop(); popVisible(L); lMark(e); } });
   function tipSheet(list, first, host) {   // 팁 목록 창: 고른 팁이 맨 위(강조), 나머지가 아래로 · 바깥 톡·✕ = 닫기
     document.getElementById("brTipSheet")?.remove(); const L = (list || []).map(String); if (!L.length) return;
     const f = Math.min(Math.max(0, first | 0), L.length - 1), order = [L[f], ...L.filter((_, i) => i !== f)];
