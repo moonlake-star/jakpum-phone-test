@@ -36,7 +36,7 @@ assert.ok(src.includes("S.t0ctx - S.mrAt0 + S.recOfs - lat") && src.includes("fu
 assert.ok(src.includes("Tu.openFull(null, cv,") && !/openFull\([^)]*lyr/.test(src) && src.includes("onFix: (f) => lmFix([f])"), "확인 = 보컬 그래프 화면(가사 없음 · 보정창 살림)");
 assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('setLy = BR ? BR.layer('), "녹음 버튼 겹침 · 기기 설정 팝업");
 { const B = fs.readFileSync(__dirname + "/../brand.js", "utf8"); assert.ok(B.includes("e.state.brLayer === tp.id") && B.includes("function backFor(id)"), "닫기·뒤로 = 직전 화면(Brand)"); }
-{ global.window = global.window || globalThis; const LM = require("../lesson-mode.js") || globalThis.LessonMode; const D = (globalThis.LessonMode || LM)._despike;
+{ global.window = global.window || globalThis; global.document = global.document || { getElementById: () => null, addEventListener() {}, createElement: () => ({ style: {} }) }; require("../tune.js"); const LM = require("../lesson-mode.js") || globalThis.LessonMode; const D = (globalThis.LessonMode || LM)._despike;
   const fr = []; for (let i = 0; i < 200; i++) { let m = i < 60 ? 43 : i >= 90 ? 45 : null; if (i >= 75 && i < 80) m = 81; fr.push({ t: i * 0.0116, m }); }
   const o = D(fr); assert.strictEqual(o.slice(75, 80).filter(f => f.m != null).length, 0, "1옥타브 넘게 튄 외딴 음 지움");
   assert.strictEqual(o.filter(f => f.m != null).length, 170, "정상 음은 그대로");
@@ -44,7 +44,7 @@ assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('set
   assert.strictEqual(D(f2).filter(f => f.m != null).length, 190, "1옥타브 안의 도약은 그대로"); }
 assert.ok(src.includes('onclick = () => file.click();'), "기기 파일 → MR 설정 ✕ = MR 목록으로(직전 화면)");
 console.log("lesson-mode ok");
-assert.ok(src.includes('function kNow()') && src.includes('#lmBox.spk .lmRow2') && src.includes('S.take.key = detectKey('), "스피커·라이브: 곡서랍 MR 칸 숨김 · 조는 녹음에서 자동 인식(사용자 12/16)");
+assert.ok(src.includes('function kNow()') && src.includes('#lmBox.spk .lmRow2') && src.includes('key: vk };') && src.includes('amb: best.r - r2 < 0.05'), "스피커·라이브: 곡서랍 MR 칸 숨김 · 조는 녹음에서 자동 인식(사용자 12/16)");
 assert.ok(src.includes('if (S.take && S.take.mode === "spk" && !V.sep) { V.y = V.x; return; }') && src.includes('q("[data-a=ws]").click(); if (S.view.notes.length) openBig(); } }, 60);'), "스피커·라이브: 분리 전엔 보정 소리 없음 · 멈추면 자동 분리(사용자 12/16)");
 { global.document = global.document || { getElementById: () => null, addEventListener() {}, createElement: () => ({ style: {} }) }; require("../tune.js"); const D = globalThis.LessonMode._despike; const fr = [];
   for (let i = 0; i < 300; i++) { let m = 52; if (i >= 150 && i < 160) m = 52 - (i - 150) * 2.8; if (i >= 160 && i < 163) m = 26; if (i >= 163) m = 55; fr.push({ t: i * 0.0116, m }); }
