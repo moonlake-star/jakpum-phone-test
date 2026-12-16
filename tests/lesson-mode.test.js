@@ -36,4 +36,11 @@ assert.ok(src.includes("S.t0ctx - S.mrAt0 + S.recOfs - lat") && src.includes("fu
 assert.ok(src.includes("Tu.openFull(null, cv,") && !/openFull\([^)]*lyr/.test(src) && src.includes("onFix: (f) => lmFix([f])"), "확인 = 보컬 그래프 화면(가사 없음 · 보정창 살림)");
 assert.ok(src.includes('#lmBox.has .lmRec{position:static') && src.includes('setLy = BR ? BR.layer('), "녹음 버튼 겹침 · 기기 설정 팝업");
 { const B = fs.readFileSync(__dirname + "/../brand.js", "utf8"); assert.ok(B.includes("e.state.brLayer === tp.id") && B.includes("function backFor(id)"), "닫기·뒤로 = 직전 화면(Brand)"); }
+{ global.window = global.window || globalThis; const LM = require("../lesson-mode.js") || globalThis.LessonMode; const D = (globalThis.LessonMode || LM)._despike;
+  const fr = []; for (let i = 0; i < 200; i++) { let m = i < 60 ? 43 : i >= 90 ? 45 : null; if (i >= 75 && i < 80) m = 81; fr.push({ t: i * 0.0116, m }); }
+  const o = D(fr); assert.strictEqual(o.slice(75, 80).filter(f => f.m != null).length, 0, "1옥타브 넘게 튄 외딴 음 지움");
+  assert.strictEqual(o.filter(f => f.m != null).length, 170, "정상 음은 그대로");
+  const f2 = []; for (let i = 0; i < 200; i++) f2.push({ t: i * 0.0116, m: i < 100 ? 55 : i < 190 ? 62 : null });
+  assert.strictEqual(D(f2).filter(f => f.m != null).length, 190, "1옥타브 안의 도약은 그대로"); }
+assert.ok(src.includes('onclick = () => file.click();'), "기기 파일 → MR 설정 ✕ = MR 목록으로(직전 화면)");
 console.log("lesson-mode ok");
