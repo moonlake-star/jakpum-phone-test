@@ -23,8 +23,8 @@ export function compose(g, W, H, t, V, layers) {
   g.globalAlpha = 1; if (V.fx) { let top = null; for (const l of layers) if (l.draw && l.w && (!top || l.al >= top.al)) top = l; FX.apply(g, W, H, V.fx, !!V.live, { t, k: top ? top.k : null, n: V.n, scan: V.scan, top }); if (V.scan) return; }   // 뷰티는 영상에만(자막·제목 전)
   const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (t < V.P.C) {
-    const f = V.L.find((l) => l.t > 0); if (V.ce) title(g, W, H, t, Math.min(V.ce, V.P.C), V.song, V.sg, !!f && f.t - 1.3 < V.ce);
-    if (!(V.ce && t < V.ce && f && t < f.t - 1.3 && f.i === 0)) { g.save(); lyrics(g, W, H, t, V.L, cl((V.P.C - t) / .8, 0, 1), V.font); g.restore(); }
+    const f = V.L.find((l) => l.t > 0); if (V.ce) title(g, W, H, t - (V.cs || 0), Math.min(V.ce, V.P.C) - (V.cs || 0), V.song, V.sg, !!f && f.t - 1.3 < V.ce);
+    if (!(V.ce && t >= (V.cs || 0) && t < V.ce && f && t < f.t - 1.3 && f.i === 0)) { g.save(); lyrics(g, W, H, t, V.L, cl((V.P.C - t) / .8, 0, 1), V.font); g.restore(); }
   } else thanks(g, W, H, t - V.P.C);
 }
 
@@ -65,7 +65,7 @@ function letters(g, x, y, z, w, tx, sp, alphaAt, rise) { g.font = TF(w, z); cons
 
 /* 곡 제목 화면 */
 export function title(g, W, HH, t, end, so, sg, low) {
-  if (t < 0 || t > end) return; const out = fl(t, end - .6, .6); t /= Math.min(1, end / 4.5); const v = W < HH, al = 1 - out; g.save();
+  if (t < 0 || t > end) return; const out = fl(t, end - .6, .6); t /= Math.min(1, end / 5.4); const v = W < HH, al = 1 - out; g.save();
   g.globalAlpha = fl(t, 0, .9) * al; g.fillStyle = "rgba(8,8,14,.42)"; g.fillRect(0, 0, W, HH);
   g.textBaseline = "middle"; g.textAlign = "left"; g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = W * .02; g.fillStyle = "#fffaf0";
   const put = (x, y, z, w, tx, sp, al0, each) => letters(g, x, y, z, w, tx, sp, (i, n) => (each ? fl(t, .4 + i * Math.min(.12, 1 / n), .9) : al0) * al, (a) => (1 - a / Math.max(.01, al)) * z * .28 - out * z * .12);
@@ -76,7 +76,7 @@ export function title(g, W, HH, t, end, so, sg, low) {
   const y0 = (low && !v ? HH * .64 - bh() : HH * (v ? .42 : .48) - bh() / 2) + z / 2; L.forEach((x, i) => put(W / 2, y0 + i * z * 1.25, z, 700, x, .05, 1, true));
   let y = y0 + (L.length - 1) * z * 1.25 + z * .95; const lw = W * .17 * fl(t, 1.1, .9); g.globalAlpha = .85 * al; g.fillRect(W / 2 - lw, y, lw * 2, Math.max(1, W * .002));
   y += u * 1.25; if (so[1]) { put(W / 2, y, fit(so[1], u * 1.12, 400, .08), 400, so[1], .08, fl(t, 1.5, .8)); y += u * 1.75; }
-  if (sg) { const c = `Covered By ‘${sg}’`; put(W / 2, y, fit(c, u, 400, .04), 400, c, .04, fl(t, 2.1, .8)); }
+  if (sg) { const c = `Covered By ‘${sg}’`; put(W / 2, y, fit(c, u, 400, .04), 400, c, .04, fl(t, 3.3, 1)); }   // (12/17) Covered By는 가수 이름보다 한참 뒤에
   g.restore();
 }
 
