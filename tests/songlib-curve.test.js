@@ -6,7 +6,7 @@ assert.ok(src.length > 200 && !/onFix/.test(src), "보기 전용(고치기 없�
 const mk = (env) => new Function(...Object.keys(env), src + "; return songCurveOpen;")(...Object.values(env));
 (async () => {
   const log = [], base = { toast: (m) => log.push(m), errMsg: (e) => String(e && e.message || e), confirm: () => true, songLib: { who: null }, kick: async () => log.push("kick"),
-    songWrite: async () => log.push("write"), readJSON: async () => ({ pts: [[0, 6000]] }), readBlob: async () => ({}), URL: { createObjectURL: () => "u", revokeObjectURL() {} },
+    songWrite: async () => log.push("write"), songReadD: async () => ({}), readJSON: async () => ({ pts: [[0, 6000]] }), readBlob: async () => ({}), URL: { createObjectURL: () => "u", revokeObjectURL() {} },
     Audio: function () { this.paused = true; this.currentTime = 0; this.pause = () => { this.paused = true; }; this.play = async () => { this.paused = false; }; }, MutationObserver: undefined,
     document: { getElementById: () => null, body: {} }, Tune: { openFull: (...a) => log.push(["open", a]) } };
   // 없으면: 부탁 저장 + 일꾼 깨우기
@@ -15,6 +15,10 @@ const mk = (env) => new Function(...Object.keys(env), src + "; return songCurveO
   log.length = 0; await mk(base)(x); assert.ok(/만드는 중/.test(log[0]) && !log.includes("write"), "이미 부탁함");
   log.length = 0; await mk(base)({ ref: 1, d: { stems: { voc: "v" } } }); assert.ok(/원장님/.test(log[0]), "공유곡은 원장 곡서랍에서");
   // 있으면: 원음(orig) 소리로 열기
+  // 부탁한 뒤 다시 누르면 새 기록에 그래프가 생겼는지부터
+  log.length = 0; const y = { fileId: "f", d: { curve_req: "t", stems: { voc: "v" } } };
+  await mk({ ...base, songReadD: async () => ({ curve: { id: "c9" }, stems: { voc: "v" } }) })(y);
+  assert.ok(log.some((l) => Array.isArray(l) && l[0] === "open") && !y.d.curve_req, "생긴 그래프 바로 열림");
   let got = null; log.length = 0;
   await mk({ ...base, readBlob: async (id) => { got = id; return {}; } })({ d: { title: "곡", curve: { id: "c1" }, stems: { voc: "v", orig: "o" } } });
   const op = log.find((l) => Array.isArray(l) && l[0] === "open"); assert.ok(op, "그래프 열림 " + JSON.stringify(log));

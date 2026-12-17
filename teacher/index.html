@@ -7656,15 +7656,16 @@ function songDeleteMany(xs) {   // 내 곡은 휴지통(30일 안 되살리기) 
 // (12/17 사용자 '여기서 보컬그래프로 보고 싶을 때도' · '기성발매곡은 완제품이라 자동보정은 역효과 → 원음 듣기 기본') 곡서랍 곡의 보컬 음정선 — 누른 곡만 윈드 서버가 만듦(curve_req)
 //   보정 없이 원음(원곡 소리, 없으면 분리한 보컬)을 들으며 음정선만 봄 · ✕·뒤로 = 곡서랍 그대로(전체화면 Brand)
 async function songCurveOpen(x) {
-  const d = x.d || {}, cid = d.curve && d.curve.id;
+  let d = x.d || {}, cid = d.curve && d.curve.id;
+  if (!cid && d.curve_req && x.fileId) { try { const f = await songReadD(x); if (f && f.curve && f.curve.id) { Object.assign(d, f); delete d.curve_req; cid = f.curve.id; } } catch {} }   // 부탁한 뒤 다시 누르면 새 기록부터 확인
   if (!cid) {
-    if (d.curve_req) return toast("📈 윈드 서버가 보컬 그래프를 만드는 중이에요 · 보통 30분 안에 생겨요");
+    if (d.curve_req) return toast("📈 윈드 서버가 보컬 그래프를 만드는 중이에요 · 보통 1~2분(다른 작업 중이면 조금 더)");
     if (x.ref) return toast("공유받은 곡은 원장님 곡서랍에서 보컬 그래프를 먼저 만들어야 해요");
     if (songLib.who) return toast("이 곡은 아직 보컬 그래프가 없어요");
-    if (!confirm(`‘${d.title || "이 곡"}’ 보컬 그래프를 만들까요?\n\n· 윈드 서버가 보컬 음 높이를 읽어 그래프로 만들어요(보정 없이 원음 그대로)\n· 보통 30분 안에 생기고, 한 번 만들면 다음부턴 바로 열려요`)) return;
+    if (!confirm(`‘${d.title || "이 곡"}’ 보컬 그래프를 만들까요?\n\n· 윈드 서버가 보컬 음 높이를 읽어 그래프로 만들어요(보정 없이 원음 그대로)\n· 보통 1~2분이면 생기고, 한 번 만들면 다음부턴 바로 열려요`)) return;
     d.curve_req = new Date().toISOString(); if (d.curve && d.curve.error) delete d.curve;
     try { await songWrite(x); } catch (e) { delete d.curve_req; return toast("부탁을 저장하지 못했어요: " + errMsg(e)); }
-    toast("📈 윈드 서버에 부탁했어요 · 보통 30분 안에 생겨요"); kick().catch(() => {}); return;
+    toast("📈 윈드 서버에 부탁했어요 · 1~2분 뒤 다시 눌러 보세요"); kick().catch(() => {}); return;
   }
   if (typeof Tune === "undefined" || !Tune.openFull) return toast("그래프 화면을 불러오지 못했어요");
   toast("보컬 그래프 여는 중…");
