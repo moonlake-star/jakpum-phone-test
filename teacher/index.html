@@ -754,7 +754,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=d6153067ab"></script>
-<script src="../songdeck.js?v=eecb908e3a"></script>
+<script src="../songdeck.js?v=74ea78ee7a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=f189b5cfd6"></script>
 <script src="../lesson-mode.js?v=2368931b61"></script>
@@ -7671,6 +7671,14 @@ async function songCurveOpen(x) {
   toast("보컬 그래프 여는 중…");
   let cv; try { cv = await readJSON(cid); } catch (e) { return toast("그래프를 못 받았어요: " + errMsg(e)); }
   if (!cv || !cv.pts || !cv.pts.length) return toast("이 곡은 보컬 소리가 거의 없어 그래프가 비었어요");
+  if (!cv.target && !x.ref && !songLib.who && !d.curve_req) { d.curve_req = new Date().toISOString(); songWrite(x).then(() => { toast("🧱 블록(맞는 음)을 넣은 그래프로 다시 만드는 중 · 1~2분 뒤 다시 열면 보여요"); kick().catch(() => {}); }, () => { delete d.curve_req; }); }   // (12/17) 블록 없는 예전 그래프
+  // (12/17 사용자 '템포와 카포 트랜스포즈 버튼') 곡 플레이어(분리한 보컬+반주, 보정 없음)로 열어 속도·키·카포를 곡 화면과 같이 · 곡이 안 펼쳐져 있으면 펼친 뒤
+  const ttl = `📈 ${d.title || "곡"}${d.artist ? " — " + d.artist : ""} · 원음`;
+  if (typeof songDestroy === "function" && x.folder && songLib.list && songLib.list.includes(x)) {
+    if (!(sgCur && sgCur.folder === x.folder && sgCur.graph)) { songLib.open = x.folder; songLib.auto = null; songDestroy(); songPaintList(); }
+    for (let i = 0; i < 40 && !(sgCur && sgCur.folder === x.folder && sgCur.graph); i++) await new Promise(r => setTimeout(r, 100));
+    if (sgCur && sgCur.folder === x.folder && sgCur.graph && sgCur.graph(cv, ttl)) return;
+  }
   const st = d.stems || {}, sid = st.orig || st.voc, au = new Audio(); au.preload = "auto"; let url = null, alive = true;
   readBlob(sid).then(b => { if (!alive) return; url = URL.createObjectURL(b); au.src = url; }).catch(e => toast("소리를 못 받았어요: " + errMsg(e)));
   const o = { title: `📈 ${d.title || "곡"}${d.artist ? " — " + d.artist : ""} · 원음`, teacher: true, notes: () => [], legOnlyTg: false,
