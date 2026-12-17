@@ -629,35 +629,37 @@ function monthHtml(ms) {
 const pitchLinkHtml = () => `<a class="card pitchGo" href="../pitch/?from=student" data-pitch-open="student" aria-label="연습 천재 열기">${typeof PitchEmbed !== "undefined" && PitchEmbed.cardInner ? PitchEmbed.cardInner("student") : "연습 천재"}</a>`;
 // (12/12) 하단 탭: 로그인 뒤 늘 아래에 · 전체화면 음정선(위에 덮는 화면)일 땐 그 화면이 덮음 · 같은 탭 다시 누르면 맨 위로
 const SN = { tab: "home" };
-const SN_TABS = [["home", "🏠", "홈"], ["lesson", "📒", "레슨"], ["songs", "🎵", "내 노래"], ["play", "🎲", "놀이터"]];
-function snTab(k) { SN.tab = k; timeline(); window.scrollTo(0, 0); }
+const SN_TABS = [["home", "🏠", "홈"], ["lesson", "📒", "레슨"], ["songs", "🎵", "내 노래"], ["lib", "🎶", "곡서랍"], ["play", "🎲", "놀이터"]];   // (12/17 사용자 '아래 탭도') 곡서랍 = 허용(또는 보낸 곡)이 있는 수강생만
+function snTab(k) { if (k === "lib") { if (SN.tab !== "lib") SN.back = SN.tab; SN.tab = "lib"; songsView(); snTabsPaint(); return; } SN.tab = k; timeline(); window.scrollTo(0, 0); }
 function snTabsPaint(unseenN) {
   let bar = document.getElementById("snTabs");
   if (!bar) { bar = document.createElement("nav"); bar.id = "snTabs"; bar.setAttribute("aria-label", "화면 고르기"); document.body.appendChild(bar);
     bar.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; const k = b.dataset.tab; if (k === SN.tab && document.getElementById("snTabMark")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; } snTab(k); }); }
   if (unseenN != null) SN.unseen = unseenN;
-  const onList = !!document.getElementById("snTabMark");
-  bar.innerHTML = SN_TABS.map(([k, ic, t]) => `<button type="button" data-tab="${k}" class="${onList && SN.tab === k ? "on" : ""}" aria-current="${onList && SN.tab === k ? "page" : "false"}"><span class="ic">${ic}</span>${t}${k === "lesson" && SN.unseen ? `<i class="dot" aria-label="안 본 노트 ${SN.unseen}개">${SN.unseen}</i>` : ""}</button>`).join("");
+  const onList = !!document.getElementById("snTabMark") || (SN.tab === "lib" && !!document.getElementById("sgList")), libOk = !!(data && (data.songs_ok || data.songs_sent));
+  bar.innerHTML = SN_TABS.filter(([k]) => k !== "lib" || libOk).map(([k, ic, t]) => `<button type="button" data-tab="${k}" class="${onList && SN.tab === k ? "on" : ""}" aria-current="${onList && SN.tab === k ? "page" : "false"}"><span class="ic">${ic}</span>${t}${k === "lesson" && SN.unseen ? `<i class="dot" aria-label="안 본 노트 ${SN.unseen}개">${SN.unseen}</i>` : ""}</button>`).join("");
   document.body.classList.add("snTabsOn");
 }
 // (12/13 사용자 '곡서랍을 원하는 수강생에게 사용권한 — 듣기·연습 + 곡 넣기') 원장님이 켠 수강생만(data.songs_ok)
 //  선생님 곡(원장 곡서랍 요약) + 내가 넣은 곡(유튜브 주소·곡 이름 → 윈드 서버가 보컬·반주로 나눔) · 곡을 누르면 선생님 앱과 같은 곡 화면(songdeck.js)
 const SG = { list: null, q: "", t: 0, cur: null };
 async function songsView() {
+  if (SN.tab !== "lib") SN.back = SN.tab; SN.tab = "lib";
+  const bkName = (SN_TABS.find(t => t[0] === SN.back) || [0, 0, "내 노래"])[2];
   const v = $("view"); clearTimeout(SG.t);
-  v.innerHTML = `<button class="ghost" id="back">← 내 노래</button><div class="card"><h2 style="margin:0 0 4px">🎵 곡서랍</h2><p class="muted" style="margin:0">곡을 골라 키·속도·볼륨을 바꾸고 가사·코드 악보를 보며 연습해요</p>
+  v.innerHTML = `<button class="ghost" id="back">← ${esc(bkName)}</button><div class="card"><h2 style="margin:0 0 4px">🎵 곡서랍</h2><p class="muted" style="margin:0">곡을 골라 키·속도·볼륨을 바꾸고 가사·코드 악보를 보며 연습해요</p>
     <div id="sgPl"></div></div>
     <div class="card"><b>＋ 곡 넣기</b><p class="muted" style="margin:2px 0 8px;font-size:.85rem">유튜브 주소(또는 곡 이름·가수)를 넣으면 윈드 서버가 보컬·반주로 나눠요 · 보통 5~10분 · 내가 넣은 곡은 나만 보여요</p>
       <input id="sgY" type="url" inputmode="url" placeholder="유튜브 주소" style="width:100%"><div class="row" style="gap:6px;margin-top:6px"><input id="sgT" placeholder="곡 이름" maxlength="60" style="flex:2;min-width:0"><input id="sgA" placeholder="가수" maxlength="40" style="flex:1;min-width:0"></div>
       <button id="sgAdd" class="full" style="margin-top:8px">곡 넣기</button></div>
     <div id="sgList"><p class="muted">불러오는 중…</p></div>`;
-  $("back").onclick = () => { songsStop(); clearTimeout(SG.t); SN.tab = "songs"; timeline(); };
+  $("back").onclick = () => { songsStop(); clearTimeout(SG.t); SN.tab = SN.back || "songs"; timeline(); };   // (12/17) 뒤로 = 들어오기 직전 탭(홈 카드·곡서랍 탭·내 노래)
   $("sgAdd").onclick = async () => { const b = $("sgAdd"), y = $("sgY").value.trim(), t = $("sgT").value.trim(), a = $("sgA").value.trim();
     if (!y && !t) return snToast("유튜브 주소나 곡 이름을 넣어 주세요");
     b.disabled = true; b.textContent = "넣는 중…";
     try { await call("song_add", { youtube: y, title: t, artist: a }); $("sgY").value = $("sgT").value = $("sgA").value = ""; snToast("넣었어요 · 윈드 서버가 나누면 목록에 떠요(보통 5~10분)"); await songsLoad(); }
     catch (e) { snToast(e.message || "넣지 못했어요"); } finally { b.disabled = false; b.textContent = "곡 넣기"; } };
-  window.scrollTo(0, 0); await songsLoad();
+  window.scrollTo(0, 0); try { snTabsPaint(); } catch {} await songsLoad();
 }
 // (12/14 레슨 과제 곡) 노트의 '🎵 앱에서 MR로 연습' → 곡서랍을 열고 선생님이 보낸 그 곡을 바로 재생 화면으로
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-songlib]"); if (!b) return; e.preventDefault(); SG.want = b.dataset.songlib; songsView(); });
@@ -681,7 +683,7 @@ function songsPaint() {
   if (!j.on) { $("sgList").innerHTML = sentHtml; const add = document.getElementById("sgAdd"); if (add) add.closest(".card").style.display = "none"; songsWire(j); return; }
   $("sgList").innerHTML = `<input id="sgQ" placeholder="🔍 곡 찾기" value="${esc(SG.q)}" style="width:100%;margin:4px 0 8px">
     ${sentHtml}<h3 style="margin:${sentHtml ? 14 : 6}px 2px 6px">내가 넣은 곡 <span class="muted" style="font-size:.85rem">${(j.mine || []).length}/${j.max || 30}</span></h3>${mine.map(x => row(x, true)).join("") || `<p class="muted" style="margin:0 2px 8px">아직 없어요</p>`}
-    <h3 style="margin:14px 2px 6px">선생님 곡서랍 <span class="muted" style="font-size:.85rem">${(j.teacher || []).length}곡</span></h3>${tch.map(x => row(x, false)).join("") || `<p class="muted" style="margin:0 2px">아직 없어요</p>`}`;
+    ${tch.length ? `<h3 style="margin:14px 2px 6px">선생님 곡서랍 <span class="muted" style="font-size:.85rem">${(j.teacher || []).length}곡</span></h3>${tch.map(x => row(x, false)).join("")}` : ""}`;   // (12/17) 서버가 더는 선생님 곡서랍 전체를 주지 않음 — 받은 게 없으면 칸도 없음
   const qi = $("sgQ"); qi.oninput = () => { SG.q = qi.value; const pos = qi.selectionStart; songsPaint(); const n = $("sgQ"); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
   songsWire(j);
 }
@@ -768,9 +770,12 @@ function homeHtml(ls, newBar) {
   const grow = growthHtml(data.growth);   /* (12/16 사용자 '이것도 중복') 기록이 없을 때 빈 안내 칸은 안 보임 — 연습 카드와 겹침 */
   const gc = gcL ? `<p class="muted" style="margin:14px 4px 4px;font-size:.85rem">${md(gcL.date)} 레슨에서 선생님이 골라 넣은 비교예요</p>${gcHtml(gcL.compare)}` : "";
   const last = `<div class="card"><button class="ghost" id="goLesson" style="display:block;width:100%;text-align:left;border:0;padding:0;background:none"><b>📒 최근 레슨 노트</b><span class="muted"> · ${l0 ? md(l0.date) + " 레슨" : "아직 없어요"} ›</span>${l0 && (l0.highlight || l0.points?.[0]) ? `<div class="muted" style="margin-top:4px">${esc(String(l0.highlight || l0.points[0]).slice(0, 60))}</div>` : ""}</button>${l0?.best?.file_id ? `<div style="margin-top:8px">${pill(l0.best.file_id + "#h", md(l0.date) + " 베스트 듣기", l0.best.peaks)}</div>` : ""}</div>`;
-  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml() || pitchLinkHtml() + badgeCardHtml()}${grow}${gc}${last}`;   /* (12/16 사용자 '겹침 — 통합') 나의 연습 한 장에 연습 천재 입구·배지까지 */
+  // (12/17 사용자 '홈에도 곡서랍 입구 넣어') 곡서랍 허용(또는 선생님이 보낸 곡)이 있으면 홈에도 — '내 노래' 탭과 같은 카드
+  const songs = data.songs_ok || data.songs_sent ? `<button class="card" id="goSongs" style="display:block;width:100%;text-align:left"><b>🎵 곡서랍</b><span class="muted"> · ${data.songs_ok ? "선생님이 보낸 곡·내가 넣은 곡을 MR로 연습" : `선생님이 보낸 곡 ${+data.songs_sent}곡`} ›</span></button>` : "";
+  return `${newBar}<div id="pushBox"></div>${statusHtml(data.status)}${praiseCardHtml() || pitchLinkHtml() + badgeCardHtml()}${songs}${grow}${gc}${last}`;   /* (12/16 사용자 '겹침 — 통합') 나의 연습 한 장에 연습 천재 입구·배지까지 */
 }
 function timeline() {
+  if (SN.tab === "lib") SN.tab = SN.back || "home";   // 곡서랍은 목록 화면이 아니라 따로 여는 화면
   try { Brand.bar(); } catch {}
   try { if (sgCur) songDestroy(); } catch {}   // 곡서랍 화면을 떠나면 곡 소리·타이머 정리
   history.replaceState(history.state, "", location.pathname);   // (11/09) 화면 버튼으로 돌아와도 기록 칸은 그대로(남은 칸 = 뒤로 가기 여유)
@@ -786,7 +791,7 @@ function timeline() {
       <div class="muted">${esc((l.highlight || l.points?.[0] || "").slice(0, 40))}</div></button>`).join("") || `<div class="card"><p>아직 올라온 노트가 없어요.</p></div>`;
   const body = tab === "lesson" ? `${pitchLinkHtml()}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>
       <p class="muted" style="margin:0">노트 ${ls.length}개 · 최근 ${md(ls[0]?.date)}</p><button class="ghost full" id="myLes" style="margin-top:10px">${IC_CAL} 달력으로 보기</button></div>${lessonsList}`
-    : tab === "songs" ? `${data.songs_ok || data.songs_sent ? `<button class="card" id="goSongs" style="display:block;width:100%;text-align:left"><b>🎵 곡서랍</b><span class="muted"> · ${data.songs_ok ? "선생님 곡·내 곡을 MR로 연습" : `선생님이 보낸 곡 ${+data.songs_sent}곡`} ›</span></button>` : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${bests.length > 1 && !albumTracks(ls).length ? `<div class="card"><button class="ghost full" id="playAll">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button></div>` : ""}${albumHtml(ls)}${typeof fullSongsHtml === "function" ? fullSongsHtml(ls) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${storyHtml(ls)}`
+    : tab === "songs" ? `${data.songs_ok || data.songs_sent ? `<button class="card" id="goSongs" style="display:block;width:100%;text-align:left"><b>🎵 곡서랍</b><span class="muted"> · ${data.songs_ok ? "선생님이 보낸 곡·내가 넣은 곡을 MR로 연습" : `선생님이 보낸 곡 ${+data.songs_sent}곡`} ›</span></button>` : ""}${typeof goalHtml === "function" ? goalHtml(data.goal) : ""}${bests.length > 1 && !albumTracks(ls).length ? `<div class="card"><button class="ghost full" id="playAll">▶ 그동안의 베스트 가창 이어 듣기 (${bests.length}곡)</button></div>` : ""}${albumHtml(ls)}${typeof fullSongsHtml === "function" ? fullSongsHtml(ls) : ""}${typeof monthHtml === "function" ? monthHtml(data.months) : ""}${storyHtml(ls)}`
     : tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml({ lessons: ls, status: data.status }) : ""}${badgeCardHtml()}`
     : homeHtml(ls, newBar);
   $("view").innerHTML = `<div id="snTabMark" hidden></div>${body || `<div class="card"><p class="muted">아직 보여 드릴 게 없어요. 레슨을 받으면 하나씩 쌓여요.</p></div>`}
