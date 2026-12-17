@@ -5400,12 +5400,11 @@ async function songsOkWire(sid) {
   const paint = () => { lab.textContent = on ? "(지금: 켜짐)" : "(지금: 꺼짐)"; b.disabled = false; }; paint();
   b.onclick = async () => {
     const st = cfg.students[sid], want = !on;
-    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 윈드 서버가 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 파일을 공개하지 않아요 — 수강생노트 서버가 허용한 수강생인지 매번 확인한 뒤에만 보내고, 끄면 바로 못 받아요`)) return;
+    if (want && !confirm(`‘${st?.name || sid}’ 님이 수강생 앱에서 곡서랍을 쓸 수 있게 할까요?\n\n· 선생님 앱과 같은 곡 화면(키·속도·가사·코드 악보·구간 반복)으로 연습해요\n· 수강생이 유튜브 주소로 곡을 넣으면 윈드 서버가 나눠요(하루 5곡·전체 30곡까지, 다른 수강생에겐 안 보여요)\n· 선생님 곡서랍 전체는 보이지 않아요 — 수강생이 직접 넣은 곡과 선생님이 🎓로 보낸 곡만\n· 파일을 공개하지 않아요 — 수강생노트 서버가 허용한 수강생인지 매번 확인한 뒤에만 보내고, 끄면 바로 못 받아요`)) return;
     if (!want && !confirm("곡서랍 사용을 끌까요? 수강생 앱에서 곡서랍이 사라져요(넣은 곡은 남아요)")) return;
-    const was = on; on = want; paint(); toast(on ? "🎵 곡서랍 사용을 켰어요 · 곡 목록을 올리는 중" : "곡서랍 사용을 껐어요");
+    const was = on; on = want; paint(); toast(on ? "🎵 곡서랍 사용을 켰어요 · 수강생이 넣은 곡과 보낸 곡만 보여요" : "곡서랍 사용을 껐어요");
     try { const j = await bgWrite(() => portal("t_songs_ok", { sid, on: want })); on = j.on === true; } catch (e) { on = was; toast("저장 실패 · 원래대로 돌렸어요: " + errMsg(e)); }
     if ($("smSongs")) paint();
-    if (on) { let L = !songLib.who && songLib.list.length ? songLib.list : null; if (!L) { try { L = await songLoad([]); } catch { L = songCacheGet() || []; } } songCatPush(L, true).then((n) => { if (n != null) toast(`🎵 곡 ${n}개를 수강생 곡서랍에 올렸어요`); }); }
   };
 }
 // (12/13) 예전 방식(링크 공개)으로 열어 둔 파일의 '링크가 있는 사람 보기'를 모두 거둠 — 지금은 공개하지 않으므로 남은 것만 정리
@@ -5415,6 +5414,8 @@ async function songCatUnpublish() {
   LS.set("vn_songcat_pub", left); return ids.length - left.length;
 }
 async function songCatPush(list, force) {   // 원장 곡서랍(완료 곡)의 요약을 수강생노트 서버로 — 켜진 수강생이 있을 때만 · 바뀐 게 없으면 건너뜀
+  // (12/17 사용자 '내 곡서랍의 모든 곡이 열리면 안 되고, 수강생이 직접 넣거나 강사와 내가 공유한 곡만') 더는 올리지 않음(수강생은 🎓로 보낸 곡만 받음)
+  void list; void force; return null;
   if (isStaffApp() || songLib.who) return null;
   try {
     const items = (list || []).filter(x => x && x.d && x.d.status === "done" && !x.ref && x.d.stems && x.d.stems.mr && x.d.stems.voc).map(x => { const st = x.d.stems, bv = songBvReady(x.d);   // (12/13 사용자 '선생님 앱 곡서랍을 그대로, 권한만 켜고 끄기') 수강생 앱도 같은 곡 화면 — song.json(가사·코드·박자)·원곡·코러스 반주 id
