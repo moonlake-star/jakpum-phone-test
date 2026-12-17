@@ -8,4 +8,5 @@ assert.ok(T.includes("function songSelWire(row, x)") && T.includes("}, 500); }, 
 assert.ok(/bar\._ly = typeof Brand !== "undefined" && Brand\.layer \? Brand\.layer\(/.test(T), "고르기 띠: 닫기·뒤로 = 고르기 끝(직전 화면)");
 assert.ok(T.includes("async function songShareMany(xs)") && T.includes("function songDeleteMany(xs)") && T.includes("for (const y of xs) { const sy = y.d.stems"), "여러 곡: 강사·수강생·지우기");
 assert.ok(/function songRowSheet\(title, items\) \{[^]*?Brand\.layer\(\(\) => sh\.remove\(\)\)[^]*?ly\.close\(\); setTimeout\(f, 250\)/.test(T), "고르는 창: Brand.layer");
+assert.ok(T.includes('flex-wrap:${op ? "wrap" : "nowrap"}') && T.includes('flex:${op ? "1 1 100%" : "1"}'), "(12/17 다이어트) 목록은 한 줄 · 펼친 곡만 버튼 아랫줄");
 console.log("songlib row ok");
