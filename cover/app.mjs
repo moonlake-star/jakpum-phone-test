@@ -212,7 +212,7 @@ const UPS = new Set();   // 지금 올리는 중인 것
 async function fitLy(force, part) {
   const pj = PJ, m = S.mus, f = m && F.get(m.m), q = S.song; if (!f || !q) return; if (!GD.hasToken()) return lyst(); const id = uid(), job = pj.job = { id, m: m.m, at: Date.now(), force: !!force, ...(part ? { part: 1, tx: lyTx() } : {}), up: 1, sig: lySig(), est: fitEst(m.dur, past3()) }; UPS.add(id); setLy("send"); let err = null;
   try { await GD.send(id, f, { title: q[0], artist: q[1], dur: m.dur, lines: S.ly ? [...S.ly.lines.map((l) => l[1]), ...(S.ly.rest || [])] : null }); } catch (e) { err = e; } UPS.delete(id);
-  if (PJ?.job?.id === id) { if (!err) { delete PJ.job.up; putPJ(); return waitLy(); } PJ.job = null; setLy(S.ly ? "raw" : GD.hasToken() ? "none" : "seek"); if (force) toast(err.message === "no folder" ? "보컬노트 원장 계정으로 로그인해야 합니다." : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); return; }
+  if (PJ?.job?.id === id) { if (!err) { delete PJ.job.up; putPJ(); return waitLy(); } PJ.job = null; setLy(S.ly ? "raw" : GD.hasToken() ? "none" : "seek"); if (force || /[가-힣]/.test(err.message)) toast(/[가-힣]/.test(err.message) ? err.message : "노래를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요."); return; }
   if (PJ?.id !== pj.id) { const p = await DB.get("proj", pj.id).catch(() => null); if (p?.job?.id === id && PJ?.id !== pj.id) { if (err) p.job = null; else delete p.job.up; await DB.put("proj", p).catch(() => {}); } }   // 다른 영상을 연 사이에 다 올라감
 }
 let wt = 0, seen = [0, ""]; async function waitLy() {
