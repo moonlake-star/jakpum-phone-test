@@ -14,7 +14,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // 영상 소리: 기본 꺼짐, 켜면 −12dB, 겹치는 동안 힘의 합이 일정
   P = C.plan(S([clip("a", 0, 10), clip("b", 0, 10)])); const on = { on: true, db: -12 }; assert.strictEqual(C.clipGain(P, P[0], 5, { on: false, db: -12 }), 0); near(C.clipGain(P, P[0], 5, on), 10 ** (-12 / 20)); near(C.clipGain(P, P[0], 8.5, on) ** 2 + C.clipGain(P, P[1], 8.5, on) ** 2, 10 ** (-1.2));
   // 제목 화면 3~6초
-  const ly = (t) => ({ ly: { lines: [[t, "가나 다라"], [t + 5, "마바"]] }, song: ["제목", "가수"] }); for (const [t, e] of [[2, 3], [5, 4.8], [8, 7.8], [20, 9]]) { const s = S([clip("a", 0, 60)], 0, ly(t)); near(C.cardEnd(s, C.lyricLines(s)), e); }
+  const ly = (t) => ({ ly: { lines: [[t, "가나 다라"], [t + 5, "마바"]] }, song: ["제목", "가수"] }); for (const [t, a, e] of [[2, 0, 3.6], [5, 1.2, 4.8], [8, 3, 7.8], [12, 3, 11.8], [20, 3, 13.8]]) { const s = S([clip("a", 0, 60)], 0, ly(t)); near(C.cardStart(s, C.lyricLines(s)), a); near(C.cardEnd(s, C.lyricLines(s)), e); }
   // 가사: 제목만 같으면 안 씀
   const lrc = "[00:10.00]하나\n[00:14.00]둘\n[00:18.00]셋\n[00:22.50]넷", it = (o) => ({ trackName: "밤편지", artistName: "아이유", duration: 253, syncedLyrics: lrc, ...o });
   assert(C.pickLyrics([it()], "밤편지", "아이유", 250).fit); assert.strictEqual(C.pickLyrics([it({ artistName: "다른가수" })], "밤편지", "아이유", 253), null); assert.strictEqual(C.pickLyrics([it({ trackName: "새벽 밤편지" })], "밤편지", "아이유", 253), null);
