@@ -9,7 +9,8 @@
 body{margin:0;background:#17181c;font:16px/1.6 "Gothic A1","Noto Sans KR",sans-serif;word-break:keep-all;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 /* 폰 */
-#phone{--p:#17181c;--p2:#23252b;--p3:#30333b;--t:#f4f4f6;--m:#b3b7c2;--go:#ff5d50;--sel:#ffd34d;position:relative;width:100%;max-width:600px;height:100dvh;margin:0 auto;background:var(--p);color:var(--t);overflow:hidden;color-scheme:dark;user-select:none;-webkit-user-select:none;font-size:15px;line-height:1.35}
+#phone{--p:#17181c;--p2:#23252b;--p3:#30333b;--t:#f4f4f6;--m:#b3b7c2;--go:#ff5d50;--sel:#ffd34d;position:fixed;top:0;bottom:0;left:0;right:0;width:100%;max-width:600px;margin:0 auto;background:var(--p);color:var(--t);overflow:hidden;color-scheme:dark;user-select:none;-webkit-user-select:none;font-size:15px;line-height:1.35}
+/* (12/18) 높이는 화면 위아래 끝에 붙여 정함: 안드로이드 크롬 글자 확대 때 100dvh가 화면보다 커져 아래 창 버튼이 잘리던 문제 */
 #phone button{border:0;background:none;min-height:44px;min-width:44px}
 #phone svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
 .scr{position:absolute;inset:0;display:none;flex-direction:column}.scr.on{display:flex}
