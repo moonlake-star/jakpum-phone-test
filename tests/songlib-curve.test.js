@@ -17,12 +17,23 @@ const mk = (env) => new Function(...Object.keys(env), src + "; return songCurveO
   // 있으면: 원음(orig) 소리로 열기
   // 부탁한 뒤 다시 누르면 새 기록에 그래프가 생겼는지부터
   log.length = 0; const y = { fileId: "f", d: { curve_req: "t", stems: { voc: "v" } } };
-  await mk({ ...base, songReadD: async () => ({ curve: { id: "c9" }, stems: { voc: "v" } }) })(y);
+  await mk({ ...base, readJSON: async () => ({ pts: [[0, 6000, 6000]], target: true }), songReadD: async () => ({ curve: { id: "c9" }, stems: { voc: "v" } }) })(y);
   assert.ok(log.some((l) => Array.isArray(l) && l[0] === "open") && !y.d.curve_req, "생긴 그래프 바로 열림");
   let got = null; log.length = 0;
   await mk({ ...base, readBlob: async (id) => { got = id; return {}; } })({ d: { title: "곡", curve: { id: "c1" }, stems: { voc: "v", orig: "o" } } });
   const op = log.find((l) => Array.isArray(l) && l[0] === "open"); assert.ok(op, "그래프 열림 " + JSON.stringify(log));
   const o = op[1][5]; assert.ok(got === "o" && typeof o.onFix !== "function" && /원음/.test(o.title) && o.paused() === true, "원음 · 보기 전용");
   o.play(); assert.strictEqual(o.paused(), false, "재생"); assert.strictEqual(op[1][3](), 0, "보정 단계 0(원음)");
+  // 펼친 곡 플레이어로 열기(속도·키·카포 같이) · 블록 없는 예전 그래프는 다시 만들기 부탁
+  log.length = 0; const gx = { folder: "F1", d: { title: "곡", curve: { id: "c1" }, stems: { voc: "v" } } }; let gArgs = null;
+  const env2 = { ...base, songDestroy() {}, songPaintList() {}, songLib: { who: null, list: [gx] }, sgCur: { folder: "F1", graph: (c, t) => { gArgs = [c, t]; return true; } } };
+  await mk(env2)(gx);
+  assert.ok(gArgs && /원음/.test(gArgs[1]) && !log.some((l) => Array.isArray(l) && l[0] === "open"), "곡 플레이어 그래프로 " + JSON.stringify(log));
+  assert.ok(gx.d.curve_req && log.includes("write"), "블록 없는 그래프 → 다시 만들기");
+  log.length = 0; const gy = { folder: "F1", d: { title: "곡", curve: { id: "c2" }, stems: { voc: "v" } } }; env2.songLib.list = [gy];
+  await mk({ ...env2, readJSON: async () => ({ pts: [[0, 6000, 6000]], target: true }) })(gy); assert.ok(!gy.d.curve_req, "블록 있으면 그대로");
+  const SD = require("fs").readFileSync(require("path").join(__dirname, "..", "songdeck.js"), "utf8");
+  assert.ok(/me\.graph = \(cv, title\) =>/.test(SD) && SD.includes('data-g="km"') && SD.includes('data-g="sm"') && SD.includes('g("cp").onclick = () => capoPanel()'), "그래프 화면: 템포·키·카포");
+  assert.ok(SD.includes("p[j] = b[j] == null ? null : b[j] + k * 100"), "키를 바꾸면 그래프 음도 같이");
   console.log("songlib curve ok");
 })().catch((e) => { console.error(e); process.exit(1); });
