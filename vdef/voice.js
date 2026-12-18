@@ -11,19 +11,23 @@
   /* (12/14 사용자 '멈추면 지체 없이 바로 발사') 소리가 '뚝 끊겼는지': 방금까지 크기의 1/5 아래로 떨어지면 조용함. (코덱스) 음이 또렷이 이어지면 1/10 아래로 더 엄격하게 — 여리게 이어 부르는 소리를 끊지 않게.
      방 울림 꼬리에 음이 잠깐 남아도 멈춘 것으로 봄.
      음만 잠깐 놓친 때(크기는 그대로)는 조용함이 아님 → 노래 중 잘못 쏘지 않음 */
-  VD.stopSense = function (T) { let pk = 0; return { reset() { pk = 0; }, step(f) { pk = Math.max(f.lv, pk * Math.exp(-f.dt / T.peakFade)); return f.lv < pk * (f.midi == null ? T.drop : T.drop / 2); } }; };
+  VD.stopSense = function (T) { let pk = 0, sh = 0, on = false; return { reset() { pk = sh = 0; on = false; }, step(f) {
+    pk = Math.max(f.lv, pk * Math.exp(-f.dt / T.peakFade)); let q = f.lv < pk * (f.midi == null ? T.drop : T.drop / 2);
+    if (f.now != null) { sh = Math.max(f.now, sh * Math.exp(-f.dt / T.nowFade)); on = f.now < sh * (on ? T.nowBack : T.nowDrop); q = q || on; }   /* (12/18 사용자 '멈추면 바로 발사') 가장 최근 0.03초의 낮은 소리가 방금 내던 크기에서 뚝 떨어지면 멈춘 것. 뒤에 남은 방 울림은 목소리로 보지 않음 */
+    return q; } }; };
 
   function createTracker({ sr, yin, oct, gate, cfg, learn, floor0 }) {
     const A = cfg.tune.analysis, win = sr > 30000 ? 2048 : 1024, hop = Math.round(sr * A.hopMs / 1000), size = Math.ceil(sr * 1.2), ring = new Float32Array(size), buf = new Float32Array(win);
-    let n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
+    const M2 = Math.round(sr * A.nowMs / 1000), LP = 1 - Math.exp(-2 * Math.PI * 900 / sr); let n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
     const [lo, hi] = cfg.analysis.pitchRangeHz, conf = cfg.analysis.confidenceThresholdProposal;
     function frame(end) {
       let s = 0, clip = 0; for (let i = 0; i < win; i++) { const x = ring[(end - win + i) % size]; buf[i] = x; s += x * x; if (x > .985 || x < -.985) clip++; }
       const rms = Math.sqrt(s / win), g = Math.max(gate ? gate() : 0, floor, A.minGate); open = rms > g * (open ? A.gateOff : 1);   // 켜짐·꺼짐 기준을 달리해 깜빡임 방지
       let midi = null, c = 0; if (open) { const y = yin(buf, sr, 1 - conf); if (y && y.clarity >= conf && y.freq >= lo && y.freq <= hi) { midi = 69 + 12 * Math.log2(y.freq / cfg.referenceA4Hz); c = y.clarity; } }
+      let y1 = 0, y2 = 0, e2 = 0; for (let i = Math.max(0, win - M2 - hop); i < win; i++) { y1 += (buf[i] - y1) * LP; y2 += (y1 - y2) * LP; if (i >= win - M2) e2 += y2 * y2; }   // 낮은 소리만(게임 효과음의 높은 소리는 거름)
       const t = end / sr; midi = oct ? oct(midi, t * 1000) : midi;
       if (midi == null && rms < .06 && (!learn || learn())) { noise.push(rms); if (noise.length >= 40) { noise.sort((a, b) => a - b); const w = Math.min(noise[10] * 3, .04); floor = floor ? cl(w, floor * .75, floor * 1.25) : w; noise = []; } }   // 조용한 순간에 맞춘 소음 기준
-      return { t, dt: hop / sr, rms, lv: rms / g, midi, conf: c, clip: clip / win };
+      return { t, dt: hop / sr, rms, lv: rms / g, now: Math.sqrt(e2 / M2), midi, conf: c, clip: clip / win };
     }
     return {
       push(x) { const out = []; for (let i = 0; i < x.length; i++) ring[(n + i) % size] = x[i]; n += x.length;

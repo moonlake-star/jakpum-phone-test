@@ -39,7 +39,7 @@
     function strike(h) {
       const e = h.e, a = atks[h.k]; if (a) a.left--;
       if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (e.kind === "boss" && !kill) { e.push = (e.push || 0) + (h.push || 0); if (!h.beam) e.stun = T.boss.stun; }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
-        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; } emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; S.why = null; } S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
       if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
     }
     function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦

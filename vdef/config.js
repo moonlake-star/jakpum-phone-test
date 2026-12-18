@@ -131,7 +131,7 @@
    "white": { "enabled": false, "status": "unapproved_draft" }
   };
   const tune = {
-    analysis: { hopMs: 20, winMs: 43, gateOff: .55, minGate: .003, staleMs: 700, lagMs: 260, resumeIgnoreMs: 120 },   // hop 10ms 제안 → 20ms(폰 계산량, 비브라토 8Hz도 한 주기 6점)
+    analysis: { hopMs: 20, nowMs: 26, winMs: 43, gateOff: .55, minGate: .003, staleMs: 700, lagMs: 260, resumeIgnoreMs: 120 },   // hop 10ms 제안 → 20ms(폰 계산량, 비브라토 8Hz도 한 주기 6점)
     voice: { confirmMs: 80, goldSmoothMs: 120 },   // 무음 뒤 이만큼 이어져야 '다시 소리 냄'으로 봄(한 장면 잡음이 무음 유예를 되돌리지 않게)
     /* 청룡 (12/14 사용자) 제시음 두 개를 오감: 난이도마다 반음·2·3·4반음(width), 빨리 오갈수록 빨리 참(rateRef Hz일 때 1배, rateMul 범위) */
     blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.5, 10], rateRef: 5, rateMul: [.3, 2], fitMul: [.4, 1.3], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
@@ -146,9 +146,10 @@
     swarm: { screen: 8, stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] } },
     ease: { easy: {}, normal: { goldToleranceCents: 40 }, hard: { goldToleranceCents: 35, goldChargeSeconds: 9, enemySpeedMultiplier: 1.15 } },
     easeRed: { easy: {}, normal: { pitchToleranceCents: 40 }, hard: { pitchToleranceCents: 35 } },
-    attack: { windup: .05, startDelay: .1, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
-    boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95 },
-    release: { auto: true, fullGuard: .75, quietSeconds: .08, maxSeconds: .25, drop: .2, peakFade: .5 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
+    attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
+    boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },
+    streak: { perSecond: .1, max: .8, grace: .15, fade: 3 },   // (12/18 사용자 '길게 유지할수록 모으는 속도에 가산점') 맞는 소리를 이어 가면 1초마다 +10%, 최대 1.8배. 0.15초 넘게 벗어나면 빠르게 줄고, 멈추면 처음부터
+    release: { auto: true, fullGuard: .75, quietSeconds: .04, maxSeconds: .25, drop: .2, peakFade: .5, nowDrop: .3, nowBack: .42, nowFade: .6 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
     calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },
     /* (12/14 사용자) 편한 음(말하듯 낸 소리) → 남녀 자동 판별(sexAt 이상이면 여자) → 제시음 범위. up = 편한 음에서 위로 [가장 낮은, 가장 높은] 반음, cap = 부르기 무리 없는 위쪽 끝, span = 최소 너비(편한 음이 높으면 아래로 넓힘) */
     notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72 } } },
