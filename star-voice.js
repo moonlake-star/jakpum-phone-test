@@ -4,7 +4,7 @@
    (12/13 사용자 '장애물을 못 피하면 HP가 줄고, 별을 먹으면 어느 정도 회복') 운석 = HP 감소, 별 = 회복, HP가 다하면 거기서 착륙(모은 별은 그대로 남음)
    음정 엔진은 연습 천재 것(yin·octFix·소음 기준)을 host로 받아 그대로 씀. 높이 규칙 step()만 게임 전용(onsetGate·calm은 늦어져서 안 씀)
    마이크: 이 게임을 시작할 때 따로 켜고 끝·뒤로·화면 꺼짐마다 완전히 끔. 녹음·저장·전송 없음(숫자만: 한 시간·별 수·높이별 별)
-   저장: sn_play.star = { n 판, stars 모은 별 합, day, best 그날 최고, bd 난이도별 그날 최고, dif 난이도, c 편한 음, cd 편한 음 날짜, fx } · 한 판 기록은 game-log.js 'star'
+   저장: sn_play.star = { n 판, stars 모은 별 합, day, best 그날 최고, bd 난이도별 그날 최고, dif 난이도, c 편한 음, cd 편한 음 날짜, fx(예전 값, 안 씀) } · 한 판 기록은 game-log.js 'star'
    게임 설계(별 수·높이)를 바꾸면 game-log.js score()와 서버 PLAY_G/PLAY_NUM, growth-badges.js도 함께 */
 (function (G) {
   "use strict";
@@ -163,7 +163,7 @@
 #svBox .svTwo{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;align-items:center;min-height:100%;flex:1 0 auto!important}#svBox .svTwo>div{display:flex;flex-direction:column;gap:9px}#svBox .svTwo .box{padding:9px 15px}#svBox .ttl{margin-top:0}#svBox .sv-big{min-height:58px;font-size:24px}
 #svBox .svTop{position:absolute;left:calc(58px + var(--sl));right:calc(76px + var(--sr));top:calc(7px + var(--st));height:38px;display:flex;align-items:center;gap:16px;z-index:3;font-size:17px;font-weight:700;text-shadow:0 1px 4px #000,0 0 3px #000;white-space:nowrap}#svBox .svTop b.j{font-size:23px;color:var(--star)}#svBox .svTop .st{display:flex;align-items:center;gap:5px}
 #svBox #svSay{position:absolute;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);z-index:3;padding:5px 22px;border-radius:22px;background:#0f1a30d9;border:1.5px solid var(--line);font-size:17px;white-space:nowrap}#svBox #svSay b{font-size:22px}#svBox #svSay.on{background:#0f4a4ce0;border-color:var(--sea);color:#dffffa}#svBox .svGg{flex:.62;display:flex;align-items:center;gap:4px;font-size:16px}#svBox .svGg i{flex:1;height:13px;border-radius:8px;background:#0c2140cc;box-shadow:inset 0 0 0 1.5px #8ff0ff88;overflow:hidden}#svBox .svGg b{display:block;height:100%;width:0;background:linear-gradient(180deg,#b5f6ff,#26b6f5)}#svBox .svGg.full b{background:linear-gradient(180deg,#fff3b0,#ffc21c)}#svBox .svGg.full i{box-shadow:0 0 12px #ffe17a,inset 0 0 0 1.5px #ffe17a}
-#svBox .svEar{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:32px;background:none;border:0;padding:0;font-size:15px;font-weight:500;color:#cfe0ff}#svBox .svEar span,#svBox .svEar b{white-space:nowrap;flex:none}#svBox .svEar span{font-size:17px;letter-spacing:-.03em;font-weight:800;color:#ffd84d;text-shadow:0 0 12px rgba(255,200,60,.55),0 1px 3px #000}#svBox .svEar b{padding:3px 12px;border-radius:14px;border:1.5px solid var(--line);background:#1a2638;font-size:14px;color:#fff}#svBox .svEar[aria-pressed=true] b{border-color:var(--sea);color:var(--sea)}#svBox .svDif{display:flex;gap:8px}#svBox .svDif button{flex:1;min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:#1a2638;font-size:17px;font-weight:700;padding:0}#svBox .svDif button[aria-pressed=true]{background:var(--star);border-color:var(--star);color:#2b1b00}#svBox .svLow .svTwo>div{gap:6px}#svBox .sv-row{font-size:16px}#svBox .svLow #svSay{bottom:calc(2px + var(--sb));padding:1px 16px;font-size:14px}#svBox .svLow #svSay b{font-size:16px}#svBox .scr #svSay.mid,#svBox #svSay.mid{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:12px 26px;font-size:19px;border-color:var(--star);box-shadow:0 6px 24px #000a}#svBox #svSay.mid b{font-size:26px}#svBox .svLow .box{font-size:14px}#svBox .svLow .svTwo .box{padding:7px 13px}#svBox .svLow .sv-big{min-height:48px;font-size:21px}#svBox .svLow .wide{min-height:44px}
+#svBox .svEar{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:32px;background:none;border:0;padding:0;font-size:15px;font-weight:500;color:#cfe0ff}#svBox .svEar span,#svBox .svEar b{white-space:nowrap;flex:none}#svBox .svEar span{font-size:17px;letter-spacing:-.03em;font-weight:800;color:#ffd84d;text-shadow:0 0 12px rgba(255,200,60,.55),0 1px 3px #000}#svBox .svEar b{padding:3px 12px;border-radius:14px;border:1.5px solid var(--line);background:#1a2638;font-size:14px;color:#fff}#svBox .svEar b{border-color:var(--sea);color:var(--sea)}#svBox .svDif{display:flex;gap:8px}#svBox .svDif button{flex:1;min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:#1a2638;font-size:17px;font-weight:700;padding:0}#svBox .svDif button[aria-pressed=true]{background:var(--star);border-color:var(--star);color:#2b1b00}#svBox .svLow .svTwo>div{gap:6px}#svBox .sv-row{font-size:16px}#svBox .svLow #svSay{bottom:calc(2px + var(--sb));padding:1px 16px;font-size:14px}#svBox .svLow #svSay b{font-size:16px}#svBox .scr #svSay.mid,#svBox #svSay.mid{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:12px 26px;font-size:19px;border-color:var(--star);box-shadow:0 6px 24px #000a}#svBox #svSay.mid b{font-size:26px}#svBox .svLow .box{font-size:14px}#svBox .svLow .svTwo .box{padding:7px 13px}#svBox .svLow .sv-big{min-height:48px;font-size:21px}#svBox .svLow .wide{min-height:44px}
 `;
   const use = (id, x, y, w, h, t) => `<use href="#${id}" x="${x}" y="${y}" width="${w}" height="${h || w}"${t ? ` transform="${t}"` : ""}/>`;
   const dots = (j, two) => { let h = ""; for (let i = 0; i < 34 * (two === true ? 2 : two || 1); i++) { const k = i % 34; h += `<circle cx="${(k * 97 + j * 31) % 412 + (i / 34 | 0) * 412}" cy="${(k * k * 23 + j * 40) % 350}" r="${k % 5 ? 1.2 : 2.2}" fill="${k % 7 ? "#fff" : "#9fe8ff"}" opacity="${.35 + k % 4 * .15}"/>`; } return h; };
@@ -190,7 +190,7 @@
       const e = (x) => `env(safe-area-inset-${x},0px)`; [["--sl", rot ? "top" : "left"], ["--sr", rot ? "bottom" : "right"], ["--st", rot ? "right" : "top"], ["--sb", rot ? "left" : "bottom"]].forEach(([k, v]) => rt.style.setProperty(k, e(v)));
       const f = $("#svField"); if (f) { f.setAttribute("viewBox", `0 0 ${VW} ${VH}`); f.querySelector("rect").setAttribute("width", VW); f.querySelectorAll(".svRail path").forEach((q) => q.setAttribute("d", q.getAttribute("d").replace(/H.*/, "H" + VW))); }
     }
-    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = mine().fx !== 0, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "", tune = null, dif = cl(Math.round(+mine().dif) || 0, 0, DIFF.length - 1), song = null;
+    let gen = 0, mic = null, raf = 0, last = 0, g = null, hist = [], c = {}, ref = null, mode = "start", sub = null, lock = null, pops = [], fx = true, tilt = 0, idle = 0, held = 0, memo = {}, noise = [], floor = 0, note = "", tune = null, dif = cl(Math.round(+mine().dif) || 0, 0, DIFF.length - 1), song = null;
     const hushSong = () => { if (song) song.stop(); song = null; }, sing = (k, v) => { hushSong(); if (fx && G.GameSnd) try { song = G.GameSnd.play(host.actx(), k, v); } catch (e) {} return song ? song.ms : 0; };   // '별 소리' 끔이면 음악도 안 나옴
     const layer = (fn) => G.Brand && G.Brand.layer ? G.Brand.layer(fn) : { close: fn };
     const still = !!(G.matchMedia && G.matchMedia("(prefers-reduced-motion:reduce)").matches);
@@ -226,27 +226,20 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
        scr.innerHTML = html; scr.scrollTop = 0; size(); }
 
     function paintStart() {
-      const s = mine(), today = s.cd === dk() && Number.isFinite(s.c);
       show("start", `<svg class="bg" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="900" height="430" fill="url(#svNight)"/>${dots(0, 3)}<path d="M0 392q70-34 150-8t170-6 180-8 180-6 220 10v70H0Z" fill="#3b3a86"/><circle cx="60" cy="600" r="240" fill="#2b87b4"/><path d="M-160 520a240 240 0 0 1 430-10" fill="none" stroke="#7fe4ea" stroke-width="6"/><path d="M40 400 190 300 222 346Z" fill="url(#svFlame)"/>${use("svShip", 138, 186, 196, 174, "rotate(-14 236 273)")}${use("svStar", 372, 84, 46)}${use("svStar", 40, 150, 32)}${use("svStar", 356, 236, 28)}</svg>
         <div class="svTwo"><div><div class="ttl j" style="font-size:42px">스페이스<br>스타</div><div style="height:150px"></div></div><div>
         ${note ? `<div class="box err" role="alert"></div>` : ""}
-        <div class="box" style="font-weight:500">${today ? "오늘 찾은 편한 음이" : "첫 소리가"} ‘도’예요. 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">고르게 쭉 내면 ⚡가 차서 앞의 운석을 깨요.</span></div>
+        <div class="box" style="font-weight:500">첫 소리가 ‘도’예요. 높이면 위로, 낮추면 아래로 가요.<br><span style="color:var(--sea)">고르게 쭉 내면 ⚡가 차서 앞의 운석을 깨요.</span></div>
         <div><div class="svDif" role="group" aria-label="난이도">${DIFF.map((q, k) => `<button type="button" data-dif="${k}" aria-pressed="${k === dif}">${q.n}</button>`).join("")}</div><p class="sub" style="margin-top:3px">${DIFF[dif].tip}</p></div>
-        <div class="two"><button type="button" class="wide" data-sv="find"><span>내 편한 음 찾기<small>${today ? "✓ 오늘 찾았어요" : "안 해도 괜찮아요"}</small></span><span>›</span></button>
-        <button type="button" class="wide" data-sv="fx" aria-pressed="${fx}"><span>별 소리·진동<small>${ear() ? "노래할 때도 나요" : "노래할 땐 진동만"}</small></span><span>${fx ? "켬" : "끔"}</span></button></div>
-        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><button type="button" class="svEar" data-sv="ear" aria-pressed="${ear()}"><span>🎧${ear() ? "" : " 이어폰을 끼면 더 재밌고 정확해요"}</span><b>${ear() ? "이어폰이 연결되었습니다" : "스피커 모드"}</b></button></div></div>`);
+        <button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><div class="svEar"><span>🎧${ear() ? "" : " 이어폰을 끼면 더 재밌고 정확해요"}</span>${ear() ? "<b>이어폰이 연결되었습니다</b>" : ""}</div></div></div>`);
       if (note) { $(".err").textContent = note; note = ""; }
     }
     const inSub = () => { if (!sub) sub = layer(() => { sub = null; leave(); }); };
     function leave() { gl("quit"); hushSong(); micOff(); g = null; if (cur) paintStart(); }   // 비행·찾기·결과 → 시작 화면
     function stopTo(msg) { note = msg; if (sub) sub.close(); else leave(); }
 
-    async function find() {
-      hushSong(); inSub(); c = {}; show("find", `<div class="gap"></div><div class="box" style="padding:18px 20px;max-width:620px;margin:0 auto;width:100%"><div class="j" style="font-size:25px">편하게 “우ー” 2초만 내 주세요</div><p>그 소리가 가운데 높이가 돼요. ‘도’ 자리예요. 거기서 도레미처럼 조금씩 움직이면 별에 닿아요.</p><div class="sv-meter"><i id="svMt"></i></div><p class="sub" id="svHear" style="margin-top:12px">마이크를 켜는 중이에요</p></div><div class="gap"></div>`);
-      if (await micOn()) { set("#svHear", "text", "듣고 있어요 · 작은 소리도 괜찮아요"); loop(); }
-    }
     async function fly() {
-      inSub(); gl("quit"); micOff(); PT.length = 0; boost = shake = glowT = mute = red = 0; mute = G.performance.now() + sing("starGo") + (song ? 300 : 0); g = run0(dif); hist = []; pops = []; c = {}; tilt = 0; const s = mine(); ref = s.cd === dk() && Number.isFinite(s.c) ? s.c : null;
+      inSub(); gl("quit"); micOff(); PT.length = 0; boost = shake = glowT = mute = red = 0; mute = G.performance.now() + sing("starGo") + (song ? 300 : 0); g = run0(dif); hist = []; pops = []; c = {}; tilt = 0; ref = null;
       show("wait", `<div id="svWrap"><svg id="svField" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="우주선이 별을 향해 날아가는 화면"><rect width="${VW}" height="${VH}" fill="url(#svNight)"/><g id="svDots">${dots(1, 5)}</g><g id="svHill"><path d="M0 396${"q70-30 140-8t140-6 132 14".repeat(5)}v90H0Z" fill="#34418c"/><path d="M0 414${"q100-22 200-4t212 4".repeat(5)}v90H0Z" fill="#1c2a5c"/></g>
         <g fill="none" class="svRail">${DEG.map(([m]) => `<path d="M58 ${yOf(m)}H${VW}" stroke="${NC[m]}" stroke-width="${m ? 1.2 : 2.2}" stroke-dasharray="${m ? "3 9" : "10 7"}" opacity="${m ? .55 : .95}"/>`).join("")}</g><g font-size="15.5" font-weight="700" text-anchor="middle">${DEG.map(([m, n]) => `<g id="svD${m}"><circle cx="36" cy="${yOf(m)}" r="13" fill="#0f1a3a" stroke="${NC[m]}" stroke-width="2"/><text x="36" y="${yOf(m) + 5.5}" fill="#fff">${n}</text></g>`).join("")}</g>
         <path id="svWay" fill="none" stroke="#ffe17a" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round" opacity=".55"/><path id="svTrail" fill="url(#svTail)"/><g>${g.star.map((_, i) => `<use href="#svStar" id="svS${i}" x="-14" y="-14" width="28" height="28"/>`).join("")}</g><g>${g.rocks.map((q, i) => q.b ? `<use href="#svRock" id="svR_${i}" x="-40" y="-37" width="128" height="74"/>` : `<use href="#svRock" id="svR_${i}" x="-19" y="-17.5" width="60" height="35"/>`).join("")}</g><g id="svPops"></g><path id="svDn" d="M-10 26 0 36 10 26M-10 38 0 48 10 38" fill="none" stroke="#ff9ab0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" visibility="hidden"/><g id="svMe">${use("svShip", -21, -18.5, 42, 37)}</g></svg><canvas id="svCv"></canvas><div class="svCombo j" id="svCo" hidden></div><div id="svRed"></div></div>
@@ -343,8 +336,7 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       if (mode === "wait" && G.performance.now() < mute) { draw(dt, false); return; }   // 시작 효과음이 끝나고 0.3초 뒤부터 들음 — 효과음이 첫 '도'로 잡히지 않게(코덱스 12/14)
       const h = hear(G.performance.now());
       if (mode !== "fly" && ((idle = h.m != null && h.lv >= O.on ? 0 : idle + dt) > 60 || (held += dt) > 120)) { stopTo("소리가 들리지 않아서 마이크를 껐어요 · 준비되면 다시 시작해 주세요"); return; }   // 켜 둔 채 자리를 비워도 마이크가 계속 안 켜져 있게(TV 소리가 들려도 2분이면 끔)
-      if (mode === "find") { const r = center(c, h.m, h.lv, dt, 1.5); $("#svMt").style.width = cl((c.t || 0) / 1.5 * 100, 0, 100) + "%"; if (r != null) { keep({ c: Math.round(r * 10) / 10, cd: dk() }); micOff(); show("found", `<div class="gap"></div><div class="box" style="padding:24px 20px;text-align:center"><div class="j" style="font-size:27px;color:var(--star)">편한 음을 찾았어요!</div><p>이 높이가 가운데예요. 오늘은 이 음에 맞춰 날아가요.</p></div><button type="button" class="sv-big j" data-sv="go">▶ 시작하기</button><div class="gap"></div>`); } return; }
-      if (mode === "wait") {   // 첫 소리가 들려야 30초가 시작. 편한 음을 안 찾았으면 이 소리가 가운데
+      if (mode === "wait") {   // 첫 소리가 들려야 시간이 시작. 이 소리가 가운데(‘도’)
         const r = center(c, h.m, h.lv, dt, .3); if (r != null) { tune = ref == null ? { a: [], t: 0 } : null; if (ref == null) ref = r; mode = "fly"; Object.assign(g.S, { rest: false, quiet: 0, ref: h.m == null ? 0 : h.m - ref, pk: h.lv }); launch(); gl("begin", "star", () => g ? Object.assign(nums(), lanes(g)) : {}); }
         if (mode === "wait") { draw(dt, false); return; } }
       if (g.halt) { draw(dt, true); return; } if (g.over) { g.over -= dt; if (g.over <= 0) done(); else draw(dt, true); return; }   // 마지막 부딪힘은 잠깐 보여 주고 결과로
@@ -386,13 +378,11 @@ const my = gen; g.halt = true; try { const st = await ask(); if (my !== gen || !
       const q = e.target.closest && e.target.closest("[data-dif]"); if (q) { dif = +q.dataset.dif; keep({ dif }); const at = scr.scrollTop; paintStart(); scr.scrollTop = at; return; }
       const b = e.target.closest && e.target.closest("[data-sv]"); if (!b) return; const a = b.dataset.sv;
       if (a === "back") { if (sub) sub.close(); else top.close(); }
-      else if (a === "go") fly(); else if (a === "find") find();
-      else if (a === "fx") { fx = !fx; if (!fx) hushSong(); keep({ fx: fx ? 1 : 0 }); const at = scr.scrollTop; paintStart(); scr.scrollTop = at; }
-      else if (a === "ear") { if (host.setEar) host.setEar(!ear()); reEar(); }
+      else if (a === "go") fly();
       else if (a === "badges" && host.badges) { hushSong(); host.badges(); }
     });
     const reEar = () => { if (cur && mode === "start") { const at = scr.scrollTop; paintStart(); scr.scrollTop = at; } };
-    const hid = () => { if (d.visibilityState === "hidden") hushSong(); if (d.visibilityState === "hidden" && (mode === "wait" || mode === "fly" || mode === "find")) stopTo("화면을 벗어나서 멈췄어요 · 다시 시작해 주세요"); };
+    const hid = () => { if (d.visibilityState === "hidden") hushSong(); if (d.visibilityState === "hidden" && (mode === "wait" || mode === "fly")) stopTo("화면을 벗어나서 멈췄어요 · 다시 시작해 주세요"); };
     const bye = () => { hushSong(); micOff(); };
     const rs0 = () => size(); d.addEventListener("visibilitychange", hid); G.addEventListener("pagehide", bye); G.addEventListener("resize", rs0); G.addEventListener("vn-ear", reEar);
     const shut = () => { if (!cur) return; cur = null; gl("quit"); hushSong(); micOff(); d.removeEventListener("visibilitychange", hid); G.removeEventListener("pagehide", bye); G.removeEventListener("resize", rs0); G.removeEventListener("vn-ear", reEar); box.remove(); host.onClose(); };

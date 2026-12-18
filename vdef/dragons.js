@@ -29,7 +29,7 @@
 
   /* ═══ 금룡: 지속음 ═══ */
   VD.dragon({
-    id: "gold", name: "금룡", skill: "지속음", how: "제시음을 편안하게 이어 가면 여의주가 커져요", verb: "소리를 멈추면 발사! · 여의주를 누르면 제시음", graph: "pitch", window: (c) => c.analysis.goldGraphWindowSeconds, range: (c) => c.analysis.goldGraphRangeCents,
+    id: "gold", name: "금룡", skill: "지속음", how: "음정을 균일하게 이어 가면 여의주가 커져요", verb: "소리를 멈추면 발사! · 여의주를 누르면 제시음", graph: "pitch", window: (c) => c.analysis.goldGraphWindowSeconds, range: (c) => c.analysis.goldGraphRangeCents,
     tiers: ["황금 화염탄", "황룡파", "홍염폭", "천룡강림"], colors: { main: "#ffcf63", line: "#7dff5a", glow: "#ffb347" }, tol: (D) => D.goldToleranceCents,
     create(api) {
       const { D, cfg } = api, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), shots = api.context.shots || []; let win = [], st = "wait", c = null, shown = false;
