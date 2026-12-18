@@ -178,7 +178,7 @@
     const l = d.createElement("link"); l.rel = "stylesheet"; l.media = "print"; l.onload = () => { l.media = "all"; }; l.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap"; d.head.appendChild(l);   // 늦거나 막혀도 기본 글씨로 바로 보임
   }
   const ME = G.document && G.document.currentScript, ART = ME && ME.src ? new URL("games/", ME.src).href : "../games/";
-  const cardHtml = () => { const s = mine(); return `<button type="button" class="gCard gSt" data-star="1" style="--gc:#ffd22e;--gt:#ffd84a;background-image:url('${ART}star_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>스페이스 스타</b><small>목소리 높이로<br>우주선을 움직여요</small><small>${DUR}초 도전</small>${s.day === dk() && +s.best > 0 ? `<small class="gBest">오늘 최고 별 ${+s.best}개</small>` : ""}</span></button>`; };   // 카드 모양은 play.js .gCard
+  const cardHtml = () => { const s = mine(); return `<button type="button" class="gCard gSt" data-star="1" style="--gc:#ffd22e;--gt:#ffd84a;background-image:url('${ART}star_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>스페이스 스타</b><small>목소리 높이로<br>우주선을 움직여요</small>${s.day === dk() && +s.best > 0 ? `<small class="gBest">오늘 최고 별 ${+s.best}개</small>` : `<small class="gBest">오늘도 별 모으기!</small>`}</span></button>`; };   // 카드 모양은 play.js .gCard
 
   /* ── 화면과 마이크 ──
      host: { actx, yin, oct(m, now), octReset, gate() 소리 기준 크기, micMsg(e) → [제목, 안내], onClose, badges(선택) } */

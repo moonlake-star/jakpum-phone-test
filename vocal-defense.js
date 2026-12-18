@@ -11,7 +11,7 @@
   async function open(host) { if (isOpen()) return; await load(); if (host.live && !host.live()) return; G.VDef.open(host, { base: BASE, art: ART }); }
   function cardHtml() {
     let s = {}; try { s = JSON.parse(G.localStorage.getItem("sn_vdef")) || {}; } catch (e) {} const r = (s.runs || []).slice(-1)[0];
-    return `<button type="button" class="gCard gDr" data-vdef="1" style="--gc:#f5cf62;--gt:#ffd98a;background-image:url('${BASE}../games/dragon_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>보컬 드래곤</b><small>목소리로 여의주를 키워<br>요괴를 물리쳐요</small>${r ? `<small class="gBest">지난 판 ${r.won ? "수호 성공 👑" : r.wave + "웨이브까지"}</small>` : "<small style='font-size:12.5px'>금룡&nbsp;지속음 · 청룡&nbsp;비브라토 · 적룡&nbsp;스타카토</small>"}</span></button>`;
+    return `<button type="button" class="gCard gDr" data-vdef="1" style="--gc:#f5cf62;--gt:#ffd98a;background-image:url('${BASE}../games/dragon_card.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>보컬 드래곤</b><small>목소리로 여의주를 키워<br>요괴를 물리쳐요</small>${r ? `<small class="gBest">지난 판 ${r.won ? "수호 성공 👑" : r.wave + "웨이브까지"}</small>` : `<small class="gBest">첫 판에 도전!</small>`}</span></button>`;
   }
   G.VocalDefense = { open, load, isOpen, cardHtml, FILES };
 })(typeof window !== "undefined" ? window : this);
