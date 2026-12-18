@@ -709,15 +709,10 @@
     try { G.navigator && G.navigator.vibrate && G.navigator.vibrate(30); } catch (e) {}   // (12/09 사용자) 퀴즈 창이 뜰 때마다 짧게 진동
     const qs = [], S = { i: 0, score: 0, run: 0, bestRun: 0, heard: false, answered: false, lv: null };
     const lvBest = (k) => { const q = st().quiz; return q && q.lv && +q.lv[k] >= 0 ? +q.lv[k] : null; };
-    const M = { mode: null };   // null = 종목 고르기 · "lv" 높낮이 단계 · "auto" 자동 난이도 · "drone" 샵·플랫 · "slide" 음 맞추기
+    const M = { mode: null };   // "lv" 높낮이 단계 · "auto" 자동 난이도 · "drone" 샵·플랫 · "slide" 음 맞추기
     const paint = () => {
       box.classList.toggle("plFull", M.mode === "fall"); box.classList.remove("plEnd");
-      if (!M.mode) { gl("quit");
-        box.innerHTML = `<h3>🎵 음감 트레이닝 놀이</h3><div class="muted">종목을 골라 주세요 · 🤫 조용한 곳에서 소리를 켜고</div>
-          ${modeMenu(st())}
-          <button type="button" class="ghost full" data-q="close">닫기</button>`;
-        return;
-      }
+      if (!M.mode) return quizClose();   // (12/18 사용자 '아래 이 페이지는 필요없어') 종목 고르기 창은 없음 — 게임 목록이 바로 뒤에 있으니 창을 닫음
       if (M.mode === "fall") return paintFall();
       if (M.mode === "auto") return paintAuto();
       if (M.mode === "drone") return paintDrone();
@@ -857,7 +852,7 @@
             <li><i>💥</i><span>볼 에너지가 0이면 <b>몬스터 격파!</b><small>볼이 나에게 닿으면 내 HP가 줄어요</small></span></li></ol>
           <div class="plDif" role="radiogroup" aria-label="난이도">${FALL_DIFF.map((X, i) => { const on = i < op, cur = i === (F.dif | 0);
             return `<button type="button" class="ghost plDifB${cur ? " cur" : ""}${on ? "" : " lock"}" data-q="dif-${i}" role="radio" aria-checked="${cur}"${on ? "" : ' disabled aria-disabled="true"'} style="--dc:${X.col}"><span class="plDifN">${on ? i + 1 : "🔒"}</span><span class="plMt"><b>${X.name}${clr[i] ? " 👑" : ""}${cur ? " <em>✓</em>" : ""}</b><small>${on ? X.tag + (X.mul > 1 ? ` · 깨면 점수 ×${X.mul}` : "") + (best[i] ? ` · 최고 ${(+best[i]).toLocaleString()}점` : "") : i > op ? "" : `${FALL_DIFF[i - 1].name}${FALL_DIFF[i - 1].name === "신화" ? "를" : "을"} 끝까지 깨면 열려요 · 깨면 점수 ×${X.mul}`}</small></span></button>`; }).join("")}</div>
-          <div class="plFoot"><button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 종목</button></div>`; };
+          <div class="plFoot"><button type="button" class="plGo" data-q="fgo">▶ ${F.dif ? D.name + D.ro + " " : ""}시작</button><button type="button" class="ghost plBack" data-q="hangar">🛸 ${(SHIPS[F.ship] || SHIPS.a).name}</button><button type="button" class="ghost plBack" data-q="home">← 나가기</button></div>`; };
     const hpCol = (r) => r > 0.6 ? "#5fe08a" : r > 0.3 ? "#ffd166" : "#ff5d5d";
     const fallHud = () => { const o = foeNow(); if (!o) return;
       const bar = (sel, name, v, max) => { const e = box.querySelector(sel); if (!e) return; const r = Math.max(0, Math.min(1, v / max)), w = (r * 100) + "%";
@@ -888,7 +883,7 @@
     };
     const paintFall = () => {   // 판 그리기(한 판에 한 번)
       holdStop(); sfxCut(); F.tok++;
-      box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="그만하고 종목 고르기">✕</button><h3>🚀 스페이스소닉 <span class="plDifT"></span> <span class="muted plHud" style="font-size:.9rem"></span></h3>
+      box.innerHTML = `<button type="button" class="ghost plX" data-q="home" aria-label="게임 나가기">✕</button><h3>🚀 스페이스소닉 <span class="plDifT"></span> <span class="muted plHud" style="font-size:.9rem"></span></h3>
         <div class="plProg" role="img"></div>
         <div class="plPlay"><div class="plFall"><div class="plFlash"></div><div class="plFb" aria-live="polite"></div><div class="plFoe" aria-hidden="true"></div><div class="plGround"></div><div class="plShip s-${F.ship || "a"}" aria-hidden="true"><span>${SHIP_SVG[F.ship] || SHIP_SVG.a}</span></div></div>
           <div class="plCtlR"><div class="plEg" role="img" aria-label="볼 에너지"><i class="plEgI" aria-hidden="true"></i><small>볼 에너지</small><div class="plEgT" aria-hidden="true"><b></b><u></u></div><em>—</em></div><span class="plHi">높게</span><div class="plVS"><i class="plTk" aria-hidden="true"><b></b></i><i class="plTh" aria-hidden="true"><s></s><s></s><s></s></i><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" aria-orientation="vertical"><div class="plTgt" aria-hidden="true">🎯</div></div><span class="plLo">낮게</span></div></div>
@@ -902,7 +897,7 @@
       ["pointerup", "pointercancel", "change", "blur"].forEach((ev) => sl.addEventListener(ev, () => holdStop()));
       setCtl(false); fallHud(); difSync();   // (12/12 사용자) 시작 전엔 멈춘 채 안내 팝업 · ▶ 시작을 눌러야 첫 몬스터 등장
       [...box.children].forEach((c) => { if (!c.classList.contains("plIntro")) c.inert = true; });   // (12/12 코덱스) 안내 중엔 뒤 화면을 못 누름
-      F.ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { F.ly = null; if (box.querySelector(".plIntro")) { fallStop(); M.mode = null; S.lv = null; paint(); } }) : null;   // 뒤로 가기 = 안내만 닫고 종목 목록으로
+      F.ly = G.Brand && G.Brand.layer ? G.Brand.layer(() => { F.ly = null; if (box.querySelector(".plIntro")) { fallStop(); M.mode = null; S.lv = null; paint(); } }) : null;   // 뒤로 가기 = 게임을 닫고 게임 목록으로
     };
     const fallFront = () => (F.balls || []).filter((b) => !b.done).sort((x, y) => y.p - x.p)[0];   // 땅에 가장 가까운 볼 = 공격 대상
     // (12/12 사용자 '각 몬스터가 등장할 땐 등장 이펙트와 효과음 · 보스는 더 웅장') 잔챙이 = 소환진(빨려드는 고리)+휘익 · 보스 = 화면 어둠 → 천둥 번개 세 번 → 포효 → 쿵 착지(충격파·크게 흔들림)
@@ -1177,9 +1172,8 @@
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close" && M.mode === "fall" && !go) { fallStop(); M.mode = null; S.lv = null; return paint(); }
       if (a === "close") { fallStop(); return quizClose(); }
-      if (a === "home") { fallStop(); if (go) return quizClose(); M.mode = null; S.lv = null; return paint(); }   // 놀이터 카드에서 들어왔으면 종목 목록은 카드에 펼쳐져 있으니 창을 닫음
+      if (a === "home") { fallStop(); return quizClose(); }
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); return goNow(); }   // 한 번 더 = 안내 없이 바로
       if (a.startsWith("again-")) return startMode(a.slice(6));
@@ -1226,7 +1220,7 @@
       }
     };
     function autoNext(nx, ok) { setTimeout(() => { if (nx.isConnected) nx.click(); }, ok ? AUTO_OK : AUTO_NO); }   // 정답 1초 · 오답은 정답을 읽을 시간 2초 — 그새 단추를 눌렀거나 창을 닫았으면 안 함
-    if (go === "lv") { M.mode = "lv"; paint(); } else if (go === "slide" || (go === "fall" && sonicOpen(st()).ok)) startMode(go); else paint();   // 놀이터 카드에서 고른 종목으로 바로
+    if (go === "lv") { M.mode = "lv"; paint(); } else if (go === "slide" || (go === "fall" && sonicOpen(st()).ok)) startMode(go); else startMode("fall");   // 고른 게임으로 바로(안 골랐으면 스페이스 소닉)
   }
 
   if (G.document && G.addEventListener) {

@@ -31,7 +31,7 @@
   const CH = { C: [60, 64, 67], Am: [60, 64, 69], F: [60, 65, 69], G: [59, 62, 67], G7: [59, 62, 65] }, RT = { C: 48, Am: 45, F: 41, G: 43, G7: 43 };
   const fin = (K, z) => { K.kick(z, .5); K.bass(z, 48, .28, .55); K.noise(z, .8, .06, "highpass", 6500, 9000, .6); };
   const S = {
-    starIn: { len: 2.7, vol: 0.7, f(K, t) { const q = 60 / 132;   // 우주선 출발 · (12/18 사용자) 시작 음악 −6dB(1.4 → 0.7)
+    starIn: { len: 2.7, vol: 0.35, f(K, t) { const q = 60 / 132;   // 우주선 출발 · (12/18 사용자) 시작 음악 −6dB, '지금도 커' → 또 −6dB(1.4 → 0.7 → 0.35)
       line(t, q, [[67, .5], [72, .5], [76, .5], [79, .5], [81, .5], [79, .5], [83, .5], [86, .5], [84, 1]], (a, m, d) => K.lead(a, m, .085, d * .85));
       ["C", "F", "G"].forEach((c, i) => { const p = [0, 2, 3][i], n = [4, 2, 2][i]; for (let k = 0; k < n; k++) K.bass(t + (p + k * .5) * q, RT[c] + (k % 2 ? 12 : 0), .2, .16); CH[c].forEach((m) => K.pluck(t + (p + .5) * q, m, .04, .18)); });
       for (let i = 0; i < 4; i++) { K.kick(t + i * q, .32); K.hat(t + (i + .5) * q, .06); if (i % 2) K.clap(t + i * q, .1); } CH.C.concat(72).forEach((m) => K.pluck(t + 4 * q, m, .05, .7)); fin(K, t + 4 * q); } },
@@ -40,7 +40,7 @@
       line(t, q, [[0, .5], [84, .5], [84, .25], [81, .25], [84, .5], [86, .75], [83, .75], [79, .5], [0, .5], [84, .5], [84, .25], [86, .25], [88, .5], [86, .75], [88, .75], [86, .5]], (a, m, d) => K.lead(a, m, .07, Math.min(.3, d * .7)));
       const e = t + 8 * q; [60, 64, 67, 72].forEach((m) => K.pluck(e, m, .05, .7)); K.lead(e, 84, .08, .5); K.clap(e, .18); fin(K, e); } },
     sonicGo: { len: 1, vol: 1.5, f(K, t) { [81, 81, 88].forEach((m, i) => { const a = t + i * .11; K.lead(a, m, .09, .05); K.noise(a, .02, .08, "highpass", 5000); }); const h = t + .36; [0, .07].forEach((d, i) => { K.sweep(h + d, .3, .13 - i * .05, "sawtooth", 3200, 160, .4); K.sweep(h + d, .3, .1, "square", 2100, 110, .2); }); K.sweep(h, .25, .5, "sine", 190, 45); K.noise(h, .22, .2, "bandpass", 6500, 900, .4, 1.5); } },   // 레이저 발사
-    starGo: { len: 0.7, vol: 2.2, f(K, t) { [[420, 900], [560, 1200], [760, 2300]].forEach(([a, b], i) => { K.sweep(t + i * .12, i === 2 ? .3 : .09, .3, "sine", a, b, .3); K.sweep(t + i * .12, .05, .1, "triangle", a * 2, b * 2); }); K.noise(t + .26, .3, .1, "bandpass", 900, 6000, .3, 1.5, .05); } },   // 뿅뿅뿅
+    starGo: { len: 0.7, vol: 0.8, f(K, t) { [[420, 900], [560, 1200], [760, 2300]].forEach(([a, b], i) => { K.sweep(t + i * .12, i === 2 ? .3 : .09, .3, "sine", a, b, .3); K.sweep(t + i * .12, .05, .1, "triangle", a * 2, b * 2); }); K.noise(t + .26, .3, .1, "bandpass", 900, 6000, .3, 1.5, .05); } },   // 뿅뿅뿅 · (12/18 사용자 '지금도 커') −9dB(2.2 → 0.8): 시작 음악보다 5dB 크게 남아 있었음
   };
   function play(x, name, vol) {
     const s = S[name], K = kit(x, (vol == null ? .8 : vol) * s.vol); s.f(K, x.currentTime + .03); let off = false;
