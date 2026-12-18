@@ -39,7 +39,7 @@
     function strike(h) {
       const e = h.e, a = atks[h.k]; if (a) a.left--;
       if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (e.kind === "boss" && !kill) { e.push = (e.push || 0) + (h.push || 0); if (!h.beam) e.stun = T.boss.stun; }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
-        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; S.why = null; } S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; } S.why = null; S.dying = true; S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
       if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
     }
     function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦
@@ -50,18 +50,18 @@
     function finish(p) { S.phase = p; hits = []; if (M.stop) M.stop(); emit(p, {}); }
     const E = {
       S, api, module: M, events() { return out.splice(0); },
-      startWave(n) { lanes = []; S.wave = n; const W = waveOf(cfg, diff, n, dragon.id); S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.gap; S.pack = W.pack; S.inPack = 0; S.enemies = []; hits = []; S.phase = "active"; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },
+      startWave(n) { lanes = []; S.wave = n; const W = waveOf(cfg, diff, n, dragon.id); S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.gap; S.pack = W.pack; S.inPack = 0; S.enemies = []; hits = []; S.phase = "active"; S.dying = false; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },
       pause(v) { S.paused = !!v; if (v && M.pause) M.pause(); },
       feed(f) { if (S.paused) return; M.frame(f, S.phase === "active"); },   // 소리 한 장면(20ms). 충전·감소는 오디오 시간 기준이라 화면이 느려도 같음
       /* 여의주 누르기 = 제시음 다시 듣기. 대신 몬스터가 앞으로 순간이동. 듣는 동안 판정·몬스터가 멈추고 모은 빛은 그대로(스피커 소리가 내 소리로 세어지지 않게) */
-      touch(sec) { if (S.paused || (M.busy && M.busy()) || (S.phase !== "active" && S.phase !== "recovery")) return null; if (S.phase === "active") { S.phase = "recovery"; S.rec = 0; S.why = "listen"; } S.rec = Math.max(S.rec, sec);
+      touch(sec) { if (S.paused || S.dying || (M.busy && M.busy()) || (S.phase !== "active" && S.phase !== "recovery")) return null; if (S.phase === "active") { S.phase = "recovery"; S.rec = 0; S.why = "listen"; } S.rec = Math.max(S.rec, sec);
         let moved = 0; for (const e of api.enemies) { const x = Math.max(Math.min(e.x, T.prompt.jumpStop), e.x - T.prompt.jump); if (x < e.x - 1e-9) { e.from = e.x; e.warp = .5; e.x = x; moved++; } }   // (12/14 사용자) 다시 듣는 대가: 몬스터가 앞으로 순간이동(용 코앞에서는 멈춤 — 누르자마자 맞지는 않게)
         emit("listen", { sec, moved }); return { listen: true, moved }; },
       step(dt) {
         if (S.paused || !(dt > 0)) return; dt = Math.min(dt, .1);
         if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); S.enemies.forEach((e) => { if (e.push > 0 && e.hp > 0) { const m = e.push < .002 ? e.push : e.push * (1 - Math.exp(-dt * 8)); e.push -= m; if (e.x < T.boss.pushMax) e.x = Math.min(T.boss.pushMax, e.x + m); } }); }
         S.enemies.forEach((e) => { if (e.stun > 0) e.stun -= dt; if (e.hurt > 0) e.hurt -= dt; if (e.warp > 0) e.warp -= dt; });
-        if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
+        if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; S.dying = false; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
           const full = () => S.enemies.filter((e) => e.hp > 0).length >= T.swarm.screen; if (S.queue.length && S.waveT >= S.next && full()) S.next = S.waveT + T.swarm.stagger;   // (12/18 사용자 '한 화면에 최대 8개') 자리가 나면 하나씩 이어 나옴

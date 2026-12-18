@@ -200,7 +200,7 @@
         else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { if (set.ear) snd.full(); snd.beam(); hap.full(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
         else if (T === "full") { hap.full(); if (snd.full() && trk) guardT = trk.time + C.tune.release.fullGuard; pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }
         else if (T === "dying") { snd.sing(false); hushed = false; hud.querySelectorAll(".br2").forEach((e) => e.remove()); }
-        else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); snd.sing(true); }
+        else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); if (eng.S.phase === "active") snd.sing(true); }
         else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
         else if (T === "won" || T === "lost") end(T === "won");
       }
