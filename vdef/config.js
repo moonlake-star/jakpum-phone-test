@@ -142,7 +142,7 @@
       /* (12/14 사용자 '단단한 톤 감지를 올려야') 실제 가수가 숨 섞어 부른 모음 1,620개 ↔ 또렷·단단하게 부른 모음으로 맞춤. 예전 식은 숨 섞인 소리를 68~82% 통과시킴 → 배음 또렷함(CPP)을 주로 봄: 쉬움·보통·어려움에서 숨 섞인 소리 통과 약 37·28·18% */
       firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, 
       /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음
-         난이도 = 짧은 소리 리듬(pulseGap) · 길게로 넘어가는 빠르기(connectGap) · 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
+         난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
       firmOwn: .6, firmWarn: .7, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, firmWeight: .85, rampFrom: .5, hissRatio: .35 },
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
        ease = 대신 음정 허용 폭·충전 시간·걸음 속도의 차이를 줄인 값(개발 패키지 balance 위에 덮음). 모의 선수 세 명(초보·보통·잘함)으로 맞춘 시작값 */
@@ -154,8 +154,9 @@
     stage: { count: [.12, 1.8], speed: [.06, 1.5], bossHp: [.2, 3] },
     ease: { easy: {}, normal: { goldToleranceCents: 40 }, hard: { goldToleranceCents: 35, goldChargeSeconds: 9, enemySpeedMultiplier: 1.15 } },
     /* (12/18 사용자 '적룡 모드에서는 음정 위치는 어느 정도 봐주자 · 단단한 톤이 우선') 음정 폭을 반음 안팎으로 넓힘 */
-    easeRed: { easy: { pitchToleranceCents: 100, beamRamp: 0 }, normal: { pitchToleranceCents: 90, beamRamp: .5 }, hard: { pitchToleranceCents: 80, beamRamp: 1 } },
-    aboveRed: { legend: { pulseGapSeconds: [.1, .5], connectGapSeconds: [.1, .68], beamMaxSeconds: 4.5, beamRamp: 1.6 }, myth: { pulseGapSeconds: [.1, .45], connectGapSeconds: [.1, .62], beamMaxSeconds: 5, beamRamp: 2.2 }, beyond: { pulseGapSeconds: [.1, .4], connectGapSeconds: [.1, .56], beamMaxSeconds: 5.5, beamRamp: 2.8 } },
+    /* (12/18 사용자 '난이도 올라가니 인식이 잘 안돼') 소리를 알아듣는 기준(음정 폭 · ‘아’ 사이 쉬는 시간)은 모든 난이도가 같음(쉬움 값). 난이도 = 요괴(수·걸음) · 길게 이을수록 세지는 불꽃(beamRamp) */
+    easeRed: { easy: { pitchToleranceCents: 100, beamRamp: 0 }, normal: { pitchToleranceCents: 100, pulseGapSeconds: [.1, .9], connectGapSeconds: [.1, 1.2], beamRamp: .5 }, hard: { pitchToleranceCents: 100, pulseGapSeconds: [.1, .9], connectGapSeconds: [.1, 1.2], beamRamp: 1 } },
+    aboveRed: { legend: { beamMaxSeconds: 4.5, beamRamp: 1.6 }, myth: { beamMaxSeconds: 5, beamRamp: 2.2 }, beyond: { beamMaxSeconds: 5.5, beamRamp: 2.8 } },
     attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },
     goldFit: [1.4, .6],   // (12/18 사용자 '금룡도 음정 정확할수록 빨리 모이게') 딱 맞으면 1.4배, 허용 폭 끝이면 0.6배, 그 사이는 고르게
