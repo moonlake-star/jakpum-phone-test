@@ -184,7 +184,8 @@ input,select{font:inherit;color:var(--ink)}
 /* (12/12 사용자 '연습 천재 안에 게임 탭') 버튼 다섯 개가 폰 폭에 들어가게 · 게임 탭이면 연습 화면(막대·점수·피아노 롤·기록 도전)을 숨기고 음감 트레이닝 놀이 목록 */
 #segMode.seg.big{gap:4px}#segMode.seg.big button{font-size:14px;letter-spacing:-.8px;padding:0 1px;white-space:nowrap}
 #v-practice.gameView .hud,#v-practice.gameView #subBar,#v-practice.gameView #scHead,#v-practice.gameView #scBar,#v-practice.gameView #stage,#v-practice.gameView .dock,#v-practice.gameView #micWarn{display:none!important}
-#gameBox{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 18px}#gameBox[hidden]{display:none}#gameBox .gmHd{font-size:15px;font-weight:800;margin:2px 2px 0}#gameBox .gmHd small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+#gameBox{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 18px}#gameBox[hidden]{display:none}.gmTt{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px 0 12px;font:800 clamp(20px,6.2vw,27px)/1.2 Jua,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:.3px;white-space:nowrap}.gmTt span{background:linear-gradient(92deg,#e07bff,#ff9ecf 45%,#ffc94a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 9px #e07bff66)}.gmTt i{font-style:normal;font-size:.72em;color:#ffc94a}.gmTt i:first-child{color:#e07bff;transform:rotate(-12deg)}.gmTt i::before,.gmTt i::after{content:none}html[data-theme="light"] .gmTt span{background-image:linear-gradient(92deg,#8a2bb8,#c22d78 50%,#b86a00);filter:none}html[data-theme="light"] .gmTt i{color:#b86a00}html[data-theme="light"] .gmTt i:first-child{color:#8a2bb8}
+#gameBox .gmHd{font-size:15px;font-weight:800;margin:2px 2px 0}#gameBox .gmHd small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
 :where(#plSheet,#gameBox){--card:#22262c;--fg:#eceff3;--muted:#a9b1bc;--line:#363c45;--accent:#9cc3ff;--on-accent:#10141a;--good:#7fd99a;color:var(--fg)}
 :where(#plSheet,#gameBox) button{font:inherit;min-height:52px;border-radius:14px;border:0;background:var(--accent);color:var(--on-accent);font-weight:700;padding:0 18px;cursor:pointer}
 :where(#plSheet,#gameBox) button.ghost{background:transparent;color:var(--accent);border:2px solid var(--accent)}:where(#plSheet,#gameBox) .full{width:100%}:where(#plSheet,#gameBox) .muted{color:var(--muted);font-size:.9rem}
@@ -1211,8 +1212,8 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
   if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
-function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 스페이스 스타 ③ 보컬 드래곤 · 위 글은 '음감을 키워주는 게임'
-  b.innerHTML = '<div class="gmHd" style="margin-bottom:10px"><small>음감을 키워주는 게임</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
+function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 스페이스 스타 ③ 보컬 드래곤 · (12/18 사용자) 제목 '음감을 높여주는 게임들'을 멋지게
+  b.innerHTML = '<h2 class="gmTt"><i aria-hidden="true">♪</i><span>음감을 높여주는 게임들</span><i aria-hidden="true">♪</i></h2><div class="plEar">' + Play.menuHtml() + '</div>';
   b.querySelector('.gSo').insertAdjacentHTML('afterend', (window.StarVoice ? StarVoice.cardHtml() : '') + (window.VocalDefense ? VocalDefense.cardHtml() : '')); }
 /* (12/13 사용자 '구현해') 🌟 스페이스 스타 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
