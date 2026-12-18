@@ -19,6 +19,8 @@
 
   VD.createEngine = function ({ cfg, diff, dragon, rnd, context, stage }) {
     const spd = stageMul(cfg, "speed", stage), bossHp = stageMul(cfg, "bossHp", stage);
+    const walk = dragon.id === "red" ? cfg.tune.red.walk : cfg.difficulty[diff].enemySpeedMultiplier * spd;   // 적룡은 어느 난이도·스테이지에서도 걸음이 안 빨라짐(재촉하면 목에 힘이 들어감)
+    const tough = dragon.id === "red" ? cfg.tune.red.tough[diff] || 1 : cfg.tune.tough[diff] || 1;
     const C = cfg.common, D = cfg.difficulty[diff], T = cfg.tune, out = [], R = rnd || Math.random, emit = (type, o) => { out.push(Object.assign({ type }, o)); };
     const most = (T.swarm.most || {})[dragon.id] || Infinity, front = (range) => api.enemies.filter((e) => e.x <= range + 1e-9).sort((a, b) => a.x - b.x).slice(0, most);   // 한 번에 맞히는 수: 앞에 온 것부터. 화면 전체를 한꺼번에 맞히면 아무리 몰려와도 어려워지지 않음
     let lanes = []; const laneOf = () => { if (!S.inPack || !lanes.length) { lanes = Array.from({ length: S.pack }, (_, i) => S.pack < 2 ? R() * 2 - 1 : -1 + 2 * i / (S.pack - 1)); for (let i = lanes.length - 1; i > 0; i--) { const k = Math.floor(R() * (i + 1)); [lanes[i], lanes[k]] = [lanes[k], lanes[i]]; } } return lanes.pop(); };   // 한 떼는 높이를 고르게 나눠 겹쳐 보이지 않게
@@ -67,9 +69,9 @@
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
           const full = () => S.enemies.filter((e) => e.hp > 0).length >= T.swarm.screen; if (S.queue.length && S.waveT >= S.next && full()) S.next = S.waveT + T.swarm.stagger;   // (12/18 사용자 '한 화면에 최대 8개') 자리가 나면 하나씩 이어 나옴
-          while (S.queue.length && S.waveT >= S.next && !full()) { const kind = S.queue.shift(), hp = cfg.enemies[kind].hp * (T.tough[diff] || 1) * (kind === "boss" ? bossHp : 1), e = { id: ++id, kind, hp, max: hp, x: 1, lane: laneOf(), hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; if (++S.inPack < S.pack && S.queue[0] !== "boss") S.next += T.swarm.stagger; else { S.next += Math.max(T.swarm.stagger, S.gap * S.inPack - T.swarm.stagger * (S.inPack - 1)); S.inPack = 0; } emit("spawn", { e }); }
+          while (S.queue.length && S.waveT >= S.next && !full()) { const kind = S.queue.shift(), hp = cfg.enemies[kind].hp * tough * (kind === "boss" ? bossHp : 1), e = { id: ++id, kind, hp, max: hp, x: 1, lane: laneOf(), hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; if (++S.inPack < S.pack && S.queue[0] !== "boss") S.next += T.swarm.stagger; else { S.next += Math.max(T.swarm.stagger, S.gap * S.inPack - T.swarm.stagger * (S.inPack - 1)); S.inPack = 0; } emit("spawn", { e }); }
           for (const e of S.enemies) { if (e.hp <= 0) continue; if (e.hold > 0) { e.hold -= dt; continue; } if (e.stun > 0) continue;   /* 맞은 보스: 밀리고 고개가 돌아온 뒤에 다시 전진 */
-            const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * D.enemySpeedMultiplier * spd; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
+            const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * walk; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
         }
         if (S.enemies.length > 80 || (S.enemies.length && !alive())) S.enemies = S.enemies.filter((e) => e.hp > 0);
         if ((S.phase === "active" || S.phase === "recovery") && !S.queue.length && !alive() && !hits.length) { if (S.phase === "recovery" && S.rec > 0) return;   // 마지막 폭발이 끝난 뒤에
