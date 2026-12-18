@@ -1370,8 +1370,10 @@
       const LW = (l) => { const ws = Array.isArray(l[2]) && l[2].length ? l[2] : null, v = ws ? +ws[ws.length - 1][0] : +l[0]; return isFinite(v) ? v : +l[0]; };
       const ES = (j) => { const a = LN[j][0] - LEAD, p_ = LN[j - 1]; return p_ ? Math.min(LN[j][0] - 0.3, Math.max(a, LW(p_) + 0.8)) : a; };
       for (let j = 0; j < LN.length; j++) { if (t >= ES(j)) ci = j; else break; }
-      let early = false; if (ci < 0 || (LN[ci + 1] && t > LN[ci][1] + 3 && LN[ci + 1][0] - t > 5)) { ci++; early = true; }
-      const cur = LN[ci] || null, nxt = LN[ci + 1] || null, prv = !early && ci > 0 ? LN[ci - 1] : null;
+      // (12/19 사용자 '코덱스 안으로 바꿔' · [73] 코덱스) 첫 줄은 시작 1.3초 앞부터만 · 줄이 끝나고 3초 지나면(긴 간주·마지막 줄 뒤) 다음 줄 1.3초 앞까지 가사 숨김 — 상자는 그대로(깜빡임 없이)
+      //   예전: 첫 줄 전·긴 간주에 다음 줄을 미리 띄움 → 앞부분 가사가 빠진 클립에서 아직 안 부른 줄이 30초 동안 떠 '엉뚱한 가사'로 보였음
+      const early = false, hide = ci < 0 || t > LN[ci][1] + 3;
+      const cur = hide ? null : LN[ci] || null, nxt = hide ? null : LN[ci + 1] || null, prv = !hide && ci > 0 ? LN[ci - 1] : null;
       const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x))), pr = prv && cur ? ease((t - ES(ci)) / TR) : 1;   // 0→1 줄 바뀜 애니
       {
         // (12/10 사용자 '44로 하고 조금만 테두리를 줘서 더 두껍게') 가사 글꼴 = 나눔손글씨 다시 시작해(OFL, 앱에 들어 있음 · 자주 쓰는 한글 2,350자만) · 같은 색 테두리로 굵게 · 손글씨라 1.3배

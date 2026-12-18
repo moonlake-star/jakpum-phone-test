@@ -22,8 +22,13 @@ const lyr3 = { lines: [[1, 3, [[1, "사랑했던"], [2, "날들"]]], [3.5, 6, [[
 let x = D(0.2); assert.ok(x.includes("사랑했던") && x.includes("다시 오지 않아"), "첫 줄 전: 첫 줄 위·다음 줄 아래 대기");
 x = D(2.6); assert.ok(x.includes("사랑했던") && x.includes("다시 오지 않아"), "윗줄 끝나도 다음 줄 시작 전까지 그대로");
 x = D(3.4); assert.ok(x.includes("다시") && x.includes("끝 줄"), "다음 줄 시작 직전 올라오고 그다음 줄 대기");
-x = D(12); assert.ok(x.includes("끝") && !x.includes("다시"), "긴 간주: 다음 줄을 미리 위에");
-x = D(30); assert.ok(x.includes("끝"), "마지막 줄은 끝나도 유지");
+x = D(12); assert.ok(!x.includes("끝") && !x.includes("다시"), "긴 간주(줄 끝 3초 뒤): 가사 숨김(12/19 코덱스 안)");
+x = D(19); assert.ok(x.includes("끝"), "긴 간주 뒤 다음 줄 1.3초 앞부터 다시");
+x = D(24); assert.ok(x.includes("끝"), "마지막 줄 끝 3초 안은 그대로");
+x = D(30); assert.ok(!x.includes("끝"), "마지막 줄 끝 3초 뒤 숨김");
+{ const lyrF = { lines: [[30.3, 33, [[30.3, "첫줄"]]], [34, 36, [[34, "둘째"]]]] }; const F_ = (t) => { texts.length = 0; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrF }, t, 0, { full: true }); return texts.slice(); };
+  assert.ok(!F_(10).includes("첫줄") && !F_(10).includes("둘째"), "첫 줄 전(1.3초 앞보다 이전): 가사 안 띄움");
+  assert.ok(F_(29.1).includes("첫줄"), "첫 줄 1.3초 앞부터 띄움"); }
 { texts.length = 0; const lyrX = { lines: [[3.5, 6, [[3.5, "둘째"]]], [1, 3, [[1, "첫째"]]]] }; T.draw(el, { fps: 50, scale: [0, 2, 4, 5, 7, 9, 11], pts, lyr: lyrX }, 1.5, 0, { full: true }); assert.ok(texts.includes("첫째") && texts.includes("둘째"), "뒤섞인 줄도 시작 순서대로"); }
 // (12/10 사용자 '0.5초 더 당겨 · 올라오는 애니') 줄 바뀜 = 0.75초 앞 · 바뀌는 0.6초 동안 옛 윗줄·새 줄·그다음 줄 셋 다 그림
 x = D(2.85); assert.ok(x.includes("사랑했던") && x.includes("다시") && x.includes("끝 줄"), "올라오는 중: 옛 윗줄도 흐려지며 같이");
