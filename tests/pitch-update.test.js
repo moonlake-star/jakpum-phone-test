@@ -12,6 +12,6 @@ A.ok(/updBtn'\)\.onclick = async \(\) => \{ if \(P\.running\)/.test(h), "기록 
 console.log("pitch-update ok");
 (async () => {   // (12/18) 새 페이지인데 파일만 옛것인 경우를 알아챔
   const c = require("crypto"), v = c.createHash("sha256").update("새 파일").digest("hex").slice(0, 10), s = h.slice(h.indexOf("const updSha ="), h.indexOf("async function updCheck()"));
-  const go = async (cache, net) => { const UPD = { ok: new Set() }, e = { src: "x", getAttribute: () => "../play.js?v=" + v }; return new Function("UPD", "document", "fetch", "window", "crypto", s + "return updStale()")(UPD, { querySelectorAll: () => [e] }, async (u, o) => ({ ok: true, text: async () => o.cache === "reload" ? net : cache }), { crypto: c.webcrypto }, c.webcrypto); };
+  const go = async (cache, net) => { const UPD = { ok: new Set() }, e = { src: "https://x/play.js", getAttribute: () => "../play.js?v=" + v }; return new Function("UPD", "document", "fetch", "window", "crypto", s + "return updStale()")(UPD, { querySelectorAll: () => [e] }, async (u, o) => ({ ok: true, text: async () => o.cache === "reload" ? net : cache }), { crypto: c.webcrypto }, c.webcrypto); };
   A.strictEqual(await go("새 파일", "새 파일"), false, "맞으면 조용함"); A.strictEqual(await go("옛 파일", "새 파일"), true, "옛 파일이면 새 버전 알림"); A.strictEqual(await go("옛 파일", "옛 파일"), false, "서버도 아직 옛것이면 기다림(되풀이 안 함)");
 })().catch((e) => { console.error(e); process.exit(1); });
