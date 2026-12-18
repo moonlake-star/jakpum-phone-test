@@ -37,7 +37,7 @@
     for (const p of o.plays || gamePlays(o.who, o.store)) { const d = day(p.day); d.g += N(p.s); d.n++; }
     return by;
   }
-  const gkey = (p) => p.g + (p.g === "fall" || p.g === "star" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
+  const gkey = (p) => p.g + (p.g === "fall" || p.g === "star" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) + "/" + N(p.n) : p.g === "quiz" ? p.l || "" : "");
   function bests(plays) {   // 끝까지 한 판이 같은 종목·난이도의 예전 기록을 넘은 것(첫 판은 제외 — 비교할 '나'가 있어야)
     const top = {}, out = [];
     for (const p of plays) { if (!p.e || p.v == null) continue; const k = gkey(p), v = N(p.v), hi = !!HI[p.g];

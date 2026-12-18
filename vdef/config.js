@@ -96,23 +96,13 @@
     },
     {
      "wave": 2,
-     "counts": { "wisp": 10, "swift": 4, "armored": 0, "giant": 0, "boss": 0 },
+     "counts": { "wisp": 10, "swift": 4, "armored": 2, "giant": 0, "boss": 0 },
      "spawnIntervalSeconds": 1.4
     },
     {
      "wave": 3,
-     "counts": { "wisp": 12, "swift": 5, "armored": 3, "giant": 0, "boss": 0 },
-     "spawnIntervalSeconds": 1.25
-    },
-    {
-     "wave": 4,
-     "counts": { "wisp": 14, "swift": 6, "armored": 4, "giant": 2, "boss": 0 },
+     "counts": { "wisp": 12, "swift": 6, "armored": 4, "giant": 2, "boss": 1 },
      "spawnIntervalSeconds": 1.1
-    },
-    {
-     "wave": 5,
-     "counts": { "wisp": 16, "swift": 8, "armored": 5, "giant": 3, "boss": 1 },
-     "spawnIntervalSeconds": 1.0
     }
    ],
    "analysis": { "pitchRangeHz": [60, 1000], "confidenceThresholdProposal": 0.8, "frameMs": [40, 60], "hopMs": 10, "goldGraphWindowSeconds": 6, "blueGraphWindowSeconds": 2, "goldGraphRangeCents": 250, "blueGraphRangeCents": 200, "graphRefreshHz": [30, 60] },
