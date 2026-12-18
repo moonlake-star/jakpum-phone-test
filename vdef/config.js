@@ -136,30 +136,37 @@
     /* 청룡 (12/14 사용자) 제시음 두 개를 오감: 난이도마다 반음·2·3·4반음(width), 빨리 오갈수록 빨리 참(rateRef Hz일 때 1배, rateMul 범위) */
     blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.5, 10], rateRef: 5, rateMul: [.3, 2], fitMul: [.4, 1.3], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
       slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.5, 12] },
-    red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .5, waitHintSeconds: 4,
+    red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .8, waitHintSeconds: 4,
       spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
       
       /* (12/14 사용자 '단단한 톤 감지를 올려야') 실제 가수가 숨 섞어 부른 모음 1,620개 ↔ 또렷·단단하게 부른 모음으로 맞춤. 예전 식은 숨 섞인 소리를 68~82% 통과시킴 → 배음 또렷함(CPP)을 주로 봄: 쉬움·보통·어려움에서 숨 섞인 소리 통과 약 37·28·18% */
-      firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, firmPass: { easy: .45, normal: .55, hard: .65 }, firmWarn: .55, firmWeight: .7, hissRatio: .35 },
+      firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, firmPass: { easy: .45, normal: .55, hard: .65, legend: .7, myth: .74, beyond: .78 }, firmWarn: .55, firmWeight: .85, hissRatio: .35 },
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
        ease = 대신 음정 허용 폭·충전 시간·걸음 속도의 차이를 줄인 값(개발 패키지 balance 위에 덮음). 모의 선수 세 명(초보·보통·잘함)으로 맞춘 시작값 */
-    swarm: { screen: 8, stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] } },
+    swarm: { screen: 8, stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] },
+      legend: { count: 1.9, by: { red: 1.5 }, pack: [4, 7] }, myth: { count: 2.1, by: { red: 1.5 }, pack: [5, 7] }, beyond: { count: 2.3, by: { red: 1.5 }, pack: [5, 8] } },
+    /* (12/18 사용자 '금룡 적룡의 난이도를 스페이스소닉처럼 분화') 쉬움·보통·어려움 위에 전설·신화·초월(금룡·적룡). 어려움을 바탕으로 더 빠르고(speed) 단단하고(hp) 판정이 좁아짐(금룡 음정 폭 · 적룡 단단함). 앞 단계를 이기면 다음이 열림. 실제로 불러 본 값이 아닌 시작값 */
+    above: { legend: { goldToleranceCents: 30, enemySpeedMultiplier: 1.22 }, myth: { goldToleranceCents: 25, enemySpeedMultiplier: 1.29 }, beyond: { goldToleranceCents: 20, enemySpeedMultiplier: 1.36 } }, tough: { legend: 1.1, myth: 1.2, beyond: 1.3 },
+    /* (12/18 사용자 '한 판 더 다음에는 다음 스테이지') 이기면 다음 스테이지: 요괴 수 +12% · 걸음 +6% · 보스 체력 +20%씩, 끝없이 세지지는 않게 [더하는 비율, 최대 배율] */
+    stage: { count: [.12, 1.8], speed: [.06, 1.5], bossHp: [.2, 3] },
     ease: { easy: {}, normal: { goldToleranceCents: 40 }, hard: { goldToleranceCents: 35, goldChargeSeconds: 9, enemySpeedMultiplier: 1.15 } },
-    easeRed: { easy: {}, normal: { pitchToleranceCents: 40 }, hard: { pitchToleranceCents: 35 } },
+    /* (12/18 사용자 '적룡 모드에서는 음정 위치는 어느 정도 봐주자 · 단단한 톤이 우선') 음정 폭을 반음 안팎으로 넓힘 */
+    easeRed: { easy: { pitchToleranceCents: 100 }, normal: { pitchToleranceCents: 90 }, hard: { pitchToleranceCents: 80 } }, aboveRed: { legend: { pitchToleranceCents: 75 }, myth: { pitchToleranceCents: 70 }, beyond: { pitchToleranceCents: 65 } },
     attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },
     streak: { perSecond: .1, max: .8, grace: .15, fade: 3 },   // (12/18 사용자 '길게 유지할수록 모으는 속도에 가산점') 맞는 소리를 이어 가면 1초마다 +10%, 최대 1.8배. 0.15초 넘게 벗어나면 빠르게 줄고, 멈추면 처음부터
     release: { auto: true, fullGuard: .75, quietSeconds: .04, maxSeconds: .25, drop: .2, peakFade: .5, nowDrop: .3, nowBack: .42, nowFade: .6 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
     calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },
     /* (12/14 사용자) 편한 음(말하듯 낸 소리) → 남녀 자동 판별(sexAt 이상이면 여자) → 제시음 범위. up = 편한 음에서 위로 [가장 낮은, 가장 높은] 반음, cap = 부르기 무리 없는 위쪽 끝, span = 최소 너비(편한 음이 높으면 아래로 넓힘) */
-    notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72 } } },
+    notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15], legend: [0, 15], myth: [0, 15], beyond: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63, legend: 63, myth: 63, beyond: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72, legend: 72, myth: 72, beyond: 72 } } },
     prompt: { toneSeconds: 1.8, againSeconds: 1.4, jump: .15, jumpStop: .12 },
     records: { keep: 60 }
   };
   const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === "object") freeze(v); }); return Object.freeze(o); };
-  const over = (o, e) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.assign({}, v, e[k])])), diff = over(balance.difficulty, tune.ease); diff.master = Object.assign({}, diff.hard);   // 달인 = 청룡 4반음용(몬스터는 어려움과 같음)
-  VD.config = freeze(Object.assign({}, balance, { tune, difficulty: diff, red: Object.assign({}, balance.red, { difficulty: over(balance.red.difficulty, tune.easeRed) }) }));
+  const over = (o, e) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.assign({}, v, e[k])])), diff = over(balance.difficulty, tune.ease), red = over(balance.red.difficulty, tune.easeRed); diff.master = Object.assign({}, diff.hard); Object.keys(tune.above).forEach((k) => { diff[k] = Object.assign({}, diff.hard, tune.above[k]); red[k] = Object.assign({}, red.hard, tune.aboveRed[k]); });   // 달인 = 청룡 4반음용(몬스터는 어려움과 같음)
+  VD.config = freeze(Object.assign({}, balance, { tune, difficulty: diff, red: Object.assign({}, balance.red, { difficulty: red }) }));
   VD.VERSION = "1.3.0";
-  VD.DIFFS = [["easy", "쉬움"], ["normal", "보통"], ["hard", "어려움"], ["master", "달인"]];
+  VD.DIFFS = [["easy", "쉬움"], ["normal", "보통"], ["hard", "어려움"], ["master", "달인"], ["legend", "전설"], ["myth", "신화"], ["beyond", "초월"]];   // 순서 = 기록의 숫자(game-log.js VDIF와 같게)
+  VD.diffsOf = (dg) => VD.DIFFS.filter(([k]) => dg.pair ? !tune.above[k] : k !== "master");   // 청룡은 음 간격(반음~4반음)으로, 금룡·적룡은 스페이스소닉처럼 여섯 단계
   VD.ENEMY_NAME = { wisp: "먹구름 요괴", swift: "질풍 요괴", armored: "흑갑 요괴", giant: "거대 마령", boss: "암흑룡" };
 })(typeof window !== "undefined" ? window : this);
