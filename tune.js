@@ -1896,7 +1896,7 @@
       put_("tilt", sc("기울기", P(b, "tilt"), { step: 10, min: -300, max: 300, def: 0, vert: true, fmt: cents_, ico: "tilt", px: 8 }));
       put_("vib", sc("비브라토", P(b, "vib"), { step: 0.25, min: 0, max: 2, def: 1, vert: true, fmt: (v) => `${Math.round(v * 100)}%`, ico: "vib", px: 10 }));
       put_("fmt", sc("포먼트", P(b, "formant"), { step: 0.25, min: -3, max: 3, def: 0, vert: true, fmt: (v) => (v ? (v > 0 ? "+" : "−") + Math.abs(v) : "0"), ico: "fmt", px: 10 }));
-      put_("gain", sc("게인", P(b, "gain_db"), { step: 1, min: -25, max: 12, def: 0, vert: true, fmt: (v) => (v <= -25 ? "무음" : v ? `${v > 0 ? "+" : ""}${Math.round(v)}dB` : "0"), ico: "gain", px: 10 }));
+      put_("gain", sc("볼륨", P(b, "gain_db"), { step: 1, min: -25, max: 12, def: 0, vert: true, fmt: (v) => (v <= -25 ? "무음" : v ? `${v > 0 ? "+" : ""}${Math.round(v)}dB` : "0"), ico: "gain", px: 10 }));
       put_("atk", sc("어택", P(b, "attack"), { step: 0.25, min: -1, max: 1, def: 0, vert: true, fmt: (v) => (v ? (v > 0 ? "단단 " : "부드 ") + Math.round(Math.abs(v) * 100) + "%" : "0"), ico: "attack", px: 10 }));   // (11/24 · 멜로다인 Attack Speed) 음 시작: + 단단 · − 부드럽게
       v4Paint = () => cs.forEach(c => c._paint && c._paint());
       const tp0 = tPaint; tPaint = () => { tp0(); v4Paint(); };
