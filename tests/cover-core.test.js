@@ -50,7 +50,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 음악 창: 노래 모양 위에서 시작할 곳을 끌어 고름
   assert(app.includes("노란 손잡이를 끌면 그 앞부분은 빠집니다.") && app.includes("mfBy:-0.5") && !app.includes("노래에서 시작할 곳"));
   // (12/15) 가사 창 두 곳 모두 맨 위가 자동 맞추기 · 예상 시간
-  assert(app.includes('"가사 자막", true, `${run ? autoB() : ""}') && app.includes('"가사 전체", true') && app.includes('return ["가사", true, `${run ? autoB() : ""}'))   // (12/15 재검토) 맞추는 중에만 진행 표시
+  assert(app.includes('"가사 자막", true, `${run ? autoB() : ""}') && app.includes('"가사 전체", true') && app.includes(': "가사", true, `${run ? autoB() : ""}'))   // (12/15 재검토) 맞추는 중에만 진행 표시
   assert.strictEqual(C.fitEst(240), 100); assert.strictEqual(C.fitEst(240, [2, 1]), 150); assert.strictEqual(C.fitEst(240, [99]), 500); assert.deepStrictEqual([0, 45, 60, 100].map(C.minSec), ["0초", "45초", "1분", "1분 40초"]);
   // (12/15) 가사 맞추기 창을 띄운 채 시간 막대를 밀 수 있음(창이 아래에 붙고 가림막이 없음)
   assert(app.includes('n === "sync" || n === "tap" || n === "miss"') && app.includes('$("#dim").classList.toggle("on", !dk)'));
@@ -78,7 +78,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 수동 입력·붙여 넣기 창에 '넣고 자동 싱크'
   assert(app.includes('data-a="pasteAuto"') && app.includes("again = S.mus && S.song"));
   // (12/15) 가사 설계 재검토: 확인 필요 알림·고치기 화면(그 줄만 옮김)·넣지 못한 줄·저장 전 알림
-  assert(app.includes('data-a="fix"') && app.includes("빨간 선 자리에서 시작") && app.includes("끝은 그대로") && app.includes("빨간 선 자리에서 끝") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
+  assert(app.includes('data-a="fix"') && app.includes("빨간 선에서 시작") && app.includes("끝은 그대로") && app.includes("빨간 선에서 끝") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
   assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
