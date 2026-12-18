@@ -75,11 +75,13 @@ export function title(g, W, HH, t, end, so, sg, low) {
   let u = W * (v ? .052 : .034); const bh = () => z * (1.45 + (L.length - 1) * 1.25) + u * ((so[1] ? 3 : 1.25) + (sg ? .5 : 0)), k = Math.min(1, HH * .56 / bh()); z *= k; u *= k;
   // (12/18 사용자 '제목이 2줄일때 차례로') 둘째 줄은 첫 줄 글자가 다 나온 뒤 — 뒤 순서(밑줄·가수·Covered By)도 그만큼 뒤로
   if (L.length > 1) { const n0 = [...L[0]].length; sh = (n0 - 1) * Math.min(.12, 1 / n0) + .5; }
-  t /= Math.min(1, end / (5.4 + sh));
+  // (12/18 사용자 '제목 나오고 난 후 약간 텀을 두고 아래 바 이후가') 밑줄은 제목 마지막 글자가 다 나온 0.5초 뒤, 가수·Covered By는 그 뒤로 같은 간격
+  const nl = [...L[L.length - 1]].length, b = .4 + sh + (nl - 1) * Math.min(.12, 1 / nl) + .9 + .5;
+  t /= Math.min(1, (end - 1.2) / (b + 3.2));   // 짧은 제목 화면이면 빨리 — 사라지기 전에 모두 나오게
   const y0 = (low && !v ? HH * .64 - bh() : HH * (v ? .42 : .48) - bh() / 2) + z / 2; L.forEach((x, i) => put(W / 2, y0 + i * z * 1.25, z, 700, x, .05, 1, .4 + (i ? sh : 0)));
-  let y = y0 + (L.length - 1) * z * 1.25 + z * .95; const lw = W * .17 * fl(t, 1.1 + sh, .9); g.globalAlpha = .85 * al; g.fillRect(W / 2 - lw, y, lw * 2, Math.max(1, W * .002));
-  y += u * 1.25; if (so[1]) { put(W / 2, y, fit(so[1], u * 1.12, 400, .08), 400, so[1], .08, fl(t, 1.5 + sh, .8)); y += u * 1.75; }
-  if (sg) { const c = `Covered By ‘${sg}’`; put(W / 2, y, fit(c, u, 400, .04), 400, c, .04, fl(t, 3.3 + sh, 1)); }   // (12/17) Covered By는 가수 이름보다 한참 뒤에
+  let y = y0 + (L.length - 1) * z * 1.25 + z * .95; const lw = W * .17 * fl(t, b, .9); g.globalAlpha = .85 * al; g.fillRect(W / 2 - lw, y, lw * 2, Math.max(1, W * .002));
+  y += u * 1.25; if (so[1]) { put(W / 2, y, fit(so[1], u * 1.12, 400, .08), 400, so[1], .08, fl(t, b + .4, .8)); y += u * 1.75; }
+  if (sg) { const c = `Covered By ‘${sg}’`; put(W / 2, y, fit(c, u, 400, .04), 400, c, .04, fl(t, b + 2.2, 1)); }   // (12/17) Covered By는 가수 이름보다 한참 뒤에
   g.restore();
 }
 
