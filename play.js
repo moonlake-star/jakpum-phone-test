@@ -841,7 +841,7 @@
     // (12/12 사용자 '몬스터를 잔챙이라 하지 말고 그럴싸한 영어 이름') 스테이지 × 순서(아이콘 👾 👻 🛸 과 맞춤)
     const MOB_NAME = [["Bit Crawler", "Static Wisp", "Scout Drone"], ["Byte Raider", "Echo Phantom", "Saucer Striker"], ["Glitch Reaver", "Hollow Wraith", "Void Interceptor"]];
     // (12/18 사용자 확정) 귀로 음을 맞히는 걸 방해하는 것들 — 볼마다 하나, 스테이지가 바뀌면 순서도 한 칸 밀림
-    const BALL_NAME = ["음치놀림", "화음착각", "음정불안", "노래못함"], ballName = (o, j) => BALL_NAME[(F.fi + o.stage - 1 + j) % BALL_NAME.length];
+    const BALL_NAME = ["음치놀림", "화음착각", "음정불안", "노래못함", "박치놀림", "자신감뚝", "음감없음", "높낮이혼란"], ballName = (o, j) => BALL_NAME[(F.fi + o.stage - 1 + j) % BALL_NAME.length];
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3", "dif4", "dif5"); if (F.dif) fa.classList.add("dif" + F.dif); } };
