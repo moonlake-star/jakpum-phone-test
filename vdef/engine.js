@@ -34,16 +34,16 @@
       /* 관통 공격: 사거리 안의 적이(앞에서부터 most마리까지) 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
       attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind, E = 0 }) {
         const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length };
-        list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, push: E / 100 * T.boss.push / pieces, sum: d, k, last: i === pieces - 1 }); });
+        list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, push: E / 100 * T.boss.push / pieces, knock: (T.knock.base + T.knock.perE * E / 100) * ((T.knock.by || {})[dragon.id] || 1) / pieces, sum: d, k, last: i === pieces - 1 }); });
         if (!list.length) delete atks[k]; return list.length; },
-      tick(damage, range = 1) { const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, push: T.boss.push * T.boss.beamPush, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
+      tick(damage, range = 1) { const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, push: T.boss.push * T.boss.beamPush, knock: T.knock.beam, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
     };
     const M = dragon.create(api);
     const alive = () => S.enemies.some((e) => e.hp > 0);
     function strike(h) {
       const e = h.e, a = atks[h.k]; if (a) a.left--;
-      if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (e.kind === "boss" && !kill) { e.push = (e.push || 0) + (h.push || 0); if (!h.beam) e.stun = T.boss.stun; }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
-        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; } S.why = null; S.dying = true; S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+      if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (!kill) { const B = e.kind === "boss"; e.push = (e.push || 0) + (B ? h.push || 0 : h.knock || 0); if (!h.beam) e.stun = Math.max(e.stun || 0, B ? T.boss.stun : T.knock.stun); }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
+        if (kill) { e.gone = true; S.stats.kills++; const up = T.killHeal[e.kind] || 0; if (up && S.hp > 0 && S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + S.maxHp * up / 100); emit("heal", {}); } if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; } S.why = null; S.dying = true; S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
       if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
     }
     function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦

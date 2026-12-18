@@ -52,24 +52,24 @@
     }
   });
 
-  /* ═══ 청룡: 비브라토 ═══ (12/14 사용자) 한 음이 아니라 제시음 두 개(아래 음 ↔ 위 음)를 오감. 빨리 오갈수록 빨리 참 */
+  /* ═══ 청룡: 비브라토 ═══ (12/14 사용자) 한 음이 아니라 제시음 두 개(아래 음 ↔ 위 음)를 오감. 고르고 매끄럽게 오갈수록 빨리 참(12/18 사용자) */
   VD.dragon({
-    id: "blue", name: "청룡", skill: "비브라토", pair: (c, d) => c.tune.blue.width[d] || 1, how: "두 음을 번갈아 오가요. 빠를수록 여의주가 빨리 차요", verb: "소리를 멈추면 연발! · 여의주를 누르면 제시음", graph: "pitch", window: (c) => c.analysis.blueGraphWindowSeconds, range: (c) => c.analysis.blueGraphRangeCents,
+    id: "blue", name: "청룡", skill: "비브라토", pair: (c, d) => c.tune.blue.width[d] || 1, how: "위 음과 아래 음을 고르고 매끄럽게 오가요. 천천히 해도 돼요", verb: "소리를 멈추면 연발! · 여의주를 누르면 제시음", graph: "pitch", window: (c) => c.analysis.blueGraphWindowSeconds, range: (c) => c.analysis.blueGraphRangeCents,
     tiers: ["청파탄 3연사", "나선파 5연사", "뇌룡진 7연사", "창해회오리"], colors: { main: "#6fe6ff", line: "#5ff0ff", glow: "#38a8ff" }, tol: (D, c) => c.tune.blue.centerTol[0],
     create(api) {
-      const { D, cfg } = api, B = cfg.tune.blue, wd = B.width[api.diff] || 1, mid = wd * 50, tolC = B.centerTol[0] + B.centerTol[1] * wd, short = B.reach[0] + B.reach[1] * wd, minQ = B.minQuality[api.diff] || 60, VD2 = { blueCenterToleranceCents: tolC, blueRateHz: B.rateHz }, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), K = streak(cfg.tune.streak), shots = []; let buf = [], st = "wait", m = null, q = null, k = 0, rate = 5.5, on0 = null, valid = false, fit = 0, ec = 1, ea = 1, form = [], keep = [], vt = 0, shown = false;
+      const { D, cfg } = api, B = cfg.tune.blue, wd = B.width[api.diff] || 1, mid = wd * 50, tolC = B.centerTol[0] + B.centerTol[1] * wd, short = B.reach[0] + B.reach[1] * wd, minQ = B.minQuality[api.diff] || 60, VD2 = { blueCenterToleranceCents: tolC, blueRateHz: B.rateHz }, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), K = streak(cfg.tune.streak), shots = []; let buf = [], st = "wait", m = null, q = null, k = 0, rate = 5.5, on0 = null, valid = false, fit = 0, even = 0, ec = 1, ea = 1, form = [], keep = [], vt = 0, shown = false;
       function look(t) {
         const [w0, w1] = cfg.vibrato.analysisWindowSeconds, w = cl((B.minCycles + 1.2) / rate, w0, w1), s = buf.filter((p) => p.t > t - w), span = s.length > 1 ? t - s[0].t : 0;
-        m = span > .45 ? VD.vibrato(s, B) : null; if (m && m.rate) rate += (cl(m.rate, 1.5, 9) - rate) * .2; if (m && m.center != null) m.center -= mid; q = m ? VD.vibScore(m, VD2, cfg.vibrato) : null;   // 여기부터 중심 = 두 음의 가운데와의 차이
+        m = span > .45 ? VD.vibrato(s, B) : null; if (m && m.rate) rate += (cl(m.rate, 1.2, 9) - rate) * .2; else if (m) rate += (1.2 - rate) * .06;   /* 주기를 못 찾으면 느린 비브라토일 수 있어 보는 시간을 늘림(코덱스) */ if (m && m.center != null) m.center -= mid; q = m ? VD.vibScore(m, VD2, cfg.vibrato) : null;   // 여기부터 중심 = 두 음의 가운데와의 차이
         const near = buf.filter((p) => p.t > t - B.centerSeconds && p.c != null).map((p) => p.c), ctr = m && m.ok ? m.center : near.length > 12 ? mean(near) - mid : null, [a0, a1] = B.ampRatio.map((x) => x * mid), [r0, r1] = B.rateHz, flat = !!m && m.spread != null && m.spread < Math.max(B.straightMaxCents, a0 * .6);
         const up = !!m && m.ok && m.center + m.amp < mid - short, dn = !!m && m.ok && m.center - m.amp > short - mid;   // 위 음·아래 음에 못 미침
         valid = !!(m && m.ok && !up && !dn && Math.abs(m.center) <= tolC && m.rate >= r0 && m.rate <= r1 && m.amp >= a0 && m.amp <= a1 && m.cycles >= B.minCycles && q.total >= minQ);
         const part = m && m.amp >= a0 * .6 ? up && !dn ? "small" : dn && !up ? "deep" : "" : ""; st = valid ? "ok" : ctr != null && Math.abs(ctr) > (flat ? mid + 40 : m && m.ok ? tolC : tolC + mid) ? (ctr > 0 ? "high" : "low") : part ? part : !m || m.spread == null ? "form" : flat ? "straight" : m.ok && m.rate > r1 ? "fast" : m.ok && m.rate < r0 ? "slow" : m.ok && m.amp > a1 ? "wide" : m.ok && m.amp < a0 ? "small" : "form";
         /* (12/14 사용자 '음높이와 음간격에 잘 맞출수록 더 빨리 차게') 가운데 높이의 어긋남과 간격의 어긋남을 0~1로 */
-        ec = valid ? cl(Math.abs(m.center) / tolC, 0, 1) : 1; ea = valid ? cl(Math.abs(m.amp - mid) / (mid * .6), 0, 1) : 1; fit += ((valid ? 1 - (ec + ea) / 2 : 0) - fit) * (valid ? .25 : 1);
+        ec = valid ? cl(Math.abs(m.center) / tolC, 0, 1) : 1; ea = valid ? cl(Math.abs(m.amp - mid) / (mid * .6), 0, 1) : 1; fit += ((valid ? 1 - (ec + ea) / 2 : 0) - fit) * (valid ? .25 : 1); even += ((valid ? (q.regularity * .6 + q.amplitude * .4) / 100 : 0) - even) * (valid ? .25 : 1);   // 고르기: 한 번 오가는 길이(0.6) + 폭(0.4)이 얼마나 일정한가
         return ctr;
       }
-      const tip = () => fit >= .7 ? (m.rate >= B.rateRef ? "완벽해요! 빠르게 차고 있어요" : "정확해요 · 빨리 오가면 더 빨리 차요") : ec >= ea ? (m.center > 0 ? "조금만 낮추면 더 빨리 차요" : "조금만 높이면 더 빨리 차요") : m.amp < mid ? "간격을 조금 넓히면 더 빨리 차요" : "간격을 조금 좁히면 더 빨리 차요";
+      const tip = () => even < .55 ? "서두르지 말고 · 같은 간격으로 고르게 오가요" : fit >= .7 ? "아주 고르고 매끄러워요! 빠르게 차고 있어요" : ec >= ea ? (m.center > 0 ? "조금만 낮추면 더 빨리 차요" : "조금만 높이면 더 빨리 차요") : m.amp < mid ? "간격을 조금 넓히면 더 빨리 차요" : "간격을 조금 좁히면 더 빨리 차요";
       return {
         frame(f, live) {
           const was = g.up(f.cents != null, f.dt); buf.push({ t: f.t, c: f.cents }); while (buf.length && buf[0].t < f.t - cfg.vibrato.analysisWindowSeconds[1] - .1) buf.shift();
@@ -77,13 +77,13 @@
           if (!live) return;
           if (g.on) { H.voiced += f.dt; if (st === "high" || st === "low") api.addE(-D.pitchLossPctPointsPerSecond * f.dt); else H.good += f.dt;
             K.add(valid, f.dt); if (valid) { if (on0 !== -1) { form.push(f.t - on0); on0 = -1; } H.add(f.dt); vt += f.dt; if (k % 5 === 0) keep.push({ rate: m.rate, amp: m.amp, center: m.center, reg: q.regularity, q: q.total });
-              const mul = cl(B.slowdownFloor + (1 - B.slowdownFloor) * (q.total - minQ) / Math.max(1, (100 - minQ) * .5), B.slowdownFloor, 1) * cl(m.rate / B.rateRef, B.rateMul[0], B.rateMul[1]) * (B.fitMul[0] + (B.fitMul[1] - B.fitMul[0]) * fit); api.addE(100 * f.dt / D.blueChargeSecondsAfterDetection * mul * K.mul()); } else if (H.now && st !== "form") H.end(); }
+              const mul = cl(B.slowdownFloor + (1 - B.slowdownFloor) * (q.total - minQ) / Math.max(1, (100 - minQ) * .5), B.slowdownFloor, 1) * cl(Math.pow(m.rate / B.rateRef, B.ratePow), B.rateMul[0], B.rateMul[1]) * (B.evenMul[0] + (B.evenMul[1] - B.evenMul[0]) * even * even) * (B.fitMul[0] + (B.fitMul[1] - B.fitMul[0]) * fit); api.addE(100 * f.dt / D.blueChargeSecondsAfterDetection * mul * K.mul()); } else if (H.now && st !== "form") H.end(); }
           else { K.add(false, f.dt); if (g.fresh) { st = "wait"; return; } if (released(api, g, f.quiet)) { this.fire(); return; } if (!cfg.tune.release.auto || api.E < cfg.common.minFireEnergyPct) api.addE(-silenceLoss(D, was, g.sil)); if (g.sil > D.silenceGraceSeconds) { H.end(); st = api.E > 0 ? "silent" : "wait"; } }
           if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
         },
         fire() { const A = cfg.attack, r = shoot(api, "blue", (b, t) => ({ damage: (e) => Math.max(b * A.blueDamageMultiplier, e.max <= 25 ? A.blueSmallEnemyMinDamage : 0), pieces: t.blueHits, gap: cfg.tune.attack.blueGap, travel: cfg.tune.attack.travel * .8 })); if (r && !r.weak) { K.reset(); H.end(); shots.push(r.E); } return r; },
         reset() { K.reset(); H.end(); g.reset(); buf = []; st = "wait"; valid = false; on0 = null; m = q = null; }, resume() { this.reset(); }, stop() { H.end(); },
-        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, bonus: K.mul(), full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 나타나면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : ({ ok: m && valid ? tip() : "좋아요 · 그대로 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "두 음을 번갈아 오가요", fast: "천천히 해도 좋아요 · 힘을 빼요", slow: "조금 더 빨리 오가요", wide: "폭을 조금 줄여요", small: "위 음까지 조금 더 올려요", deep: "아래 음까지 조금 더 내려요", silent: "조금만 더 모아요 · 다시 소리 내요", form: "두 음을 오가는 중…", wait: "두 음을 번갈아 편안하게 오가요" })[st] }),
+        view: () => ({ state: st, cents: g.on && m ? m.center : null, hold: H.now, bonus: K.mul(), full: api.E >= 100, rate: g.on && m && m.ok ? m.rate : null, reg: g.on && q ? q.regularity : null, valid, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 나타나면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : ({ ok: m && valid ? tip() : "좋아요 · 그대로 이어 가요", high: "가운데 음이 조금 높아요", low: "가운데 음이 조금 낮아요", straight: "두 음을 번갈아 오가요", fast: "천천히 해도 좋아요 · 힘을 빼요", slow: "끊지 말고 두 음을 이어서 오가요", wide: "폭을 조금 줄여요", small: "위 음까지 조금 더 올려요", deep: "아래 음까지 조금 더 내려요", silent: "조금만 더 모아요 · 다시 소리 내요", form: "두 음을 오가는 중…", wait: "두 음을 번갈아 편안하게 오가요" })[st] }),
         report: () => Object.assign(H.report(), { shots: shots.slice(), formTime: form.length ? med(form) : null, vibTime: vt, vibRate: keep.length ? med(keep.map((x) => x.rate)) : null, vibAmp: keep.length ? med(keep.map((x) => x.amp)) : null, vibCenter: keep.length ? med(keep.map((x) => x.center)) : null, vibReg: keep.length ? med(keep.map((x) => x.reg)) : null })
       };
     }

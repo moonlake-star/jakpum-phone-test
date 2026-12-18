@@ -134,8 +134,9 @@
     analysis: { hopMs: 20, nowMs: 26, winMs: 43, gateOff: .55, minGate: .003, staleMs: 700, lagMs: 260, resumeIgnoreMs: 120 },   // hop 10ms 제안 → 20ms(폰 계산량, 비브라토 8Hz도 한 주기 6점)
     voice: { confirmMs: 80, goldSmoothMs: 120 },   // 무음 뒤 이만큼 이어져야 '다시 소리 냄'으로 봄(한 장면 잡음이 무음 유예를 되돌리지 않게)
     /* 청룡 (12/14 사용자) 제시음 두 개를 오감: 난이도마다 반음·2·3·4반음(width), 빨리 오갈수록 빨리 참(rateRef Hz일 때 1배, rateMul 범위) */
-    blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.5, 10], rateRef: 5, rateMul: [.3, 2], fitMul: [.4, 1.3], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
-      slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.5, 12] },
+    blue: { width: { easy: 1, normal: 2, hard: 3, master: 4 }, rateHz: [1.2, 10], rateRef: 5, rateMul: [.75, 1.1], ratePow: .3, evenMul: [.2, 1.2], fitMul: [.4, 1.15], minCycles: 2, minQuality: { easy: 50, normal: 55, hard: 60, master: 60 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
+      slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.2, 12] },
+    /* ↑ (12/18 사용자 '주기가 느려도 차오르게 · 속도보다 위 음과 아래 음을 균일하게 오가는 것이 더 중요') 예전엔 빠르기가 0.3~2배로 가장 컸음 → 고르기(evenMul: 한 번 한 번의 길이와 폭이 얼마나 같은가) 0.2~1.2배, 두 음에 정확히 닿기(fitMul) 0.4~1.15배, 빠르기는 0.75~1.1배로 거의 덤 */
     red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .8, waitHintSeconds: 4,
       spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
       
@@ -144,7 +145,7 @@
       /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음.
          (12/18 사용자 녹음) 바르게 낸 “아!” 15번도 자기 위쪽 값의 0.3배까지 흔들려서 firmOwn .6 → .25(숨 섞인 소리는 0.1배 안팎이라 그대로 걸러짐)
          난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
-      firmOwn: .25, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.65, myth: 1.9, beyond: 2.2 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
+      firmOwn: .25, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.8, myth: 2.2, beyond: 2.7 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
       hissRatio: .35,
       ear: { hz: [50, 1000], conf: .6, near: .12, sub: 2.5, subKeep: 3, subUp: .75, sure: .6, hold: .25, fade: .5, back: .12, minVoiced: 2, holdMax: .3 } },   // 짧은 “아!”를 알아듣는 귀(voice.js shortEar). hold 방금 크기의 이 비율까지는 이어진 소리 · holdMax 음을 놓친 채 크기만으로 이어 줄 최대 시간(초)
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
@@ -163,6 +164,8 @@
     easeRed: { easy: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .15, beamRamp: 0 }, normal: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .25, beamRamp: .5 }, hard: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .35, beamRamp: 1 } },
     aboveRed: { legend: { beamMaxSeconds: 4.5, toneWeight: .45, beamRamp: 1.6 }, myth: { beamMaxSeconds: 5, toneWeight: .55, beamRamp: 2.2 }, beyond: { beamMaxSeconds: 5.5, toneWeight: .65, beamRamp: 2.8 } },
     attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
+    killHeal: { wisp: .5, swift: .5, armored: 1, giant: 1.6, boss: 0 },   // (12/18 사용자 '몬스터를 죽일 때도 체력이 소폭 채워지게 기본으로') 물리칠 때마다 차는 체력(%)
+    knock: { base: .05, perE: .1, beam: .002, stun: .3, by: { red: .3 } },   // (12/18 사용자 '화염을 맞고 죽지 않은 것들은 뒤로 밀려나게') 보스 말고 나머지: base + perE×(에너지/100)만큼 뒤로(화면 폭 비율), stun초 뒤 다시 전진. 적룡은 쉬지 않고 맞히므로 by배만
     boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },
     goldFit: [1.4, .6],   // (12/18 사용자 '금룡도 음정 정확할수록 빨리 모이게') 딱 맞으면 1.4배, 허용 폭 끝이면 0.6배, 그 사이는 고르게
     goldHeal: 2,   // (12/18 사용자 '금룡이 여의주를 100 채우면 그 이후는 체력이 조금씩 회복') 가득 찬 채 맞는 음을 이어 가면 1초에 2%(goldFit 그대로: 딱 맞으면 2.8, 폭 끝이면 1.2)
