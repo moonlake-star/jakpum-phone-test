@@ -16,7 +16,26 @@
     if (f.now != null) { sh = Math.max(f.now, sh * Math.exp(-f.dt / T.nowFade)); on = f.now < sh * (on ? T.nowBack : T.nowDrop); q = q || on; }   /* (12/18 사용자 '멈추면 바로 발사') 가장 최근 0.03초의 낮은 소리가 방금 내던 크기에서 뚝 떨어지면 멈춘 것. 뒤에 남은 방 울림은 목소리로 보지 않음 */
     return q; } }; };
 
-  function createTracker({ sr, yin, oct, gate, cfg, learn, floor0 }) {
+  /* (12/18 사용자 녹음 '짧은 아 인식이 잘 안돼') 적룡 전용 귀. 실제 “아!”는 0.16~0.2초인데 또렷한 음정은 그중 0.04~0.1초만 잡혀 ‘너무 짧은 소리’로 버려졌음(15번 중 0번 셈).
+     softPitch: 한 장면의 음높이를 너그럽게(conf) 읽음. 단단한 소리에 섞이는 한 옥타브 아래 성분에 속지 않게, 가장 잘 맞는 주기와 비슷하게(near) 맞는 것 중 가장 짧은 주기를 고름
+     shortEar: 음이 잡힌 장면을 증거로 삼고, 소리의 시작(on)·이어짐(hold)은 크기로 봄 */
+  function softPitch(buf, sr, E) {
+    const k = Math.max(1, Math.round(sr / 12000)), n = Math.floor(buf.length / k), r = sr / k, x = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let q = 0; q < k; q++) s += buf[i * k + q]; x[i] = s / k; }
+    const half = n >> 1, L1 = Math.min(half - 1, Math.floor(r / E.hz[0])), L0 = Math.max(2, Math.floor(r / E.hz[1])), cm = new Float32Array(L1 + 2).fill(1); let run = 0, best = 1;
+    for (let t = 1; t <= L1; t++) { let s = 0; for (let i = 0; i < half; i++) { const d = x[i] - x[i + t]; s += d * d; } run += s; cm[t] = run > 0 ? s * t / run : 1; if (t >= L0 && cm[t] < best) best = cm[t]; }
+    if (best > 1 - E.conf) return null; const lim = Math.min(1 - E.conf, best + E.near);
+    for (let t = L0; t < L1; t++) if (cm[t] <= lim && cm[t] <= cm[t - 1] && cm[t] <= cm[t + 1]) { const a = cm[t - 1], b = cm[t + 1], d = a + b - 2 * cm[t]; let up = 1; for (let q = Math.max(L0, Math.floor(t * .47)); q <= Math.ceil(t * .53); q++) up = Math.min(up, cm[q]); return { m: 69 + 12 * Math.log2(r / (t + (d ? cl((a - b) / (2 * d), -1, 1) : 0)) / 440), up }; }   // up = 반 주기(한 옥타브 위)로도 얼마나 맞나(0에 가까울수록 맞음). 정말 낮은 소리는 1 근처
+    return null;
+  }
+  function shortEar(E) {
+    let pk = 0, t0 = null, hit = -9;
+    return { reset() { pk = 0; t0 = null; hit = -9; }, step(f, note) {
+      pk = Math.max(f.lv, pk * Math.exp(-f.dt / E.fade)); const loud = f.lv >= 1 && f.lv >= pk * E.hold; if (loud) { if (t0 == null) t0 = f.t - f.dt; } else t0 = null;
+      f.hold = loud; f.on = t0 == null ? f.t - f.dt : Math.max(t0, f.t - E.back);
+      const low = f.soft != null && Math.abs(f.soft + 12 - note) <= E.sub && (f.t - hit <= E.subKeep || f.softUp < E.subUp); f.ear = low ? f.soft + 12 : f.soft; if (low || (f.soft != null && Math.abs(f.soft - note) <= E.sub)) hit = f.t; return f; } };   // 방금까지 제 높이로 내다가 딱 한 옥타브 아래로 읽히면 섞인 낮은 성분으로 봄. 처음부터 한 옥타브 낮게 부르면 그대로 낮은 음(코덱스)
+  }
+
+  function createTracker({ sr, yin, oct, gate, cfg, learn, floor0, soft }) {
     const A = cfg.tune.analysis, win = sr > 30000 ? 2048 : 1024, hop = Math.round(sr * A.hopMs / 1000), size = Math.ceil(sr * 1.2), ring = new Float32Array(size), buf = new Float32Array(win);
     const M2 = Math.round(sr * A.nowMs / 1000), LP = 1 - Math.exp(-2 * Math.PI * 900 / sr); let n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
     const [lo, hi] = cfg.analysis.pitchRangeHz, conf = cfg.analysis.confidenceThresholdProposal;
@@ -24,10 +43,11 @@
       let s = 0, clip = 0; for (let i = 0; i < win; i++) { const x = ring[(end - win + i) % size]; buf[i] = x; s += x * x; if (x > .985 || x < -.985) clip++; }
       const rms = Math.sqrt(s / win), g = Math.max(gate ? gate() : 0, floor, A.minGate); open = rms > g * (open ? A.gateOff : 1);   // 켜짐·꺼짐 기준을 달리해 깜빡임 방지
       let midi = null, c = 0; if (open) { const y = yin(buf, sr, 1 - conf); if (y && y.clarity >= conf && y.freq >= lo && y.freq <= hi) { midi = 69 + 12 * Math.log2(y.freq / cfg.referenceA4Hz); c = y.clarity; } }
+      const sp = soft && open ? softPitch(buf, sr, cfg.tune.red.ear) : null;
       let y1 = 0, y2 = 0, e2 = 0; for (let i = Math.max(0, win - M2 - hop); i < win; i++) { y1 += (buf[i] - y1) * LP; y2 += (y1 - y2) * LP; if (i >= win - M2) e2 += y2 * y2; }   // 낮은 소리만(게임 효과음의 높은 소리는 거름)
       const t = end / sr; midi = oct ? oct(midi, t * 1000) : midi;
       if (midi == null && rms < .06 && (!learn || learn())) { noise.push(rms); if (noise.length >= 40) { noise.sort((a, b) => a - b); const w = Math.min(noise[10] * 3, .04); floor = floor ? cl(w, floor * .75, floor * 1.25) : w; noise = []; } }   // 조용한 순간에 맞춘 소음 기준
-      return { t, dt: hop / sr, rms, lv: rms / g, now: Math.sqrt(e2 / M2), midi, conf: c, clip: clip / win };
+      return { t, dt: hop / sr, rms, lv: rms / g, now: Math.sqrt(e2 / M2), midi, soft: sp && sp.m, softUp: sp ? sp.up : 1, conf: c, clip: clip / win };
     }
     return {
       push(x) { const out = []; for (let i = 0; i < x.length; i++) ring[(n + i) % size] = x[i]; n += x.length;
@@ -84,6 +104,8 @@
   }
   /* 단단함 0~1(추정): 숨이 섞이면 배음 또렷함(CPP)과 높은 띠의 또렷함이 떨어짐. 못 재면 null(벌점 없음) */
   const firmness = (f, T) => !f || f.band == null ? null : T.firmMix * cl((f.cpp - T.firmCpp[0]) / (T.firmCpp[1] - T.firmCpp[0]), 0, 1) + (1 - T.firmMix) * cl((f.band - T.firmBand[0]) / (T.firmBand[1] - T.firmBand[0]), 0, 1);
+  /* (12/18 사용자 녹음) 단단히 낸 소리에는 한 옥타브 아래 성분이 섞여, 제 음의 주기로만 재면 0점이 나옴(같은 소리를 그 주기로 재면 0.9) → 낮게 나오면 아래 옥타브로도 재서 더 또렷한 쪽을 씀 */
+  function solid(feat, a, b, hz, T) { const x = feat && feat(a, b, hz); if (!x) return x || null; const v = firmness(x, T); if (v == null || v >= T.ear.sure) return x; const y = feat(a, b, hz / 2), u = firmness(y, T); return u != null && u > v ? Object.assign({}, x, { cpp: y.cpp, band: y.band, hnr: y.hnr }) : x; }
   const FEATS = ["cpp", "hnr", "tilt", "h1h2"];
   function reference(list, T) {   // 특징 여러 개의 가운데값과 평소 흔들림 폭
     const v = list.filter(Boolean); if (v.length < T.minReliable) return null; const r = { n: v.length, mid: {}, spread: {} };
@@ -103,7 +125,7 @@
     const all = []; for (let m = lo; m <= hi - (up || 0); m++) all.push(m); const pick = (a) => a[Math.floor(rnd() * a.length)], mid = lo + (hi - (up || 0) - lo) / 2, out = [pick(all.filter((m) => m <= mid && m !== last))];
     while (out.length < n) { const p = out[out.length - 1], far = all.filter((m) => Math.abs(m - p) >= 2 && Math.abs(m - p) <= 7), fresh = far.filter((m) => !out.includes(m)); out.push(pick(fresh.length ? fresh : far)); } return out;
   }
-  Object.assign(VD, { notePlan, noteRange, sexOf, calibrate, createTracker, vibrato, vibScore, timbre, firmness, reference, similarity, FEATS });
+  Object.assign(VD, { notePlan, noteRange, sexOf, calibrate, createTracker, softPitch, shortEar, solid, vibrato, vibScore, timbre, firmness, reference, similarity, FEATS });
 
   /* ── 마이크: AudioWorklet로 PCM을 받아 화면 끊김과 따로 감(안 되면 AnalyserNode로) ── */
   const WK = "registerProcessor('vd-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(960);this.n=0}process(i){const x=i[0]&&i[0][0];if(x){for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===960){this.port.postMessage(this.b);this.b=new Float32Array(960);this.n=0}}}return true}})";

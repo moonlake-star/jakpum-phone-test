@@ -141,10 +141,12 @@
       
       /* (12/14 사용자 '단단한 톤 감지를 올려야') 실제 가수가 숨 섞어 부른 모음 1,620개 ↔ 또렷·단단하게 부른 모음으로 맞춤. 예전 식은 숨 섞인 소리를 68~82% 통과시킴 → 배음 또렷함(CPP)을 주로 봄: 쉬움·보통·어려움에서 숨 섞인 소리 통과 약 37·28·18% */
       firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, 
-      /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음
+      /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음.
+         (12/18 사용자 녹음) 바르게 낸 “아!” 15번도 자기 위쪽 값의 0.3배까지 흔들려서 firmOwn .6 → .25(숨 섞인 소리는 0.1배 안팎이라 그대로 걸러짐)
          난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
-      firmOwn: .6, firmWarn: .7, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.65, myth: 1.9, beyond: 2.2 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
-      hissRatio: .35 },
+      firmOwn: .25, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.65, myth: 1.9, beyond: 2.2 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
+      hissRatio: .35,
+      ear: { hz: [50, 1000], conf: .6, near: .12, sub: 2.5, subKeep: 3, subUp: .75, sure: .6, hold: .25, fade: .5, back: .12, minVoiced: 2, holdMax: .3 } },   // 짧은 “아!”를 알아듣는 귀(voice.js shortEar). hold 방금 크기의 이 비율까지는 이어진 소리 · holdMax 음을 놓친 채 크기만으로 이어 줄 최대 시간(초)
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
        ease = 대신 음정 허용 폭·충전 시간·걸음 속도의 차이를 줄인 값(개발 패키지 balance 위에 덮음). 모의 선수 세 명(초보·보통·잘함)으로 맞춘 시작값 */
     swarm: { screen: 8, stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] },
