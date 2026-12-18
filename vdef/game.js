@@ -132,7 +132,7 @@
         (MAIN[x.id] || []).slice(0, 2).forEach((m, i) => { const [nm, u, g1] = NM[m], a = r.map((z) => z[m]).filter((z) => z != null), v = (z) => z == null ? "—" : z.toFixed(g1) + u; row.push(`<tr><td>${i ? "" : `<b style="color:${x.colors.main}">${x.name}</b> ${dn} · ${o.n}판<br>`}<span class="sub">${nm}</span></td><td>${v(o.first[m])}</td><td>${v(a.length ? a.reduce((p, q) => p + q, 0) / a.length : null)}</td><td><b>${v(o.best[m])}</b></td></tr>`); }); }));
       panel(`<div class="hd"><button type="button" class="fr vIc" data-v="list" aria-label="뒤로">${SVG.back}</button><h2 class="tt se" style="flex:1;text-align:center;font-size:1.8em">내 성장</h2><span style="width:3em"></span></div>${row.length ? `<table><tr><th></th><th>처음</th><th>최근 5판</th><th>최고</th></tr>${row.join("")}</table>${b.length ? `<p class="sub" style="text-align:center">편한 음 ${nn(b[0][1])}(${+b[0][0].slice(5, 7)}/${+b[0][0].slice(8)})${b.length > 1 ? ` → ${nn(b[b.length - 1][1])}(${+b[b.length - 1][0].slice(5, 7)}/${+b[b.length - 1][0].slice(8)})` : ""}</p>` : ""}` : `<p style="text-align:center;margin:auto">한 판을 마치면 여기에 처음·최근·최고 기록이 쌓여요</p>`}<div style="flex:1"></div>`);
     }
-    let loadTok = 0; function pick(id) { set.dragon = id; dg = VD.getDragon(id); if (set.diff === "master" && !dg.pair) set.diff = "hard"; keepSet(); const k = ++loadTok; select(); scene.load(id).then(() => { if (k === loadTok && cur) scene.setDragon(id); }, (e) => { if (k === loadTok && cur) { scene.setDragon(id); err = e.message + " · 인터넷 연결을 확인해 주세요"; select(); } }); }
+    let loadTok = 0; function pick(id) { set.dragon = id; dg = VD.getDragon(id); if (set.diff === "master" && !dg.pair) set.diff = "hard"; keepSet(); const k = ++loadTok; select(); scene.load(id).then(() => { if (k === loadTok && cur) { scene.setDragon(id); scene.warm(id).catch(() => {}); }   /* 고르는 동안 전투 그림을 미리 받음 */ }, (e) => { if (k === loadTok && cur) { scene.setDragon(id); err = e.message + " · 인터넷이 이어지면 다시 눌러 주세요"; select(); } }); }
 
     /* ── 화면 2: 편한 음 ── (12/14 사용자 '편한 음을 내보라고 하고, 그 음으로 남녀를 자동 판별, 제시음은 편한 음보다 위쪽 위주로 다양하게')
        하루 한 번 재고, 재면 확인 단추 없이 바로 전투. 시작 화면 오른쪽 위에서 다시 잴 수 있음 */
@@ -140,7 +140,7 @@
     const today = () => { const n = read().note; return n && n.day === dk() && Number.isFinite(n.base) ? n.base : null; }, sexN = (b) => VD.sexOf(b) === "m" ? "남자" : "여자", range = () => VD.noteRange(base, set.diff, pw(), C.tune.notes);
     async function begin() {
       inSub(); snd.bgm(null); mode = "load"; panel(`<p class="se" style="font-size:1.5em">${dg.name}을 깨우는 중…</p><div class="mt"><i style="width:60%"></i></div>`, "vMid");
-      const my = ++loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load" && my === loadTok) fault(e.message + " · 인터넷 연결을 확인해 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; if (d.visibilityState === "hidden") { fault("화면을 벗어나서 멈췄어요"); return; } scene.setHero(false); scene.setDragon(set.dragon);
+      const my = ++loadTok; try { await scene.load(set.dragon); await scene.loadPlay(set.dragon); } catch (e) { if (cur && mode === "load" && my === loadTok) fault(e.message + " · 인터넷이 이어지면 ‘수호 시작’을 다시 눌러 주세요"); return; } if (!cur || mode !== "load" || my !== loadTok) return; if (d.visibilityState === "hidden") { fault("화면을 벗어나서 멈췄어요"); return; } scene.setHero(false); scene.setDragon(set.dragon);
       base = today(); if (base == null || only) calibrate(); else play();
     }
     function calFail() {   // 용 고르기까지 돌려보내지 않고 그 자리에서 다시

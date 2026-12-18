@@ -27,7 +27,9 @@
     let fullT = 0, shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, howl = 0, howlT = 0, vortex = null, beamQ = .7, beamOn = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null, vdt = 0;
 
     /* ── 소재 ── */
-    function img(n) { if (art[n]) return art[n].p; const im = new G.Image(), a = art[n] = { im, ok: false }; return a.p = new Promise((ok, no) => { im.onload = () => { a.ok = true; ok(im); }; im.onerror = () => { delete art[n]; no(new Error("그림을 못 받았어요: " + n)); }; im.src = `${base}art/${n}.webp?v=${ver}`; }); }
+    function img(n) { if (art[n]) return art[n].p; const a = art[n] = { im: null, ok: false }; return a.p = new Promise((ok, no) => {   // (12/18 사용자 사진 '그림을 못 받았어요') 통신이 잠깐 끊겨도 저절로 다시 받음(0.4·1·2·4초 뒤)
+        const go = (k) => { const im = new G.Image(); im.onload = () => { a.im = im; a.ok = true; ok(im); }; im.onerror = () => { if (k < 4) G.setTimeout(() => go(k + 1), [400, 1000, 2000, 4000][k]); else { delete art[n]; no(new Error("그림을 다 못 받았어요")); } }; im.src = `${base}art/${n}.webp?v=${ver}${k ? "&r=" + k : ""}`; }; go(0); }); }
+    const fight = (d) => [...playArt(d), "boom", "bolt", "e_note", "e_note2", "e_boss"];
     const A = (n) => art[n] && art[n].ok ? art[n].im : null;
     const memo = (size, paint) => { const m = {}; return (c) => { if (m[c]) return m[c]; const s = cv(size, size), x = s.getContext("2d"); x.fillStyle = paint(x, hex(c)); x.fillRect(0, 0, size, size); return m[c] = s; }; };
     const glow = memo(64, (x, k) => { const r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(.16, rgba(mixc(k, [255, 255, 255], .6), .95)); r.addColorStop(.42, rgba(k, .42)); r.addColorStop(1, rgba(k, 0)); return r; });
@@ -303,7 +305,7 @@
     return {
       resize, frame, on, ePos, face: wince, geo: () => g, info: () => ({ q, dpr: dprNow, particles: P.length }),
       load: (d) => Promise.all(["bg", d + "_a", d + "_ac", "orb", "smoke"].map(img)).then(() => { playArt(d).forEach((n) => img(n).catch(() => {})); }),   // 고르기 화면 그림이 먼저, 노는 화면 그림은 뒤이어 미리
-      loadPlay: (d) => Promise.all([...playArt(d), "boom", "bolt", "e_note", "e_note2", "e_boss"].map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); ["e_note", "e_note2", "e_boss"].forEach((n) => { white(n); wince(n); }); wince(d + "_n"); const c = LOOK[d]; [c.c1, c.c2, c.c3, c.ring, "#ffffff", "#d56bff", "#ffd98a", "#e07bff", "#ffe9a8"].forEach((k) => { glow(k); soft(k); hoop(k); });
+      warm: (d) => Promise.all(fight(d).map(img)), loadPlay: (d) => Promise.all(fight(d).map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); ["e_note", "e_note2", "e_boss"].forEach((n) => { white(n); wince(n); }); wince(d + "_n"); const c = LOOK[d]; [c.c1, c.c2, c.c3, c.ring, "#ffffff", "#d56bff", "#ffd98a", "#e07bff", "#ffe9a8"].forEach((k) => { glow(k); soft(k); hoop(k); });
         X.globalAlpha = .01; [...Object.keys(art).map(A), ...Object.values(sheets), ...Object.values(bolts), ...Object.values(whites), ...Object.values(faces)].forEach((m) => { if (m) X.drawImage(m, 0, 0, 2, 2); }); X.globalAlpha = 1; }),   // 첫 발사 때 그림 풀기·올리기로 멈칫하지 않게 미리 한 번씩
       setDragon(d) { id = d; ring(g.ox, g.oy, H * .9, LOOK[d].c1, .6); eyeUp = 1; }, setHero(v) { if (hero !== !!v) { hero = !!v; orbE = stage = 0; layout(); } }, setCalm(v) { calm = !!v; }, roar(s) { roar = s; eyeUp = 1; },
       clear() { P.length = shots.length = arcs.length = nums.length = pows.length = later.length = 0; vortex = flash = null; roar = howl = beamOn = dim = shake = slow = 0; }

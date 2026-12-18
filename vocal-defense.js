@@ -2,10 +2,10 @@
    아래 FILES의 지문은 scripts/bump-versions.js 가 파일 내용으로 맞춤 — 손으로 고치지 않음. 명세: jakpum-vocalnote docs/보컬디펜스/ */
 (function (G) {
   "use strict";
-  const FILES = { "config.js": "617db10f1b", "voice.js": "c0dcc88509", "engine.js": "d2ffa77b6d", "dragons.js": "fd06f17dfc", "graph.js": "070e224bc7", "render.js": "e47a2367d4", "haptics.js": "d570e6d34e", "sound.js": "8c7d47f87c", "game.js": "7778dc595f" }, ART = "b4ad127c27";
+  const FILES = { "config.js": "617db10f1b", "voice.js": "c0dcc88509", "engine.js": "d2ffa77b6d", "dragons.js": "fd06f17dfc", "graph.js": "070e224bc7", "render.js": "4bdde40906", "haptics.js": "d570e6d34e", "sound.js": "8c7d47f87c", "game.js": "e0effedc9f" }, ART = "b4ad127c27";
   const d = G.document, me = d && d.currentScript, BASE = me && me.src ? new URL("vdef/", me.src).href : "../vdef/";
   let wait = null;
-  const one = (f) => new Promise((ok, no) => { const s = d.createElement("script"); s.src = `${BASE}${f}?v=${FILES[f]}`; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(f)); }; d.head.appendChild(s); });
+  const one = (f, k = 0) => new Promise((ok, no) => { const s = d.createElement("script"); s.src = `${BASE}${f}?v=${FILES[f]}${k ? "&r=" + k : ""}`; s.onload = ok; s.onerror = () => { s.remove(); if (k < 3) G.setTimeout(() => one(f, k + 1).then(ok, no), 500 * (k + 1)); else no(new Error(f)); }; d.head.appendChild(s); });   // 잠깐 끊기면 저절로 다시 받음
   function load() { if (!wait) wait = Object.keys(FILES).reduce((p, f) => p.then(() => one(f)), Promise.resolve()).catch((e) => { wait = null; throw e; }); return wait; }   // 순서대로
   const isOpen = () => !!(G.VDef && G.VDef.isOpen && G.VDef.isOpen());
   async function open(host) { if (isOpen()) return; await load(); if (host.live && !host.live()) return; G.VDef.open(host, { base: BASE, art: ART }); }
