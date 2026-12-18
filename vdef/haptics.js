@@ -12,9 +12,11 @@
       set(v) { en = v; if (!v) this.stop(); }, stop() { until = 0; try { if (n && n.vibrate) n.vibrate(0); } catch (e) {} },
       charge(E, good) {   // 매 장면 부름. 20·50·75·100%를 넘을 때 한 번 더 세게
         const s = E >= 100 ? 4 : E >= 75 ? 3 : E >= 50 ? 2 : E >= 20 ? 1 : 0, up = s > stage; stage = s; if (!good) return 0; const t = clock();
-        if (up) { go(s === 4 ? [130, 25, 130, 25, 480] : [30 + s * 18], s === 4 ? 5 : 2); next = t + (s === 4 ? 840 : 340); return s; }   // (12/14 사용자 '100% 다 차면 강력한 진동') 쿵·쿵·쿠우웅
+        if (up && s === 4) return s;   // 100%는 full()이 맡음
+        if (up) { go([30 + s * 18], 2); next = t + 340; return s; }
         if (t >= next && s === 4) { go([150, 45, 70], 2); next = t + 400; return 0; }   // 가득 찬 동안 심장처럼 세게
         if (t >= next) { go(Math.round(26 + E * .3), 1); next = t + 390 - E * 2.3; } return 0; },
+      full() { stage = 4; go([240, 45, 240, 45, 700], 7); next = clock() + 1500; },   // (12/14·12/18 사용자 '100% 때 진동 확실하게') 쿵! 쿵! 쿠우우웅 — 가득 찬 순간 반드시 한 번
       fire(tier) { stage = 0; go(FIRE[tier], 8); until = Math.min(until, clock() + 420); }, pulse(k) { go(k === 3 ? [50, 30, 80] : 45 + k * 15, 3); }, beam() { go([60, 25, 40, 25, 40, 25, 40, 25, 40], 2); },
       kill(kind) { const big = kind === "giant" || kind === "boss"; go(KILL[kind] || 32, kind === "boss" ? 7 : big ? 6 : 5); }, hit() { go(22, 4); }, contact() { go([120, 40, 120], 6); },
       tick() { go(18, 1); }, tap() { go(14, 1); }, won() { go([80, 60, 80, 60, 80, 60, 300], 8); }, lost() { go([260, 80, 160], 8); }

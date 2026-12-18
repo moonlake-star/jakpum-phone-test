@@ -25,25 +25,26 @@
     let id = 0, hits = [], atk = 0; const atks = {};
     const api = {
       cfg, D, diff, context: context || {}, get E() { return S.E; }, get phase() { return S.phase; }, get enemies() { return S.enemies.filter((e) => e.hp > 0); },
-      setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { S.E = cl(S.E + v, 0, C.maxEnergyPct); }, emit,
+      setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { if (v < 0 && S.guard) return; S.E = cl(S.E + v, 0, C.maxEnergyPct); }, emit,
       recover(sec) { S.why = null; S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
       /* 관통 공격: 사거리 안의 적이(앞에서부터 most마리까지) 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
-      attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind }) {
+      attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind, E = 0 }) {
         const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length };
-        list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, sum: d, k, last: i === pieces - 1 }); });
+        list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, push: E / 100 * T.boss.push / pieces, sum: d, k, last: i === pieces - 1 }); });
         if (!list.length) delete atks[k]; return list.length; },
-      tick(damage, range = 1) { const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
+      tick(damage, range = 1) { const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, push: T.boss.push * T.boss.beamPush, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
     };
     const M = dragon.create(api);
     const alive = () => S.enemies.some((e) => e.hp > 0);
     function strike(h) {
       const e = h.e, a = atks[h.k]; if (a) a.left--;
-      if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; } emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+      if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (e.kind === "boss" && !kill) { e.push = (e.push || 0) + (h.push || 0); if (!h.beam) e.stun = T.boss.stun; }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
+        if (kill) { e.gone = true; S.stats.kills++; if (a) a.kills++; } emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
       if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
     }
     function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦
       const d = cfg.enemies[e.kind].contactDamage; S.hp = Math.max(0, S.hp - d); S.stats.contacts++; emit("contact", { e, dmg: d });
-      if (e.kind === "boss") { e.x = T.boss.knockbackTo; e.hold = C.bossReapproachDelaySeconds; } else { e.hp = 0; e.gone = true; }
+      if (e.kind === "boss") { e.push = 0; e.x = T.boss.knockbackTo; e.hold = C.bossReapproachDelaySeconds; } else { e.hp = 0; e.gone = true; }
       if (S.hp <= 0) finish("lost");
     }
     function finish(p) { S.phase = p; hits = []; if (M.stop) M.stop(); emit(p, {}); }
@@ -58,14 +59,15 @@
         emit("listen", { sec, moved }); return { listen: true, moved }; },
       step(dt) {
         if (S.paused || !(dt > 0)) return; dt = Math.min(dt, .1);
-        if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); }
-        S.enemies.forEach((e) => { if (e.hurt > 0) e.hurt -= dt; if (e.warp > 0) e.warp -= dt; });
+        if (S.phase === "active" || S.phase === "recovery") { hits.forEach((h) => { h.t -= dt; }); const now = hits.filter((h) => h.t <= 0).sort((a, b) => a.t - b.t); hits = hits.filter((h) => h.t > 0); now.forEach(strike); S.enemies.forEach((e) => { if (e.push > 0 && e.hp > 0) { const m = e.push < .002 ? e.push : e.push * (1 - Math.exp(-dt * 8)); e.push -= m; if (e.x < T.boss.pushMax) e.x = Math.min(T.boss.pushMax, e.x + m); } }); }
+        S.enemies.forEach((e) => { if (e.stun > 0) e.stun -= dt; if (e.hurt > 0) e.hurt -= dt; if (e.warp > 0) e.warp -= dt; });
         if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
           const full = () => S.enemies.filter((e) => e.hp > 0).length >= T.swarm.screen; if (S.queue.length && S.waveT >= S.next && full()) S.next = S.waveT + T.swarm.stagger;   // (12/18 사용자 '한 화면에 최대 8개') 자리가 나면 하나씩 이어 나옴
           while (S.queue.length && S.waveT >= S.next && !full()) { const kind = S.queue.shift(), c = cfg.enemies[kind], e = { id: ++id, kind, hp: c.hp, max: c.hp, x: 1, lane: laneOf(), hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; if (++S.inPack < S.pack && S.queue[0] !== "boss") S.next += T.swarm.stagger; else { S.next += Math.max(T.swarm.stagger, S.gap * S.inPack - T.swarm.stagger * (S.inPack - 1)); S.inPack = 0; } emit("spawn", { e }); }
-          for (const e of S.enemies) { if (e.hp <= 0) continue; if (e.hold > 0) { e.hold -= dt; continue; } const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * D.enemySpeedMultiplier; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
+          for (const e of S.enemies) { if (e.hp <= 0) continue; if (e.hold > 0) { e.hold -= dt; continue; } if (e.stun > 0) continue;   /* 맞은 보스: 밀리고 고개가 돌아온 뒤에 다시 전진 */
+            const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * D.enemySpeedMultiplier; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
         }
         if (S.enemies.length > 80 || (S.enemies.length && !alive())) S.enemies = S.enemies.filter((e) => e.hp > 0);
         if ((S.phase === "active" || S.phase === "recovery") && !S.queue.length && !alive() && !hits.length) { if (S.phase === "recovery" && S.rec > 0) return;   // 마지막 폭발이 끝난 뒤에

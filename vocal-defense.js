@@ -2,7 +2,7 @@
    아래 FILES의 지문은 scripts/bump-versions.js 가 파일 내용으로 맞춤 — 손으로 고치지 않음. 명세: jakpum-vocalnote docs/보컬디펜스/ */
 (function (G) {
   "use strict";
-  const FILES = { "config.js": "f60e3d6f06", "voice.js": "c0dcc88509", "engine.js": "59e32c32de", "dragons.js": "cc59a3b36f", "graph.js": "fadd5eaa98", "render.js": "5af8060d07", "haptics.js": "310c6e6c78", "sound.js": "90d8328e00", "game.js": "8e30def93b" }, ART = "b4ad127c27";
+  const FILES = { "config.js": "617db10f1b", "voice.js": "c0dcc88509", "engine.js": "d2ffa77b6d", "dragons.js": "fd06f17dfc", "graph.js": "070e224bc7", "render.js": "1d497911b9", "haptics.js": "d570e6d34e", "sound.js": "8c7d47f87c", "game.js": "7778dc595f" }, ART = "b4ad127c27";
   const d = G.document, me = d && d.currentScript, BASE = me && me.src ? new URL("vdef/", me.src).href : "../vdef/";
   let wait = null;
   const one = (f) => new Promise((ok, no) => { const s = d.createElement("script"); s.src = `${BASE}${f}?v=${FILES[f]}`; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(f)); }; d.head.appendChild(s); });

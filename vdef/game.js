@@ -74,7 +74,7 @@
     }
     function place() {   // 시안 자리: 여의주(누르면 제시음) · 그 바로 아래 충전율 · 음정 판(판 왼쪽 끝 ~ 여의주 가운데 다이아몬드)
       const o = hud.querySelector(".vdOrb"), g = scene.geo(); if (!o) return; const r = Math.max(64, g.or * 2.3), p = hud.querySelector(".vPct"), w = hud.querySelector(".gw"); o.style.left = g.ox + "px"; o.style.top = g.oy + "px"; o.style.width = o.style.height = r + "px"; p.style.left = g.ox + "px"; p.style.top = Math.min(g.pct, H - 16) + "px";
-      const ww = g.ox - g.px + g.ph * .45; w.style.cssText = `left:${g.px}px;top:${g.oy - g.ph / 2}px;width:${ww}px;height:${g.ph}px`; if (graph) graph.size(ww, g.ph, Math.min(G.devicePixelRatio || 1, 2), g.pw, g.ox - g.px);
+      const ww = g.ox - g.px + g.pu * .45; w.style.cssText = `left:${g.px}px;top:${g.oy - g.ph / 2}px;width:${ww}px;height:${g.ph}px`; if (graph) graph.size(ww, g.ph, Math.min(G.devicePixelRatio || 1, 2), g.pw, g.ox - g.px, g.pu);
     }
     const put = (q, k, v) => { const id = q + k; if (memo[id] === v) return; memo[id] = v; const e = hud.querySelector(q); if (!e) return; if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v; else if (k === "class") e.className = v; else e.style[k] = v; };
     const panel = (html, cls) => { pan.innerHTML = html ? `<div class="pn fr ${cls || ""}">${html}</div>` : ""; };
@@ -103,7 +103,7 @@
     function pcm(x) {
       if (!trk) return; lastPcm = G.performance.now(); for (const f of trk.push(x)) {
         if (mode === "calib") { calStep(f); continue; } if (mode !== "play" || !eng || paused) continue;
-        const live = eng.S.phase === "active" && f.t >= ignore; f.quiet = stopS.step(f); f.cents = live && f.midi != null && !f.quiet ? (f.midi - note) * 100 : null; f.f0 = f.midi != null ? C.referenceA4Hz * Math.pow(2, (f.midi - 69) / 12) : 0; f.feat = feat; f.sm = calm(f.cents, f.t); eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(dg.id === "blue" ? f : Object.assign({}, f, { cents: f.sm }), eng.module.view());
+        const live = eng.S.phase === "active" && f.t >= ignore; const gd = eng.S.guard = f.t < guardT; if (f.midi != null) lastM = f.midi; else if (gd && f.lv >= 1) f.midi = lastM; f.quiet = gd ? f.midi == null : stopS.step(f);   /* 가득 찬 소리가 스피커로 나는 동안(소리 시계로 0.75초): 음을 놓쳐도 소리가 있으면 이어진 것으로 봄 */ f.cents = live && f.midi != null && !f.quiet ? (f.midi - note) * 100 : null; f.f0 = f.midi != null ? C.referenceA4Hz * Math.pow(2, (f.midi - 69) / 12) : 0; f.feat = feat; f.sm = calm(f.cents, f.t); eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(dg.id === "blue" ? f : Object.assign({}, f, { cents: f.sm }), eng.module.view());
       }
     }
     const feat = (a, b, hz) => trk ? VD.timbre(trk.slice(a, b), trk.sr, hz) : null;
@@ -171,7 +171,7 @@
     function buildHud() {
       memo = {}; hud.innerHTML = `<div class="vdTop"><button type="button" class="fr vIc" data-v="pause" aria-label="일시정지">${SVG.pause}</button><div class="vNm se">보컬 드래곤<small>${dg.name} · ${dg.skill} · ${DN(set.diff)}</small></div><div class="fr wv se"><span class="wt">WAVE 1 / ${C.waves.length}</span><span class="dots">${C.waves.map(() => "<i></i>").join("")}</span></div></div>
         <button type="button" class="vdOrb" data-orb aria-label="여의주 — 누르면 제시음 다시 듣기"></button><div class="gw"><canvas></canvas></div><button type="button" class="vPct" data-orb></button>`;
-      graph = VD.createGraph($(".gw canvas"), { kind: dg.graph, window: dg.window(C), range: dg.range(C) * .6 + pw() * 50, pair: pw(), tol: tolNow(), color: dg.colors.line }); root.style.setProperty("--c1", dg.colors.glow); place();
+      graph = VD.createGraph($(".gw canvas"), { kind: dg.graph, window: dg.window(C), range: dg.range(C) * (pw() ? .5 : .45) + pw() * 50, pair: pw(), tol: tolNow(), color: dg.colors.line }); root.style.setProperty("--c1", dg.colors.glow); place();
     }
     async function play() {
       inSub(); mode = "playwait"; panel(`<p>마이크를 켜는 중이에요</p>`, "vMid"); if (!(await hushRoar("playwait"))) return; if (!(await micOn()) || mode !== "playwait") return; mode = "play"; panel(""); paused = false; logged = false; toneT = 0; t0 = Date.now(); notes = []; lastRef = null; plan = VD.notePlan(range(), C.waves.length, pw(), Math.random, plan[0]);
@@ -180,7 +180,7 @@
     let plan = [], waveNo = 1;
     const later = (t, f) => { seq.push({ t, f }); };
     function prompt(n) {   // 제시음 → 바로 시작((12/14 사용자 '카운트다운 삭제 · 제시음 나오고 바로 시작')). 이 동안 소리는 판정하지 않음
-      waveNo = n; seq = []; note = plan[n - 1]; eng.api.context.note = note; notes[n - 1] = note; snd.sing(false); graph.reset(); const lead = n === 1 ? 1.1 : .9, len = cueSec() + C.calibration.postPromptIgnoreMs / 1000; let more = 8;
+      waveNo = n; seq = []; note = plan[n - 1]; eng.api.context.note = note; notes[n - 1] = note; snd.sing(false); graph.reset(); guardT = 0; lastM = null; const lead = n === 1 ? 1.1 : .9, len = cueSec() + C.calibration.postPromptIgnoreMs / 1000; let more = 8;
       const b = (h) => { const o = hud.querySelector(".vBig"); if (o) o.remove(); if (h) { const e = d.createElement("div"); e.className = "vBig se"; e.innerHTML = h; hud.appendChild(e); } };
       learn = n === 1; if (n > 1) snd.wave();   // 첫 웨이브는 제시음 앞 1초를 조용히 두고 방 소음을 잼(예전엔 카운트다운 동안)
       b(`<span>${n === C.waves.length ? "마지막 웨이브 · 암흑룡이 온다" : `웨이브 ${n}`}</span><b>${pw() ? "" : "♪ "}${nt(note)}</b><span>${dg.id === "red" ? "듣고 바로 “아! 아! 아! 아—”" : dg.id === "blue" ? "듣고 바로 두 음을 번갈아 오가요" : "듣고 바로 편안하게 “아—”"}</span>`);
@@ -194,18 +194,18 @@
         scene.on(ev); const T = ev.type;
         if (T === "fire") { if (ev.kind === "pulse") { snd.pulse(ev.n); hap.pulse(ev.n); } else { snd.sing(false); snd.fire(ev.tier, dg.id); pop("skill se", dg.tiers[ev.tier], 1000); hap.fire(ev.tier); } }
         else if (T === "listen") { toneT = ev.sec; hushed = true; snd.sing(false); snd.hush(); ev.moved ? hap.pulse(3) : hap.tap(); hud.querySelectorAll(".br2").forEach((e) => e.remove()); cue(note, cueSec(true)); pop("br2", ev.moved ? "몬스터가 앞으로 순간이동!" : pw() ? "두 음을 다시 들어 보세요" : `♪ ${nt(note)} 다시 들어 보세요`, ev.sec * 1000); }
-        else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) snd.kill(ev.e.kind); else if (ev.last) snd.hit(); } if (ev.kill) hap.kill(ev.e.kind); else if (ev.last) hap.hit(); }
+        else if (T === "hit") { if (eng.S.phase !== "active" || set.ear) { if (ev.kill) { snd.hit(ev.e.kind); snd.kill(ev.e.kind); } else if (ev.last) snd.hit(ev.e.kind, ev.beam); if (ev.kill || ev.last) snd.cry(ev.e.kind, ev.kill, ev.beam); } if (ev.kill) hap.kill(ev.e.kind); else if (ev.last) hap.hit(); }
         else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
         else if (T === "contact") { snd.contact(); hap.contact(); }
-        else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { snd.beam(); hap.beam(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
-        else if (T === "full") pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500);
+        else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { if (set.ear) snd.full(); snd.beam(); hap.full(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
+        else if (T === "full") { hap.full(); if (snd.full() && trk) guardT = trk.time + C.tune.release.fullGuard; pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }
         else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); snd.sing(true); }
         else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
         else if (T === "won" || T === "lost") end(T === "won");
       }
     }
-    let hushed = false, toneT = 0;
-    function end(won) { const x = sum(won); logged = true; gl("end", logOf(x)); micOff(); snd.bgm(null); snd.sing(false); won ? snd.won() : snd.lost(); won ? hap.won() : hap.lost(); seq = []; later(won ? 2.2 : 1.1, () => result(x)); mode = "ending"; }
+    let hushed = false, toneT = 0, guardT = 0, lastM = null;
+    function end(won) { const x = sum(won); logged = true; gl("end", logOf(x)); micOff(); snd.bgm(null); snd.sing(false); if (!won) snd.lost(); won ? hap.won() : hap.lost(); seq = []; if (won) later(2.4, () => snd.won());   /* 보스의 긴 비명이 잦아든 뒤에 승리 음악 */ later(won ? 4 : 1.1, () => result(x)); mode = "ending"; }
 
     /* ── 일시정지 ── */
     function pause() {
@@ -248,7 +248,7 @@
         else { eng.step(dt); if (eng.S.phase === "recovery" && eng.S.rec < .26 && !hushed) { hushed = true; snd.hush(); } drain(); }
       }
       if (eng) { v = lastView = eng.module.view(); if (dg.id === "red" && eng.module.currentRef()) lastRef = eng.module.currentRef(); if (now - hudT > 33) { hudT = now; paint(v); } }
-      const un = v && eng.S.phase === "active" && eng.S.E > 0 ? ({ silent: 1, high: .55, low: .55 })[v.state] || 0 : 0; scene.frame(dt, { eng, low: !!(eng && eng.S.hp > 0 && eng.S.hp <= eng.S.maxHp * .3), E: eng ? eng.S.E : tester ? tester.E : mode === "select" ? 62 : 30, beam: !!(v && v.state === "beam"), quality: v ? (v.firm != null ? v.firm : v.quality) : null, unstable: un, charging: !!(v && (v.state === "ok" || v.state === "beam")) }); if (v) { snd.charge(eng.S.E, un > 0); const good = eng.S.phase === "active" && !paused && v.state === "ok" && !dg.auto, st = hap.charge(eng.S.E, good); if (st) snd.stage(st); if (v.state === "beam" && now - beamT > 170) { beamT = now; hap.hit(); } }
+      const un = v && eng.S.phase === "active" && eng.S.E > 0 ? ({ silent: 1, high: .55, low: .55 })[v.state] || 0 : 0; scene.frame(dt, { eng, paused, low: !!(eng && eng.S.hp > 0 && eng.S.hp <= eng.S.maxHp * .3), E: eng ? eng.S.E : tester ? tester.E : mode === "select" ? 62 : 30, beam: !!(v && v.state === "beam"), quality: v ? (v.firm != null ? v.firm : v.quality) : null, unstable: un, charging: !!(v && (v.state === "ok" || v.state === "beam")) }); if (v) { snd.charge(eng.S.E, un > 0); const good = eng.S.phase === "active" && !paused && v.state === "ok" && !dg.auto, st = hap.charge(eng.S.E, good); if (st) snd.stage(st); if (v.state === "beam" && now - beamT > 170) { beamT = now; hap.hit(); } }
     }
     function paint(v) {
       const S = eng.S, E = Math.floor(S.E + 1e-6), act = S.phase === "active", rd = !dg.auto && E >= C.common.minFireEnergyPct; put(".wt", "text", `WAVE ${Math.max(1, S.wave || waveNo)} / ${S.waves}`); const w = S.wave || waveNo; if (memo.w !== w) { memo.w = w; hud.querySelectorAll(".dots i").forEach((e, i) => { e.className = i + 1 < w ? "on" : i + 1 === w ? "cur" : ""; }); }
