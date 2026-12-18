@@ -422,7 +422,7 @@ summary{cursor:pointer;color:var(--ink2)}
 <div id="modal"></div>
 <div id="toast"></div>
 
-<script src="../game-log.js?v=a00ca5f38e"></script>
+<script src="../game-log.js?v=98840bdcef"></script>
 <script src="../game-snd.js?v=23ca8a9f90"></script>
 <script src="../play.js?v=e3abca632b"></script>
 <script src="../star-voice.js?v=5a5a0b791d"></script>
@@ -543,6 +543,9 @@ function seedDemo() {
 }
 
 /* ============ derived stats ============ */
+/* (12/18 사용자 '게임도 연습인 셈') 게임한 시간도 그날 연습 시간·목표·연속에 넣음. 서버로 보내는 연습 요약에서는 뺌(게임은 play 기록으로 따로 감 — 두 번 안 셈) */
+let gmRaw = null, gmMemo = {};
+function gameDays() { try { const r = (localStorage.getItem('sn_games') || '') + (localStorage.getItem('sn_vdef') || '').length + (SN ? localStorage.getItem('sn_tok') : ''); if (r !== gmRaw) { gmRaw = r; gmMemo = window.GameLog && GameLog.daily ? GameLog.daily(SN ? GameLog.sub(JSON.parse(localStorage.getItem('sn_tok'))) : 'here') : {}; } } catch (e) { gmMemo = {}; } return gmMemo; }
 function daysOf(uid) {
   const m = {};
   for (const s of DB.sessions) if (s.uid === uid) {
@@ -550,6 +553,7 @@ function daysOf(uid) {
     d.sec += s.activeSec; d.vms += s.vms; d.sfs += s.sfs; d.n++;
     const t = s.st; if (t) { d.bestHold = Math.max(d.bestHold, t.bestHold || 0); d.maxCombo = Math.max(d.maxCombo, t.maxCombo || 0); d.j.p += t.perfect || 0; d.j.g += t.great || 0; d.j.o += t.good || 0; d.j.m += t.miss || 0; for (const k in d.hold) d.hold[k] += (t.hold && t.hold[k]) || 0; }
   }
+  if (uid === DB.me && (SN || TM)) { const gm = gameDays(); for (const k in gm) if (gm[k].sec > 0) { const d = m[k] = m[k] || { day: k, sec: 0, vms: 0, sfs: 0, n: 0, bestHold: 0, maxCombo: 0, j: { p: 0, g: 0, o: 0, m: 0 }, hold: holdZero() }; d.gsec = Math.round(gm[k].sec); d.sec += d.gsec; } }
   const g = goalOf(uid);
   for (const k in m) { m[k].score = m[k].vms > 0 ? Math.round(100 * m[k].sfs / m[k].vms) : null; m[k].met = m[k].sec >= g; }
   return m;
@@ -1080,7 +1084,8 @@ function voStep(now, dt, sm) {
 function voFlush() {
   const vo = P.vo, u = me(); if (!vo || !u || u.role !== 'student' || vo.ms < 10000) return;   // 10초 미만은 기록 안 함, 강사 계정은 기록 안 함
   if (!vo.sess) { vo.sess = { id: 'v' + Date.now(), uid: u.id, day: dayKey(), start: Date.now(), activeSec: 0, vms: 0, sfs: 0, vocal: 1, st: null }; DB.sessions.push(vo.sess); }
-  vo.sess.activeSec = Math.round(vo.ms / 1000); if (SN || TM) { DB.sync = DB.sync || []; if (!DB.sync.includes(vo.sess.day)) DB.sync.push(vo.sess.day); }
+  vo.sess.activeSec = Math.round(vo.ms / 1000); vo.sess.avms = Math.round(vo.av || 0); vo.sess.asfs = Math.round(vo.as || 0);   // (12/18) 화면에는 점수를 안 보이고 성장 곡선에만 씀
+  if (SN || TM) { DB.sync = DB.sync || []; if (!DB.sync.includes(vo.sess.day)) DB.sync.push(vo.sess.day); }
   saveDB(); try { pitchSync(); } catch (e) {} refreshToday(); cache.gw = null;
 }
 function voEnd() { voFlush(); P.vo = null; }
@@ -2013,6 +2018,7 @@ function loop(ts) {
     dev = tgt != null ? mod(sm - tgt + 6, 12) - 6 : sm - Math.round(sm);
     const err = Math.abs(dev) * 100; ok = err <= 20;
     if (P.running) { if (scored) { P.vms += dt; P.sfs += dt * Math.max(0, 1 - err / 30); } P.lastVoiced = now; }
+    if (P.vo && C.act && voMode() && C.phase === 'play' && !C.paused) { P.vo.av = (P.vo.av || 0) + dt; P.vo.as = (P.vo.as || 0) + dt * Math.max(0, 1 - err / 30); }
     P.lastM = sm; P.lastMT = now; P.lastDev = dev;
     // auto-follow (not while a course stage is running: the lane is fixed)
     if (!cp && !vb && SCR.id == null && now > SCR.hold && (sm < P.low + 3 || sm > P.low + P.rows - 4)) { if (!P.shiftT) P.shiftT = now; else if (now - P.shiftT > 120) { P.low = clamp(Math.round(sm - P.rows / 2), 12, 108 - P.rows); P.shiftT = 0; } } else P.shiftT = 0;
@@ -2246,7 +2252,7 @@ function pitchSum(day) {
   if (!d && !fr && !vis) return null;
   if (!d) return { sec: Math.round(fr), vms: 0, sfs: 0, n: 0, hold: 0, combo: 0, score: null, co: [] };   // 기록 도전 없이 접속·자유 연습만 한 날
   const co = []; DB.sessions.forEach(x => { if (x.day === day && x.st && x.st.co) x.st.co.forEach(c => co.push({ st: c.stage, s: c.stars, c: c.cov })); });
-  return { sec: Math.round(d.sec + fr), vms: Math.round(d.vms), sfs: Math.round(d.sfs), n: d.n, hold: Math.round(d.bestHold * 10) / 10, combo: d.maxCombo, score: d.score, co: co.slice(-30) };
+  return { sec: Math.round(d.sec - (d.gsec || 0) + fr), vms: Math.round(d.vms), sfs: Math.round(d.sfs), n: d.n, hold: Math.round(d.bestHold * 10) / 10, combo: d.maxCombo, score: d.score, co: co.slice(-30) };
 }
 async function pitchSync() {
   if (TM) {   // 선생님 앱 안: 점수 요약만 앱(부모 창)에 맡겨 서버로 보냄 — 받았다는 답(sum_ok)이 오면 큐에서 뺌. 녹음은 없음
