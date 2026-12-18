@@ -35,9 +35,9 @@
       const low = f.soft != null && Math.abs(f.soft + 12 - note) <= E.sub && (f.t - hit <= E.subKeep || f.softUp < E.subUp); f.ear = low ? f.soft + 12 : f.soft; if (low || (f.soft != null && Math.abs(f.soft - note) <= E.sub)) hit = f.t; return f; } };   // 방금까지 제 높이로 내다가 딱 한 옥타브 아래로 읽히면 섞인 낮은 성분으로 봄. 처음부터 한 옥타브 낮게 부르면 그대로 낮은 음(코덱스)
   }
 
-  function createTracker({ sr, yin, oct, gate, cfg, learn, floor0, soft }) {
+  function createTracker({ sr, yin, oct, gate, cfg, learn, hush, floor0, soft, room0 }) {
     const A = cfg.tune.analysis, win = sr > 30000 ? 2048 : 1024, hop = Math.round(sr * A.hopMs / 1000), size = Math.ceil(sr * 1.2), ring = new Float32Array(size), buf = new Float32Array(win);
-    const M2 = Math.round(sr * A.nowMs / 1000), LP = 1 - Math.exp(-2 * Math.PI * 900 / sr); let n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
+    const M2 = Math.round(sr * A.nowMs / 1000), LP = 1 - Math.exp(-2 * Math.PI * 900 / sr); const room = room0 && room0.sr === sr ? room0 : roomTone(sr); let still = 0, n = 0, next = win, open = false, noise = [], floor = floor0 || 0, dropped = 0;
     const [lo, hi] = cfg.analysis.pitchRangeHz, conf = cfg.analysis.confidenceThresholdProposal;
     function frame(end) {
       let s = 0, clip = 0; for (let i = 0; i < win; i++) { const x = ring[(end - win + i) % size]; buf[i] = x; s += x * x; if (x > .985 || x < -.985) clip++; }
@@ -49,11 +49,14 @@
       if (midi == null && rms < .06 && (!learn || learn())) { noise.push(rms); if (noise.length >= 40) { noise.sort((a, b) => a - b); const w = Math.min(noise[10] * 3, .04); floor = floor ? cl(w, floor * .75, floor * 1.25) : w; noise = []; } }   // 조용한 순간에 맞춘 소음 기준
       return { t, dt: hop / sr, rms, lv: rms / g, now: Math.sqrt(e2 / M2), midi, soft: sp && sp.m, softUp: sp ? sp.up : 1, conf: c, clip: clip / win };
     }
+    function slice(t0, t1) { const a = Math.max(Math.round(t0 * sr), n - size + 1, 0), b = Math.min(Math.round(t1 * sr), n); if (b <= a) return new Float32Array(0); const o = new Float32Array(b - a); for (let i = a; i < b; i++) o[i - a] = ring[i % size]; return o; }
     return {
       push(x) { const out = []; for (let i = 0; i < x.length; i++) ring[(n + i) % size] = x[i]; n += x.length;
         const max = sr * A.lagMs / 1000; if (n - next > max) { const k = Math.ceil((n - next - max) / hop); next += k * hop; dropped += k; }   // 화면이 잠깐 멈췄으면 밀린 만큼 건너뜀(수는 세어 둠)
-        while (next <= n) { out.push(frame(next)); next += hop; } return out; },
-      slice(t0, t1) { const a = Math.max(Math.round(t0 * sr), n - size + 1, 0), b = Math.min(Math.round(t1 * sr), n); if (b <= a) return new Float32Array(0); const o = new Float32Array(b - a); for (let i = a; i < b; i++) o[i - a] = ring[i % size]; return o; },
+        while (next <= n) { const f = frame(next); out.push(f); still = f.rms < f.rms / f.lv && !open ? still + 1 : 0; if (soft && still * hop >= ROOM.n + hop * 5) { still = 5;
+          /* (코덱스) 소리가 재생 중일 땐 안 익힘. 노래 중에는 사람 음높이가 전혀 안 들릴 때만(작게 부르는 목소리를 방 소리로 익히지 않게) */
+          const still1 = !learn || learn(), y = still1 || !hush || !hush(f.t) ? null : yin(buf, sr, .45); if (still1 || (hush && hush(f.t) && !(y && y.clarity >= .55))) room.hear(slice(next / sr - ROOM.n / sr, next / sr)); } next += hop; } return out; },
+      room: () => room.get(), roomKeep: room, slice,
       get time() { return n / sr; }, get dropped() { return dropped; }, get floor() { return floor; }, sr
     };
   }
@@ -83,37 +86,47 @@
   /* ── 음색 특징 ── */
   function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
     for (let l = 2; l <= n; l <<= 1) { const g = -2 * Math.PI / l, wr = Math.cos(g), wi = Math.sin(g); for (let i = 0; i < n; i += l) { let cr = 1, ci = 0; for (let k = 0; k < l / 2; k++) { const a = i + k, b = a + l / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } } }
-  function timbre(x, sr, f0) {   // 짧으면 null. 소리 크기에는 영향받지 않게 상대값만
+  /* (12/18 사용자 '적룡 단단함을 방 울림과 분리') 방 소리(룸톤): 목소리가 없는 순간의 소리를 주파수별로 익혀, 단단함을 잴 때 그만큼 뺌. 가장 조용한 절반만 써서 울림 꼬리·안내음이 섞이지 않게 */
+  const ROOM = VD.ROOM = { keep: .05, snr: 1.6, n: 4096, most: 16, least: 3, over: 1.05 };   // over = 방 소리를 너무 많이 뺀 자리(1을 넘음)는 버림
+  function roomTone(sr) {
+    const N = ROOM.n, L = []; let made = null;
+    return { sr, hear(x) { if (x.length < N) return; const re = new Float64Array(N), im = new Float64Array(N); let w2 = 0, e = 0; for (let i = 0; i < N; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * i / (N - 1)); re[i] = x[i] * w; w2 += w * w; e += x[i] * x[i]; } fft(re, im); const p = new Float64Array(N / 2); for (let i = 0; i < N / 2; i++) p[i] = (re[i] * re[i] + im[i] * im[i]) / w2; L.push({ e, p }); if (L.length > ROOM.most) L.shift(); made = null; },
+      get() { if (made || L.length < ROOM.least) return made; const a = L.slice().sort((p, q) => p.e - q.e).slice(0, Math.max(ROOM.least, L.length >> 1)), raw = new Float64Array(N / 2), psd = new Float64Array(N / 2); a.forEach((s) => { for (let i = 0; i < N / 2; i++) raw[i] += s.p[i] / a.length; });
+        for (let i = 0; i < N / 2; i++) { let s = 0, c = 0; for (let k = Math.max(0, i - 1); k <= Math.min(N / 2 - 1, i + 1); k++) { s += raw[k]; c++; } psd[i] = s / c; }
+        const gain = (f, lo, hi) => { const h = (hi, fc) => { const A = 2 * Math.PI * fc / sr, c = Math.cos(A), al = Math.sin(A) / 1.414, w = 2 * Math.PI * f / sr, b0 = hi ? (1 + c) / 2 : (1 - c) / 2, b1 = hi ? -(1 + c) : 1 - c, m = (a, b, d) => (a + b * Math.cos(w) + d * Math.cos(2 * w)) ** 2 + (b * Math.sin(w) + d * Math.sin(2 * w)) ** 2; return m(b0, b1, b0) / m(1 + al, -2 * c, 1 - al); }; return (h(1, lo) * h(0, hi)) ** 2; }, kept = {};
+        return made = { psd, df: sr / N, lags(n, lo, hi) { let lag = kept[lo]; if (lag && lag.length >= n) return lag; const re = new Float64Array(N), im = new Float64Array(N); for (let i = 1; i < N / 2; i++) { const f = i * sr / N; if (f > 150 && f < 9000) re[i] = re[N - i] = psd[i] * gain(f, lo, hi) / N; } fft(re, im); return kept[lo] = re; } }; } };   // 자기상관을 FFT 한 번으로(폰 부담)
+  }
+  function timbre(x, sr, f0, room) {   // 짧으면 null. 소리 크기에는 영향받지 않게 상대값만
     if (!f0 || x.length < sr * .085) return null;
     const N = 8192, re = new Float64Array(N), im = new Float64Array(N), n = Math.min(x.length, N), o = (x.length - n) >> 1; let e = 0; for (let i = 0; i < n; i++) { const y = x[o + i]; e += y * y; re[i] = y * (.5 - .5 * Math.cos(2 * Math.PI * i / (n - 1))); } if (e / n < 1e-9) return null;
     fft(re, im); const df = sr / N, H = N / 2, pw = new Float64Array(H); for (let i = 0; i < H; i++) pw[i] = re[i] * re[i] + im[i] * im[i];
+    if (room) { let w2 = 0; for (let i = 0; i < n; i++) w2 += (.5 - .5 * Math.cos(2 * Math.PI * i / (n - 1))) ** 2; for (let i = 0; i < H; i++) pw[i] = Math.max(pw[i] - room.psd[Math.min(room.psd.length - 1, Math.round(i * df / room.df))] * w2, pw[i] * ROOM.keep); }   // 방 소리만큼 뺌
     const band = (a, b) => { let s = 0; for (let i = Math.max(1, Math.floor(a / df)); i < Math.min(H, b / df); i++) s += pw[i]; return s; }, db = (v) => 10 * Math.log10(v + 1e-20), pk = (f) => { let m = 0; for (let i = Math.floor((f - f0 * .2) / df); i <= (f + f0 * .2) / df; i++) m = Math.max(m, pw[i] || 0); return m; };
     const tilt = db(band(60, 1000)) - db(band(1000, 5000)), h1h2 = db(pk(f0)) - db(pk(f0 * 2));
-    const cr = new Float64Array(N), ci = new Float64Array(N), top = Math.min(H, Math.floor(10000 / df)); let a = 0; for (let i = 0; i < top; i++) a += db(pw[i]); a /= top; for (let i = 0; i < N; i++) { const k = i < H ? i : N - i; cr[i] = k < top ? (db(pw[k]) - a) : 0; } fft(cr, ci);
-    const q = (k) => 20 * Math.log10(Math.hypot(cr[k], ci[k]) / N + 1e-9), k0 = Math.floor(sr / 600), k1 = Math.min(H - 1, Math.ceil(sr / 60)), kp = sr / f0; let pkv = -1e9, pkk = 0; for (let k = Math.max(2, Math.floor(kp * .9)); k <= kp * 1.1; k++) if (q(k) > pkv) { pkv = q(k); pkk = k; }
-    let sx = 0, sy = 0, sxx = 0, sxy = 0, c = 0; for (let k = k0; k <= k1; k++) { const y = q(k); sx += k; sy += y; sxx += k * k; sxy += k * y; c++; } const b = (c * sxy - sx * sy) / (c * sxx - sx * sx || 1), cpp = pkv - (sy / c + b * (pkk - sx / c));
-    const L = Math.round(kp); let bestR = 0; for (let l = Math.floor(L * .95); l <= Math.ceil(L * 1.05); l++) { let s = 0, p = 0, r = 0; for (let i = 0; i + l < x.length; i++) { s += x[i] * x[i + l]; p += x[i] * x[i]; r += x[i + l] * x[i + l]; } bestR = Math.max(bestR, s / Math.sqrt(p * r || 1)); }
-    const R = cl(bestR, .001, .9995); return { cpp, hnr: 10 * Math.log10(R / (1 - R)), tilt, h1h2, ...bandHnr(x, sr, f0) };
+    const L = Math.round(sr / f0); let bestR = 0; for (let l = Math.floor(L * .95); l <= Math.ceil(L * 1.05); l++) { let s = 0, p = 0, r = 0; for (let i = 0; i + l < x.length; i++) { s += x[i] * x[i + l]; p += x[i] * x[i]; r += x[i + l] * x[i + l]; } bestR = Math.max(bestR, s / Math.sqrt(p * r || 1)); }
+    const R = cl(bestR, .001, .9995); return { hnr: 10 * Math.log10(R / (1 - R)), tilt, h1h2, ...bandHnr(x, sr, f0, room) };
   }
   /* (12/14 사용자 '공기 새는 톤이 아니라 단단한 톤인지 면밀하게') 높은 띠(900~3500Hz — 숨소리가 드러나는 곳)만 남겨 한 주기 뒤와 얼마나 같은지(dB). 방의 낮은 웅웅거림에 안 흔들림 */
-  function bandHnr(x, sr, f0) {
-    const n = x.length, y = Float64Array.from(x), L = sr / f0, w = Math.round(Math.max(L * 1.5, sr * .012));
-    const bq = (hi, fc) => { const a = 2 * Math.PI * fc / sr, c = Math.cos(a), al = Math.sin(a) / 1.414, a0 = 1 + al, b0 = hi ? (1 + c) / 2 : (1 - c) / 2, b1 = hi ? -(1 + c) : 1 - c; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const v = y[i], u = (b0 * (v + x2) + b1 * x1 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = v; y2 = y1; y1 = u; y[i] = u; } };
-    const r = () => { const out = []; for (let s = Math.round(sr * .005); s + w + L * 1.06 < n; s += Math.round(sr * .02)) { let best = 0; for (let l = Math.floor(L * .94); l <= L * 1.06; l++) { let a = 0, p = 0, q = 0; for (let i = s; i < s + w; i++) { a += y[i] * y[i + l]; p += y[i] * y[i]; q += y[i + l] * y[i + l]; } best = Math.max(best, a / Math.sqrt(p * q || 1)); } out.push(best); } if (!out.length) return null; const z = cl(med(out), .001, .999); return 10 * Math.log10(z / (1 - z)); };
-    const full = r(); bq(1, 900); bq(1, 900); bq(0, 3500); bq(0, 3500); return { full, band: r() };   // (코덱스) 전체도 짧은 구간마다 음높이를 따라가며 재서 비브라토를 새는 소리로 오해하지 않게
+  function bandHnr(x, sr, f0, room) {
+    let y; const n = x.length, L = sr / f0, w = Math.round(Math.max(L * 1.5, sr * .012));
+    let nz = null; const bq = (hi, fc) => { const a = 2 * Math.PI * fc / sr, c = Math.cos(a), al = Math.sin(a) / 1.414, a0 = 1 + al, b0 = hi ? (1 + c) / 2 : (1 - c) / 2, b1 = hi ? -(1 + c) : 1 - c; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const v = y[i], u = (b0 * (v + x2) + b1 * x1 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = v; y2 = y1; y1 = u; y[i] = u; } };
+    const r = () => { const out = []; for (let s = Math.round(sr * .005); s + w + L * 1.06 < n; s += Math.round(sr * .02)) { let best = -1; for (let l = Math.floor(L * .94); l <= L * 1.06; l++) { let a = 0, p = 0, q = 0; for (let i = s; i < s + w; i++) { a += y[i] * y[i + l]; p += y[i] * y[i]; q += y[i + l] * y[i + l]; } if (nz) { const k = w * nz[0]; if (p < k * ROOM.snr || q < k * ROOM.snr) continue; a -= w * nz[l]; p -= k; q -= k; } const v = a / Math.sqrt(p * q || 1); if (v <= ROOM.over) best = Math.max(best, v); } if (best >= 0) out.push(best); } if (!out.length) return null; const z = cl(med(out), .001, .999); return 10 * Math.log10(z / (1 - z)); };
+    const cut = (lo, hi) => { y = Float64Array.from(x); nz = room ? room.lags(Math.ceil(L * 1.06) + 1, lo, hi) : null; bq(1, lo); bq(1, lo); bq(0, hi); bq(0, hi); return r(); }; return { band: cut(900, 3500), hi: cut(2000, 5000) };   // (코덱스) 전체도 짧은 구간마다 음높이를 따라가며 재서 비브라토를 새는 소리로 오해하지 않게
   }
-  /* 단단함 0~1(추정): 숨이 섞이면 배음 또렷함(CPP)과 높은 띠의 또렷함이 떨어짐. 못 재면 null(벌점 없음) */
-  const firmness = (f, T) => !f || f.band == null ? null : T.firmMix * cl((f.cpp - T.firmCpp[0]) / (T.firmCpp[1] - T.firmCpp[0]), 0, 1) + (1 - T.firmMix) * cl((f.band - T.firmBand[0]) / (T.firmBand[1] - T.firmBand[0]), 0, 1);
+  /* 단단함 0~1(추정) = 2~5kHz 띠가 한 주기 뒤와 얼마나 같은지. 못 재면 null(벌점 없음)
+     (12/18 사용자 '방 울림과 분리') 전에 주로 보던 배음 또렷함(CPP)은 룸톤만으로 크게 떨어져 같은 소리도 공기 샌 소리로 보였음. 이 띠는 방 소리를 빼고 잴 수 있고 숨 섞인 소리도 더 잘 가름 */
+  const firmness = (f, T) => !f || f.hi == null ? null : cl((f.hi - T.firmHi[0]) / (T.firmHi[1] - T.firmHi[0]), 0, 1);
   /* (12/18 사용자 녹음) 단단히 낸 소리에는 한 옥타브 아래 성분이 섞여, 제 음의 주기로만 재면 0점이 나옴(같은 소리를 그 주기로 재면 0.9) → 낮게 나오면 아래 옥타브로도 재서 더 또렷한 쪽을 씀 */
-  function solid(feat, a, b, hz, T) { const x = feat && feat(a, b, hz); if (!x) return x || null; const v = firmness(x, T); if (v == null || v >= T.ear.sure) return x; const y = feat(a, b, hz / 2), u = firmness(y, T); return u != null && u > v ? Object.assign({}, x, { cpp: y.cpp, band: y.band, hnr: y.hnr }) : x; }
-  const FEATS = ["cpp", "hnr", "tilt", "h1h2"];
+  function solid(feat, a, b, hz, T) { const x = feat && feat(a, b, hz); if (!x) return x || null; const v = firmness(x, T); if (v == null || v >= T.ear.sure) return x; const y = feat(a, b, hz / 2), u = firmness(y, T); return u != null && u > v ? Object.assign({}, x, { band: y.band, hi: y.hi }) : x; }
+  const FEATS = ["hi", "band", "tilt", "h1h2"];
   function reference(list, T) {   // 특징 여러 개의 가운데값과 평소 흔들림 폭
     const v = list.filter(Boolean); if (v.length < T.minReliable) return null; const r = { n: v.length, mid: {}, spread: {} };
-    FEATS.forEach((k) => { const a = v.map((x) => x[k]); r.mid[k] = med(a); r.spread[k] = Math.max(T.spreadFloor[k], 1.48 * med(a.map((x) => Math.abs(x - r.mid[k])))); }); return r;
+    FEATS.forEach((k) => { const a = v.map((x) => x[k]).filter(Number.isFinite); if (!a.length) { r.mid[k] = null; return; } r.mid[k] = med(a); r.spread[k] = Math.max(T.spreadFloor[k], 1.48 * med(a.map((x) => Math.abs(x - r.mid[k])))); }); return r;
   }
   function similarity(f, ref, W, cents, tol, T) {   // 0~100. 값이 높다고 좋은 게 아니라 기준과 '같은지'만 봄(양쪽 다 벗어나면 낮아짐)
-    if (!f || !ref) return null; const s = (k) => 1 - cl((Math.abs(f[k] - ref.mid[k]) / ref.spread[k] - 1) / (T.zeroAtSpreads - 1), 0, 1), pitch = cents == null ? 0 : 1 - cl(Math.abs(cents) / (tol * 2), 0, 1);
-    return 100 * ((s("tilt") + s("h1h2")) / 2 * W.timbreSimilarity + (s("cpp") + s("hnr")) / 2 * W.periodicityConsistency + pitch * W.pitch) / (W.timbreSimilarity + W.periodicityConsistency + W.pitch);
+    if (!f || !ref) return null; const s = (k) => !Number.isFinite(f[k]) || !Number.isFinite(ref.mid[k]) ? null : 1 - cl((Math.abs(f[k] - ref.mid[k]) / ref.spread[k] - 1) / (T.zeroAtSpreads - 1), 0, 1), pitch = cents == null ? 0 : 1 - cl(Math.abs(cents) / (tol * 2), 0, 1);
+    const pair = (a, b) => { const v = [s(a), s(b)].filter((x) => x != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; }, parts = [[pair("tilt", "h1h2"), W.timbreSimilarity], [pair("hi", "band"), W.periodicityConsistency], [pitch, W.pitch]].filter((p) => p[0] != null);   // 방이 시끄러워 못 잰 것은 빼고 나머지로
+    return 100 * parts.reduce((a, p) => a + p[0] * p[1], 0) / parts.reduce((a, p) => a + p[1], 0);
   }
   /* 편한 음 재기: 유효 소리의 가운데값. 많이 흔들리거나 짧으면 다시 */
   function calibrate(midis, dt, C) { const t = midis.length * dt; if (t < C.needVoicedSeconds) return { ok: false, why: "short", t }; const m = med(midis), near = midis.filter((x) => Math.abs(x - m) <= C.maxSpreadSemitones); if (near.length < midis.length * .7) return { ok: false, why: "spread", t }; return { ok: true, midi: med(near), note: Math.round(med(near)), t }; }
