@@ -4,7 +4,7 @@
 (function (G) {
   "use strict";
   const VD = G.VDef = G.VDef || {}, rnd = (a, b) => a + Math.random() * (b - a);
-  const PENTA = [0, 3, 5, 7, 10], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const GOLD_V = 1, PENTA = [0, 3, 5, 7, 10], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   VD.createSound = function (ctx, opt) {
     const C = ctx, o = Object.assign({ vol: .8, ear: false }, opt), out = C.createGain(), lim = C.createDynamicsCompressor(), sfx = C.createGain(), low = C.createGain(), bgm = C.createGain(), hum = C.createGain(), top = C.createGain();
     lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .16; top.gain.value = .6; [sfx, low, bgm, hum, top].forEach((n) => n.connect(out)); out.connect(lim); lim.connect(C.destination); out.gain.value = o.vol; low.gain.value = .34; bgm.gain.value = 0; hum.gain.value = 0;
@@ -40,6 +40,15 @@
     const pluck = (t, m, v, bus) => { tone({ t, d: .7, v, type: "triangle", f0: hz(m), bus }); tone({ t, d: .25, v: v * .5, type: "sawtooth", f0: hz(m) * 2, bus, det: 4 }); noise({ t, d: .02, v: v * .4, type: "highpass", f0: 3000, bus }); }, drum = (t, v, bus, p = 1) => { tone({ t, d: .34, v, f0: 130 * p, f1: 46 * p, bus }); noise({ t, d: .05, v: v * .45, type: "bandpass", f0: 900 * p, bus }); };
 
     /* 배경음: 북 + 가야금풍 다섯 음계 */
+    /* '황금 폭발'(12/18 사용자가 시안 다섯 개 중 고름 · 금룡 100%): 빨려 드는 바람 0.39초 → 쿵 + 금관 같은 화음 → 높은 화음이 한 번 더. 전용 울림 2.6초(미리 만듦) */
+    let gold = null; function goldBus() { if (gold) return gold; const n = Math.round(C.sampleRate * 2.6), b = C.createBuffer(2, n, C.sampleRate), cv = C.createConvolver(), w = C.createGain(), dry = C.createGain(), cp = C.createDynamicsCompressor(), g = C.createGain(); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { const u = i / n; y += ((Math.random() * 2 - 1) - y) * (.8 - .6 * u); d[i] = y * Math.pow(1 - u, 3); } } cv.buffer = b; w.gain.value = .4; cp.threshold.value = -12; cp.ratio.value = 6; cp.attack.value = .003; g.gain.value = GOLD_V; dry.connect(cp); cv.connect(w); w.connect(cp); cp.connect(g); g.connect(sfx); return gold = { dry, cv }; }
+    function blast(t) {
+      const { dry, cv } = goldBus(), E = (at, a, v, d, wt) => { const g = C.createGain(); env(g, at, a, v, d); g.connect(dry); if (wt) { const s = C.createGain(); s.gain.value = wt; g.connect(s); s.connect(cv); } return g; }, nz = (at, a, d, v, ty, f0, f1, q, wt) => noise({ t: at, d, v, a, type: ty, f0, f1, q, bus: E(at, .001, 1, a + d + 9, wt) });
+      const osc = (ty, f0, at, e, to, f1, det) => { const s = C.createOscillator(); s.type = ty; s.detune.value = det || 0; s.frequency.setValueAtTime(f0, at); if (f1) s.frequency.exponentialRampToValueAtTime(f1, e); s.connect(to); s.start(at); s.stop(e + .03); };
+      const brass = (at, ms, a, v, f0, f1, f2) => { const f = C.createBiquadFilter(), d = 1.5; f.type = "lowpass"; f.Q.value = 1.6; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + a + .05); f.frequency.exponentialRampToValueAtTime(f2, at + a + d); f.connect(E(at, a, v, d, .6)); ms.forEach((m) => [-8, 0, 7].forEach((x) => osc("sawtooth", hz(m), at, at + a + d, f, 0, x))); };
+      nz(t, .36, .03, .3, "bandpass", 300, 6500, 1.1, .2); osc("sawtooth", 70, t, t + .38, E(t, .34, .09, .05), 420); const b = t + .39;
+      osc("sine", 150, b, b + 1, E(b, .004, 1.1, 1, .15), 32); nz(b, .002, .12, .55, "lowpass", 2400, 200, .8); brass(b, [38, 50, 57, 62, 69], .012, .085, 900, 5200, 500); brass(b + .2, [62, 69, 74, 81], .02, .05, 1200, 6000, 700); nz(b, .004, .9, .22, "highpass", 3000, 7000, .7, .7);
+    }
     let bt = null, step = 0, next = 0, mood = "calm", bgmOn = false; const LINE = [0, null, 2, null, 4, 3, null, 2, 0, null, 1, 2, null, 3, null, null];
     function tick() { while (next < now() + .25) { const s = step % 16, bar = (step / 16) | 0, battle = mood === "battle", root = [50, 50, 46, 48][bar % 4], t = next; if (battle ? s % 4 === 0 || s === 6 || s === 14 : s === 0 || s === 10) drum(t, s === 0 ? .5 : .28, bgm, s % 8 ? 1.25 : 1); if (battle && s % 2) noise({ t, d: .03, v: .05, type: "highpass", f0: 6000, bus: bgm }); const k = LINE[(s + bar * 3) % 16]; if (k != null && (battle || s % 2 === 0)) pluck(t, 62 + PENTA[k] + (bar % 4 === 3 ? -2 : 0), .11, bgm); if (s === 0) [0, 7, 12].forEach((i) => tone({ t, d: 2.6, a: .5, v: .05, type: "triangle", f0: hz(root + i), bus: bgm })); next += (battle ? 60 / 132 : 60 / 96) / 2; step++; } }
     const ramp = (g, v, s) => { const t = now(); g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, Math.max(.01, s / 3)); };
@@ -47,14 +56,16 @@
     let singing = false, chain = 0, chainT = 0;
     const api = {
       set(k, v) { o[k] = v; if (k === "vol") ramp(out, v, .05); if (k === "ear") api.sing(singing); },
-      warm: room, sing(v) { singing = v; if (v && !o.ear) hg.gain.setTargetAtTime(0, now(), .4);   /* 남은 여운은 뚝 끊지 않고 잦아들게 */
+      warm() { room(); goldBus(); }, sing(v) { singing = v; if (v && !o.ear) hg.gain.setTargetAtTime(0, now(), .4);   /* 남은 여운은 뚝 끊지 않고 잦아들게 */
          ramp(sfx, v && !o.ear ? 0 : 1, v ? .06 : .02); ramp(bgm, bgmOn ? (v && !o.ear ? 0 : v ? .22 : .5) : 0, .15); ramp(hum, v && o.ear ? .5 : 0, .1); ramp(low, v && !o.ear ? 0 : .34, .04); },   // (12/14 사용자 '여의주 차오르는 소리가 스피커로 나오면 음정 인식이 흐트러지네') 소리 낼 차례: 스피커에서는 모두 끔(작은 소리도)
       hush() { if (!o.ear) ramp(sfx, 0, .1); },
       bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .08; step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
       charge(E, un) { if (!o.ear || !singing) return; humOn(); hums.forEach((h, i) => { h.g.gain.setTargetAtTime(E > i * 24 ? .06 + E / 1600 : 0, now(), .12); h.s.frequency.setTargetAtTime(55 * [1, 1.5, 2, 3][i] * (1 + E / 420 + (un ? Math.sin(now() * 40) * .03 : 0)), now(), .05); }); },
       stage(n) { const b = o.ear ? sfx : low, t = now(); for (let i = 0; i < 2 + n; i++) noise({ t: t + i * .045, d: .09 + n * .02, v: .2 + n * .07, type: "bandpass", f0: 5200 + i * 700, f1: 8200, q: 1.4, bus: b }); if (o.ear) bell(t, 69 + n * 5, .1, .5); },
       /* (12/18 사용자 '100% 됐을 때 효과음') 샤라랑-쾅. 스피커로 부르는 중이면 목소리 음정 범위(60~1000Hz) 위의 짧은 소리만 따로 낸 길(top)로 — 다른 소리는 여전히 꺼 둠. 되돌려 주는 값 = 스피커로 났는지 */
-      full() { const t = now(), open = !singing || o.ear, b = open ? sfx : top; [96, 100, 103, 108, 112].forEach((m, i) => tone({ t: t + i * .045, d: .34, v: .2, f0: hz(m), bus: b })); for (let i = 0; i < 5; i++) noise({ t: t + i * .04, d: .12, v: .34, type: "highpass", f0: 4200 + i * 900, bus: b }); noise({ t: t + .2, d: .3, v: .6, a: .003, type: "highpass", f0: 3200, bus: b }); if (open) { smack(t + .2, .6, true); [74, 78, 81, 86].forEach((m, i) => bell(t + .22 + i * .05, m, .13, 1.1)); } return !open; },   // 20·50·75·100% — 음높이 없는 반짝임
+      full(id) { const t = now(), open = !singing || o.ear, b = open ? sfx : top;
+        if (id === "gold") { if (open) blast(t); else { noise({ t, a: .3, d: .03, v: .55, type: "highpass", f0: 2400, f1: 6500, bus: b }); noise({ t: t + .32, a: .002, d: .4, v: 1.1, type: "highpass", f0: 2600, f1: 3600, bus: b }); } return !open; }   // 스피커로 노래 중이면 마이크에 섞이지 않게 음 없는 '휘익-촤'만
+        [96, 100, 103, 108, 112].forEach((m, i) => tone({ t: t + i * .045, d: .34, v: .2, f0: hz(m), bus: b })); for (let i = 0; i < 5; i++) noise({ t: t + i * .04, d: .12, v: .34, type: "highpass", f0: 4200 + i * 900, bus: b }); noise({ t: t + .2, d: .3, v: .6, a: .003, type: "highpass", f0: 3200, bus: b }); if (open) { smack(t + .2, .6, true); [74, 78, 81, 86].forEach((m, i) => bell(t + .22 + i * .05, m, .13, 1.1)); } return !open; },   // 20·50·75·100% — 음높이 없는 반짝임
       spawn(kind) { const boss = kind === "boss"; if (!boss && kind !== "giant") return; noise({ d: boss ? 1.1 : .5, a: .12, v: boss ? 1 : .6, type: "lowpass", f0: 260, f1: 90, bus: o.ear ? sfx : low }); if (o.ear) roar(now(), boss ? .9 : .5, .3, .7); },
       go() { const t = now() + .03; howl(t + .04, 1.35, .72, 1); drum(t, .7, sfx, .9); tone({ t: t + .08, d: 1, v: .4, f0: 62, f1: 30 }); return 1500; },   // (12/14 사용자가 시안에서 고름) 시작 단추 = 용의 포효, 길이(ms)를 돌려줌
       click() { noise({ d: .03, v: .12, type: "bandpass", f0: 2400, bus: singing ? low : sfx }); }, weak() { noise({ d: .1, v: .2, type: "lowpass", f0: 300, bus: low }); },

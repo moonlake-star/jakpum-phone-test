@@ -201,7 +201,7 @@
         else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
         else if (T === "contact") { snd.contact(); hap.contact(); }
         else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { if (set.ear) snd.full(); snd.beam(); hap.full(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
-        else if (T === "full") { hap.full(); if (snd.full() && trk) guardT = trk.time + C.tune.release.fullGuard; pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }
+        else if (T === "full") { hap.full(); if (snd.full(dg.id) && trk) guardT = trk.time + C.tune.release.fullGuard; pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }
         else if (T === "dying") { snd.sing(false); hushed = false; hud.querySelectorAll(".br2").forEach((e) => e.remove()); }
         else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); if (eng.S.phase === "active") snd.sing(true); }
         else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
@@ -241,7 +241,7 @@
       panel(`<div class="hd"><div><div class="tt se" style="font-size:1.9em">${x.won ? `스테이지 ${x.stage} 성공!` : `스테이지 ${x.stage} · 웨이브 ${x.wave}까지`}</div><p class="sub">${dg.name} · ${DN(x.diff)} · 제시음 ${nn(x.note)}${dg.pair ? "↔" + nn(x.note + dg.pair(C, x.diff)) : ""}</p></div><div class="sr" aria-label="별 ${n}개">${[0, 1, 2].map((i) => i < n ? "<i>★</i>" : "★").join("")}</div></div>
         <div class="rs">${key.join("")}</div>
         ${say ? `<p style="text-align:center;color:#c8ffe4;font-weight:700">${say}</p>` : ""}${ok && ok2 ? "" : `<p class="sub" style="text-align:center">⚠ 폰 저장 공간 문제로 기록을 저장하지 못했어요</p>`}
-        <div class="rw"><button type="button" class="ln" data-v="sub">용 바꾸기</button>${canRef ? `<button type="button" class="ln" data-v="ref">🎓 기준음색</button>` : ""}${x.won ? `<button type="button" class="ln" data-v="again">한 판 더</button><button type="button" class="go" data-v="next">다음 스테이지</button>` : `<button type="button" class="go" data-v="again">한 판 더</button>`}</div>`, "vRes");
+        <div class="rw"><button type="button" class="ln" data-v="sub">뒤로 가기</button>${canRef ? `<button type="button" class="ln" data-v="ref">🎓 기준음색</button>` : ""}${x.won ? `<button type="button" class="ln" data-v="again">한 판 더</button><button type="button" class="go" data-v="next">다음 스테이지</button>` : `<button type="button" class="go" data-v="again">한 판 더</button>`}</div>`, "vRes");
     }
     let lastRef = null, hudT = 0, beamT = 0;
 
