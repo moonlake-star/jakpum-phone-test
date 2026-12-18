@@ -842,7 +842,7 @@
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3", "dif4", "dif5"); if (F.dif) fa.classList.add("dif" + F.dif); } };
-    const goSnd = () => { if (!G.GameSnd) return; try { sfxBus(); if (AC) GOS = G.GameSnd.play(AC, "sonicGo", 0.8 * SFX_G); } catch (e) {} };   // (12/14 사용자) 시작 단추 '레이저 발사'(0.6초) — 첫 음은 1.5초 뒤라 안 겹침
+    const goSnd = (k = "sonicGo", v = 0.8) => { if (!G.GameSnd) return; try { if (GOS) GOS.stop(); GOS = null; sfxBus(); if (AC) GOS = G.GameSnd.play(AC, k, v * SFX_G); } catch (e) {} };   // (12/14 사용자) 시작 단추 '레이저 발사'(0.6초) — 첫 음은 1.5초 뒤라 안 겹침
     const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); goSnd(); gl("begin", "fall", fallSnap); fallFoeIn(); };
     const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { ...trAvg(R), d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
@@ -889,7 +889,7 @@
           <div class="plCtlR"><div class="plEg" role="img" aria-label="볼 에너지"><i class="plEgI" aria-hidden="true"></i><small>볼 에너지</small><div class="plEgT" aria-hidden="true"><b></b><u></u></div><em>—</em></div><span class="plHi">높게</span><div class="plVS"><i class="plTk" aria-hidden="true"><b></b></i><i class="plTh" aria-hidden="true"><s></s><s></s><s></s></i><input type="range" id="plFallS" min="${-FALL_MAX}" max="${FALL_MAX}" step="1" value="0" aria-label="음 높이" aria-orientation="vertical"><div class="plTgt" aria-hidden="true">🎯</div></div><span class="plLo">낮게</span></div></div>
         <div class="plBtns"><button type="button" class="plWave" data-q="fctr">⚡ 음파공격</button></div>
         <div class="plBar me" title="내 체력"><span class="plBn"></span><i><s></s><b></b></i><span class="plBv"></span></div>
-        <div class="plIntro" role="dialog" aria-modal="true" aria-label="게임 안내"><div class="plIntroC">${introInner()}</div></div>`;
+        <div class="plIntro" role="dialog" aria-modal="true" aria-label="게임 안내"><div class="plIntroC">${introInner()}</div></div>`; goSnd("sonicIn");   // (12/18 사용자) 난이도 고르는 화면이 열릴 때 출동 팡파르(시작 단추 소리는 그대로)
       const sl = box.querySelector("#plFallS"), m = () => { const W = fallW(); return W ? W.base + (W.off + F.v) / 100 : 60; };
       // (12/12 사용자 '슬라이더를 누르고 있는 중에도 음파공격') 두 손가락: 공격은 손가락이 닿는 순간(pointerdown) 바로 — 다른 손가락이 막대를 잡고 있으면 click이 안 오는 폰이 있음
       const wv = box.querySelector(".plWave"); if (wv) wv.addEventListener("pointerdown", (e) => { if (wv.disabled || e.button > 0) return; e.preventDefault(); F.pdAt = Date.now(); fallAtk(); });
