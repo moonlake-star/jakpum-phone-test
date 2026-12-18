@@ -153,7 +153,7 @@
       firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, firmPass: { easy: .45, normal: .55, hard: .65 }, firmWarn: .55, firmWeight: .7, hissRatio: .35 },
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
        ease = 대신 음정 허용 폭·충전 시간·걸음 속도의 차이를 줄인 값(개발 패키지 balance 위에 덮음). 모의 선수 세 명(초보·보통·잘함)으로 맞춘 시작값 */
-    swarm: { stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] } },
+    swarm: { screen: 8, stagger: .35, most: { blue: 6, red: 4 }, easy: { count: .8, pack: [1, 2] }, normal: { count: 1.2, by: { blue: 1.3, red: 1.3 }, pack: [2, 4] }, hard: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] }, master: { count: 1.7, by: { blue: 1.5, red: 1.5 }, pack: [4, 6] } },
     ease: { easy: {}, normal: { goldToleranceCents: 40 }, hard: { goldToleranceCents: 35, goldChargeSeconds: 9, enemySpeedMultiplier: 1.15 } },
     easeRed: { easy: {}, normal: { pitchToleranceCents: 40 }, hard: { pitchToleranceCents: 35 } },
     attack: { windup: .05, startDelay: .1, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
