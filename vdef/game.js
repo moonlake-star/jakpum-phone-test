@@ -90,7 +90,7 @@
       const my = ++gen; try {
         if (host.actx() !== ctx) throw new Error("ctx"); if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((ok) => G.setTimeout(ok, 800))]);   // 화면을 벗어나면 앱이 오디오를 재움 → 다시 깨움
         const m = await VD.openMic(ctx, (x) => { if (my === gen) pcm(x); }, () => { if (my === gen) fault("마이크 연결이 끊겼어요"); }, () => my === gen && !!cur); if (!m) return false; if (my !== gen || !cur) { m.close(); return false; }
-        mic = m; if (host.detectEar) host.detectEar(); trk = VD.createTracker({ sr: m.sr, yin: host.yin, oct: (m) => host.oct(m, G.performance.now()), gate: host.gate, cfg: C, learn: () => learn, floor0: paused ? floor0 : 0 });   /* 이어하기는 방금 잰 방 소음을 그대로 */ host.octReset(); lastPcm = G.performance.now();
+        mic = m; if (host.detectEar) host.detectEar(); trk = VD.createTracker({ sr: m.sr, yin: host.yin, oct: (m) => host.oct(m, G.performance.now()), gate: host.gate, cfg: C, learn: () => learn, floor0: paused ? floor0 : 0, soft: dg.id === "red" }); earS.reset();   /* 이어하기는 방금 잰 방 소음을 그대로 */ host.octReset(); lastPcm = G.performance.now();
         try { if (G.navigator.wakeLock) G.navigator.wakeLock.request("screen").then((l) => { if (my === gen && mic) lock = l; else l.release().catch(() => {}); }, () => {}); } catch (e) {} return true;
       } catch (e) { if (my === gen && cur) { const m = host.micMsg(e); fault(`${m[0]} · ${m[1]}`); } return false; }
     }
@@ -98,7 +98,7 @@
       err = msg; if (mode === "play") pause(); else if (/^cal/.test(mode)) calFail(); else { micOff(); if (sub) sub.close(); else select(); }
     }
     /* (12/14 사용자 '그래프가 너무 민감해 — 음정유지 연습 정도로') 연습 화면과 같은 셈: 3점 중간값 → 0.11초 부드럽게, 1.2반음 넘는 도약은 바로. 청룡은 출렁임이 그림이라 원래 선 */
-    const cm = { r: [], v: null, t: -9 }, stopS = VD.stopSense(C.tune.release);
+    const cm = { r: [], v: null, t: -9 }, stopS = VD.stopSense(C.tune.release), earS = VD.shortEar(C.tune.red.ear);
     function calm(c, t) {
       cm.r.push(c); if (cm.r.length > 3) cm.r.shift(); const a = cm.r.filter((q) => q != null).sort((p, q) => p - q); if (c == null || a.length < 2) return null; const v = a[a.length >> 1], dt = t - cm.t; cm.t = t;
       cm.v = cm.v == null || dt > .25 || Math.abs(v - cm.v) > 120 ? v : cm.v + (v - cm.v) * (1 - Math.exp(-dt / .11)); return cm.v;
@@ -106,7 +106,7 @@
     function pcm(x) {
       if (!trk) return; lastPcm = G.performance.now(); for (const f of trk.push(x)) {
         if (mode === "calib") { calStep(f); continue; } if (mode !== "play" || !eng || paused) continue;
-        const live = eng.S.phase === "active" && f.t >= ignore; const gd = eng.S.guard = f.t < guardT; f.quiet = stopS.step(f); if (f.midi != null) lastM = f.midi; else if (gd && !f.quiet && f.lv >= 1) f.midi = lastM;   /* 가득 찬 소리가 스피커로 나는 동안(소리 시계로 0.75초): 음을 놓쳐도 목소리가 이어지면 이어진 것으로 봄. 멈추면 그때도 바로 발사 */ f.cents = live && f.midi != null && !f.quiet ? (f.midi - note) * 100 : null; f.f0 = f.midi != null ? C.referenceA4Hz * Math.pow(2, (f.midi - 69) / 12) : 0; f.feat = feat; f.sm = calm(f.cents, f.t); eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(dg.id === "blue" ? f : Object.assign({}, f, { cents: f.sm }), eng.module.view());
+        const live = eng.S.phase === "active" && f.t >= ignore; const gd = eng.S.guard = f.t < guardT; f.quiet = stopS.step(f); if (f.midi != null) lastM = f.midi; else if (gd && !f.quiet && f.lv >= 1) f.midi = lastM;   /* 가득 찬 소리가 스피커로 나는 동안(소리 시계로 0.75초): 음을 놓쳐도 목소리가 이어지면 이어진 것으로 봄. 멈추면 그때도 바로 발사 */ const pm = dg.id === "red" ? earS.step(f, note).ear : f.midi;   /* 적룡은 짧은 “아!”용 귀로 들음 */ f.cents = live && pm != null && !f.quiet ? (pm - note) * 100 : null; f.f0 = pm != null ? C.referenceA4Hz * Math.pow(2, (pm - 69) / 12) : 0; f.feat = feat; f.sm = calm(f.cents, f.t); eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(dg.id === "blue" ? f : Object.assign({}, f, { cents: f.sm }), eng.module.view());
       }
     }
     const feat = (a, b, hz) => trk ? VD.timbre(trk.slice(a, b), trk.sr, hz) : null;
@@ -190,7 +190,7 @@
       b(`<span>${n === 1 ? `스테이지 ${stage} · ` : ""}${n === C.waves.length ? "마지막 웨이브 · 암흑룡이 온다" : `웨이브 ${n}`}</span><b>${pw() ? "" : "♪ "}${nt(note)}</b><span>${dg.id === "red" ? "듣고 바로 “아! 아! 아! 아—”" : dg.id === "blue" ? "듣고 바로 두 음을 번갈아 오가요" : "듣고 바로 편안하게 “아—”"}</span>`);
       const ring = () => { if (n === 1 && trk && !trk.floor && more-- > 0) { later(.1, ring); return; } learn = false; cue(note, cueSec()); scene.roar(0); later(len - .12, () => snd.sing(true)); later(len, () => { b(""); go(n); }); }; later(lead, ring);   // 소음을 아직 못 쟀으면 최대 0.8초 더 기다림.   // 배경음 꼬리가 첫 판정에 섞이지 않게 조금 먼저 줄임
     }
-    function go(n) { ignore = (trk ? trk.time : 0) + C.tune.analysis.resumeIgnoreMs / 1000; host.octReset(); eng.startWave(n); snd.warm(); if (n === 1) gl("begin", "vdef", () => eng && !logged ? logOf(sum(false)) : {}); snd.sing(true); lastPcm = G.performance.now(); }
+    function go(n) { ignore = (trk ? trk.time : 0) + C.tune.analysis.resumeIgnoreMs / 1000; host.octReset(); earS.reset(); eng.startWave(n); snd.warm(); if (n === 1) gl("begin", "vdef", () => eng && !logged ? logOf(sum(false)) : {}); snd.sing(true); lastPcm = G.performance.now(); }
     const sum = (won) => summary({ eng, dragon: dg.id, diff: set.diff, note: plan[0], notes: notes.slice(), base, sex: VD.sexOf(base), won, t0, stage });
     function fireTouch() { if (mode !== "play" || !eng || paused || toneT > 0) return; eng.touch(cueSec(true) + C.calibration.postPromptIgnoreMs / 1000 + .1); drain(); }
     function drain() {
