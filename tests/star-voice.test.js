@@ -79,6 +79,7 @@ A.ok(R("student/index.html").includes('"pitch:badges"') && R("pitch-embed.js").i
 console.log("star-voice ok");
 A.ok(src.includes('<div id="svSay" class="mid"') && src.includes('set("#svSay", "mid", !on)') && src.includes("기준음 <b class='j'>우ー</b> 하면 출발해요") && !src.includes("하면 투앙! 출발"), "(12/18 사용자) 출발을 기다릴 때 안내는 가운데 작은 팝업, 날기 시작하면 아래로");
 { const gm = R("vdef/game.js"), st = gm.slice(gm.indexOf("function select()"), gm.indexOf("let loadTok")); A.ok(!/편한 음 찾기|별 소리·진동|스피커 모드|data-sv="(find|fx|ear)"/.test(src), "(12/18 사용자) 시작 화면 단추 정리"); A.ok(st.length > 500 && !/data-o=|hapBtn|스피커 모드/.test(gm), "보컬 드래곤도 · 잠깐 멈춤 화면의 스피커·번쩍임·진동 단추도 삭제(12/18 사용자)"); }
+{ const n = V.rockNames([{}, { b: 1 }, {}, {}, { b: 1 }, {}, { b: 1 }, {}]); A.deepStrictEqual(n, ["음이탈", "고음공포", "삑사리", "숨가쁨", "긴장덩어리", "목조임", "무한떨림", "음이탈"], "(12/18 사용자) 운석 이름"); }
 { const one = (rocks, y, far) => { const g = V.run0(5, 3); g.rocks = rocks; g.rock = rocks.map(() => 0); g.took.fill(1); g.far = far; for (let i = 0; i < 60; i++) { g.e = 0; V.tick(g, y, 1, dt); } g.e = 1; V.tick(g, y, 1, dt); return g; };
   A.strictEqual(one([{ t: 9, m: 5 }], 5, 800).rock[0], 3, "(12/18 사용자) 멀리(8초 앞) 있어도 높이가 맞으면 바로 깸"); A.strictEqual(one([{ t: 9, m: 5 }], 2, 800).rock[0], 0, "높이가 다르면 안 쏨"); A.strictEqual(one([{ t: 12, m: 5 }], 5, 800).rock[0], 0, "화면 밖은 안 쏨");
   A.strictEqual(one([{ t: 3, m: 5 }, { t: 6, m: 0, r: 1.5, b: 1 }], 5, 800).rock[0], 0, "곧 닿을 큰 운석이 있으면 작은 운석에는 아낌"); A.strictEqual(one([{ t: 3, m: 5 }, { t: 8.5, m: 0, r: 1.5, b: 1 }], 5, 800).rock[0], 3, "다시 찰 시간이 있으면 쏨");
