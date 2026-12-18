@@ -135,8 +135,8 @@
     /* (12/18 사용자 '몬스터를 음정불안을 상징하는 디자인으로') 깨진 음표 요괴: 머리 = 음표 머리, 휘청이는 기둥·깃발, 뒤로 들쭉날쭉한 음정 선. 정화되면 그 선이 곧게 펴짐(killFx의 calm) */
     const shaky = (u, sd, f) => Math.sin(u * 9 * f - T * 9 * f + sd) * .5 + Math.sin(u * 23 * f - T * 13 * f + sd * 2) * .32 + Math.sin(u * 47 * f + T * 21 + sd * 3) * .18;
     function line(pt, ws) { X.lineJoin = X.lineCap = "round"; for (const [c, w, a, op] of ws) { X.globalCompositeOperation = op || "source-over"; X.strokeStyle = c; X.lineWidth = w; X.globalAlpha = a; X.beginPath(); pt.forEach((p, i) => i ? X.lineTo(p[0], p[1]) : X.moveTo(p[0], p[1])); X.stroke(); } }
-    /* (12/18 사용자 확정) 요괴 이름 여섯 가지만 · 보스 환영 = 무대공포 */
-    const NAME = { wisp: ["음정불안", "집중방해"], swift: ["호흡부족", "박자이탈"], armored: ["고음막힘", "공명부족"], giant: ["박자이탈", "공명부족"], boss: ["무대공포"] };
+    /* (12/18 사용자 확정) 요괴 이름 일곱 가지만 · 보스 환영 = 무대공포 */
+    const NAME = { wisp: ["음정불안", "집중방해", "가사까먹"], swift: ["호흡부족", "박자이탈"], armored: ["고음막힘", "공명부족"], giant: ["박자이탈", "공명부족"], boss: ["무대공포"] };
     function tagOf(e, x, y, a) { const z = Math.max(10.5, H * (BIG[e.kind] ? .042 : .034)); X.globalCompositeOperation = "source-over"; X.globalAlpha = a; X.font = `700 ${z}px "Noto Sans KR","Apple SD Gothic Neo",sans-serif`; X.textAlign = "center"; X.lineJoin = "round"; X.lineWidth = z * .3; X.strokeStyle = "rgba(14,6,40,.9)"; X.fillStyle = e.kind === "armored" ? "#c4efff" : "#ffd9f8"; const L = NAME[e.kind], nm = L[Math.floor(Math.abs(e.seed) * 10) % L.length]; X.strokeText(nm, x, y + z); X.fillText(nm, x, y + z); }
     const TINT = { wisp: ["#ff4fe0", "#7a2cff"], swift: ["#ff5f9a", "#c02cff"], armored: ["#5fd0ff", "#3a5cff"], giant: ["#ff4fe0", "#7a2cff"], boss: ["#d24fff", "#7a2cff"] };
     function trail(x, y, s, kind, sd, a) { const [c, c2] = TINT[kind], f = kind === "swift" ? 1.9 : 1, len = s * (kind === "swift" ? 1.9 : 1.35), n = kind === "swift" ? 34 : 24, pt = []; for (let i = 0; i <= n; i++) { const u = i / n; pt.push([x + u * len, y + shaky(u, sd, f) * s * .26 * Math.sin(Math.PI * Math.min(1, u * 1.15 + .12))]); } line(pt, [[c2, s * .1, .22 * a, "lighter"], [c, s * .038, .75 * a, "lighter"], ["#ffe6ff", s * .014, .9 * a, "lighter"]]); }
