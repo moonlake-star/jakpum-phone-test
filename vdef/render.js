@@ -23,7 +23,7 @@
 
   VD.createScene = function (canvas, { base, ver, still }) {
     const X = canvas.getContext("2d", { alpha: false }), art = {}, P = [], shots = [], arcs = [], nums = [], pows = [], later = [];
-    let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], fpsT = 0, T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [], hero = true, stage = 0, pain = 0;
+    let W = 900, H = 412, dpr = 1, dprNow = 1, cap = 2, q = 1, fps = [], fpsT = 0, T = 0, id = "gold", g = {}, calm = !!still, petals = [], fog = [], hero = true, stage = 0, pain = 0, field = "night";
     let fullT = 0, shake = 0, flash = null, roar = 0, hurt = 0, wind = 0, dim = 0, slow = 0, wob = 0, howl = 0, howlT = 0, vortex = null, beamQ = .7, beamOn = 0, reach = 0, laneA = 0, orbE = 0, eyeUp = 0, zoom = 0, lastHit = null, vdt = 0;
 
     /* ── 소재 ── */
@@ -283,7 +283,7 @@
       if (!st.paused) later.forEach((x) => { x.t -= dt; if (x.t <= 0) x.f(); }); prune(later, (x) => x.t <= 0);
       orbE += (st.E - orbE) * (st.E < orbE - 40 ? 1 : 1 - Math.exp(-dt * 14)); shake *= Math.exp(-dt * 7.5); zoom *= Math.exp(-dt * 3); hurt = Math.max(0, hurt - dt * 2.6); wind = Math.max(0, wind - dt * 5); dim = Math.max(0, dim - dt * .7); wob = Math.max(0, wob - dt * 3); eyeUp = Math.max(0, eyeUp - dt); roar = st.beam ? .2 : Math.max(0, roar - dt); beamOn = st.beam ? Math.min(1, beamOn + dt * 7) : Math.max(0, beamOn - dt * 5); beamQ += ((st.quality == null ? .7 : st.quality / 100) - beamQ) * .1;
       X.setTransform(dprNow, 0, 0, dprNow, 0, 0); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; X.save(); g.sx = rnd(-1, 1) * shake; g.sy = rnd(-1, 1) * shake * .7; X.translate(g.sx, g.sy); if (zoom > .0005) { X.translate(g.ox, g.oy); X.scale(1 + zoom, 1 + zoom); X.translate(-g.ox, -g.oy); }
-      const bg = A(hero ? "bg" : "night"); if (bg) { const r = bg.width / bg.height, h = Math.max(hero ? H * 1.03 : (g.wall + 30 * g.s) * 1.02, W * 1.02 / r), w = h * r; X.drawImage(bg, W * 1.01 - w + Math.sin(T * .05) * H * .012, hero ? -H * .012 : g.wall + 30 * g.s - h, w, h); } else { X.fillStyle = "#15183a"; X.fillRect(-20, -20, W + 40, H + 40); }
+      const bg = A(hero ? "bg" : field) || A(hero ? "bg" : "night"); if (bg) { const r = bg.width / bg.height, h = Math.max(hero ? H * 1.03 : (g.wall + 30 * g.s) * 1.02, W * 1.02 / r), w = h * r; X.drawImage(bg, W * 1.01 - w + Math.sin(T * .05) * H * .012, hero ? -H * .012 : g.wall + 30 * g.s - h, w, h); } else { X.fillStyle = "#15183a"; X.fillRect(-20, -20, W + 40, H + 40); }
       const sk = A("smoke"); if (sk) { const z = sk.height; X.globalCompositeOperation = "lighter"; fog.forEach((f) => { f.x = wrap(f.x + f.v * vd + f.s, W + f.s * 2) - f.s; X.globalAlpha = f.a * .45; X.drawImage(sk, f.f * z, 0, z, z, f.x - f.s, f.y - f.s * .3, f.s * 2, f.s * .6); }); X.globalCompositeOperation = "source-over"; }
       const wl = A("wall"); if (wl && !hero) { const s = g.s, w = wl.width * s, h = wl.height * s; X.globalAlpha = 1; if (g.wall + h < H + 30) X.drawImage(wl, 4, wl.height - 3, wl.width - 8, 2, -30, g.wall + h - 2, W + 60, H); for (let x = -w * .3; x < W + 30; x += w) X.drawImage(wl, x, g.wall, w + .7, h); }
       if (dim > 0) { X.globalAlpha = Math.min(.62, dim); X.fillStyle = L.dim; X.fillRect(-30, -30, W + 60, H + 60); X.globalAlpha = 1; } if (vortex) swirl(vd);
@@ -320,7 +320,7 @@
       load: (d) => Promise.all(["bg", d + "_a", d + "_ac", "orb", "smoke"].map(img)).then(() => { playArt(d).forEach((n) => img(n).catch(() => {})); }),   // 고르기 화면 그림이 먼저, 노는 화면 그림은 뒤이어 미리
       warm: (d) => Promise.all(fight(d).map(img)), loadPlay: (d) => Promise.all(fight(d).map(img)).then(() => { sheet(LOOK[d].pal); sheet("violet"); if (id === d) bolt(); ["e_note", "e_note2", "e_boss"].forEach((n) => { white(n); wince(n); }); wince(d + "_n"); const c = LOOK[d]; [c.c1, c.c2, c.c3, c.ring, "#ffffff", "#d56bff", "#ffd98a", "#e07bff", "#ffe9a8"].forEach((k) => { glow(k); soft(k); hoop(k); });
         X.globalAlpha = .01; [...Object.keys(art).map(A), ...Object.values(sheets), ...Object.values(bolts), ...Object.values(whites), ...Object.values(faces)].forEach((m) => { if (m) X.drawImage(m, 0, 0, 2, 2); }); X.globalAlpha = 1; }),   // 첫 발사 때 그림 풀기·올리기로 멈칫하지 않게 미리 한 번씩
-      setDragon(d) { id = d; ring(g.ox, g.oy, H * .9, LOOK[d].c1, .6); eyeUp = 1; }, setHero(v) { if (hero !== !!v) { hero = !!v; orbE = stage = 0; layout(); } }, setCalm(v) { calm = !!v; }, roar(s) { roar = s; eyeUp = 1; },
+      setDragon(d) { id = d; ring(g.ox, g.oy, H * .9, LOOK[d].c1, .6); eyeUp = 1; }, setHero(v) { if (hero !== !!v) { hero = !!v; orbE = stage = 0; layout(); } }, setField(n) { field = n || "night"; return img(field).catch(() => {}); /* 못 받으면 밤 전장 그대로 */ }, setCalm(v) { calm = !!v; }, roar(s) { roar = s; eyeUp = 1; },
       clear() { P.length = shots.length = arcs.length = nums.length = pows.length = later.length = 0; vortex = flash = null; roar = howl = beamOn = dim = shake = slow = 0; }
     };
   };

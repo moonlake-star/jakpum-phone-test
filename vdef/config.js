@@ -176,6 +176,8 @@
     /* (12/14 사용자) 편한 음(말하듯 낸 소리) → 남녀 자동 판별(sexAt 이상이면 여자) → 제시음 범위. up = 편한 음에서 위로 [가장 낮은, 가장 높은] 반음, cap = 부르기 무리 없는 위쪽 끝, span = 최소 너비(편한 음이 높으면 아래로 넓힘) */
     notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15], legend: [0, 15], myth: [0, 15], beyond: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63, legend: 63, myth: 63, beyond: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72, legend: 72, myth: 72, beyond: 72 } } },
     prompt: { toneSeconds: 1.8, againSeconds: 1.4, jump: .15, jumpStop: .12 },
+    /* (12/18 사용자가 고른 배경) 전투 배경 아홉 장. 난이도가 시작 자리(쉬움 = 첫째, 초월 = 여섯째)이고 스테이지를 이길 때마다 다음 장으로 */
+    fields: ["night", "f4", "f2", "f3", "f11", "f10", "f1", "f5", "f9"],
     records: { keep: 60 }
   };
   const freeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === "object") freeze(v); }); return Object.freeze(o); };
@@ -184,5 +186,6 @@
   VD.VERSION = "1.3.0";
   VD.DIFFS = [["easy", "쉬움"], ["normal", "보통"], ["hard", "어려움"], ["master", "달인"], ["legend", "전설"], ["myth", "신화"], ["beyond", "초월"]];   // 순서 = 기록의 숫자(game-log.js VDIF와 같게)
   VD.diffsOf = (dg) => VD.DIFFS.filter(([k]) => k !== "master");   // (12/18 사용자) 세 용 모두 스페이스소닉처럼 여섯 단계. 달인은 예전 청룡 기록을 읽을 때만 씀
+  VD.fieldOf = (diff, stage) => { const L = tune.fields, i = VD.DIFFS.filter(([k]) => k !== "master").findIndex(([k]) => k === diff); return L[(Math.max(0, i) + (stage || 1) - 1) % L.length]; };
   VD.ENEMY_NAME = { wisp: "먹구름 요괴", swift: "질풍 요괴", armored: "흑갑 요괴", giant: "거대 마령", boss: "암흑룡" };
 })(typeof window !== "undefined" ? window : this);
