@@ -159,6 +159,7 @@
     attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
     boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },
     goldFit: [1.4, .6],   // (12/18 사용자 '금룡도 음정 정확할수록 빨리 모이게') 딱 맞으면 1.4배, 허용 폭 끝이면 0.6배, 그 사이는 고르게
+    goldHeal: 2,   // (12/18 사용자 '금룡이 여의주를 100 채우면 그 이후는 체력이 조금씩 회복') 가득 찬 채 맞는 음을 이어 가면 1초에 2%(goldFit 그대로: 딱 맞으면 2.8, 폭 끝이면 1.2)
     streak: { perSecond: .1, max: .8, grace: .15, fade: 3 },   // (12/18 사용자 '길게 유지할수록 모으는 속도에 가산점') 맞는 소리를 이어 가면 1초마다 +10%, 최대 1.8배. 0.15초 넘게 벗어나면 빠르게 줄고, 멈추면 처음부터
     release: { auto: true, fullGuard: .75, quietSeconds: .04, maxSeconds: .25, drop: .2, peakFade: .5, nowDrop: .3, nowBack: .42, nowFade: .6 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
     calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },

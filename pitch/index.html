@@ -424,7 +424,7 @@ summary{cursor:pointer;color:var(--ink2)}
 <script src="../game-snd.js?v=8bbc74309d"></script>
 <script src="../play.js?v=e9726baf8b"></script>
 <script src="../star-voice.js?v=756e51887f"></script>
-<script src="../vocal-defense.js?v=788e4a7190"></script>
+<script src="../vocal-defense.js?v=ee0c7335dd"></script>
 <script>
 (() => {
 'use strict';
@@ -1213,14 +1213,7 @@ function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리
 }
 function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 스페이스 스타 ③ 보컬 드래곤 · 위 글은 '음감을 키워주는 게임'
   b.innerHTML = '<div class="gmHd" style="margin-bottom:10px"><small>음감을 키워주는 게임</small></div><div class="plEar">' + Play.menuHtml() + '</div>';
-  b.querySelector('.gSo').insertAdjacentHTML('afterend', (window.StarVoice ? StarVoice.cardHtml() : '') + (window.VocalDefense ? VocalDefense.cardHtml() : ''));
-  b.insertAdjacentHTML('beforeend', '<button type="button" id="buzzTest" style="display:block;margin:14px auto 4px;min-height:44px;padding:0 18px;border:1px solid #4a5560;border-radius:22px;background:none;color:inherit;font:inherit;font-size:15px">📳 진동이 안 느껴져요?</button><p id="buzzSay" role="status" hidden style="margin:4px auto 10px;max-width:420px;font-size:15px;line-height:1.65"></p>'); }
-/* (12/14 사용자 '모든 게임에서 여전히 진동이 없어') 크롬은 폰이 무음 모드면 웹 진동을 버리고, 안드로이드는 절전 모드·진동 끔에서 막음 — 앱은 막힌 걸 알 수 없어서 길게 울려 보고 푸는 길을 알려 줌 */
-function buzzTest() {
-  const s = $('#buzzSay'); s.hidden = false; let ok = false; try { ok = !!navigator.vibrate && navigator.vibrate([500, 150, 500]); } catch (e) {}
-  s.innerHTML = ok ? '지금 <b>길게 두 번</b> 울렸어요. 못 느꼈다면 폰이 진동을 막고 있어요.<br>① <b>무음 모드</b>라면 ‘소리’나 ‘진동’으로 바꿔요<br>② <b>절전 모드</b>를 꺼요<br>③ 설정 → 소리 및 진동 → <b>진동 세기</b>를 모두 올려요' : '이 브라우저는 게임 진동을 지원하지 않아요. 안드로이드 폰의 크롬에서는 울려요(아이폰은 안 돼요).';
-}
-document.addEventListener('click', e => { if (e.target && e.target.id === 'buzzTest') buzzTest(); });
+  b.querySelector('.gSo').insertAdjacentHTML('afterend', (window.StarVoice ? StarVoice.cardHtml() : '') + (window.VocalDefense ? VocalDefense.cardHtml() : '')); }
 /* (12/13 사용자 '구현해') 🌟 스페이스 스타 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });

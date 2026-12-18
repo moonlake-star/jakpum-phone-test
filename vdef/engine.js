@@ -27,7 +27,7 @@
     let id = 0, hits = [], atk = 0; const atks = {};
     const api = {
       cfg, D, diff, context: context || {}, get E() { return S.E; }, get phase() { return S.phase; }, get enemies() { return S.enemies.filter((e) => e.hp > 0); },
-      setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { if (v < 0 && S.guard) return; S.E = cl(S.E + v, 0, C.maxEnergyPct); }, emit,
+      setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { if (v < 0 && S.guard) return; S.E = cl(S.E + v, 0, C.maxEnergyPct); }, heal(p) { if (S.hp > 0 && S.phase === "active") S.hp = Math.min(S.maxHp, S.hp + S.maxHp * p / 100); }, emit,
       recover(sec) { S.why = null; S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
       /* 관통 공격: 사거리 안의 적이(앞에서부터 most마리까지) 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
       attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind, E = 0 }) {
