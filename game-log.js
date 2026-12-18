@@ -1,5 +1,6 @@
 /* 🎮 게임 기록(2026-12-13 사용자 '게임 시간이랑 성적 기록해서 리포트에 나오게') — 음감 트레이닝 놀이·스페이스소닉 한 판마다 시간과 성적
-   폰: localStorage 'sn_games' = { cur: 하는 중인 판, days: { '계정|날짜': [판…] }, q: [보낼 '계정|날짜'] } · 최근 14일
+   게임 화면의 성장표 = growth()·board() (12/18 사용자 '제목 아래에 성장표')
+   폰: localStorage 'sn_games' = { cur: 하는 중인 판, days: { '계정|날짜': [판…] }, q: [보낼 '계정|날짜'] } · 최근 5주(보낼 것은 14일)
    서버: play_save {day, plays} → 시트 'play' · 선생님 앱은 t_pitch의 days[].g 로 읽음. 숫자와 종목·난이도 이름만(소리·글 없음)
    시간 = 화면을 보고 있고 마지막 터치가 90초 안인 동안만. 앱이 갑자기 꺼져도 5초마다 적어 둔 데까지 '도중에 그만둠'으로 남음
    ⚠ 게임 설계(종목·난이도·점수)가 바뀌면 여기 이름표와 line(), 서버 playClean_ 도 함께 고칠 것
@@ -10,7 +11,7 @@
    m = 평균 치우침(센트, + 높게 · − 낮게) — 스페이스소닉·슬라이더 */
 (function (G) {
   "use strict";
-  const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
+  const KEY = "sn_games", KEEP = 14, HOLD = 35, MAX = 100, IDLE = 90000;
   const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "스페이스 스타", vdef: "보컬 드래곤" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
   const DIF = ["쉬움", "보통", "어려움", "전설", "신화", "초월"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움", "달인", "전설", "신화", "초월"];
@@ -25,7 +26,7 @@
   function put(s, w, day, p) {   // 같은 판(t)은 바꿔 넣음
     const k = w + "|" + day, a = (Array.isArray(s.days[k]) ? s.days[k] : []).filter((x) => x && x.t !== p.t); a.push(p); s.days[k] = a.sort((x, y) => x.t - y.t).slice(-MAX);
     if (!s.q.includes(k)) s.q.push(k);
-    const old = dk(now() - KEEP * 864e5), ok = (q) => q.slice(q.lastIndexOf("|") + 1) >= old; Object.keys(s.days).forEach((q) => { if (!ok(q)) delete s.days[q]; }); s.q = s.q.filter(ok);
+    const ok = (n) => (q) => q.slice(q.lastIndexOf("|") + 1) >= dk(now() - n * 864e5); Object.keys(s.days).forEach((q) => { if (!ok(HOLD)(q)) delete s.days[q]; }); s.q = s.q.filter(ok(KEEP));   // 보낼 것은 14일, 폰에는 5주(게임 화면 성장표)
   }
   function hold(dead) { if (!cur) return; const s = read(); s.cur = { w: cur.w, day: cur.day, hb: dead ? 0 : now(), p: rec(0) }; write(s); }
   function recover(force) { const s = read(), c = s.cur; if (!c || !c.p || (cur && cur.t === c.p.t) || (!force && now() - c.hb < 15000)) return;   // 새 판을 시작할 땐 바로(다른 탭에서 하는 중이었어도 끝나면 같은 t로 바뀜)
@@ -92,5 +93,25 @@
     const win = all.filter((p) => p.g === "fall" && p.w).reduce((a, p) => Math.max(a, N(p.d)), -1), f = groups(d).filter((o) => o.g === "fall" && o.done).sort((a, b) => b.best - a.best)[0];
     return `게임 ${all.length}판 · ${dur(secs(d))}${win >= 0 ? ` · 스페이스소닉 ‘${DIF[win]}’ 클리어` : f ? ` · 스페이스소닉 최고 ${num(f.best)}점` : ""}`;
   }
-  G.GameLog = { init: (h) => { host = h; flush(); }, on: () => !!who(), begin, end, quit, flush, sub, NAME, LV, DIF, plays, secs, dur, line, card, month, groups, _read: read };
+  /* ── 게임 화면 성장표(12/18 사용자): 이번 주 얼마나 · 무엇이 늘었나 · 게임마다 어디까지. 폰에 있는 기록만 씀 ── */
+  const VK = ["easy", "normal", "hard", "master", "legend", "myth", "beyond"], store = (k) => { try { const s = JSON.parse(G.localStorage.getItem(k)); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } };
+  function growth() {
+    const w = who(), s = read(), P = w ? Object.keys(s.days).filter((k) => k.startsWith(w + "|")).flatMap((k) => plays([{ day: k.slice(w.length + 1), g: s.days[k] }])) : [], V = store("sn_vdef"), so = store("sn_play").sonic || {}, t0 = now() / 1000;
+    if (!P.some((p) => p.g === "vdef")) (Array.isArray(V.runs) ? V.runs : []).forEach((r) => { if (r && DRG[r.dragon] && N(r.at)) P.push({ t: N(r.at) / 1000, g: "vdef", l: r.dragon, d: Math.max(0, VK.indexOf(r.diff)), a: r.acc, w: r.won ? 1 : 0, e: 1 }); });   // 기록을 안 남기던 때(선생님 앱) 것
+    P.sort((a, b) => a.t - b.t); const wk = P.filter((p) => p.t > t0 - 7 * 86400), had = (g) => wk.filter((p) => p.g === g).length;
+    /* 무엇이 늘었나: 같은 게임·같은 난이도끼리만 비교(난이도가 바뀌면 숫자가 달라지므로). 가장 많이 한 것 */
+    const M = new Map(); P.filter((p) => p.t > t0 - HOLD * 86400).forEach((p) => { const v = p.g === "fall" && N(p.h) && p.a != null ? N(p.a) : p.g === "vdef" && p.a != null ? N(p.a) : p.g === "star" && p.e && N(p.n) ? N(p.v) : null; if (v == null) return; const k = key(p); if (!M.has(k)) M.set(k, { p, v: [] }); M.get(k).v.push(v); });
+    const top = [...M.values()].sort((a, b) => b.v.length - a.v.length)[0]; let main = null;
+    if (top && top.v.length > 1) { const v = top.v, k = Math.min(3, v.length >> 1), av = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length), low = top.p.g === "fall", a = av(v.slice(0, k)), b = av(v.slice(-k));
+      main = { name: top.p.g === "fall" ? `소닉 ${DIF[N(top.p.d)] || DIF[0]}` : top.p.g === "star" ? `스타 ${DIF[N(top.p.d)] || DIF[0]}` : `${DRG[top.p.l] || "드래곤"} ${VDIF[N(top.p.d)] || VDIF[0]}`, what: low ? "음정 차이" : top.p.g === "star" ? "모은 별" : "음정 정확도", u: low ? "센트" : top.p.g === "star" ? "개" : "%", a, b, up: low ? b < a : b > a, n: v.length, line: v.slice(-12).map((x) => low ? -x : x) }; }
+    const c = so.clear || {}, son = DIF.map((x, i) => i).filter((i) => c[i] === true || c[i] === 1).pop(), bs = Math.max(0, ...Object.values(so.best || {}).map(N)), star = Math.max(0, N((store("sn_play").star || {}).best), ...P.filter((p) => p.g === "star").map((p) => N(p.v)));
+    const won = (d) => Math.max(-1, ...VK.map((k, i) => (V.clear || {})[d + "|" + k] ? i : -1), ...P.filter((p) => p.g === "vdef" && p.l === d && p.w).map((p) => N(p.d))), rank = (i) => i < 3 ? i : i === 3 ? 2.5 : i, dr = Object.keys(DRG).map((d) => [d, won(d)]).sort((a, b) => rank(b[1]) - rank(a[1]))[0];
+    return { n: wk.length, s: wk.reduce((a, p) => a + N(p.s), 0), all: P.length, main, tiles: [["fall", "소닉", son != null ? `${DIF[son]} 클리어` : bs ? `최고 ${num(bs)}점` : "", had("fall")], ["star", "스타", star ? `최고 별 ${star}개` : "", had("star")], ["vdef", "드래곤", dr[1] >= 0 ? `${DRG[dr[0]]} ${VDIF[dr[1]]} 승리` : P.some((p) => p.g === "vdef") ? "도전 중" : "", had("vdef")]] };
+  }
+  function board() {
+    const g = growth(), m = g.main, any = g.all || g.tiles.some((t) => t[2]); if (!any) return `<div class="gmGr non">🌱 한 판만 해도 여기에 내 성장이 쌓여요</div>`;
+    let svg = ""; if (m) { const v = m.line, lo = Math.min(...v), hi = Math.max(...v), X = (i) => 6 + i * 148 / (v.length - 1), Y = (x) => hi > lo ? 40 - (x - lo) / (hi - lo) * 30 : 25, pt = v.map((x, i) => `${X(i).toFixed(1)} ${Y(x).toFixed(1)}`); svg = `<svg viewBox="0 0 160 48" preserveAspectRatio="none" aria-hidden="true"><path d="M${pt.join(" L")} V48 H6Z" fill="#e07bff" fill-opacity=".14"/><path d="M${pt.join(" L")}" fill="none" stroke="#e58be8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`; }
+    return `<div class="gmGr"><div class="grH"><b>내 음감 성장</b><small>이번 주 ${g.n}판${g.s >= 60 ? ` · ${dur(g.s >= 600 ? g.s : Math.floor(g.s / 60) * 60)}` : ""}</small></div>${m ? `<div class="grM"><p>${m.name} · ${m.what}<b>${num(m.a)} → ${num(m.b)}${m.u}</b><em class="${m.up ? "up" : ""}">${m.up ? (m.u === "개" ? "▲ 별을 더 많이 모아요" : "▲ 처음보다 정확해졌어요") : `${m.n}판째 이어 가는 중`}</em></p>${svg}</div>` : `<p class="grW">같은 게임을 두 판 하면 얼마나 늘었는지 보여요</p>`}<div class="grT">${g.tiles.map(([k, n, t, c]) => `<div class="${k}"><b>${n}</b><span>${t || "아직"}</span><i>${c ? `이번 주 ${c}판` : "&nbsp;"}</i></div>`).join("")}</div></div>`;
+  }
+  G.GameLog = { growth, board, init: (h) => { host = h; flush(); }, on: () => !!(who() && host.send), begin, end, quit, flush, sub, NAME, LV, DIF, plays, secs, dur, line, card, month, groups, _read: read };
 })(typeof window !== "undefined" ? window : this);
