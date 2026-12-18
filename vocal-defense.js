@@ -2,7 +2,7 @@
    아래 FILES의 지문은 scripts/bump-versions.js 가 파일 내용으로 맞춤 — 손으로 고치지 않음. 명세: jakpum-vocalnote docs/보컬디펜스/ */
 (function (G) {
   "use strict";
-  const FILES = { "config.js": "32d13ce0dc", "voice.js": "f2486578b0", "engine.js": "66ef0f2a9a", "dragons.js": "9fc550170e", "graph.js": "070e224bc7", "render.js": "4bdde40906", "haptics.js": "d570e6d34e", "sound.js": "e13e889501", "game.js": "549d1c845a" }, ART = "b4ad127c27";
+  const FILES = { "config.js": "32d13ce0dc", "voice.js": "f2486578b0", "engine.js": "66ef0f2a9a", "dragons.js": "9fc550170e", "graph.js": "070e224bc7", "render.js": "4bdde40906", "haptics.js": "d570e6d34e", "sound.js": "369b5b08ef", "game.js": "c616d011eb" }, ART = "b4ad127c27";
   const d = G.document, me = d && d.currentScript, BASE = me && me.src ? new URL("vdef/", me.src).href : "../vdef/";
   let wait = null;
   const one = (f, k = 0) => new Promise((ok, no) => { const s = d.createElement("script"); s.src = `${BASE}${f}?v=${FILES[f]}${k ? "&r=" + k : ""}`; s.onload = ok; s.onerror = () => { s.remove(); if (k < 3) G.setTimeout(() => one(f, k + 1).then(ok, no), 500 * (k + 1)); else no(new Error(f)); }; d.head.appendChild(s); });   // 잠깐 끊기면 저절로 다시 받음
