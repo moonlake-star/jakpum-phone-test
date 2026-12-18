@@ -59,7 +59,7 @@
       warm() { room(); goldBus(); }, sing(v) { singing = v; if (v && !o.ear) hg.gain.setTargetAtTime(0, now(), .4);   /* 남은 여운은 뚝 끊지 않고 잦아들게 */
          ramp(sfx, v && !o.ear ? 0 : 1, v ? .06 : .02); ramp(bgm, bgmOn ? (v && !o.ear ? 0 : v ? .22 : .5) : 0, .15); ramp(hum, v && o.ear ? .5 : 0, .1); ramp(low, v && !o.ear ? 0 : .34, .04); },   // (12/14 사용자 '여의주 차오르는 소리가 스피커로 나오면 음정 인식이 흐트러지네') 소리 낼 차례: 스피커에서는 모두 끔(작은 소리도)
       hush() { if (!o.ear) ramp(sfx, 0, .1); },
-      bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .08; step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
+      bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .5; /* (12/18 사용자) 들어갈 때 음악은 0.5초 뒤에 */ step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
       charge(E, un) { if (!o.ear || !singing) return; humOn(); hums.forEach((h, i) => { h.g.gain.setTargetAtTime(E > i * 24 ? .06 + E / 1600 : 0, now(), .12); h.s.frequency.setTargetAtTime(55 * [1, 1.5, 2, 3][i] * (1 + E / 420 + (un ? Math.sin(now() * 40) * .03 : 0)), now(), .05); }); },
       stage(n) { const b = o.ear ? sfx : low, t = now(); for (let i = 0; i < 2 + n; i++) noise({ t: t + i * .045, d: .09 + n * .02, v: .2 + n * .07, type: "bandpass", f0: 5200 + i * 700, f1: 8200, q: 1.4, bus: b }); if (o.ear) bell(t, 69 + n * 5, .1, .5); },
       /* (12/18 사용자 '100% 됐을 때 효과음') 샤라랑-쾅. 스피커로 부르는 중이면 목소리 음정 범위(60~1000Hz) 위의 짧은 소리만 따로 낸 길(top)로 — 다른 소리는 여전히 꺼 둠. 되돌려 주는 값 = 스피커로 났는지 */
