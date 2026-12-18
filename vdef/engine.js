@@ -20,7 +20,7 @@
   VD.createEngine = function ({ cfg, diff, dragon, rnd, context, stage }) {
     const spd = stageMul(cfg, "speed", stage), bossHp = stageMul(cfg, "bossHp", stage);
     const walk = dragon.id === "red" ? cfg.tune.red.walk : cfg.difficulty[diff].enemySpeedMultiplier * spd;   // 적룡은 어느 난이도·스테이지에서도 걸음이 안 빨라짐(재촉하면 목에 힘이 들어감)
-    const tough = dragon.id === "red" ? cfg.tune.red.tough[diff] || 1 : cfg.tune.tough[diff] || 1;
+    const tough = ((cfg.tune[dragon.id] || {}).tough || cfg.tune.tough)[diff] || 1;
     const C = cfg.common, D = cfg.difficulty[diff], T = cfg.tune, out = [], R = rnd || Math.random, emit = (type, o) => { out.push(Object.assign({ type }, o)); };
     const most = (T.swarm.most || {})[dragon.id] || Infinity, front = (range) => api.enemies.filter((e) => e.x <= range + 1e-9).sort((a, b) => a.x - b.x).slice(0, most);   // 한 번에 맞히는 수: 앞에 온 것부터. 화면 전체를 한꺼번에 맞히면 아무리 몰려와도 어려워지지 않음
     let lanes = []; const laneOf = () => { if (!S.inPack || !lanes.length) { lanes = Array.from({ length: S.pack }, (_, i) => S.pack < 2 ? R() * 2 - 1 : -1 + 2 * i / (S.pack - 1)); for (let i = lanes.length - 1; i > 0; i--) { const k = Math.floor(R() * (i + 1)); [lanes[i], lanes[k]] = [lanes[k], lanes[i]]; } } return lanes.pop(); };   // 한 떼는 높이를 고르게 나눠 겹쳐 보이지 않게
