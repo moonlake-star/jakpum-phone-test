@@ -422,7 +422,7 @@ summary{cursor:pointer;color:var(--ink2)}
 
 <script src="../game-log.js?v=fb57c3d130"></script>
 <script src="../game-snd.js?v=539b966a39"></script>
-<script src="../play.js?v=ae621eaac7"></script>
+<script src="../play.js?v=e3abca632b"></script>
 <script src="../star-voice.js?v=5a5a0b791d"></script>
 <script src="../vocal-defense.js?v=be2b513f06"></script>
 <script>
@@ -2596,16 +2596,19 @@ const UPD = { at: Date.now(), busy: false, on: false, ok: new Set() };
 const updParts = d => [...d.querySelectorAll('script, style')].map(e => e.tagName === 'SCRIPT' && e.getAttribute('src') ? e.getAttribute('src') : e.textContent.trim()).filter(Boolean);
 /* (12/18 사용자 '이 창도 빼달라 했는데') 올린 직후 10분은 중간 서버가 ?v=를 무시하고 옛 파일을 줄 수 있음 → 페이지는 새것인데 play.js만 옛것이어도 '최신'으로 보임. 그래서 받은 파일의 지문을 ?v=와 견줘 봄(다르면 새로 받아 두고, 맞는 파일이 왔을 때만 바꿈) */
 const updSha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.replace(/\r\n/g, '\n'))))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 10);
+/* 폰에 저장된 옛 파일(버전이 다른 같은 이름)을 지움 — 첫 실험 화면의 서비스 워커가 ?v=를 무시하고 옛것을 내주던 것까지 이 화면만 열면 풀림 */
+async function updPurge(u) { if (!window.caches) return; for (const k of await caches.keys()) { if (!/assets/.test(k)) continue; const c = await caches.open(k); for (const q of await c.keys()) { const x = new URL(q.url); if (x.pathname === u.pathname && x.search !== u.search) await c.delete(q); } } }
 async function updStale() { if (!(window.crypto && crypto.subtle)) return false; let bad = false;
   for (const e of document.querySelectorAll('script[src^="../"][src*="?v="]')) { const v = (e.getAttribute('src').match(/\?v=([0-9a-f]{10})$/) || [])[1]; if (!v || UPD.ok.has(v)) continue;
     const get = async c => { const r = await fetch(e.src, { cache: c }); if (!r.ok) throw new Error('net'); return updSha(await r.text()); };
-    if (await get('force-cache') === v) { UPD.ok.add(v); continue; } if (await get('reload') === v) bad = true; }
+    if (await get('force-cache') === v) { UPD.ok.add(v); continue; } await updPurge(new URL(e.src)); if (await get('reload') === v) bad = true; }
   return bad; }
 async function updCheck() { const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('net'); const n = updParts(new DOMParser().parseFromString(await r.text(), 'text/html')), now = new Set(updParts(document)); if (n.length < 3) throw new Error('page'); UPD.at = Date.now(); UPD.on = n.some(x => !now.has(x)) || UPD.on || await updStale().catch(() => false); const b = $('#updBtn'); b.classList.toggle('on', UPD.on); b.textContent = UPD.on ? '✨ 업데이트' : '↻'; return UPD.on; }
 function updGo() { const q = new URLSearchParams(location.search); q.set('_', Date.now()); const u = location.pathname + '?' + q + location.hash; try { freeFlush(); } catch (e) {} if (gameLy) { gameLeave(); setLast({ ...CFG.last, v: 'game' }); setTimeout(() => location.replace(u), 300); } else location.replace(u); }   // 게임 탭이 남긴 뒤로 칸을 먼저 정리
 $('#updBtn').onclick = async () => { if (P.running) { toast('기록 도전 중이에요 · 끝낸 뒤 눌러 주세요'); return; } if (UPD.busy) return; if (UPD.on) { updGo(); return; } UPD.busy = true; toast('새 버전을 확인하는 중이에요', 1200); try { if (await updCheck()) { toast('새 버전으로 바꾸는 중이에요', 2000); updGo(); } else toast('지금이 최신 버전이에요'); } catch (e) { toast('인터넷 연결을 확인하고 다시 눌러 주세요'); } finally { UPD.busy = false; } };
 const updSoon = ms => { if (document.hidden || UPD.on || UPD.busy || P.running || Date.now() - UPD.at < ms) return; UPD.at = Date.now(); updCheck().catch(() => {}); };   // 저절로 확인: 켜고 4초 뒤 · 다시 볼 때(1분에 한 번) · 켜 둔 동안 10분마다(게임 목록에서는 3분마다)
-setTimeout(() => updSoon(0), 4000); setInterval(() => updSoon(GAME ? 180000 : 600000), 60000); document.addEventListener('visibilitychange', () => updSoon(60000));
+setTimeout(() => updSoon(0), 4000);
+updStale().then(bad => { if (!bad || P.running) return; let t = 0; try { t = +sessionStorage.getItem('vn_stale_at') || 0; if (Date.now() - t < 60000) return; sessionStorage.setItem('vn_stale_at', Date.now()); } catch (e) { return; } updGo(); }).catch(() => {});   // 열자마자: 옛 파일로 떴으면 바로 새로 엶(1분에 한 번까지만) setInterval(() => updSoon(GAME ? 180000 : 600000), 60000); document.addEventListener('visibilitychange', () => updSoon(60000));
 /* (12/18 사용자가 지운 창이 예전 화면에 계속 보임) 게임 목록에서 아무것도 안 열고 3초 넘게 가만히 있으면 새 버전을 저절로 적용. 게임·연습 중에는 절대 안 바꿈 · 되풀이 막기 5분에 한 번 */
 let updTap = Date.now(); document.addEventListener('pointerdown', () => { updTap = Date.now(); }, true);
 const updIdle = () => GAME && !document.hidden && !P.running && Date.now() - updTap > 3000 && !document.querySelector('#plSheet') && !(window.StarVoice && StarVoice.isOpen()) && !(window.VocalDefense && VocalDefense.isOpen());

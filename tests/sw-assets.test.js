@@ -24,5 +24,14 @@ function load(file) {
     assert.strictEqual(await e.run(js, "POST"), undefined);
   }
   assert.ok(fs.readFileSync(__dirname + "/../student/index.html", "utf8").includes('serviceWorker.register("./sw.js")'), "수강생 앱이 sw 등록");
+  {   // (12/18) 첫 실험 화면의 서비스 워커가 다른 앱 보관함의 옛 play.js를 연습 천재에 내주던 것
+    const h = {}, gone = [], src = fs.readFileSync(__dirname + "/../sw.js", "utf8"), base = ORIGIN + "/jakpum-phone-test/";
+    vm.runInNewContext(src, { self: { addEventListener: (t, f) => (h[t] = f), skipWaiting() {}, clients: { claim: async () => {} }, registration: { scope: base }, location: { origin: ORIGIN } }, URL, Promise, Date, Math, JSON, String, Set,
+      caches: { match: async () => "옛 파일", open: async () => ({ match: async () => "내 파일" }), keys: async () => ["p0a-shell-v6", "p0a-shared-files", "vn-shared-files", "vn-student-assets-v1"], delete: async (k) => gone.push(k) }, fetch: async () => "새 파일" });
+    const get = async (p) => { let o; h.fetch({ request: { url: base + p, method: "GET" }, respondWith: (x) => (o = x) }); return o; };
+    for (const p of ["play.js?v=1", "pitch/?embed=1", "pitch/index.html", "s/index.html", "tune.js?v=2"]) assert.strictEqual(await get(p), undefined, "손대지 않음 " + p);
+    assert.strictEqual(await get("index.html"), "내 파일"); assert.ok(!src.includes("caches.match("), "모든 보관함에서 찾지 않음");
+    let w; h.activate({ waitUntil: (x) => (w = x) }); await w; assert.deepStrictEqual(gone, ["p0a-shell-v6"], "선생님 앱이 받아 둔 공유 녹음은 안 지움");
+  }
   console.log("sw-assets OK");
 })().catch((e) => { console.error(e); process.exit(1); });
