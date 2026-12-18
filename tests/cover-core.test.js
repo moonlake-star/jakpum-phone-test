@@ -80,7 +80,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
   // (12/15) 가사 설계 재검토: 확인 필요 알림·고치기 화면(그 줄만 옮김)·넣지 못한 줄·저장 전 알림
   assert(app.includes('data-a="fix"') && app.includes("빨간 선에서 시작") && app.includes("끝은 그대로") && app.includes("빨간 선에서 끝") && app.includes("missIn(k)") && app.includes("확인하지 않은 가사"));
   // (12/15) 첫 화면에 커버가수 이름 칸과 바꾸는 곳 안내 · 설정에 같은 칸
-  assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("내 영상 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
+  assert(app.includes("커버가수 이름<input id=\"hn\"") && app.includes("첫 화면 → 설정") && app.includes("커버가수 이름<input id=\"sn\"") && !app.includes("커버싱어"));
   // (12/14) 풀린 한글(맥·아이폰 파일 이름)
   assert.deepStrictEqual(C.songFromTags(null, "눈이 내리네.mp3".normalize("NFD")), ["눈이 내리네", ""]); assert.deepStrictEqual(C.songFromTags({ title: "눈이 내리네".normalize("NFD"), artist: "가수".normalize("NFD") }, ""), ["눈이 내리네", "가수"]);
   // 노래에 맞춘 가사: 낱말 시각을 그대로 쓰고 시작 자리를 빼 줌
