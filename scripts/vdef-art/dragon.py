@@ -1,7 +1,7 @@
 """용 레이어: 시안 2장(평온·포효)에서 용만 따고, 여의주를 지워 '몸'과 '발톱(여의주 앞)'으로 나눔 → 금·청·적 색"""
 import sys, numpy as np, cv2
 from fill import fill
-src, out = sys.argv[1:3]
+src, out = (sys.argv + ["", ""])[1:3]
 rd = lambda n: cv2.imdecode(np.fromfile(f"{src}/art/{n}", np.uint8), 1)
 def poly(sh, ps, s=.5):
     m = np.zeros(sh[:2], np.uint8)
