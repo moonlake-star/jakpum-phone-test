@@ -139,10 +139,11 @@
       slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.2, 12] },
     /* ↑ (12/18 사용자 '주기가 느려도 차오르게 · 속도보다 위 음과 아래 음을 균일하게 오가는 것이 더 중요') 예전엔 빠르기가 0.3~2배로 가장 컸음 → 고르기(evenMul: 한 번 한 번의 길이와 폭이 얼마나 같은가) 0.2~1.2배, 두 음에 정확히 닿기(fitMul) 0.4~1.15배, 빠르기는 0.75~1.1배로 거의 덤 */
     red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .8, waitHintSeconds: 4,
-      spreadFloor: { cpp: 2.2, hnr: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
+      spreadFloor: { hi: 2.5, band: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
       
       /* (12/14 사용자 '단단한 톤 감지를 올려야') 실제 가수가 숨 섞어 부른 모음 1,620개 ↔ 또렷·단단하게 부른 모음으로 맞춤. 예전 식은 숨 섞인 소리를 68~82% 통과시킴 → 배음 또렷함(CPP)을 주로 봄: 쉬움·보통·어려움에서 숨 섞인 소리 통과 약 37·28·18% */
-      firmCpp: [15, 27], firmBand: [5, 18], firmMix: .7, 
+      firmHi: [-2, 12],   // (12/18) 단단함 = 2~5kHz 띠의 또렷함(dB) 범위. 가수 모음 544개 × 방 다섯(조용·거실·욕실 울림·룸톤)으로 잰 값
+      
       /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음.
          (12/18 사용자 녹음) 바르게 낸 “아!” 15번도 자기 위쪽 값의 0.3배까지 흔들려서 firmOwn .6 → .25(숨 섞인 소리는 0.1배 안팎이라 그대로 걸러짐)
          난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */

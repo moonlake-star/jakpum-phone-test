@@ -101,7 +101,7 @@
       const EASY = "크게 낼 필요 없어요 · 편한 크기로 “아!”", SOFT = "크기는 작아도 돼요 · 편하게", tooLoud = (v) => lvs.length >= 3 && v > med(lvs.slice(0, 3)) * T.loudOver;
       /* 내 단단함: 이 판에서 낸 짧은 소리들의 위쪽 값. 아직 덜 배웠으면 null(거르지도 깎지도 않음) */
       const mine = [], own = () => { if (mine.length < T.firmLearn) return null; const a = mine.slice().sort((x, y) => x - y); return Math.max(.05, a[Math.min(a.length - 1, Math.floor(a.length * T.firmTop))]); }, rel = (v) => { const o = own(); return v == null || o == null ? null : cl(v / o, 0, 1); };
-      const saved = () => { const r = api.context.reference; return r && api.context.note != null && Math.abs(r.note - api.context.note) <= T.refSemitones && r.mic === api.context.mic ? r : null; };
+      const saved = () => { const r = api.context.reference; return r && api.context.note != null && Math.abs(r.note - api.context.note) <= T.refSemitones && r.mic === api.context.mic && r.ref && r.ref.mid && Number.isFinite(r.ref.mid.hi) ? r : null;   /* (12/18) 옛 잣대로 저장한 기준은 안 쓰고 이 판에서 새로 잼 */ };
       const say = (id, text) => { msg = { id, text }; api.emit("say", msg); }, lights = () => { if (!beam) api.setE(n * 100 / 3); };
       function restart(id, text) { n = 0; skip = 0; feats = []; lights(); if (id) { log.bad++; say(id, text); } }
       function closePulse() {

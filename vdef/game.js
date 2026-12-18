@@ -89,13 +89,13 @@
     const pop = (cls, html, ms) => { const e = d.createElement("div"); e.className = cls; e.innerHTML = html; hud.appendChild(e); G.setTimeout(() => e.remove(), ms); return e; };
 
     /* ── 마이크 ── octFix는 연습 화면과 같은 것을 나눠 쓰므로 시계도 같은 performance.now()로(다른 시계를 주면 매 장면 처음부터 다시 판단) */
-    let floor0 = 0;
-    function micOff() { gen++; if (host.cut) host.cut();   /* 예약된 제시음도 함께 멈춤 */ if (mic) { mic.close(); mic = null; } if (trk) floor0 = trk.floor; trk = null; if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
+    let floor0 = 0, room0 = null, micName = "";   // 방 소리(룸톤)는 같은 마이크면 다시 켜도 이어 씀
+    function micOff() { gen++; if (host.cut) host.cut();   /* 예약된 제시음도 함께 멈춤 */ if (mic) { mic.close(); mic = null; } if (trk) { floor0 = trk.floor; room0 = { mic: micName, keep: trk.roomKeep }; } trk = null; if (lock) { try { lock.release().catch(() => {}); } catch (e) {} lock = null; } host.octReset(); }
     async function micOn() {
       const my = ++gen; try {
         if (host.actx() !== ctx) throw new Error("ctx"); if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((ok) => G.setTimeout(ok, 800))]);   // 화면을 벗어나면 앱이 오디오를 재움 → 다시 깨움
         const m = await VD.openMic(ctx, (x) => { if (my === gen) pcm(x); }, () => { if (my === gen) fault("마이크 연결이 끊겼어요"); }, () => my === gen && !!cur); if (!m) return false; if (my !== gen || !cur) { m.close(); return false; }
-        mic = m; if (host.detectEar) host.detectEar(); trk = VD.createTracker({ sr: m.sr, yin: host.yin, oct: (m) => host.oct(m, G.performance.now()), gate: host.gate, cfg: C, learn: () => learn, floor0: paused ? floor0 : 0, soft: dg.id === "red" }); earS.reset();   /* 이어하기는 방금 잰 방 소음을 그대로 */ host.octReset(); lastPcm = G.performance.now();
+        mic = m; micName = m.label; if (host.detectEar) host.detectEar(); trk = VD.createTracker({ sr: m.sr, yin: host.yin, oct: (m) => host.oct(m, G.performance.now()), gate: host.gate, cfg: C, learn: () => learn, hush: (t) => mode === "play" && !!eng && !paused && eng.S.phase === "active" && t >= ignore + .5 && t >= guardT + .3, room0: room0 && room0.mic === m.label ? room0.keep : null, floor0: paused ? floor0 : 0, soft: dg.id === "red" }); earS.reset();   /* 이어하기는 방금 잰 방 소음을 그대로 */ host.octReset(); lastPcm = G.performance.now();
         try { if (G.navigator.wakeLock) G.navigator.wakeLock.request("screen").then((l) => { if (my === gen && mic) lock = l; else l.release().catch(() => {}); }, () => {}); } catch (e) {} return true;
       } catch (e) { if (my === gen && cur) { const m = host.micMsg(e); fault(`${m[0]} · ${m[1]}`); } return false; }
     }
@@ -114,7 +114,7 @@
         const live = eng.S.phase === "active" && f.t >= ignore; const gd = eng.S.guard = f.t < guardT; f.quiet = stopS.step(f); if (f.midi != null) lastM = f.midi; else if (gd && !f.quiet && f.lv >= 1) f.midi = lastM;   /* 가득 찬 소리가 스피커로 나는 동안(소리 시계로 0.75초): 음을 놓쳐도 목소리가 이어지면 이어진 것으로 봄. 멈추면 그때도 바로 발사 */ const pm = dg.id === "red" ? earS.step(f, note).ear : f.midi;   /* 적룡은 짧은 “아!”용 귀로 들음 */ f.cents = live && pm != null && !f.quiet ? (pm - note) * 100 : null; f.f0 = pm != null ? C.referenceA4Hz * Math.pow(2, (pm - 69) / 12) : 0; f.feat = feat; f.sm = calm(f.cents, f.t); eng.feed(f); if (eng.S.phase === "active" && graph) graph.push(dg.id === "blue" ? f : Object.assign({}, f, { cents: f.sm }), eng.module.view());
       }
     }
-    const feat = (a, b, hz) => trk ? VD.timbre(trk.slice(a, b), trk.sr, hz) : null;
+    const feat = (a, b, hz) => trk ? VD.timbre(trk.slice(a, b), trk.sr, hz, trk.room()) : null;
 
     /* ── 화면 1: 용·난이도 ── */
     const leaveToSelect = () => { dropPause(); seq = []; resumeT = null; if (mode === "play" && !logged) { gl("quit"); } micOff(); eng = null; paused = false; scene.clear(); snd.sing(false); select(); };
