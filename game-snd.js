@@ -31,7 +31,7 @@
   const CH = { C: [60, 64, 67], Am: [60, 64, 69], F: [60, 65, 69], G: [59, 62, 67], G7: [59, 62, 65] }, RT = { C: 48, Am: 45, F: 41, G: 43, G7: 43 };
   const fin = (K, z) => { K.kick(z, .5); K.bass(z, 48, .28, .55); K.noise(z, .8, .06, "highpass", 6500, 9000, .6); };
   const S = {
-    starIn: { len: 2.7, vol: 1.4, f(K, t) { const q = 60 / 132;   // 우주선 출발
+    starIn: { len: 2.7, vol: 0.7, f(K, t) { const q = 60 / 132;   // 우주선 출발 · (12/18 사용자) 시작 음악 −6dB(1.4 → 0.7)
       line(t, q, [[67, .5], [72, .5], [76, .5], [79, .5], [81, .5], [79, .5], [83, .5], [86, .5], [84, 1]], (a, m, d) => K.lead(a, m, .085, d * .85));
       ["C", "F", "G"].forEach((c, i) => { const p = [0, 2, 3][i], n = [4, 2, 2][i]; for (let k = 0; k < n; k++) K.bass(t + (p + k * .5) * q, RT[c] + (k % 2 ? 12 : 0), .2, .16); CH[c].forEach((m) => K.pluck(t + (p + .5) * q, m, .04, .18)); });
       for (let i = 0; i < 4; i++) { K.kick(t + i * q, .32); K.hat(t + (i + .5) * q, .06); if (i % 2) K.clap(t + i * q, .1); } CH.C.concat(72).forEach((m) => K.pluck(t + 4 * q, m, .05, .7)); fin(K, t + 4 * q); } },
