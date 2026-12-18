@@ -115,7 +115,9 @@
   }
   /* 단단함 0~1(추정) = 2~5kHz 띠가 한 주기 뒤와 얼마나 같은지. 못 재면 null(벌점 없음)
      (12/18 사용자 '방 울림과 분리') 전에 주로 보던 배음 또렷함(CPP)은 룸톤만으로 크게 떨어져 같은 소리도 공기 샌 소리로 보였음. 이 띠는 방 소리를 빼고 잴 수 있고 숨 섞인 소리도 더 잘 가름 */
-  const firmness = (f, T) => !f || f.hi == null ? null : cl((f.hi - T.firmHi[0]) / (T.firmHi[1] - T.firmHi[0]), 0, 1);
+  const firmness = (f, T) => !f || !Number.isFinite(f.hi) ? null : cl((f.hi - T.firmHi[0]) / (T.firmHi[1] - T.firmHi[0]), 0, 1);
+  /* 자기 소리와 견줄 때 쓰는 값: 위가 100에서 막히지 않음(막히면 원래 또렷한 사람은 숨이 많이 섞여도 100이라 못 거름) */
+  const firmRaw = (f, T) => !f || !Number.isFinite(f.hi) ? null : Math.max(0, (f.hi - T.firmHi[0]) / (T.firmHi[1] - T.firmHi[0]));
   /* (12/18 사용자 녹음) 단단히 낸 소리에는 한 옥타브 아래 성분이 섞여, 제 음의 주기로만 재면 0점이 나옴(같은 소리를 그 주기로 재면 0.9) → 낮게 나오면 아래 옥타브로도 재서 더 또렷한 쪽을 씀 */
   function solid(feat, a, b, hz, T) { const x = feat && feat(a, b, hz); if (!x) return x || null; const v = firmness(x, T); if (v == null || v >= T.ear.sure) return x; const y = feat(a, b, hz / 2), u = firmness(y, T); return u != null && u > v ? Object.assign({}, x, { band: y.band, hi: y.hi }) : x; }
   const FEATS = ["hi", "band", "tilt", "h1h2"];
@@ -138,7 +140,7 @@
     const all = []; for (let m = lo; m <= hi - (up || 0); m++) all.push(m); const pick = (a) => a[Math.floor(rnd() * a.length)], mid = lo + (hi - (up || 0) - lo) / 2, out = [pick(all.filter((m) => m <= mid && m !== last))];
     while (out.length < n) { const p = out[out.length - 1], far = all.filter((m) => Math.abs(m - p) >= 2 && Math.abs(m - p) <= 7), fresh = far.filter((m) => !out.includes(m)); out.push(pick(fresh.length ? fresh : far)); } return out;
   }
-  Object.assign(VD, { notePlan, noteRange, sexOf, calibrate, createTracker, softPitch, shortEar, solid, vibrato, vibScore, timbre, firmness, reference, similarity, FEATS });
+  Object.assign(VD, { notePlan, noteRange, sexOf, calibrate, createTracker, softPitch, shortEar, solid, vibrato, vibScore, timbre, firmness, firmRaw, reference, similarity, FEATS });
 
   /* ── 마이크: AudioWorklet로 PCM을 받아 화면 끊김과 따로 감(안 되면 AnalyserNode로) ── */
   const WK = "registerProcessor('vd-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(960);this.n=0}process(i){const x=i[0]&&i[0][0];if(x){for(let k=0;k<x.length;k++){this.b[this.n++]=x[k];if(this.n===960){this.port.postMessage(this.b);this.b=new Float32Array(960);this.n=0}}}return true}})";

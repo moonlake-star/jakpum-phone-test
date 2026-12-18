@@ -145,9 +145,10 @@
       firmHi: [-2, 12],   // (12/18) 단단함 = 2~5kHz 띠의 또렷함(dB) 범위. 가수 모음 544개 × 방 다섯(조용·거실·욕실 울림·룸톤)으로 잰 값
       
       /* (12/18 사용자 '유저마다 기본적으로 가진 성대의 단단함 차이가 있으니 다른 방식으로 난이도를') 단단함은 남과 비교하지 않고 이 판에서 낸 자기 짧은 소리와 비교. 최근 firmKeep개 중 위쪽(firmTop) 값 = 내 단단함, 그 firmOwn배 아래면 공기가 샌 소리. 처음 firmLearn번은 배우기만 하고 안 거름. 모든 난이도가 같음.
+         (12/18 사용자 '적룡 숨 섞인 소리도 더 잘 걸러줘') 방금 두 소리의 평균이 내 소리의 firmPair 아래로 내려가거나(한 번 흔들린 건 봐줌) 혼자 firmOwn 아래면 공기가 샌 소리. 가수 '아' 556개: 숨 섞인 소리 통과 48·65·40% → 16·47·6%, 또렷한 소리 97·93·99% → 92·88·94%(판정만 계산). 세 번째는 받아 주는 규칙까지 넣은 실제 흐름: 숨 84·74·61 → 42·60·31%, 또렷 100·95·98 → 95·91·96%
          (12/18 사용자 녹음) 바르게 낸 “아!” 15번도 자기 위쪽 값의 0.3배까지 흔들려서 firmOwn .6 → .25(숨 섞인 소리는 0.1배 안팎이라 그대로 걸러짐)
          난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
-      firmOwn: .25, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.8, myth: 2.2, beyond: 2.7 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
+      firmOwn: .1, firmPair: .4, firmNear: 2, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.8, myth: 2.2, beyond: 2.7 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
       hissRatio: .35,
       ear: { hz: [50, 1000], conf: .6, near: .12, sub: 2.5, subKeep: 3, subUp: .75, sure: .6, hold: .25, fade: .5, back: .12, minVoiced: 2, holdMax: .3 } },   // 짧은 “아!”를 알아듣는 귀(voice.js shortEar). hold 방금 크기의 이 비율까지는 이어진 소리 · holdMax 음을 놓친 채 크기만으로 이어 줄 최대 시간(초)
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
