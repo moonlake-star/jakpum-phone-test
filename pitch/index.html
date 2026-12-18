@@ -2597,8 +2597,13 @@ const updParts = d => [...d.querySelectorAll('script, style')].map(e => e.tagNam
 async function updCheck() { const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('net'); const n = updParts(new DOMParser().parseFromString(await r.text(), 'text/html')), now = new Set(updParts(document)); if (n.length < 3) throw new Error('page'); UPD.at = Date.now(); UPD.on = n.some(x => !now.has(x)); const b = $('#updBtn'); b.classList.toggle('on', UPD.on); b.textContent = UPD.on ? '✨ 업데이트' : '↻'; return UPD.on; }
 function updGo() { const q = new URLSearchParams(location.search); q.set('_', Date.now()); const u = location.pathname + '?' + q + location.hash; try { freeFlush(); } catch (e) {} if (gameLy) { gameLeave(); setLast({ ...CFG.last, v: 'game' }); setTimeout(() => location.replace(u), 300); } else location.replace(u); }   // 게임 탭이 남긴 뒤로 칸을 먼저 정리
 $('#updBtn').onclick = async () => { if (P.running) { toast('기록 도전 중이에요 · 끝낸 뒤 눌러 주세요'); return; } if (UPD.busy) return; if (UPD.on) { updGo(); return; } UPD.busy = true; toast('새 버전을 확인하는 중이에요', 1200); try { if (await updCheck()) { toast('새 버전으로 바꾸는 중이에요', 2000); updGo(); } else toast('지금이 최신 버전이에요'); } catch (e) { toast('인터넷 연결을 확인하고 다시 눌러 주세요'); } finally { UPD.busy = false; } };
-const updSoon = ms => { if (document.hidden || UPD.on || UPD.busy || P.running || Date.now() - UPD.at < ms) return; UPD.at = Date.now(); updCheck().catch(() => {}); };   // 저절로 확인: 켜고 20초 뒤 · 다시 볼 때(1분에 한 번) · 켜 둔 동안 10분마다
-setTimeout(() => updSoon(0), 20000); setInterval(() => updSoon(600000), 60000); document.addEventListener('visibilitychange', () => updSoon(60000));
+const updSoon = ms => { if (document.hidden || UPD.on || UPD.busy || P.running || Date.now() - UPD.at < ms) return; UPD.at = Date.now(); updCheck().catch(() => {}); };   // 저절로 확인: 켜고 4초 뒤 · 다시 볼 때(1분에 한 번) · 켜 둔 동안 10분마다(게임 목록에서는 3분마다)
+setTimeout(() => updSoon(0), 4000); setInterval(() => updSoon(GAME ? 180000 : 600000), 60000); document.addEventListener('visibilitychange', () => updSoon(60000));
+/* (12/18 사용자가 지운 창이 예전 화면에 계속 보임) 게임 목록에서 아무것도 안 열고 3초 넘게 가만히 있으면 새 버전을 저절로 적용. 게임·연습 중에는 절대 안 바꿈 · 되풀이 막기 5분에 한 번 */
+let updTap = Date.now(); document.addEventListener('pointerdown', () => { updTap = Date.now(); }, true);
+const updIdle = () => GAME && !document.hidden && !P.running && Date.now() - updTap > 3000 && !document.querySelector('#plSheet') && !(window.StarVoice && StarVoice.isOpen()) && !(window.VocalDefense && VocalDefense.isOpen());
+const updAuto = () => { if (!UPD.on || UPD.busy || !updIdle()) return; let t = 0; try { t = +sessionStorage.getItem('vn_upd_at') || 0; } catch (e) {} if (Date.now() - t < 300000) return; try { sessionStorage.setItem('vn_upd_at', Date.now()); } catch (e) { return; } UPD.busy = true; toast('✨ 새 버전으로 바꾸는 중이에요', 1500); updGo(); };
+setInterval(updAuto, 1000);
 function switchUser(id) { if (P.running) { toast('연습 중에는 전환할 수 없어요'); return; } DB.me = id; saveDB(); cache = {}; buildTabs(); go(me().role === 'student' ? 'practice' : 'roster'); checkReminder(); }
 
 /* ============ tabs / routing ============ */
