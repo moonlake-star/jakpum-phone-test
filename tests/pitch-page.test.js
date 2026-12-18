@@ -8,7 +8,7 @@ assert.ok(!/XMLHttpRequest|sendBeacon|WebSocket|createMediaStreamDestination/.te
 // 녹음은 '기록 도전'만, 폰 안에만 쌓고 사용자가 고른 것만 제출(자동 전송 없음)
 assert.ok(src.includes("MediaRecorder") && src.includes("function recSubmit(") && src.includes("pitch_rec_put") && src.includes("openModal(`<h3 style=\"margin-top:0\">선생님께 녹음을 제출할까요?"), "녹음 제출은 확인 팝업 뒤에만");
 // 네트워크 전송은 '수강생 앱에서 연 내 계정 모드'의 날짜별 요약 한 곳뿐
-assert.strictEqual((src.match(/\bfetch\(/g) || []).length, 5, "fetch는 요약 전송·녹음 제출·게임 기록(12/13) 세 곳 + 같은 사이트의 피아노 녹음 파일 받기(11/11) · 이 페이지 새 버전 확인(12/14)만");
+assert.strictEqual((src.match(/\bfetch\(/g) || []).length, 6, "fetch는 요약 전송·녹음 제출·게임 기록(12/13) 세 곳 + 같은 사이트의 피아노 녹음 파일 받기(11/11) · 이 페이지 새 버전 확인(12/14) · 받은 우리 파일의 지문 확인(12/18, 보내는 것 없음)만");
 assert.ok(src.includes("fetch('piano/' + k + o + '.mp3')"), "피아노 파일은 같은 사이트에서만 받아요(보내는 것 없음)");
 assert.ok(src.includes("fetch(PORTAL_URL, { method: 'POST'") && src.includes("action: 'pitch_save'") && src.includes("if (!SN || P.syncing) return;"), "요약 전송은 내 계정 모드에서만");
 assert.ok(src.includes("const PORTAL_URL = 'https://script.google.com/macros/s/") && require("fs").readFileSync(__dirname + "/../student/index.html", "utf8").includes(src.match(/const PORTAL_URL = '([^']+)'/)[1]), "전송 주소는 수강생 앱과 같은 노트 서버");

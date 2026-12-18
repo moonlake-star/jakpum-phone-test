@@ -10,3 +10,8 @@ A.ok(/updBtn'\)\.onclick = async \(\) => \{ if \(P\.running\)/.test(h), "기록 
 { const s = h.match(/const updIdle = (.*);\r?\n/)[1], run = (o) => new Function("GAME", "P", "updTap", "document", "window", "StarVoice", "VocalDefense", `return (${s})()`)(o.game !== false, { running: !!o.run }, o.tap || 0, { hidden: !!o.hid, querySelector: () => o.sheet ? {} : null }, { StarVoice: 1, VocalDefense: 1 }, { isOpen: () => !!o.star }, { isOpen: () => !!o.dragon });
   A.strictEqual(run({}), true, "(12/18) 게임 목록에서 쉬는 중이면 저절로 새 버전"); for (const o of [{ game: false }, { run: 1 }, { tap: Date.now() }, { hid: 1 }, { sheet: 1 }, { star: 1 }, { dragon: 1 }]) A.strictEqual(run(o), false, "쓰는 중에는 안 바꿈 " + Object.keys(o)); A.ok(h.includes("Date.now() - t < 300000"), "되풀이 막기"); }
 console.log("pitch-update ok");
+(async () => {   // (12/18) 새 페이지인데 파일만 옛것인 경우를 알아챔
+  const c = require("crypto"), v = c.createHash("sha256").update("새 파일").digest("hex").slice(0, 10), s = h.slice(h.indexOf("const updSha ="), h.indexOf("async function updCheck()"));
+  const go = async (cache, net) => { const UPD = { ok: new Set() }, e = { src: "x", getAttribute: () => "../play.js?v=" + v }; return new Function("UPD", "document", "fetch", "window", "crypto", s + "return updStale()")(UPD, { querySelectorAll: () => [e] }, async (u, o) => ({ ok: true, text: async () => o.cache === "reload" ? net : cache }), { crypto: c.webcrypto }, c.webcrypto); };
+  A.strictEqual(await go("새 파일", "새 파일"), false, "맞으면 조용함"); A.strictEqual(await go("옛 파일", "새 파일"), true, "옛 파일이면 새 버전 알림"); A.strictEqual(await go("옛 파일", "옛 파일"), false, "서버도 아직 옛것이면 기다림(되풀이 안 함)");
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -549,6 +549,7 @@
 #plFallS{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:slider-vertical;width:44px;height:100%;margin:0;touch-action:none}
 .plVS .plTgt{top:0;left:-20px;transform:translateY(-50%)}
 .plNote .plHp{position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--hc,#5fe08a) calc(var(--hp,100) * 1%),#ffffff22 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));pointer-events:none}
+.plNote .plNm{position:absolute;left:50%;top:calc(100% + 10px);translate:-50% 0;font-size:.95rem;line-height:1.2;font-weight:800;white-space:nowrap;color:#fff;text-shadow:0 0 4px #000,0 1px 3px #000,0 0 10px #ff7a00;pointer-events:none}.plNote.bossBall .plNm{top:calc(100% + 18px);font-size:1.1rem;color:#ffd1f7;text-shadow:0 0 4px #000,0 1px 3px #000,0 0 10px #c03cff}.plNote.crack .plNm,.plNote.rush .plNm{opacity:0}
 .plNote.hurt{animation:plHurtB .3s}@keyframes plHurtB{0%{filter:brightness(3);scale:.85}100%{filter:none;scale:1}}
 .plFoe.spawn{animation:plSpawn .8s cubic-bezier(.3,1.6,.5,1) both}@keyframes plSpawn{0%{scale:0;rotate:-200deg;opacity:0;filter:brightness(3)}70%{scale:1.25;rotate:10deg;opacity:1}100%{scale:1;rotate:0deg}}
 .plFoe.bossIn{animation:plBossIn 2.2s cubic-bezier(.5,0,.3,1) both}@keyframes plBossIn{0%{scale:4;opacity:0;filter:blur(8px) brightness(0)}55%{scale:3;opacity:.5;filter:blur(4px) brightness(.3)}72%{scale:.8;opacity:1;filter:brightness(3)}80%{scale:1.15}88%{scale:.95}100%{scale:1;filter:drop-shadow(0 0 14px #ff3b3b)}}
@@ -839,6 +840,8 @@
     const foeIcon = (o) => o.boss ? BOSS_ICON[o.boss] : MOB_ICON[(o.n - 1) % MOB_ICON.length];
     // (12/12 사용자 '몬스터를 잔챙이라 하지 말고 그럴싸한 영어 이름') 스테이지 × 순서(아이콘 👾 👻 🛸 과 맞춤)
     const MOB_NAME = [["Bit Crawler", "Static Wisp", "Scout Drone"], ["Byte Raider", "Echo Phantom", "Saucer Striker"], ["Glitch Reaver", "Hollow Wraith", "Void Interceptor"]];
+    // (12/18 사용자 '볼에도 추천한 이름') 귀로 음을 맞히는 걸 방해하는 것들 — 볼마다 하나, 스테이지가 바뀌면 순서도 한 칸 밀림
+    const BALL_NAME = ["헛들음", "반음착각", "귀막힘", "음치본능"], ballName = (o, j) => BALL_NAME[(F.fi + o.stage - 1 + j) % BALL_NAME.length];
     const foeName = (o) => o.boss ? BOSS_NAME[o.boss] : `${(MOB_NAME[o.stage - 1] || MOB_NAME[0])[(o.n - 1) % 3]} ${o.n}/3`;
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3", "dif4", "dif5"); if (F.dif) fa.classList.add("dif" + F.dif); } };
@@ -959,7 +962,7 @@
       const area = box.querySelector(".plFall"), fo = box.querySelector(".plFoe"); if (!area) return;
       if (fo) { fo.classList.remove("wind", "fire"); void fo.offsetWidth; fo.classList.add("fire"); }
       const el = G.document.createElement("div"); el.className = "plNote" + (W.boss ? " bossBall" : W.tr ? " tr" + W.tr : ""); el.dataset.q = "fref"; el.setAttribute("role", "button"); el.setAttribute("aria-label", W.safe ? "떨어지는 음 다시 듣기" : "떨어지는 음 다시 듣기(볼이 가까워져요)");
-      el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span><i class="plHit"></i>` : `<i class="plHp"></i><span>🎵</span><i class="plHit"></i>`;   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
+      el.innerHTML = W.boss ? `<i class="plSpk"></i><i class="plOrb"></i><i class="plHp"></i><span>🔮</span><i class="plHit"></i>` : `<i class="plHp"></i><span>🎵</span><i class="plHit"></i>`; const nm = G.document.createElement("b"); nm.className = "plNm"; nm.textContent = ballName(foeNow(), j); el.appendChild(nm); el.setAttribute("aria-label", nm.textContent + " · " + el.getAttribute("aria-label"));   // 보스 볼: 금빛 가시 · 도는 고리(체력 고리 바깥)
       const sz = W.boss ? 84 : 56, H = F.H || area.clientHeight || 220, room = H - G0 - SHIP - sz, fb0 = fo ? fo.offsetTop + fo.offsetHeight + 2 : 44, top = Math.max(2, Math.min(fb0, Math.round(room * 0.3))); el.style.top = top + "px"; area.appendChild(el);   // (12/12 코덱스) 작은 화면에서도 바닥 위에서 시작
       const b = { y: top + sz / 2, sz, j, el, top, sec: W.sec, hp: W.ball || FALL_BALL, max: W.ball || FALL_BALL, done: false, p: 0, kick: 0, pull: 0, half: false, hold: 0 }; F.balls.push(b); ballHp(b);
       // (12/13 사용자 '다시듣기 버튼 삭제하고 볼을 터치하면 다시듣기') 볼이 움직이고 다른 손가락이 막대를 잡고 있어도 되게 닿는 순간(pointerdown) 바로 · 손가락 크기만큼 넓은 투명 테두리(.plHit)
