@@ -50,9 +50,10 @@
     starGo: { len: 0.7, vol: 0.8, f(K, t) { [[420, 900], [560, 1200], [760, 2300]].forEach(([a, b], i) => { K.sweep(t + i * .12, i === 2 ? .3 : .09, .3, "sine", a, b, .3); K.sweep(t + i * .12, .05, .1, "triangle", a * 2, b * 2); }); K.noise(t + .26, .3, .1, "bandpass", 900, 6000, .3, 1.5, .05); } },   // 뿅뿅뿅 · (12/18 사용자 '지금도 커') −9dB(2.2 → 0.8): 시작 음악보다 5dB 크게 남아 있었음
   };
   function play(x, name, vol) {
-    const s = S[name], K = kit(x, (vol == null ? .8 : vol) * s.vol); s.f(K, x.currentTime + .03); let off = false;
-    const drop = () => { try { K.end(); } catch (e) {} }; G.setTimeout(drop, (s.len + 1.5) * 1000);
-    return { ms: Math.round((s.len + (Number(x.outputLatency) || 0)) * 1000), stop() { if (off) return; off = true; try { const t = x.currentTime; K.out.gain.cancelScheduledValues(t); K.out.gain.setTargetAtTime(0, t, .015); K.srcs.forEach((o) => { try { o.stop(t + .12); } catch (e) {} }); } catch (e) {} } };
+    const s = S[name], K = kit(x, (vol == null ? .8 : vol) * s.vol); const w = /In$/.test(name) ? .5 : 0; s.f(K, x.currentTime + .03 + w); let off = false;   // (12/18 사용자) 게임에 들어갈 때 음악은 0.5초 뒤에 시작
+   
+    const drop = () => { try { K.end(); } catch (e) {} }; G.setTimeout(drop, (s.len + w + 1.5) * 1000);
+    return { ms: Math.round((s.len + w + (Number(x.outputLatency) || 0)) * 1000), stop() { if (off) return; off = true; try { const t = x.currentTime; K.out.gain.cancelScheduledValues(t); K.out.gain.setTargetAtTime(0, t, .015); K.srcs.forEach((o) => { try { o.stop(t + .12); } catch (e) {} }); } catch (e) {} } };
   }
   G.GameSnd = { play, S };
 })(typeof window !== "undefined" ? window : this);
