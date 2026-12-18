@@ -63,7 +63,8 @@
         if (S.phase === "recovery") { S.rec -= dt; if (S.rec <= 0 && !hits.length) { S.phase = "active"; const why = S.why; S.why = null; if (M.resume) M.resume(why); emit("resume", {}); } }
         else if (S.phase === "active") {
           S.clock += dt; S.waveT += dt; if (M.step) M.step(dt); if (S.phase !== "active") return;
-          while (S.queue.length && S.waveT >= S.next) { const kind = S.queue.shift(), c = cfg.enemies[kind], e = { id: ++id, kind, hp: c.hp, max: c.hp, x: 1, lane: laneOf(), hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; if (++S.inPack < S.pack && S.queue[0] !== "boss") S.next += T.swarm.stagger; else { S.next += Math.max(T.swarm.stagger, S.gap * S.inPack - T.swarm.stagger * (S.inPack - 1)); S.inPack = 0; } emit("spawn", { e }); }
+          const full = () => S.enemies.filter((e) => e.hp > 0).length >= T.swarm.screen; if (S.queue.length && S.waveT >= S.next && full()) S.next = S.waveT + T.swarm.stagger;   // (12/18 사용자 '한 화면에 최대 8개') 자리가 나면 하나씩 이어 나옴
+          while (S.queue.length && S.waveT >= S.next && !full()) { const kind = S.queue.shift(), c = cfg.enemies[kind], e = { id: ++id, kind, hp: c.hp, max: c.hp, x: 1, lane: laneOf(), hold: 0, hurt: 0, seed: R() * 100 }; S.enemies.push(e); S.spawned++; S.stats.seen++; if (++S.inPack < S.pack && S.queue[0] !== "boss") S.next += T.swarm.stagger; else { S.next += Math.max(T.swarm.stagger, S.gap * S.inPack - T.swarm.stagger * (S.inPack - 1)); S.inPack = 0; } emit("spawn", { e }); }
           for (const e of S.enemies) { if (e.hp <= 0) continue; if (e.hold > 0) { e.hold -= dt; continue; } const c = cfg.enemies[e.kind]; e.x -= dt / c.baseTravelSeconds * c.speedMultiplier * D.enemySpeedMultiplier; if (e.x <= 0) { e.x = 0; contact(e); if (S.phase === "lost") return; } }
         }
         if (S.enemies.length > 80 || (S.enemies.length && !alive())) S.enemies = S.enemies.filter((e) => e.hp > 0);
