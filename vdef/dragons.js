@@ -25,7 +25,7 @@
   function shoot(api, kind, o) {   // 그 순간의 충전량으로 위력이 정해지고 바로 0
     const { cfg } = api, E = api.E; if (api.phase !== "active") return null; if (E < cfg.common.minFireEnergyPct - 1e-9) { api.emit("weak", { E }); return { weak: true }; }
     const tier = VD.tierOf(cfg, E), t = cfg.attack.tiers[tier], A = cfg.tune.attack, base = VD.lerpKnots(cfg.attack.goldDamageKnots, E); api.setE(0);
-    const n = api.attack(Object.assign({ range: t.range, delay: A.startDelay, travel: A.travel, kind }, o(base, t))); api.emit("fire", { kind, E, tier, targets: n }); api.recover(); return { E, tier, targets: n }; }
+    const n = api.attack(Object.assign({ range: t.range, delay: A.startDelay, travel: A.travel, kind, E }, o(base, t))); api.emit("fire", { kind, E, tier, targets: n }); api.recover(); return { E, tier, targets: n }; }
 
   /* ═══ 금룡: 지속음 ═══ */
   VD.dragon({
@@ -110,7 +110,7 @@
         const trim = Math.min(R.trimBoundaryMsProposal / 1000, (d - T.minFeatureSeconds) / 2), fe = s.clip > T.clipRatio || s.lv < T.minSnr || trim < 0 ? null : s.feat && s.feat(s.t0 + trim, s.t1 - trim, s.f0()), fm = VD.firmness(fe, T); if (fm != null) { fq = fm; log.firm.push(fm); }
         if (fm != null && fm < T.firmPass[api.diff]) { log.air++; const tx = "공기가 새요 · 숨을 덜 내보내고 또렷하게 “아!”"; api.emit("air", { firm: fm }); log.bad++; say("air", tx); return; }   // 켜진 불씨는 그대로 두고 이 소리만 안 셈
         feats.push(fe); n++; log.ok++; pulses.push({ t: s.t1, n }); msg = d < R.minUsableVowelSeconds ? { id: "short", text: "좋아요 · 조금만 더 길게 내도 돼요" } : null; lights(); api.emit("pulse", { n, usable: !!fe });
-        const dmg = R.pulseDamage[n - 1]; if (dmg) { api.attack({ range: R.pulseRange, damage: () => dmg, delay: cfg.tune.attack.pulseDelay, travel: cfg.tune.attack.pulseTravel, kind: "pulse" + n }); api.emit("fire", { kind: "pulse", n, tier: n - 1 }); }
+        const dmg = R.pulseDamage[n - 1]; if (dmg) { api.attack({ range: R.pulseRange, damage: () => dmg, delay: cfg.tune.attack.pulseDelay, travel: cfg.tune.attack.pulseTravel, kind: "pulse" + n, E: n * 100 / 3 }); api.emit("fire", { kind: "pulse", n, tier: n - 1 }); }
         if (n === 3) { const a = saved(); ref = a ? a.ref : VD.reference(feats, T); made = !a && ref ? { ref, note: api.context.note, mic: api.context.mic } : null; }   // 기준은 만든 순간의 음높이·마이크와 한 묶음
       }
       function startBeam(f) { beam = { t: 0, w: 0, tick: 0, off: 0 }; seg.long = true; log.links++; msg = null; q = null; fq = null; qT = 0; api.setE(100); api.emit("beam", { on: true }); }

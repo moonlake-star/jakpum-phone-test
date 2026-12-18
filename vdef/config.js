@@ -147,8 +147,8 @@
     ease: { easy: {}, normal: { goldToleranceCents: 40 }, hard: { goldToleranceCents: 35, goldChargeSeconds: 9, enemySpeedMultiplier: 1.15 } },
     easeRed: { easy: {}, normal: { pitchToleranceCents: 40 }, hard: { pitchToleranceCents: 35 } },
     attack: { windup: .05, startDelay: .1, travel: .5, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
-    boss: { knockbackTo: .5 },
-    release: { auto: true, quietSeconds: .08, maxSeconds: .25, drop: .2, peakFade: .5 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
+    boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95 },
+    release: { auto: true, fullGuard: .75, quietSeconds: .08, maxSeconds: .25, drop: .2, peakFade: .5 },   // (12/13 사용자 '유지하다 멈추면 자동 발사') 20% 이상이면 소리를 멈추면 발사 · (12/14 사용자 '지체 없이 바로') 조용해진 게 분명하면 0.08초, 음만 놓친 듯하면 0.25초까지 기다림
     calib: { needVoicedSeconds: 1.2, maxSpreadSemitones: 1.2, timeoutSeconds: 20 },
     /* (12/14 사용자) 편한 음(말하듯 낸 소리) → 남녀 자동 판별(sexAt 이상이면 여자) → 제시음 범위. up = 편한 음에서 위로 [가장 낮은, 가장 높은] 반음, cap = 부르기 무리 없는 위쪽 끝, span = 최소 너비(편한 음이 높으면 아래로 넓힘) */
     notes: { sexAt: 54, span: 8, up: { easy: [1, 9], normal: [1, 12], hard: [0, 15], master: [0, 15] }, cap: { m: { easy: 57, normal: 60, hard: 63, master: 63 }, f: { easy: 67, normal: 69, hard: 72, master: 72 } } },
