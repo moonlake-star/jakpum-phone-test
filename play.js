@@ -843,6 +843,7 @@
     const difD = () => FALL_DIFF[F.dif | 0] || FALL_DIFF[0];
     const difSync = () => { const D = difD(), t = box.querySelector(".plDifT"), fa = box.querySelector(".plFall"); if (t) { t.textContent = F.dif ? D.name : ""; t.style.setProperty("--dc", D.col); } if (fa) { fa.classList.remove("dif1", "dif2", "dif3", "dif4", "dif5"); if (F.dif) fa.classList.add("dif" + F.dif); } };
     const goSnd = (k = "sonicGo", v = 0.8) => { if (!G.GameSnd) return; try { if (GOS) GOS.stop(); GOS = null; sfxBus(); if (AC) GOS = G.GameSnd.play(AC, k, v * SFX_G); } catch (e) {} };   // (12/14 사용자) 시작 단추 '레이저 발사'(0.6초) — 첫 음은 1.5초 뒤라 안 겹침
+    const ui = (k) => { if (!G.GameSnd || M.mode !== "fall") return; try { sfxBus(); if (AC) G.GameSnd.play(AC, k, 0.8 * SFX_G); } catch (e) {} };   // (12/18 사용자) 단추 소리: 판 밖의 단추만(판 중에는 볼 음을 가리지 않게 없음)
     const goNow = () => { if (!box.querySelector(".plIntro .plGo") || !box.isConnected) return; introDrop(); goSnd(); gl("begin", "fall", fallSnap); fallFoeIn(); };
     const fallSnap = () => { const R = F.res || [], o = F.foes[Math.min(F.fi, F.foes.length - 1)]; return { ...trAvg(R), d: F.dif | 0, v: F.total, r: F.total, w: 0, sg: o ? o.stage : 1, k: F.kills, n: F.foes.length, h: R.length, a: R.length ? Math.round(R.reduce((x, y) => x + y.err, 0) / R.length) : 0, m: R.length ? Math.round(R.reduce((x, y) => x + y.d, 0) / R.length) : 0, p: R.filter((x) => x.k === "perfect").length, c: F.best }; };   // 게임 기록: 지금까지의 성적
     const introInner = () => { const so = st().sonic || {}, op = difOpen(so), best = so.best || {}, clr = so.clear || {}, D = difD();
@@ -1172,8 +1173,8 @@
       paint(); };
     box.onclick = (e) => {
       const b = e.target.closest && e.target.closest("[data-q]"); if (!b) return; const a = b.dataset.q;
-      if (a === "close") { fallStop(); return quizClose(); }
-      if (a === "home") { fallStop(); return quizClose(); }
+      if (a === "close") { ui("uiBack"); fallStop(); return quizClose(); }
+      if (a === "home") { ui("uiBack"); fallStop(); return quizClose(); }
       if (a.startsWith("mode-")) { const k = a.slice(5); if (k === "fall" && !sonicOpen(st()).ok) return; if (k === "lv") { M.mode = "lv"; S.lv = null; return paint(); } return startMode(k); }
       if (a === "fall-go") { if (!sonicOpen(st()).ok) return; startMode("fall"); return goNow(); }   // 한 번 더 = 안내 없이 바로
       if (a.startsWith("again-")) return startMode(a.slice(6));
@@ -1191,13 +1192,13 @@
       if (a === "fref") return;   // 볼 터치는 pointerdown에서 이미 처리 — 뒤따르는 click은 길게 눌렀다 떼도 무시
       if (a === "fctr") { if (e.detail !== 0 && Date.now() - (F.pdAt || 0) < 1000) return; return fallAtk(); }   // 손가락으로 이미 쐈으면 뒤따르는 click은 무시(키보드는 click으로)
       if (a === "fgo") return goNow();
-      if (a === "hangar") return hangar();
+      if (a === "hangar") { ui("uiOpen"); return hangar(); }
       if (a.startsWith("dif-")) { const i = +a.slice(4), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic), ic = box.querySelector(".plIntroC");   // 난이도 고르기(시작 전 안내 팝업에서만)
-        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
+        if (!ic || F.live || F.fi || !(i >= 0 && i < difOpen(so))) return; ui("uiPick" + Math.min(5, i)); so.dif = i; save(sv); F.dif = i; F.foes = fallFoes(i);
         ic.innerHTML = introInner(); const c = ic.querySelector(".plDifB.cur"); if (c) c.focus(); difSync(); fallHud(); return; }
-      if (a.startsWith("ship-")) { const k = a.slice(5), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic); if (!shipsOpen(so.pts).includes(k)) return; so.ship = k; save(sv); F.ship = k;
+      if (a.startsWith("ship-")) { const k = a.slice(5), sv = st(), so = sv.sonic = Object.assign({ pts: 0, ship: "a" }, sv.sonic); if (!shipsOpen(so.pts).includes(k)) return; ui("uiPick" + Math.max(0, Math.min(5, Object.keys(SHIPS).indexOf(k)))); so.ship = k; save(sv); F.ship = k;
         const sh = box.querySelector(".plShip"); if (sh) { sh.className = "plShip s-" + k; sh.querySelector("span").innerHTML = SHIP_SVG[k]; } return hangar(); }
-      if (a === "hangback") { const l = F.hly; F.hly = null; if (l) l.close(); return hangBack(); }
+      if (a === "hangback") { ui("uiBack"); const l = F.hly; F.hly = null; if (l) l.close(); return hangBack(); }
       if (a === "sref") { holdStop(); playPair(L.q.base, L.q.base, 0.9, 0.25); return; }
       if (a === "sok") { holdStop(); const err = Math.round(Math.abs(L.q.off + L.v)); L.errs.push(err); L.sg += L.q.off + L.v; L.i++; const ok = err <= 15;
         const fb = box.querySelector(".plFb"); fb.className = "plFb" + (ok ? " ok" : ""); fb.textContent = err <= 5 ? `완벽해요! ${semi(err)} 차이 👑` : `${semi(err)} 차이 · ${L.q.off + L.v > 0 ? "조금 높았어요" : "조금 낮았어요"}`;
