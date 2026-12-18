@@ -7,7 +7,7 @@ assert.ok(stu.includes('href="../pitch/?from=student"') && stu.includes("const p
 // (12/12 하단 탭) 발성 연습 카드는 '레슨' 탭 맨 위(코덱스 검토)
 assert.ok(stu.includes('const body = tab === "lesson" ? `${pitchLinkHtml()}<div class="card"><h2>${esc(data.name)}님의 레슨 노트</h2>'), "연습 카드: 레슨 탭 맨 위");
 const emb = fs.readFileSync(__dirname + "/../pitch-embed.js", "utf8");
-assert.ok(emb.includes(".pitchGo{display:block") && emb.includes("padding:14px 16px") && emb.includes("cardInner") && emb.includes("연속 ") && emb.includes("curveSvg") && emb.includes("최근 14일 정확도") && emb.includes("goalSec"), "카드(시안 C): 마이크·파형·오늘 기록·연속 일수, 카드 모양은 pitch-embed.js 한 곳");
+assert.ok(emb.includes(".pitchGo{display:block") && emb.includes("padding:14px 16px") && emb.includes("cardInner") && emb.includes("연속 ") && emb.includes("curveSvg") && emb.includes("최근 14일 정확도") && emb.includes("goal = 30"), "카드(시안 C): 마이크·파형·오늘 기록·연속 일수, 카드 모양은 pitch-embed.js 한 곳");
 // 선생님 앱: 성장 탭에 발성 연습 카드. 서버에서 담당 수강생 것만 받아 온다
 assert.ok(tea.includes('<div id="grPitch"></div><div id="grGame"></div>') && tea.includes('portal("t_pitch", { sid, days: 62 })'), "성장 탭 발성 연습 카드 자리·요청");
 const pitchCard = new Function(tea.match(/function pitchCard\([\s\S]*?\n}\n/)[0] + "; return pitchCard;")();
@@ -50,4 +50,15 @@ console.log("pitch-student-link: 수강생 버튼·선생님 카드·개인정�
   const f = new Function(tea.match(/const recMd = [^\n]*\n/)[0] + "; return { recMd, recMb };")();
   assert.strictEqual(f.recMd("2026-11-05"), "11/5"); assert.strictEqual(f.recMb(43000), "43KB"); assert.strictEqual(f.recMb(2500000), "2.5MB"); assert.strictEqual(f.recMb(0), "1KB");
   console.log("pitch-student-link: 제출 녹음 듣기·원장 관리 ok");
+}
+
+// (12/18 사용자 '발성연습과 게임까지 다 포함한 성장데이터 · 게임도 연습인 셈') 카드 = 기록 도전 + 발성 스케일 + 자유 연습 + 게임
+{
+  const vm = require("vm"), r = (f) => fs.readFileSync(__dirname + "/../" + f, "utf8"), day = (n) => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }, sec = (n) => Math.floor(Date.now() / 1000) - n * 86400;
+  const store = { vn_pitch_teacher: JSON.stringify({ me: "t", sessions: [{ uid: "t", day: day(3), activeSec: 60, vms: 30000, sfs: 18000 }, { uid: "t", day: day(2), activeSec: 60, vms: 0, sfs: 0, vocal: 1, avms: 20000, asfs: 14000 }], free: { [day(1)]: 45000 } }), sn_games: JSON.stringify({ q: [], days: { ["here|" + day(0)]: [{ t: sec(0), g: "fall", s: 120, e: 1, d: 0, h: 9, a: 20, v: 5 }], ["u2|" + day(0)]: [{ t: sec(0), g: "star", s: 900, e: 1, v: 1, n: 30 }] } }) };
+  const w = { localStorage: { getItem: (k) => store[k] ?? null, setItem() {} }, addEventListener() {}, document: { addEventListener() {}, visibilityState: "visible", getElementById: () => 1 }, setInterval, clearInterval, setTimeout, location: { origin: "x" } }; w.window = w; vm.createContext(w); vm.runInContext(r("game-log.js"), w); vm.runInContext(r("pitch-embed.js"), w);
+  const s = w.PitchEmbed.statText("teacher"); assert.deepStrictEqual(Array.from(s.pts, (p) => p.v), [60, 70, 80], "기록 도전 60 · 발성 70 · 게임 80"); assert.strictEqual(s.l, "오늘 2분 연습 · 게임 2분 포함"); assert.strictEqual(s.r, "연속 4일", "자유 연습만 한 날·게임만 한 날도 이어짐"); assert.ok(s.lb.includes("60% → 80%"));
+  delete store.vn_pitch_teacher; assert.strictEqual(w.PitchEmbed.statText("teacher").pts.length, 1, "게임만 해도 보임");
+  const pg = r("pitch/index.html"); assert.ok(pg.includes("d.sec - (d.gsec || 0) + fr"), "서버 연습 요약에는 게임 시간을 두 번 안 셈");
+  console.log("pitch-student-link: 연습+발성+게임 성장 ok");
 }
