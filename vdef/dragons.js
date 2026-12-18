@@ -104,12 +104,12 @@
         const s = seg, d = s.t1 - s.t0, c = med(s.c); seg = null; const gap = s.gap;
         if (beam || s.long) return; if (d < pMin - sMin) return;   // 클릭·받침처럼 아주 짧은 소리는 세지 않음
         if (d > pMax + sMax) { restart("long", "조금 더 짧게 끊어요 · “아 · 아 · 아”"); return; }
-        if (Math.abs(c) > X.pitchToleranceCents) { restart("pitch", c > 0 ? "음이 조금 높아요 · 처음부터 편하게" : "음이 조금 낮아요 · 처음부터 편하게"); return; }
         if (n === 3) { restart("four", "세 번 다음엔 길게 이어요"); return; }
         if (n > 0) log.gaps.push(gap); if (d < R.minUsableVowelSeconds) log.short++;
         if (s.feat && d < T.minPulseSeconds) { msg = { id: "short", text: "조금만 더 길게 “아!”" }; return; }   // (코덱스) 단단함을 잴 수 없게 짧은 소리는 벌점 없이 다시
         const trim = Math.min(R.trimBoundaryMsProposal / 1000, (d - T.minFeatureSeconds) / 2), fe = s.clip > T.clipRatio || s.lv < T.minSnr || trim < 0 ? null : s.feat && s.feat(s.t0 + trim, s.t1 - trim, s.f0()), fm = VD.firmness(fe, T); if (fm != null) { fq = fm; log.firm.push(fm); }
         if (fm != null && fm < T.firmPass[api.diff]) { log.air++; const tx = "공기가 새요 · 숨을 덜 내보내고 또렷하게 “아!”"; api.emit("air", { firm: fm }); log.bad++; say("air", tx); return; }   // 켜진 불씨는 그대로 두고 이 소리만 안 셈
+        if (Math.abs(c) > X.pitchToleranceCents) { log.bad++; say("pitch", c > 0 ? "단단해요! 음만 조금 낮춰요" : "단단해요! 음만 조금 높여요"); return; }   // 단단함을 먼저 보고, 음이 많이 벗어났을 때만 이 소리를 안 셈(켜진 불씨는 그대로)
         feats.push(fe); n++; log.ok++; pulses.push({ t: s.t1, n }); msg = d < R.minUsableVowelSeconds ? { id: "short", text: "좋아요 · 조금만 더 길게 내도 돼요" } : null; lights(); api.emit("pulse", { n, usable: !!fe });
         const dmg = R.pulseDamage[n - 1]; if (dmg) { api.attack({ range: R.pulseRange, damage: () => dmg, delay: cfg.tune.attack.pulseDelay, travel: cfg.tune.attack.pulseTravel, kind: "pulse" + n, E: n * 100 / 3 }); api.emit("fire", { kind: "pulse", n, tier: n - 1 }); }
         if (n === 3) { const a = saved(); ref = a ? a.ref : VD.reference(feats, T); made = !a && ref ? { ref, note: api.context.note, mic: api.context.mic } : null; }   // 기준은 만든 순간의 음높이·마이크와 한 묶음

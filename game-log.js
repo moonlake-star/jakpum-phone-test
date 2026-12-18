@@ -13,7 +13,7 @@
   const KEY = "sn_games", KEEP = 14, MAX = 100, IDLE = 90000;
   const NAME = { quiz: "높낮이 맞히기", auto: "내 귀 측정", drone: "샵·플랫 판별", slide: "음 맞추기 슬라이더", fall: "스페이스소닉", star: "스페이스 스타", vdef: "보컬 드래곤" };
   const LV = { easy: "1 새싹", l2: "2 입문", mid: "3 보통", l4: "4 숙련", hard: "5 어려움", l6: "6 고수", l7: "7 달인", l8: "8 절대귀" };
-  const DIF = ["쉬움", "보통", "어려움", "전설", "신화", "초월"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움", "달인"];
+  const DIF = ["쉬움", "보통", "어려움", "전설", "신화", "초월"], DRG = { gold: "금룡", blue: "청룡", red: "적룡" }, VDIF = ["쉬움", "보통", "어려움", "달인", "전설", "신화", "초월"];
   const pad = (n) => String(n).padStart(2, "0"), dk = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const read = () => { let s = null; try { s = JSON.parse(G.localStorage.getItem(KEY)); } catch (e) {} s = s && typeof s === "object" ? s : {}; s.days = s.days && typeof s.days === "object" ? s.days : {}; s.q = Array.isArray(s.q) ? s.q : []; return s; };
   const write = (s) => { try { G.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
@@ -65,7 +65,7 @@
     if (p.g === "quiz") return `${N(p.v)}/${p.e ? N(p.n) : N(p.i)} 맞힘`;
     if (p.g === "drone") return `${N(p.v)}/${p.e ? 10 : N(p.i)} 맞힘${N(p.b) ? ` · 가장 작게 ${N(p.b)}센트` : ""}`;
     if (p.g === "auto") return p.e ? `${N(p.v)}센트까지 구분` : `${N(p.i)}문제`;
-    if (p.g === "vdef") return `${p.w ? "수호 성공" : `${N(p.sg) || 1}웨이브까지`} · 정화 ${N(p.v)}/${N(p.n)}${p.b != null ? ` · 최장 유지 ${(N(p.b) / 10).toFixed(1)}초` : ""}${p.a != null ? ` · 음정 정확도 ${N(p.a)}%` : ""}${p.l === "blue" && p.p != null ? ` · 비브라토 ${(N(p.p) / 10).toFixed(1)}Hz 규칙성 ${N(p.h)}%` : ""}${p.l === "red" && p.i != null ? ` · 길게 이음 ${N(p.i)}번${p.h != null ? ` · 단단함 ${N(p.h)}%` : ""}` : ""}${N(p.c) >= 3 ? ` · 최고 연쇄 ${N(p.c)}` : ""}${p.r != null ? ` · 남은 체력 ${N(p.r)}%` : ""}${N(p.sh) > 20 ? ` · 편한 음 ${["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][N(p.sh) % 12]}${Math.floor(N(p.sh) / 12) - 1}` : ""}`;
+    if (p.g === "vdef") return `${N(p.sm) > 1 ? `스테이지 ${N(p.sm)} · ` : ""}${p.w ? "수호 성공" : `${N(p.sg) || 1}웨이브까지`} · 정화 ${N(p.v)}/${N(p.n)}${p.b != null ? ` · 최장 유지 ${(N(p.b) / 10).toFixed(1)}초` : ""}${p.a != null ? ` · 음정 정확도 ${N(p.a)}%` : ""}${p.l === "blue" && p.p != null ? ` · 비브라토 ${(N(p.p) / 10).toFixed(1)}Hz 규칙성 ${N(p.h)}%` : ""}${p.l === "red" && p.i != null ? ` · 길게 이음 ${N(p.i)}번${p.h != null ? ` · 단단함 ${N(p.h)}%` : ""}` : ""}${N(p.c) >= 3 ? ` · 최고 연쇄 ${N(p.c)}` : ""}${p.r != null ? ` · 남은 체력 ${N(p.r)}%` : ""}${N(p.sh) > 20 ? ` · 편한 음 ${["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][N(p.sh) % 12]}${Math.floor(N(p.sh) / 12) - 1}` : ""}`;
     if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9}${N(p.v) ? `(소리 내며 ${N(p.i)} · 쉬면서 ${Math.max(0, N(p.v) - N(p.i))})` : ""} · ${N(p.n) > 9 ? `높은 ${N(p.sh)} · 가운데 ${N(p.sm)} · 낮은 ${N(p.sl)}${N(p.c) >= 3 ? ` · 최고 ${N(p.c)}연속` : ""}${p.r != null ? ` · ${p.w ? "끝까지 비행" : "도중 착륙"} · HP ${N(p.r)} · 부딪힘 ${N(p.h)}번` : ""}${N(p.b) ? ` · 용암 ${N(p.b)}번` : ""}${p.k != null ? ` · 레이저 격파 ${N(p.k)}` : ""}${p.p != null ? ` · 고르게 낸 소리 ${(N(p.p) / 10).toFixed(1)}초` : ""}` : `높은 ${N(p.sh)}/3 · 가운데 ${N(p.sm)}/4 · 낮은 ${N(p.sl)}/2`}`;
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
