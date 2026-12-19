@@ -8634,6 +8634,11 @@ async function openMkJob(j, backTo) {
     const octShift = (m, sg) => { const t0 = toA(m.t0), t1 = toA(m.t1), dl = sg * (m.d || 0) * 1200, o_ = cv._orig || {}, rd = cv._rend || {}; if (!dl) return;
       (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && p[0] <= t1 + 0.001) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += dl; if (o_[i] != null) o_[i] += dl; if (rd[i] != null) rd[i] += dl; } }); };
     const octSet = (marks) => { const a = JSON.stringify(r.octave_marks || []), b = JSON.stringify(marks || []); if (a === b) return; (r.octave_marks || []).forEach(m => octShift(m, -1)); r.octave_marks = (marks || []).map(m => ({ ...m })); r.octave_marks.forEach(m => octShift(m, 1)); if (!r.octave_marks.length) delete r.octave_marks; };
+    // (12/19 사용자 '옥타브를 올려서 저장했는데 다시 한 옥타브 아래로') 옥타브 표시는 저장만 되고 그래프 점은 '완성본 다시 만들기' 뒤에야 서버가 바꿔 줌
+    //   → 화면을 다시 열면 표시(8va↑)는 있는데 음은 옛 높이로 돌아가 있었음. 이번 완성본에 아직 안 들어간 표시는 열 때 그래프 점에 바로 입힘
+    { const om = r.octave_marks || [], sigNo = (q) => mkEditsSig({ ...q, octave_marks: [] }), k_ = (m) => [m.t0, m.t1, m.d].join();
+      const nb_ = r.result?.pitch?.octave_marks, baked = Array.isArray(r.baked_om) ? r.baked_om : nb_ === 0 ? [] : r.baked_sig == null ? om : mkEditsSig(r) === r.baked_sig ? om : sigNo(r) === r.baked_sig ? [] : om;   // 모르면 예전처럼(안 입힘)
+      const bk = new Set(baked.map(k_)); om.filter(m => !bk.has(k_(m))).forEach(m => octShift(m, 1)); }
     const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null, ...((r.octave_marks || []).length ? { om: r.octave_marks } : {}), ...(mkBackFx(r).length ? { bk: mkBackFx(r) } : {}), ...(mkBackTe(r).length ? { bt: mkBackTe(r) } : {}), ...(r.backing?.note_edits ? { bn: r.backing.note_edits } : {}), ...(tc && tnSnap() !== tn0 ? { tn: JSON.parse(tnSnap()) } : {}) }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
     const histSet = mkHistSet = async (js) => { const h = JSON.parse(js);
       if (tc && js !== '{"fx":[],"te":[],"ne":null}') { const want = h.tn ? JSON.stringify(h.tn) : tn0; if (want !== tnSnap()) { const w_ = JSON.parse(want); tnDo(() => { tc.doc.notes = w_.n; tc.doc.deleted = w_.d; }); } }   // '모든 고침 지움'은 주석을 안 건드림
@@ -8708,7 +8713,7 @@ async function openMkJob(j, backTo) {
       const [t, mo] = $("mkKey").value.split(":"), auto = pi.key && +t === pi.key.tonic && mo === pi.key.mode;
       q.pitch_key = auto && pi.key_auto ? null : keyOf($("mkKey").value);
     }
-    q.requested_at = new Date().toISOString(); delete q.progress; delete q.error; q.baked_sig = mkEditsSig(q);   // (11/09) 이 완성본에 들어간 고침 지문
+    q.requested_at = new Date().toISOString(); delete q.progress; delete q.error; q.baked_sig = mkEditsSig(q); q.baked_om = (q.octave_marks || []).map(m => ({ ...m }));   // (11/09) 이 완성본에 들어간 고침 지문
     return q; };
   const mkBusyRender = () => ["queued", "working"].includes(r.status);
   const mkSyncO = async () => { if (!j.reqId) return; try { const cur = await readJSON(j.reqId); if (cur && typeof cur === "object") for (const k of ["status", "progress", "result", "done_at", "render_count", "level_v", "error", "net_retries", "started_at", "song", "rendered_sig", "duet_fail"]) { if (k in cur) r[k] = cur[k]; else delete r[k]; } mkDuetFail(r); } catch {} };
