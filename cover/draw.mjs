@@ -17,10 +17,23 @@ function fitAll(g0, W, H, l) {   /* 겹칠 때(al<1)는 한 장으로 다 그린
   const s = Math.min(W / l.w, H / l.h), w = l.w * s, h = l.h * s; g.globalAlpha = 1; l.r = [(W - w) / 2, (H - h) / 2, w, h]; l.draw(g, ...l.r); g.imageSmoothingQuality = "low";
   if (g !== g0) { g0.globalAlpha = l.al; g0.drawImage(FA, 0, 0); }
 }
+/* 장면 하나 그리기. l.r: 화면에 놓인 자리(뷰티가 잘리기 전 원본에서 얼굴을 찾을 때 씀) */
+let LC = null;
+function put(g, W, H, l) {
+  if (l.fit === "all") return fitAll(g, W, H, l); g.globalAlpha = l.al;
+  if (l.kb) { g.imageSmoothingQuality = "high"; l.r = kenBurns(l.kb, l.w, l.h, W, H, l.pan); l.draw(g, ...l.r); g.imageSmoothingQuality = "low"; return; }
+  const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; l.r = [(W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h]; l.draw(g, ...l.r);
+}
 export function compose(g, W, H, t, V, layers) {
   g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); if (!(V.P.C > 0)) return;
-  for (const l of layers) { if (!l.draw || !l.w) continue; if (l.fit === "all") { fitAll(g, W, H, l); continue; } if (l.kb) { g.globalAlpha = l.al; g.imageSmoothingQuality = "high"; l.r = kenBurns(l.kb, l.w, l.h, W, H, l.pan); l.draw(g, ...l.r); g.imageSmoothingQuality = "low"; continue; } const s = Math.max(W / l.w, H / l.h), w = l.w * s, h = l.h * s, p = l.pan || 0; g.globalAlpha = l.al; l.r = [(W - w) / 2 + p * (w - W) / 2, (H - h) / 2 + p * (h - H) / 2, w, h]; l.draw(g, ...l.r); }   // l.r: 화면에 놓인 자리(뷰티가 잘리기 전 원본에서 얼굴을 찾을 때 씀)
-  g.globalAlpha = 1; if (V.fx) { let top = null; for (const l of layers) if (l.draw && l.w && (!top || l.al >= top.al)) top = l; FX.apply(g, W, H, V.fx, !!V.live, { t, k: top ? top.k : null, n: V.n, scan: V.scan, top }); if (V.scan) return; }   // 뷰티는 영상에만(자막·제목 전)
+  const ok = layers.filter((l) => l.draw && l.w), vis = ok.slice(Math.max(0, ok.findLastIndex((l) => l.al >= 1)));   // 완전히 덮인 장면은 뺌
+  const two = vis.length > 1 && V.fx && FX.face(V.fx), live = !!V.live; if (!two || live) for (const l of vis) put(g, W, H, l);
+  g.globalAlpha = 1; if (two) {   /* (12/19 사용자 '맨얼굴이 나오다가 순간 짠 하고 보정') 장면이 겹칠 때: 섞은 그림에서 한쪽 얼굴만 찾으면 새 장면은 겹침이 끝나는 순간 보정이 켜짐 → 장면마다 따로 보정한 뒤 섞음 */
+    if (live) FX.snap(g); const main = vis.findLast((l) => l.al >= .5) || vis[0]; LC ||= document.createElement("canvas"); if (LC.width !== W || LC.height !== H) { LC.width = W; LC.height = H; } const q = LC.getContext("2d"), fx = { ...V.fx, glow: 0 };
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    for (const l of vis) { const m = { ...l, al: 1 }; q.globalAlpha = 1; q.fillStyle = "#000"; q.fillRect(0, 0, W, H); put(q, W, H, m); q.globalAlpha = 1; FX.apply(q, W, H, fx, live, { t, k: l.k, n: V.n, scan: V.scan, top: m, part: true, main: l === main }); if (!V.scan) { g.globalAlpha = l.al; g.drawImage(LC, 0, 0); g.globalAlpha = 1; } }
+    if (V.scan) return; if (V.fx.glow) FX.apply(g, W, H, { glow: V.fx.glow, lv: V.fx.lv });
+  } else if (V.fx) { const top = vis.length ? vis.reduce((a, l) => l.al >= a.al ? l : a) : null; FX.apply(g, W, H, V.fx, live, { t, k: top ? top.k : null, n: V.n, scan: V.scan, top }); if (V.scan) return; }   // 뷰티는 영상에만(자막·제목 전)
   const b = blackAt(V.P, t); if (b > 0) { g.globalAlpha = b; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (t < V.P.C) {
     const f = V.L.find((l) => l.t > 0); if (V.ce) title(g, W, H, t - (V.cs || 0), Math.min(V.ce, V.P.C) - (V.cs || 0), V.song, V.sg, !!f && f.t - 1.3 < V.ce);
