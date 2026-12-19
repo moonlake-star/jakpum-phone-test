@@ -319,7 +319,7 @@ export function apply(g, W, H, fx, live = false, o = {}) {
         const ec = (ix) => ix.map((j) => P(L, j)).reduce((a, b) => [a[0] + b[0] / ix.length, a[1] + b[1] / ix.length], [0, 0]), l = ec([33, 133, 159, 145]), r = ec([362, 263, 386, 374]);
         eye.set([...l, ...r], i * 4); er[i] = SY[i] ? 0 : Math.hypot(P(L, 33)[0] - P(L, 133)[0], P(L, 33)[1] - P(L, 133)[1]) * 1.25;   // 기본 얼굴 모양엔 눈·갸름·작은 얼굴 안 함(진짜 눈 자리를 모름)
         // 갸름하게: 왼·오른쪽 볼 아래(광대 아래와 턱 사이 가운데)를 코 쪽으로 살짝 당김
-        const push = SY[i] ? 0 : fw * .0175 * (fx.slim ? mul(fx, "slim") : 0) * A[i];   /* (12/16) 갸름이 세다 해서 두 번 줄임: 예전 70이 새 100(기본 .0175, 막대 끝 .035) */ [[132, 172], [361, 397]].forEach(([u, v], s) => { const a = P(L, u), b = P(L, v), p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = mid[0] - p[0], dy = (mid[1] - p[1]) * .15, d = Math.hypot(dx, dy) || 1; chk.set([p[0], p[1], dx / d * push, dy / d * push], (i * 2 + s) * 4); });
+        const push = SY[i] ? 0 : fw * .00875 * (fx.slim ? mul(fx, "slim") : 0) * A[i];   /* (12/16) 갸름이 세다 해서 두 번 줄임: 예전 70이 새 100(기본 .0175, 막대 끝 .035) · (12/20) 또 세다 해서 절반: 예전 50이 새 100(기본 .00875, 막대 끝 .0175) */ [[132, 172], [361, 397]].forEach(([u, v], s) => { const a = P(L, u), b = P(L, v), p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = mid[0] - p[0], dy = (mid[1] - p[1]) * .15, d = Math.hypot(dx, dy) || 1; chk.set([p[0], p[1], dx / d * push, dy / d * push], (i * 2 + s) * 4); });
         cr[i] = fw * .42; const top = P(L, 10), chin = P(L, 152); fc.set([(top[0] + chin[0]) / 2, (top[1] + chin[1]) / 2, SY[i] ? 0 : Math.hypot(chin[0] - top[0], chin[1] - top[1]) * .9], i * 3);
       }
       q.activeTexture(q.TEXTURE0); q.bindTexture(q.TEXTURE_2D, G.t0); q.texImage2D(q.TEXTURE_2D, 0, q.RGBA, q.RGBA, q.UNSIGNED_BYTE, g.canvas);
