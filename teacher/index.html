@@ -8503,8 +8503,10 @@ async function openMkJob(j, backTo) {
     const tnDo = async (f) => { if (!tc) return; try { f(); paintSum(); await tnSave(j, tc); toast("주석을 저장했어요 · 수강생에게는 ‘전달하기’ 때 반영돼요"); } catch (e) { toast("주석 저장 실패: " + e.message); } };
     const tnOpts = tc ? { notes: () => tc.doc.notes,
       onNote: (n) => Tune.sheet(n, { onSave: (u) => tnDo(() => { tnKeepAi(n); Object.assign(n, u); }), onDelete: () => tnDo(() => tnRemove(tc, n)) }),
-      onDelNote: (n) => { const i = tc.doc.notes.indexOf(n); if (i < 0) return; tnDo(() => tnRemove(tc, n)); Tune.undo("주석을 지웠어요", () => tnDo(() => { tc.doc.notes.splice(Math.min(i, tc.doc.notes.length), 0, n); tc.doc.deleted = (tc.doc.deleted || []).filter(d => d.id !== n.id); })); },
-      onAdd: (tt, t1) => Tune.sheet({ t0: Math.round(tt * 10) / 10, t1: Math.round((t1 ?? tt) * 10) / 10, text: "", src: "teacher" }, { onSave: (u) => tnDo(() => tc.doc.notes.push({ ...u, id: "t" + Date.now().toString(36), src: "teacher" })) }) } : {};
+      onDelNote: (n) => { const i = tc.doc.notes.indexOf(n); if (i < 0) return; tnDo(() => tnRemove(tc, n)); const hr_ = cv._histRec; if (hr_) { hr_(`💬 주석 지움 · ${String(n.text || "").slice(0, 14)}`); Tune.undo("주석을 지웠어요 · ↶ 로 되살릴 수 있어요", null, 3000, "확인"); return; }
+        Tune.undo("주석을 지웠어요", () => tnDo(() => { tc.doc.notes.splice(Math.min(i, tc.doc.notes.length), 0, n); tc.doc.deleted = (tc.doc.deleted || []).filter(d => d.id !== n.id); })); },
+      onAdd: (tt, t1) => Tune.sheet({ t0: Math.round(tt * 10) / 10, t1: Math.round((t1 ?? tt) * 10) / 10, text: "", src: "teacher" }, { onSave: (u) => { tnDo(() => tc.doc.notes.push({ ...u, id: "t" + Date.now().toString(36), src: "teacher" })); cv._histRec && cv._histRec("💬 주석 추가"); } }) } : {};
+    if (tc) { const oN = tnOpts.onNote; tnOpts.onNote = (n) => Tune.sheet(n, { onSave: (u) => { tnDo(() => { tnKeepAi(n); Object.assign(n, u); }); cv._histRec && cv._histRec("💬 주석 고침"); }, onDelete: () => { tnDo(() => tnRemove(tc, n)); cv._histRec && cv._histRec("💬 주석 지움"); } }); void oN; }
     if (!$("mkTune")) return;
     // (11/03 13:08) 타이밍을 고쳐 다시 만든 곡은 보컬 시간이 바뀜 → 고친 정음·타이밍은 '원래 녹음 시간'으로 저장하고, 화면·미리듣기에선 지금 시간(cv.tmap)으로 바꿔 씀
     const tmS = Array.isArray(cv.tmap) && cv.tmap.length > 2 ? cv.tmap : null, toA = (t) => Tune.mapT(t, tmS), toO = (t) => Tune.mapT(t, tmS, true), r4 = (x) => Math.round(x * 1e4) / 1e4;
@@ -8604,6 +8606,8 @@ async function openMkJob(j, backTo) {
       return gone; };
     // (11/05 사용자) 전체화면 ↶ ↷ 되돌리기·다시하기: 지금 고침 전체(정음·타이밍·디테일 보정)를 글자로 주고받음 → 그 상태로 되돌려 저장(applyAll)
     // (11/09 10:47 사용자 고) 인식 옥타브 표시: r.octave_marks = [{t0, t1, d:±1}](원래 녹음 시간) — 서버가 그 구간 음 높이를 한 옥타브 바꿔 읽음(소리는 그대로)
+    // (12/19 사용자 'ai 주석 지운 것도 undo 히스토리에') 주석(지움·고침)도 ↶ ↷ 기록에 — 처음 연 상태와 다를 때만 넣어 예전 기록과 그대로 이어짐
+    const tnSnap = () => (tc ? JSON.stringify({ n: tc.doc.notes, d: tc.doc.deleted || [] }) : ""), tn0 = tnSnap();
     const octHit = (a, b) => (r.octave_marks || []).find(m => m.t0 < b - 0.005 && m.t1 > a + 0.005);
     cv.octOf = (t0, t1) => (octHit(r4(toO(t0)), r4(toO(t1))) || {}).d || 0;
     cv.onOctave = (t0, t1, d) => { const a = r4(toO(t0)), b = r4(toO(t1)), old = r.octave_marks || [], nx = [];
@@ -8615,8 +8619,10 @@ async function openMkJob(j, backTo) {
     const octShift = (m, sg) => { const t0 = toA(m.t0), t1 = toA(m.t1), dl = sg * (m.d || 0) * 1200, o_ = cv._orig || {}, rd = cv._rend || {}; if (!dl) return;
       (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && p[0] <= t1 + 0.001) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += dl; if (o_[i] != null) o_[i] += dl; if (rd[i] != null) rd[i] += dl; } }); };
     const octSet = (marks) => { const a = JSON.stringify(r.octave_marks || []), b = JSON.stringify(marks || []); if (a === b) return; (r.octave_marks || []).forEach(m => octShift(m, -1)); r.octave_marks = (marks || []).map(m => ({ ...m })); r.octave_marks.forEach(m => octShift(m, 1)); if (!r.octave_marks.length) delete r.octave_marks; };
-    const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null, ...((r.octave_marks || []).length ? { om: r.octave_marks } : {}), ...(mkBackFx(r).length ? { bk: mkBackFx(r) } : {}), ...(mkBackTe(r).length ? { bt: mkBackTe(r) } : {}), ...(r.backing?.note_edits ? { bn: r.backing.note_edits } : {}) }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
-    const histSet = mkHistSet = async (js) => { const h = JSON.parse(js); if (h.ne) r.note_edits = h.ne; else delete r.note_edits; octSet(h.om || []); if (JSON.stringify([h.bk || [], h.bt || [], h.bn || null]) !== JSON.stringify([mkBackFx(r), mkBackTe(r), r.backing?.note_edits || null])) backPutAll({ target_fixes: h.bk || [], time_edits: h.bt || [], note_edits: h.bn || null }); pvAdvSync(advGet()); await applyAll(h.fx || [], h.te || []); };
+    const histGet = () => JSON.stringify({ fx: r.target_fixes || [], te: r.time_edits || [], ne: r.note_edits || null, ...((r.octave_marks || []).length ? { om: r.octave_marks } : {}), ...(mkBackFx(r).length ? { bk: mkBackFx(r) } : {}), ...(mkBackTe(r).length ? { bt: mkBackTe(r) } : {}), ...(r.backing?.note_edits ? { bn: r.backing.note_edits } : {}), ...(tc && tnSnap() !== tn0 ? { tn: JSON.parse(tnSnap()) } : {}) }, (k_, v_) => (k_ && k_[0] === "_" ? undefined : v_));
+    const histSet = mkHistSet = async (js) => { const h = JSON.parse(js);
+      if (tc && js !== '{"fx":[],"te":[],"ne":null}') { const want = h.tn ? JSON.stringify(h.tn) : tn0; if (want !== tnSnap()) { const w_ = JSON.parse(want); tnDo(() => { tc.doc.notes = w_.n; tc.doc.deleted = w_.d; }); } }   // '모든 고침 지움'은 주석을 안 건드림
+      if (h.ne) r.note_edits = h.ne; else delete r.note_edits; octSet(h.om || []); if (JSON.stringify([h.bk || [], h.bt || [], h.bn || null]) !== JSON.stringify([mkBackFx(r), mkBackTe(r), r.backing?.note_edits || null])) backPutAll({ target_fixes: h.bk || [], time_edits: h.bt || [], note_edits: h.bn || null }); pvAdvSync(advGet()); await applyAll(h.fx || [], h.te || []); };
     // (12/14 사용자 '화음 음 직접 고치기') 화음 버튼을 켠 동안의 저장: r.backing.target_fixes(원래 녹음 시간 = 화면 시간 — 화음은 타이밍을 안 옮김) · 소리·핑크 줄도 바로
     const backOn = !!(mkDuet && Tune.hasBack && Tune.hasBack(cv)); let bcv = null;
     // (12/14 사용자 '화음 보정창도 메인과 똑같이') 타이밍·길이(time_edits)·디테일(note_edits)도 메인과 같은 꼴로 backing 안에. 시각은 늘 원래 녹음 시간 — 화음 음정선도 원래 시간이라 화면 시간과 같고, 옮긴 음은 '옮기는 중'으로 그림
