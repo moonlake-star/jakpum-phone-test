@@ -368,6 +368,7 @@
   .pvEdWrap { position:relative; }
   .pvShield { position:absolute; inset:0; z-index:1; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:pan-y; cursor:text; } .pvCard.open .pvShield { display:none; } .pvEdWrap .pvEdit { z-index:2; } .pvEdWrap .pvEdit { position:absolute; right:6px; bottom:6px; width:38px; height:38px; min-height:38px; padding:0; border-radius:50%; background:#2a303a; color:var(--fg); border:1px solid var(--line); box-shadow:0 2px 8px rgba(0,0,0,.35); font-size:1rem; }
   .pvCard.open .pvEdWrap .pvEdit { display:none; }
+  .blGo { cursor:pointer; } .blGo b { opacity:.8; } .blFlash { animation: blFlash 1.6s ease; } @keyframes blFlash { 0%,60% { box-shadow:0 0 0 3px #ff8a3d; } 100% { box-shadow:0 0 0 0 transparent; } }
   .pvEd, #previewFeedback { box-sizing:border-box; width:100%; min-height:0; line-height:24px; padding:8px 10px; border:1px solid transparent; border-radius:12px; background:#11141a; color:var(--fg); overflow-y:auto; resize:none; transition:height 250ms ease, border-color .2s; }
   .pvCard.open .pvEd, .pvCard.open #previewFeedback { border-color:var(--line); background:#0f1216; }
   /* (10/29 사용자) 접힌 칸은 칸 안에서 스크롤 안 됨 → 어디를 끌어도 화면 전체가 스크롤. 넘치는 글은 아래를 흐리게 + 'N줄 더' 표시, 톡/✎ = 펼쳐 수정 */
@@ -2909,11 +2910,12 @@ const missionAckKey = (rv) => (rv?.practice || []).filter(Boolean).join("\n") + 
 // 승인 전 확인 목록. level 'block'은 해결 전 예약·공개 불가
 function approvalBlockers(note, rv, ai) {
   const out = [], ms = missionState(rv);
-  if (!String(note?.feedback || "").trim()) out.push({ level: "block", msg: "카톡 피드백 문구가 비어 있어요" });
-  if (ms === "unset") out.push({ level: "block", msg: "이번 주 미션이 ‘미설정’이에요. 연습을 적거나 ‘미션 없음’을 직접 선택해 주세요" });
-  if (!missionConsistent(note)) out.push({ level: "block", msg: "피드백 문구 속 ‘이번 주 연습’과 미션 칸이 서로 달라요. 같게 맞춰 주세요" });
-  if (rv?.mission_ack !== missionAckKey(rv)) for (const f of aiMissionFlags(ai)) out.push({ level: "block", ack: true, msg: f + " — 확인했다면 아래 확인 칸을 눌러 주세요" });
+  if (!String(note?.feedback || "").trim()) out.push({ level: "block", go: "fb", msg: "카톡 피드백 문구가 비어 있어요" });
+  if (ms === "unset") out.push({ level: "block", go: "mission", msg: "이번 주 미션이 ‘미설정’이에요. 연습을 적거나 ‘미션 없음’을 직접 선택해 주세요" });
+  if (!missionConsistent(note)) out.push({ level: "block", go: "mission", msg: "피드백 문구 속 ‘이번 주 연습’과 미션 칸이 서로 달라요. 같게 맞춰 주세요" });
+  if (rv?.mission_ack !== missionAckKey(rv)) for (const f of aiMissionFlags(ai)) out.push({ level: "block", ack: true, go: "ack", msg: f + " — 확인했다면 아래 확인 칸을 눌러 주세요" });
   if (typeof sentBlockers === "function") out.push(...sentBlockers(fbCheckText(rv, note?.feedback), ai?.feedback_text, rv?.sent_ok, (ai?.evidence || []).map(e => +(e?.t ?? e?.evidence_start)).filter(Number.isFinite)));   // #207: 시각 근거 없는 AI 판단 문장은 확인 전 전달 불가
+  for (const b of out) if (!b.go) b.go = "fb";   // (12/19) 문장 확인 등 나머지는 선생님 한마디로
   return out;
 }
 // 서버 t_state 응답이 예약 기능을 지원하는지(없으면 구버전 → 꺼짐)
@@ -3874,7 +3876,7 @@ function paintDeliver() { try { tmpSaveSoon(); } catch {}
     const hhmm = resolveHHMM({ teacher: LS.get("vn_pub_hhmm"), student: me.st.publish_hhmm }), defIso = defaultVisibleAfter(note.date, hhmm);
     const pickIso = (() => { try { return pickToIso(s.pick, note.date, hhmm); } catch { return null; } })();
     const shown = st === "scheduled" || st === "scheduled_stale" ? s.entry.visible_after : pickIso, fv = shown ? fmtVisible(shown) : null;
-    const warns = bl.filter(b => !(typeof v2On === "function" && v2On() && /근거 확인이 필요한 AI 판단 문장/.test(b.msg))).map(b => `<div class="chip todo" style="display:block;margin:4px 0;white-space:normal">${/^⚠/.test(b.msg) ? "" : "⚠ "}${esc(b.msg)}</div>`).join("");   // (11/13) 문장 확인은 ①에서 바로 · ⚠ 두 번 붙던 것
+    const warns = bl.filter(b => !(typeof v2On === "function" && v2On() && /근거 확인이 필요한 AI 판단 문장/.test(b.msg))).map(b => `<div class="chip todo blGo" data-blgo="${esc(b.go || "")}" role="button" tabindex="0" style="display:block;margin:4px 0;white-space:normal">${/^⚠/.test(b.msg) ? "" : "⚠ "}${esc(b.msg)} <b>›</b></div>`).join("");   // (11/13) 문장 확인은 ①에서 바로 · ⚠ 두 번 붙던 것
     const ack = aiMissionFlags(me.ai).length ? `<label style="display:block;margin:4px 0"><input type="checkbox" id="chkAck" ${rv.mission_ack === missionAckKey(rv) ? "checked" : ""}> AI 미션 경고를 읽고 확인했어요</label>` : "";
     const canSchedule = !blocked && s.pick.okSig === sig && !s.busy;
     const approveBox = `<label style="display:block;margin:6px 0"><input type="checkbox" id="chkOk" ${s.pick.okSig === sig ? "checked" : ""}${dis}> 위 내용을 확인했고 수강생에게 공개해도 좋아요(승인)</label>`;
@@ -11897,7 +11899,7 @@ function v2PubPaint(me) {   // 전달하기 시트 맨 위 ① 공개 — 공개
   const label = (typeof SCHED_LABEL !== "undefined" && SCHED_LABEL[st]) || "공개 상태 확인 중";
   el.innerHTML = `<p style="margin:8px 0 0"><b>① 수강생 노트에 공개</b><span class="chip ${st === "published" ? "ok" : "todo"}">${esc(label)}</span></p>
     <button type="button" class="pubBtn" id="v2PubBtn"${bl.length || off || me.sched?.busy ? " disabled" : ""}>${st === "published" ? "✓ 공개 중 · 저장하고 다시 반영" : st === "published_stale" ? "📮 고친 내용으로 다시 공개" : "📮 저장하고 수강생 노트에 공개"}</button>
-    ${off ? `<p class="muted" style="margin:0">이 수강생은 공개하지 않아요(동의 철회 또는 선생님 본인)</p>` : sq.length ? sentQuickHTML(sq) + (blo.length ? `<p class="muted" style="margin:4px 0 0">그다음: ${esc(blo[0].msg)}</p>` : "") : bl.length ? `<p class="muted" style="margin:0">공개 전에 할 것: ${esc(bl[0].msg)}</p>` : `<p class="muted" style="margin:0">공개해도 카톡은 자동으로 안 가요. 아래 ②에서 직접 보내고 ③을 눌러 주세요.${typeof fullForNote === "function" && fullForNote() ? " · 레슨 전체 녹음·전사본도 수강생 화면에 접힌 채로 같이 공개돼요" : ""}</p>`}`;
+    ${off ? `<p class="muted" style="margin:0">이 수강생은 공개하지 않아요(동의 철회 또는 선생님 본인)</p>` : sq.length ? sentQuickHTML(sq) + (blo.length ? `<p class="muted blGo" data-blgo="${esc(blo[0].go || "")}" role="button" tabindex="0" style="margin:4px 0 0">그다음: ${esc(blo[0].msg)} <b>›</b></p>` : "") : bl.length ? `<p class="muted blGo" data-blgo="${esc(bl[0].go || "")}" role="button" tabindex="0" style="margin:0">공개 전에 할 것: ${esc(bl[0].msg)} <b>›</b></p>` : `<p class="muted" style="margin:0">공개해도 카톡은 자동으로 안 가요. 아래 ②에서 직접 보내고 ③을 눌러 주세요.${typeof fullForNote === "function" && fullForNote() ? " · 레슨 전체 녹음·전사본도 수강생 화면에 접힌 채로 같이 공개돼요" : ""}</p>`}`;
   el.querySelectorAll("[data-sq]").forEach(b => b.onclick = () => { if (cur !== me) return; sentQuickAct(me, b.dataset.sq, b.closest("[data-sk]")?.dataset.sk); });
   $("v2PubBtn").onclick = async () => {
     const b = $("v2PubBtn"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "공개하는 중…";
@@ -11982,6 +11984,15 @@ document.addEventListener("click", (e) => {   // (11/13 17:16) 요약 카드 펼
 });
 $("v2Send").onclick = () => { if (cur) v3Open(cur); };
 $("v2PvDock").onclick = () => { if (cur) openStudentView(v2Lv()); };   // (10/29 사용자) 전달하기 옆에서 바로 수강생 화면 미리보기
+// (12/19 사용자 '막혀 있을 땐 그 부분을 터치하면 바로 확인할 수 있게 이동') 공개를 막는 안내를 누르면 그 칸으로 — 전달 창은 닫고(미션 경고 확인 칸은 창 안이라 그대로) 그 칸을 펼쳐 반짝
+function blockerGo(t) {
+  const go = () => { const el = t === "ack" ? $("chkAck") : document.querySelector(`[data-v2="${t}"]`); if (!el) return toast("해당 칸을 찾지 못했어요");
+    const card = el.closest(".pvCard") || el; if (card.classList.contains("fold") || card.classList.contains("folded")) card.querySelector(".pvFold")?.click();
+    card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.remove("blFlash"); void card.offsetWidth; card.classList.add("blFlash"); setTimeout(() => card.classList.remove("blFlash"), 1800); };
+  if (t !== "ack" && typeof v2SheetClose === "function" && v2SheetClose()) setTimeout(go, 320); else go();
+}
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-blgo]"); if (!b || !b.dataset.blgo) return; e.preventDefault(); blockerGo(b.dataset.blgo); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; const b = e.target.closest && e.target.closest("[data-blgo]"); if (b && b.dataset.blgo) { e.preventDefault(); blockerGo(b.dataset.blgo); } });
 $("v2SendX").onclick = () => v2SheetClose(); $("v2Shade").onclick = () => v2SheetClose();
 v2Apply();
 
