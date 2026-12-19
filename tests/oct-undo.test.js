@@ -11,3 +11,14 @@ const octSet = new Function("r", "cv", "toA", H.slice(a, b) + "return octSet;")(
 octSet([]); assert.deepStrictEqual(cv.pts.map(p => p[1]), [6000, 6000, 6100], "옥타브 표시 지우면 그 구간 한 옥타브 내려 원래대로"); assert.ok(!("octave_marks" in r));
 octSet([{ t0: 1, t1: 2, d: -1 }]); assert.deepStrictEqual(cv.pts.map(p => p[1]), [6000, 4800, 6100], "아래로 표시");
 console.log("ok oct-undo");
+// (12/19 사용자 '옥타브를 올려서 저장했는데 다시 한 옥타브 아래로') 완성본에 아직 안 들어간 옥타브 표시는 열 때 그래프 점에 바로 입힘
+{ const sig = (q) => JSON.stringify(q.octave_marks || []);
+  const run = (r_) => { const cv_ = { pts: [[0.5, 6000], [1.5, 6000], [2.5, 6100]], _orig: {}, _rend: {} }; new Function("r", "cv", "toA", "mkEditsSig", H.slice(a, b))(r_, cv_, (x) => x, sig); return cv_.pts.map(p => p[1]); };
+  const M = [{ t0: 1, t1: 2, d: 1 }];
+  assert.deepStrictEqual(run({ octave_marks: M, baked_sig: sig({}) }), [6000, 7200, 6100], "표시 뒤 아직 다시 안 만듦 → 열 때 입힘");
+  assert.deepStrictEqual(run({ octave_marks: M, baked_sig: sig({ octave_marks: M }) }), [6000, 6000, 6100], "이미 완성본에 들어감 → 그대로(두 번 안 올림)");
+  assert.deepStrictEqual(run({ octave_marks: M, baked_om: [] }), [6000, 7200, 6100], "baked_om 기록 우선");
+  assert.deepStrictEqual(run({ octave_marks: M, baked_sig: "x" }), [6000, 6000, 6100], "모르면 예전처럼");
+  assert.deepStrictEqual(run({ octave_marks: M, baked_sig: "x", result: { pitch: { octave_marks: 0 } } }), [6000, 7200, 6100], "지금 완성본은 옥타브 표시 0개로 만듦 → 입힘");
+  assert.ok(H.includes("q.baked_om = (q.octave_marks || []).map(m => ({ ...m }));"), "다시 만들 때 들어간 표시 기록");
+  console.log("ok oct open apply"); }
