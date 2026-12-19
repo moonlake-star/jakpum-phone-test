@@ -16,3 +16,9 @@ assert.strictEqual(shown(mk(i => (i >= 100 && i < 105) ? 6000 : null)), 5, "앞�
 // 그릴 때만 사본: draw 뒤엔 원본으로 돌아옴
 { const src = require("fs").readFileSync(__dirname + "/../tune.js", "utf8"); assert.ok(src.includes("cv.pts = D; try { return draw0(el, cv, t, lv, st); } finally { cv.pts = raw; }"), "그릴 때만 사본"); }
 console.log("pitch-leap ok");
+// (12/19 사용자 '옥타브 낮게 인식 → 옥타브 고쳤는데 라인이 없음') 같은 배열의 값만 바뀌어도(옥타브 고치기) 숨김을 다시 계산
+{ const cv = mk(i => (i >= 200 && i < 210 ? 4800 : 6200)), D0 = V(cv);
+  assert.ok(D0[205][1] == null, "옥타브 낮은 짧은 조각은 숨김");
+  for (let i = 200; i < 210; i++) { cv.pts[i][1] += 1200; cv.pts[i][2] += 1200; }
+  const D1 = V(cv); assert.ok(D1[205][1] === 6000, "옥타브 고친 뒤엔 다시 보임");
+  console.log("octave fix reshow ok"); }

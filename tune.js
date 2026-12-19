@@ -1116,7 +1116,8 @@
             const { sy, tw, fz } = q, pl_ = q.pl && !!g.roundRect, x0_ = ox + q.x0, xs_ = cx_ - tw / 2, ys_ = cy_ + fz * 0.36; g.font = "bold " + fz + "px " + ff_; PL.push([xs_, xs_ + tw, ys_, fz, sy, q.pl ? 11 : 2]);
             if (q.dy != null) { g.save(); g.setLineDash([3, 4]); g.lineWidth = 2; g.strokeStyle = TC("rgba(236,239,243,.75)", "rgba(31,37,48,.6)"); g.beginPath(); g.moveTo(cx_, cy_ + hh_); g.lineTo(cx_, y(q.dy)); g.stroke(); g.restore(); }
             const ed_ = st.lyrEd, on_ = ed_ && ed_.q === sy.wd.q && ed_.ci === sy.ci;   // (12/11 사용자 '글자 시작 찍기') 찍기 모드: 글자 시작 자리에 눈금 · 고르는 글자는 주황
-            if (ed_) { g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), cy_ + hh_, on_ ? 2 : 1, on_ ? HP : 14); }
+            if (ed_) { const ln_ = on_ ? Math.max(14, Math.min(T + HP - (cy_ + hh_), y(q.c) + bh / 2 + 6 - (cy_ + hh_))) : 14;   // (12/19 사용자 '라인이 아래로 길게 연결') 고르는 글자 눈금도 음 막대 아래까지만(예전: 그래프 바닥까지)
+              g.fillStyle = on_ ? "#ffb86b" : TC("rgba(255,255,255,.55)", "rgba(31,37,48,.5)"); g.fillRect(Math.round(x0_) - (on_ ? 1 : 0.5), cy_ + hh_, on_ ? 2 : 1, ln_); }
             // (12/12 사용자 시안 E) 글자 뒤 바탕 · (12/14 사용자) 밝은 화면 50% · 어두운 화면 75%(비치니 그림자 없음) · '가사교정 버튼을 누르면 블롭 가사의 테두리 색이 변하게' 고치는 중 = 주황 테두리 · 영어 음절은 알약 모양
             g.save(); g.fillStyle = TC("rgba(30,34,42,.75)", "rgba(255,255,255,.5)"); g.beginPath(); if (pl_) g.roundRect(cx_ - hw_, cy_ - hh_, hw_ * 2, hh_ * 2, hh_); else g.arc(cx_, cy_, hh_, 0, Math.PI * 2); g.fill(); if (st.lyrEd) { g.lineWidth = on_ ? 3 : 2; g.strokeStyle = TC("#ffb86b", "#f08a1d"); g.stroke(); } else ring_(); g.restore();
             g.lineWidth = 3; g.strokeStyle = TC("rgba(20,24,30,.55)", "rgba(255,255,255,.85)"); g.strokeText(sy.s, xs_, ys_); g.fillStyle = on_ ? "#ffb86b" : sy.wd.m && ed_ ? TC("#bfe9cd", "#1d6b3c") : TC("#fff", "#1f2530"); g.fillText(sy.s, xs_, ys_); } });
@@ -2308,10 +2309,12 @@
   // 화면용 사본: 숨길 줄만 새 배열(값 없음), 나머지 줄은 원본 줄을 그대로 공유(고친 값이 바로 보임)
   function leapView(cv) {
     const P = cv && cv.pts; if (!Array.isArray(P) || P.length < 9) return P; const c = cv._lpV;
-    if (c && c.P === P && c.n === P.length) return c.D;
+    // (12/19 사용자 '옥타브 낮게 인식 → 내가 옥타브 고쳤는데 라인이 없음') 옥타브 고치기(octShift)는 같은 배열의 값만 바꿈 → 값 묶음 지문까지 봐야 숨긴 줄이 다시 보임
+    let hs = P.length; for (let i = 0; i < P.length; i++) { const v = P[i][1]; hs = (hs * 31 + (v == null ? 7 : Math.round(+v) | 0)) | 0; }
+    if (c && c.P === P && c.n === P.length && c.hs === hs) return c.D;
     const H = leapIdx(P.map(p => +p[0]), P.map(p => (p[1] == null || !Number.isFinite(+p[1]) ? null : +p[1])), 1200);
     const D = H.size ? P.map((p, i) => (H.has(i) ? [p[0], ...p.slice(1).map(() => null)] : p)) : P;
-    try { Object.defineProperty(cv, "_lpV", { value: { P, n: P.length, D }, configurable: true, writable: true }); } catch {}
+    try { Object.defineProperty(cv, "_lpV", { value: { P, n: P.length, hs, D }, configurable: true, writable: true }); } catch {}
     return D; }
   function openFull(src, cv, getT, getLv, seek, o) {
     tonePre();
