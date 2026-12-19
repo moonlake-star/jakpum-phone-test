@@ -3201,6 +3201,18 @@ function setBlock(text, head, items) {
   L.splice(i + 1, j - i - 1, ...bul); return L.join("\n");
 }
 // 카드별 저장: 수강생 노트 값(review)을 고치고, 포인트·미션은 카톡 문구 덩어리도 같이 바꿔 '서로 달라요'가 안 생기게
+// (12/19) 저장 안 한 칸 글 보관: 다시 그리기(pvKeep) + 이 폰에 한 벌(앱이 꺼지거나 새로 고쳐져도) — 저장·취소하면 지움
+const pvDraftKey = (me, id) => `pvDraft:${me?.folder?.id || me?.sid || ""}:${id}`;
+function pvDraftRestore(me, keep) {
+  let back = 0;
+  for (const id of Object.keys(PV_EDS)) { const el = $(id); if (!el) continue; const saved = PV_EDS[id].get(me.review);
+    let v = keep && keep[id] != null ? keep[id] : null;
+    if (v == null) { try { const d = LS.get(pvDraftKey(me, id)); if (d && typeof d.v === "string" && d.v !== saved && d.base === saved) { v = d.v; back++; } } catch {} }
+    if (v != null && el.value !== v) { el.value = v; try { pvSetH(el, true); } catch {} }
+    if (!el._pvDraft) { el._pvDraft = 1; el.addEventListener("input", () => { if (cur !== me) return; try { if (el.value === PV_EDS[id].get(me.review)) LS.set(pvDraftKey(me, id), null); else LS.set(pvDraftKey(me, id), { v: el.value, base: PV_EDS[id].get(me.review), at: Date.now() }); } catch {} }); } }
+  if (back) toast("저장 안 했던 글을 되살렸어요 · ‘저장’을 눌러야 노트에 들어가요");
+}
+function pvDraftClear(me, id) { try { LS.set(pvDraftKey(me, id), null); } catch {} }
 const PV_EDS = {
   pvMakeup: { get: (rv) => rv.makeup_msg || "", set: (me, v) => { me.review.makeup_msg = v.trim(); } },
   pvPoints: { get: (rv) => (rv.points || []).filter(Boolean).join("\n"), set: (me, v) => { const a = pvLines(v).slice(0, 3); me.review.points = a; me.teacherPts = a.length > 0;
@@ -3291,7 +3303,7 @@ function pvWireCards(me) {
       me.review.song = v("pvSongT") ? { title: v("pvSongT"), artist: v("pvSongA"), why: v("pvSongW"), ...(ytOk ? { url: ytOk } : {}) } : null;
       const sel = '[data-pvsave="pvSong"]', pr = save(me.review.song ? "추천 곡을 저장했어요. ‘검수 저장’ 때 수강생 노트에 반영돼요." : "추천 곡을 비웠어요."); doneAt(sel, true);
       return pr.then((ok) => { if (!ok && cur === me) doneAt(sel, false); }); }
-    const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value);
+    const el = $(id); if (!el || !PV_EDS[id]) return; PV_EDS[id].set(me, el.value); pvDraftClear(me, id);
     const sel = `[data-pvsave="${id}"]`, pr = save("저장했어요. ‘검수 저장’을 누르면 수강생 노트에 반영돼요."); const el2 = $(id); if (el2) { el2.blur?.(); pvSetH(el2, false); } doneAt(sel, true);   // (12/07) 결과를 기다리지 않고 바로 접고 ✓
     pr.then((ok) => { if (!ok && cur === me) doneAt(sel, false); }); });
   // (11/30 사용자 'AI 추천곡이 이미 레슨한 곡이거나 마음에 안 들어 다른 곡을 추천받고 싶은데 눌러도 안 바뀌네') 누르면 바로 그 곡으로 바뀌고(저장은 뒤에서) · 후보가 떨어지면 서버에 새 추천을 받아 옴
@@ -3301,9 +3313,9 @@ function pvWireCards(me) {
   q("[data-pvmore]").forEach(b => b.onclick = () => { const x = songCands(me)[0]; if (x) return songSwitch(me, x, save);
     if (me._smWait) { me._smWant = true; return toast("새 추천을 받는 중이에요 · 오면 바로 바꿔 드려요"); } me._smWant = true; songMoreRequest(me); });
   { const uEl = $("pvSongU"); if (uEl && !uEl.readOnly && !uEl.disabled) uEl.oninput = () => { clearTimeout(me._pvYtT); me._pvYtT = setTimeout(() => pvSongFromYt(me), 600); }; }   // (11/14 사용자) 유튜브 주소 → 제목·가수·이유 초안
-  q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; el.value = PV_EDS[id].get(me.review); el.blur?.(); pvSetH(el, false); btnDone(b, "back"); toast("고친 내용을 취소했어요 · 원래 문구로 돌아갔어요"); });
+  q("[data-pvcancel]").forEach(b => b.onclick = () => { const id = b.dataset.pvcancel, el = $(id); if (!el || !PV_EDS[id]) return; pvDraftClear(me, id); el.value = PV_EDS[id].get(me.review); el.blur?.(); pvSetH(el, false); btnDone(b, "back"); toast("고친 내용을 취소했어요 · 원래 문구로 돌아갔어요"); });
   q("[data-pvopen]").forEach(b => b.onclick = () => { const el = $(b.dataset.pvopen); if (!el) return; el.focus(); if (el.id !== "previewFeedback") pvSetH(el, true); });
-  q("[data-pvcheer]").forEach(b => b.onclick = () => { const el = $("pvCheer"); if (!el) return; el.value = b.dataset.pvcheer === "ai" ? String(me.ai?.cheer || "").trim() : (typeof lessonCheer === "function" ? lessonCheer(+b.dataset.pvcheer, el.value, cheerFacts(me)) : "") || pickCheer(+b.dataset.pvcheer, el.value, me.st?.name); pvSetH(el, true); el.focus(); });
+  q("[data-pvcheer]").forEach(b => b.onclick = () => { const el = $("pvCheer"); if (!el) return; if (el.value.trim().length > 30 && el.value !== PV_EDS.pvCheer.get(me.review) && !confirm("지금 쓰고 있는 응원 글이 저장 전이에요.\n이 글을 지우고 바꿀까요?")) return; el.value = b.dataset.pvcheer === "ai" ? String(me.ai?.cheer || "").trim() : (typeof lessonCheer === "function" ? lessonCheer(+b.dataset.pvcheer, el.value, cheerFacts(me)) : "") || pickCheer(+b.dataset.pvcheer, el.value, me.st?.name); pvSetH(el, true); el.focus(); });
   for (const id of ["previewFeedback", ...Object.keys(PV_EDS)]) { const el = $(id); if (el && el.addEventListener) { if (typeof pvHold === "function") pvHold(el);
     el.addEventListener("focus", () => pvLift(el));   // (10/30 19:27 사용자) 고치기 들어가면 칸을 화면 위로 올려 키보드에 안 가리게
     if (typeof tsWire === "function") tsWire(el);   // (10/30 20:02 사용자 시안 승인) 글 속 8:24 → 그 자리 듣기 + 전사
@@ -3895,11 +3907,14 @@ function paintDeliver() { try { tmpSaveSoon(); } catch {}
     go("schedule"); go("now", "지금 바로 수강생에게 공개할까요? (예약이 아니라 즉시 공개예요)");
     go("cancel", s.entry?.state === "published" ? "이미 공개된 노트를 수강생에게 숨기고 녹음 링크 공유도 닫을까요?" : "예약을 취소(보류)할까요?");
   }
+  // (12/19 사용자 '응원 메시지 엄청 많이 입력했는데 갑자기 날아갔어') 다시 그리기 전에 저장 안 한 칸(응원·포인트·미션 등)의 글을 붙잡아 두었다가 그대로 돌려놓음
+  const pvKeep = {}; if (pvBox) pvBox.querySelectorAll(".pvEd").forEach(t => { const E = PV_EDS[t.id]; if (E && t.value !== E.get(me.review)) pvKeep[t.id] = t.value; });
   if (pvBox) { if (!document.activeElement?.closest?.("#pvBox") || !pvBox.innerHTML.includes("pvWrap")) pvBox.innerHTML = preview; }   // 고치는 중이면 다시 그리지 않음(커서·한글 조합 보호)
   else el.insertAdjacentHTML("afterbegin", preview);
   { const slot = $("step2Slot"); if (slot && sendBtnsEl) slot.appendChild(sendBtnsEl); }
   acctWire(me, s);
   wireFeedbackPreview(me);
+  pvDraftRestore(me, pvKeep);
   { const pv = $("pvWrap"); if (pv) pv.ontoggle = () => { s.pvOpen = pv.open; }; }
   $("btnKakaoMark").onclick = async () => {   // ③ 하나로: 카톡 보냄(알림용)과 '피드백 보냄'(목록 표시)을 같이
     const on = !rv.kakao_sent_at;
