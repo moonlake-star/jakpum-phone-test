@@ -104,12 +104,13 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
   audio.p = 0;
   try {
     if (V.fx && FX.face(V.fx) && FX.state() === "ok") {   // (12/15) 얼굴 미리 훑기: 앞으로 한 번 + 얼굴이 새로 나타난 곳은 거꾸로 따라가 화면 끝까지(캡컷 '리버스' 방법을 자동으로)
-      FX.scanStart(F); const sv = { ...V, scan: true }; V.pre = 0;
+      let back = 0; await FX.readyBack(); FX.scanStart(F); const sv = { ...V, scan: true }; V.pre = 0;
       for (let n = 0; n < F; n++) {
         if (stop()) throw new Error("stop"); const t = n / FPS;
         const ls = []; for (const l of layersAt(P, t)) { let r = run.get(l.q); if (!r) run.set(l.q, r = await reader(l.q)); const s = await r.at(n); if (s) ls.push({ k: l.q.c.m + ":" + l.q.s, al: l.al, w: s.displayWidth, h: s.displayHeight, pan: l.q.c.ox, fit: l.q.c.fit, kb: kbOf(l.q, t), draw: (g, x, y, w, h) => s.draw(g, x, y, w, h) }); }
         for (const [q, r] of run) if (r && t >= Math.min(q.e, P.C)) { await r.end(); run.set(q, null); }
-        sv.n = n; compose(g, W, H, t, sv, ls); if (n % 6 === 0) { onP(n / F * .4, cv, "얼굴 찾는 중"); await new Promise((r) => setTimeout(r)); }
+        sv.n = n; compose(g, W, H, t, sv, ls); while (FX.healing()) { await FX.healing(); compose(g, W, H, t, sv, ls); } if (!FX.backOn() && back++ < 3) await FX.readyBack();   /* 얼굴 찾기가 고장 나 다시 만들었으면 이 장면부터 다시 */
+        if (n % 6 === 0) { onP(n / F * .4, cv, "얼굴 찾는 중"); await new Promise((r) => setTimeout(r)); }
       }
       for (const r of run.values()) await r?.end(); run.clear(); FX.scanEnd(); V.pre = .4;
     }
@@ -122,5 +123,5 @@ export async function render({ S, P, V, file, music, name, size, onP, stop }) {
     }
     while (wrote < N) await audio(Math.min(SR, N - wrote + lim.lat)); await out.finalize();
   } catch (e) { try { await out.cancel(); } catch { /* 이미 멈춤 */ } await ws.abort().catch(() => {}); await drop(name); throw e; } finally { FX.scanClear(); for (const r of [...run.values(), ...au.values()]) try { await r?.end(); } catch { /* 이미 닫힘 */ } }
-  onP(1, cv); return { file: await h.getFile(), min: lim.min, W, H };
+  onP(1, cv); return { file: await h.getFile(), min: lim.min, W, H, noFace: !!V.fx && FX.face(V.fx) && FX.state() !== "ok" };
 }
