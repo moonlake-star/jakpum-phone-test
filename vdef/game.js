@@ -208,7 +208,7 @@
         else if (T === "chain") { if (!/pulse|beam/.test(ev.kind) || ev.n >= 3) { pop("combo " + dg.id, `<i>연쇄 정화!</i><b>×${ev.n} COMBO</b>`, 1500); if (eng.S.phase !== "active") snd.chain(ev.n); } }
         else if (T === "contact") { snd.contact(); hap.contact(); }
         else if (T === "pulse") { if (ev.n === 3) { snd.pulse(3); hap.pulse(3); } } else if (T === "spawn") snd.spawn(ev.e.kind); else if (T === "beam") { if (ev.on) { if (set.ear) snd.full(); snd.beam(); hap.full(); } } else if (T === "weak") { snd.weak(); pop("br2", `${C.common.minFireEnergyPct}%부터 쏠 수 있어요`, 1000); }
-        else if (T === "full") { hap.full(); if ((dg.id !== "blue" || set.ear) && snd.full(dg.id) && trk) guardT = trk.time + C.tune.release.fullGuard; pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }   // (12/18 사용자) 청룡은 스피커면 100% 소리 없음 — 그 소리에 비브라토 인식이 끊겨 저절로 발사되던 것
+        else if (T === "full") { hap.full(); if (set.ear) snd.full(dg.id); pop("combo " + dg.id, "<b>여의주 가득!</b>", 1500); }   // 100% 소리는 이어폰에서만(12/18 청룡 · 12/20 사용자 금룡도) — 스피커 소리가 마이크로 들어가 목소리 인식을 끊을 수 있음. 스피커는 글·진동·화면 효과로만
         else if (T === "dying") { snd.sing(false); hushed = false; hud.querySelectorAll(".br2").forEach((e) => e.remove()); }
         else if (T === "recover") { snd.sing(false); hushed = false; if (ev.sec) pop("br2", "편안하게 숨 쉬어요", ev.sec * 1000); } else if (T === "resume") { ignore = trk ? trk.time + C.tune.analysis.resumeIgnoreMs / 1000 : 0; host.octReset(); if (eng.S.phase === "active") snd.sing(true); }
         else if (T === "clear") { snd.sing(false); snd.clear(); pop("vBig se", `<b style="font-size:3em">웨이브 ${ev.n} 정화!</b><span>잠깐 쉬어요</span>`, 1500); seq = []; later(1.6, () => prompt(ev.n + 1)); }
