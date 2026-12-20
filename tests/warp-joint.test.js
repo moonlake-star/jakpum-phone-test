@@ -3,7 +3,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const Core = require("../praat/praat-core.js"), factory = require("../praat/praat_web.js");
 const H = require("./_teacher.js")();
 assert.ok(H.includes("const wetT = /^(w[0-3]|x[0-3]|wet)$/.test(name)") && H.includes("if (wetT) {"), "울림 트랙은 PSOLA로 늘이지 않음");
-assert.ok(H.includes("pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz)") && H.includes("PraatCore.warp(x, sr, anc, pitch)"), "보정 전 소리에서 한 번에");
+assert.ok(H.includes("pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz, name)") && H.includes("PraatCore.warp(x, sr, anc, pitch)"), "보정 전 소리에서 한 번에");
 (async () => {
   await Core.init(fs.readFileSync(path.join(__dirname, "../praat/praat_web.wasm.gz")), factory);
   const sr = 48000, x = new Float32Array(sr).map((_, i) => 0.5 * Math.sin(2 * Math.PI * 220 * i / sr) + 0.2 * Math.sin(2 * Math.PI * 440 * i / sr));
