@@ -6866,10 +6866,32 @@ function pvPraatPlan(cv, lvCol, sr, cls, ap, mp, len) {   // 다시 만들 구�
 function pvCacheTrim() { if (PVP.cache.size <= 60) return; const live = new Set(); for (const v of Object.values(PVP.live || {})) for (const k of v) live.add(k);
   for (const k of [...PVP.cache.keys()]) { if (PVP.cache.size <= 60) break; if (!live.has(k)) PVP.cache.delete(k); }
   for (const k of [...PVP.cache.keys()]) { if (PVP.cache.size <= 240) break; PVP.cache.delete(k); } }   // 그래도 너무 많으면(240개) 오래된 순 — 메모리 한도
-function pvPraatJob(reg, bins, cv, sr) {   // 한 구간: 원래 소리(p0)를 앞뒤 여유와 함께 서버와 같은 순서로 분석 → 보정 → 재합성
+// (12/20 사용자 '여전히 수정 후 들어볼 때 소리 반영이 느려') 예전: 음 하나 고치면 약·중·강 세 트랙 소리를 모두, 그리고 ▲▲▲처럼 여러 번 누르면
+//   이미 지나간 중간 상태까지 차례로 다 만든 뒤에야(엔진은 한 번에 하나) 지금 듣는 소리가 나옴 → 줄 세우기:
+//   ① 지금 계획에 없는(지나간) 작업은 건너뜀 ② 지금 듣는 트랙 먼저 ③ 방금 고친 음(또는 재생 자리)에 가까운 구간 먼저 ④ 듣는 트랙이 끝나면 다른 트랙을 기다리지 않고 바로 반영
+function pvLiveKey(k) { for (const v of Object.values(PVP.live || {})) if (v.includes(k)) return true; return false; }
+function pvAud(n) { try { return typeof mkLastGain !== "undefined" && mkLastGain[n] > 0 ? 0 : 1; } catch { return 1; } }
+function pvQueue(key, name, t, fn, warp) {
+  let done; const pr = new Promise((r) => { done = r; }); (PVP.wait || (PVP.wait = [])).push({ key, name, t, fn, done, warp: warp || null });
+  PVP.pend.set(key, pr); PVP.jobs.push(pr); pvRunQ(); return pr; }
+async function pvRunQ() {
+  if (PVP.running) return; PVP.running = true;
+  try { while ((PVP.wait || []).length) {
+      PVP.wait = PVP.wait.filter((j) => { if (j.warp ? j.warp() : pvLiveKey(j.key)) return true; PVP.pend.delete(j.key); j.done(); return false; });   // ① 지나간 상태
+      if (!PVP.wait.length) break;
+      const ft = mkPv.focusT != null && Date.now() - (mkPv.focusAt || 0) < 15000 ? mkPv.focusT : (typeof mkNow === "function" ? mkNow() : 0);
+      PVP.wait.sort((a, b) => pvAud(a.name) - pvAud(b.name) || Math.abs(a.t - ft) - Math.abs(b.t - ft));   // ② ③
+      const j = PVP.wait.shift();
+      try { await j.fn(); } catch (e) { PVP.cache.set(j.key, null); console.warn("Praat 구간 실패(간이 소리로 계속)", e); }
+      PVP.pend.delete(j.key); j.done();
+      if (!PVP.wait.some((w) => w.name === j.name && (w.warp ? w.warp() : pvLiveKey(w.key)))) setTimeout(() => { for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} if (!PVP.pend.size) PVP.flush(); }, 0);   // ④
+    } } finally { PVP.running = false; }
+  if (!PVP.pend.size) { PVP.jobs.length = 0; setTimeout(() => { for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} PVP.flush(); }, 0); }   // (독립 검토) 다 끝나면 한 번 더 반영(건너뛴 일 뒤에 남은 소리도 빠짐없이)
+}
+function pvPraatJob(reg, bins, cv, sr, name) {   // 한 구간: 원래 소리(p0)를 앞뒤 여유와 함께 서버와 같은 순서로 분석 → 보정 → 재합성
   if (PVP.cache.has(reg.key) || PVP.pend.has(reg.key)) return;
   const src = mkTracks.p0?.buf; if (!src) return;
-  const pr = (async () => {
+  pvQueue(reg.key, name || "", (reg.i0 + reg.i1) / 2 / sr, async () => {
     const c0 = Math.round(sr * PVP_CTX), ia = Math.max(0, reg.i0 - c0), ib = Math.min(src.length, reg.i1 + c0), x = pvSrc(src, 0, ia, ib), fps = cv.fps || 25;
     // (11/11) 분석은 보정 내용과 무관 → 같은 구간·같은 원음이면 다시 안 함(고칠 때는 합성만)
     const ak = `${sr}|${ia}|${ib}`, ce = PVP.an.get(ak); let A = ce && ce.src === src ? ce.A : null;
@@ -6878,20 +6900,18 @@ function pvPraatJob(reg, bins, cv, sr) {   // 한 구간: 원래 소리(p0)를 �
     let y = await PraatCore.apply(x, sr, A.t, A.f, sh, undefined, pvFtrue(cv, A, ia / sr));
     if (reg.ns && reg.ns.length) { y = await PraatCore.formantNotes(y, sr, reg.ns, ia); const gc = PraatCore.gain(y.length, sr, reg.ns, ia, src.length); if (gc) for (let i = 0; i < y.length; i++) y[i] *= gc[i]; }   // 서버 post_audio 차례: 음별 음색 → 볼륨
     PVP.cache.set(reg.key, y.slice(reg.i0 - ia, reg.i1 - ia)); pvCacheTrim();
-  })().catch((e) => { PVP.cache.set(reg.key, null); console.warn("Praat 구간 실패(간이 소리로 계속)", e); }).finally(() => { PVP.pend.delete(reg.key); if (!PVP.pend.size) setTimeout(() => { for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} PVP.flush(); }, 0); });
-  PVP.pend.set(reg.key, pr); PVP.jobs.push(pr);
+  });
 }
-function pvWarpJob(key, x, sr, i0, tp, pz) {   // 타이밍 미리듣기 한 구간을 Praat으로(끝나면 다시 반영) — 기다리지 않고 그동안은 간이 소리 · pz = { bins, fps }면 x는 보정 전(p0) 소리이고 높이도 같이 한 번에
+function pvWarpJob(key, x, sr, i0, tp, pz, name) {   // 타이밍 미리듣기 한 구간을 Praat으로(끝나면 다시 반영) — 기다리지 않고 그동안은 간이 소리 · pz = { bins, fps }면 x는 보정 전(p0) 소리이고 높이도 같이 한 번에
   if (PVP.pend.has(key)) return;
   if (PVP.state !== "ready") { pvPraatLoad().then(() => setTimeout(() => { try { pvApplyAll(); } catch {} }, 0)); return; }
-  const pr = (async () => {
+  pvQueue(key, name || "", i0 / sr, async () => {
     const t0 = i0 / sr, L = x.length / sr, anc = []; let last = -1;
     for (let u = 0; u <= L + 1e-9; u += 0.01) { const o = Math.max(0, Math.min(L, tp.D(t0 + Math.min(u, L)) - t0)); if (o > last + 1e-4) { anc.push([o, Math.min(u, L)]); last = o; } }
     if (!anc.length || anc[0][0] > 1e-3) anc.unshift([0, 0]); const e = anc[anc.length - 1]; if (Math.abs(e[0] - L) > 1e-3) anc.push([L, L]);
     let pitch = null; if (pz && pz.bins) { const A = await PraatCore.analyze(x, sr); pitch = { t: A.t, f: Float64Array.from(A.f, (v, i) => v * 2 ** (pvShiftAt(pz.bins, pz.fps, t0 + A.t[i]) / 1200)) }; }
     const y = await PraatCore.warp(x, sr, anc, pitch); PVP.cache.set(key, y.slice(0, x.length)); pvCacheTrim();
-  })().catch((e) => { PVP.cache.set(key, null); console.warn("Praat 타이밍 구간 실패(간이 소리로 계속)", e); }).finally(() => { PVP.pend.delete(key); if (!PVP.pend.size) setTimeout(() => { for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} PVP.flush(); }, 0); });
-  PVP.pend.set(key, pr); PVP.jobs.push(pr);
+  }, () => { const sg = mkPv.tplan && mkPv.tplan.sig; return !!sg && key.includes("|" + sg + "|"); });   // 지금 타이밍 계획과 다른(지나간) 작업은 건너뜀
 }
 // (11/12 09:53 사용자 결정 · ChatGPT 검토) 완성본 = 폰에서 곡 전체를 보정 전 보컬(p0)에서 한 번에: 서버는 분리·숫자만, 소리는 폰
 //   지금까지 폰 mp3는 서버가 만든 보정본(p1~3) 위에 '고친 구간만' 끼웠음 → 이제 곡 전체를 서버 숫자(보정선) + 강사 고침으로 p0에서 다시 합성
@@ -7112,7 +7132,7 @@ function pvApply(name) {   // 한 트랙에 지금 고친 정음·타이밍 전�
   if (!fullP && dry && src && PVP.state !== "fail" && PVP.state !== "off") {
     try { const mp0 = ap ? pvAdvMaps(cv, lvCol) : null; pp = pvPraatPlan(cv, lvCol, sr, cls, ap, mp0, buf.length);
       (PVP.live || (PVP.live = {}))[name] = pp.regs.map((r) => r.key);
-      if (pp.regs.length) { if (PVP.state === "ready") { ppReady = pp.regs.every((r) => PVP.cache.get(r.key)); for (const r of pp.regs) if (!PVP.cache.has(r.key)) pvPraatJob(r, pp.bins, cv, sr); } else pvPraatLoad().then(() => { setTimeout(() => { try { pvApplyAll(); } catch {} if (!PVP.pend.size) PVP.flush(); }, 0); }); } }
+      if (pp.regs.length) { if (PVP.state === "ready") { ppReady = pp.regs.every((r) => PVP.cache.get(r.key)); for (const r of pp.regs) if (!PVP.cache.has(r.key)) pvPraatJob(r, pp.bins, cv, sr, name); } else pvPraatLoad().then(() => { setTimeout(() => { try { pvApplyAll(); } catch {} if (!PVP.pend.size) PVP.flush(); }, 0); }); } }
     catch (e) { pp = null; console.warn("Praat 계획", e); } }
   // 서버와 같은 소리가 준비될 때까지 지금 소리 그대로(간이 소리로 먼저 들려주지 않음)
   //  (11/13 19:04 사용자 '음을 많이 앞으로 끌었는데 소리는 제자리') 단, 타이밍 고침까지 같이 묶여 기다리면 그동안 옮긴 음이 안 들림 →
@@ -7155,7 +7175,7 @@ function pvApply(name) {   // 한 트랙에 지금 고친 정음·타이밍 전�
     // (11/09 11:18 사용자 '길이 조금 고쳤는데 드르르') 간이 PSOLA(봉우리 찾기)는 거칠게 들릴 때가 있음 → 서버와 같은 Praat(DurationTier)으로 만든 소리가 준비되면 그걸로
     if (wetT) { for (let c = 0; c < buf.numberOfChannels; c++) { const out = buf.getChannelData(c), org = reg.ch[c]; for (let k = 0; k < n; k++) { const a = k < X ? k / X : k > n - X ? (n - k) / X : 1; out[i0 + k] = org[k] * (1 - a); } } continue; }
     const wk = `W|${jz ? "J" : ""}${name}|${sr}|${i0}|${i1}|${tp.sig}|${sig.length}|${sig.split("").reduce((q, ch) => (q * 31 + ch.charCodeAt(0)) | 0, 7)}`, wy = PVP.cache.get(wk);
-    if (wy === undefined && PVP.state !== "fail" && PVP.state !== "off") { pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz); if (PVP.state === "ready" || PVP.state === "loading") continue; }   // 간이 소리(재 보니 늘인 곳이 HNR 8dB로 거칢 = 드르르)는 들려주지 않고, Praat 소리가 준비되면 바로 반영
+    if (wy === undefined && PVP.state !== "fail" && PVP.state !== "off") { pvWarpJob(wk, jz ? pvSrc(src, 0, i0, i1) : reg.ch[0].slice(), sr, i0, tp, jz, name); if (PVP.state === "ready" || PVP.state === "loading") continue; }   // 간이 소리(재 보니 늘인 곳이 HNR 8dB로 거칢 = 드르르)는 들려주지 않고, Praat 소리가 준비되면 바로 반영
     for (let c = 0; c < buf.numberOfChannels; c++) { const out = buf.getChannelData(c), org = reg.ch[c], sh = wy && wy.length >= n ? wy : pvWarp(org, sr, f0, Dk);
       for (let k = 0; k < n; k++) { const a = k < X ? k / X : k > n - X ? (n - k) / X : 1; out[i0 + k] = org[k] * (1 - a) + sh[k] * a; } } }
   if (ap && !(ppReady && pp.exact)) { const mp = pvAdvMaps(cv, lvCol);   // 디테일 보정: 지금까지 만든 소리 위에 높이 차이·볼륨을 얹음(서버와 같은 소리를 이미 끼웠으면 건너뜀)
@@ -8602,12 +8622,12 @@ async function openMkJob(j, backTo) {
     const MK_SRV = ["status", "progress", "result", "done_at", "render_count", "level_v", "error", "net_retries", "started_at", "song", "rendered_sig"];
     const mkSync = async () => { if (r._queueing || !j.reqId) return; try { const cur = await readJSON(j.reqId); if (cur && typeof cur === "object") for (const k of MK_SRV) { if (k in cur) r[k] = cur[k]; else delete r[k]; } } catch {} };
     const mkWrite = () => { mkBusy++; const p = (j._wq || Promise.resolve()).then(() => mkSync()).then(() => writeJSON(j.folder.id, MKREQ, r, j.reqId)).then(() => { mkFail = false; if (!r._queueing) try { mkAuto(); } catch {} }, (e) => { mkFail = true; throw e; }).finally(() => { mkBusy--; }); j._wq = p.catch(() => {}); return p; };
-    const onFix = async (f0_) => { const f = tmS ? { ...f0_, t0: r4(toO(f0_.t0)), t1: r4(toO(f0_.t1)) } : f0_;
+    const onFix = async (f0_) => { const f = tmS ? { ...f0_, t0: r4(toO(f0_.t0)), t1: r4(toO(f0_.t1)) } : f0_; mkPv.focusT = f0_.t0; mkPv.focusAt = Date.now();   // (12/20) 방금 고친 음 소리부터 만듦
       const cur = fxDropT(r.target_fixes, f.t0, f.t1); if (f.midi != null || f.off) cur.push(f); r.target_fixes = cur.sort((a, b) => a.t0 - b.t0); try { offApply(); } catch {}
       mkPv.fixes = pvF(); try { pvApplyAll(); } catch (e) { console.warn("미리듣기", e); }
       try { await mkWrite(); paintFixN(); } catch (e) { toast("정음 저장 실패: " + errMsg(e)); } };   // (11/02 17:02) 바로 저장 — 알림은 창 안 '✓ 저장됨'으로
     // (11/05 사용자) 여러 음 고르기 ▼▲ 일괄 이동: 막대 여러 개를 한 번에 받아 드라이브에는 한 번만 저장(onFix를 막대 수만큼 부르면 저장도 그만큼 일어남)
-    const onFixMany = async (list) => { let cur = (r.target_fixes || []).slice();
+    const onFixMany = async (list) => { if (list && list[0]) { mkPv.focusT = list[0].t0; mkPv.focusAt = Date.now(); } let cur = (r.target_fixes || []).slice();
       for (const f0 of list) { const f = tmS ? { ...f0, t0: r4(toO(f0.t0)), t1: r4(toO(f0.t1)) } : f0; cur = fxDropT(cur, f.t0, f.t1); if (f.midi != null || f.off) cur.push(f); }
       r.target_fixes = cur.sort((a, b) => a.t0 - b.t0);
       mkPv.fixes = pvF(); try { pvApplyAll(); } catch (e) { console.warn("미리듣기", e); }
