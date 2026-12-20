@@ -572,8 +572,8 @@
 .plPlay .plFoe{top:40px}#plSheet .plFall .plFb{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;min-height:0}
 #plSheet.plFull>.plBtns{margin-top:8px;display:block}
 
-#plSheet .plPlay .plCtlR{justify-content:flex-end;min-height:0}#plSheet .plPlay .plVS{flex:none;height:50%;min-height:160px}
-.plEg{flex:1 1 auto;min-height:110px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #ffffff1a}.plEgI{font-style:normal;font-size:1.25rem;line-height:1;min-height:1.25rem}.plEg small{font-size:.66rem;font-weight:900;color:#ffd166;white-space:nowrap}.plEgT{flex:1;width:42px;min-height:40px;position:relative;border-radius:21px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff22;overflow:hidden}.plEgT b{position:absolute;left:4px;right:4px;bottom:4px;height:calc((100% - 8px) * var(--e,0));border-radius:17px;background:linear-gradient(#ffe066,#ff4fd8 60%,#8a2be2);box-shadow:0 0 12px #ff4fd8;transition:height .35s ease}.plEgT u{display:none;position:absolute;left:0;right:0;top:50%;height:2px;background:#ff3b3b}.plEg.boss .plEgT u{display:block}.plEg.boss.low .plEgT b{background:linear-gradient(#ff8a8a,#ff3b3b)}.plEg em{font-style:normal;font-size:.82rem;font-weight:900;line-height:1}.plEg em span{font-size:.62rem;color:#aab3d6}
+#plSheet .plPlay .plCtlR{justify-content:flex-end;min-height:0}#plSheet .plPlay .plVS{flex:none;height:66%;min-height:190px}/* (12/20 사용자) 음 맞추는 막대는 길게(50→66%), 볼 에너지는 짧게 */
+.plEg{flex:1 1 auto;min-height:92px;width:56px;display:flex;flex-direction:column;align-items:center;gap:3px;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #ffffff1a}.plEgI{font-style:normal;font-size:1.25rem;line-height:1;min-height:1.25rem}.plEg small{font-size:.66rem;font-weight:900;color:#ffd166;white-space:nowrap}.plEgT{flex:1;width:42px;min-height:40px;position:relative;border-radius:21px;background:#ffffff14;box-shadow:inset 0 0 0 2px #ffffff22;overflow:hidden}.plEgT b{position:absolute;left:4px;right:4px;bottom:4px;height:calc((100% - 8px) * var(--e,0));border-radius:17px;background:linear-gradient(#ffe066,#ff4fd8 60%,#8a2be2);box-shadow:0 0 12px #ff4fd8;transition:height .35s ease}.plEgT u{display:none;position:absolute;left:0;right:0;top:50%;height:2px;background:#ff3b3b}.plEg.boss .plEgT u{display:block}.plEg.boss.low .plEgT b{background:linear-gradient(#ff8a8a,#ff3b3b)}.plEg em{font-style:normal;font-size:.82rem;font-weight:900;line-height:1}.plEg em span{font-size:.62rem;color:#aab3d6}
 .plPlay .plCtlR{gap:4px;font-size:.72rem;font-weight:700}.plPlay .plHi{color:#ff9cf4}.plPlay .plLo{color:#9ec1ff}.plPlay .plVS{flex:1;width:42px;height:auto;min-height:200px}
 .plTk{position:absolute;inset:0;border-radius:21px;background:linear-gradient(#ff4fd82e,#3b5bdb33);box-shadow:inset 0 0 0 2px #ffffff22}.plTk::before{content:"";position:absolute;inset:14px 6px;background:repeating-linear-gradient(#ffffff40 0 2px,transparent 2px 10%);-webkit-mask:linear-gradient(90deg,#000 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(90deg,#000 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
 .plTk b{position:absolute;left:50%;top:14px;bottom:14px;width:8px;margin-left:-4px;border-radius:4px;background:#ffffff1f;overflow:hidden}.plTk b::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,.5) * 100%);border-radius:4px;background:linear-gradient(#cfe0ff,#3b5bdb);box-shadow:0 0 10px #7fb2ff}
@@ -665,7 +665,7 @@
     const pm = pastMe(D, today);
     const past = pm.length ? `<div class="plSec"><b>🥊 과거의 나와 한 판</b>${pastRowHtml(pm[0], today)}${pm.length > 1 ? `<div class="plPast"><details><summary>다른 연습도 비교 (${pm.length - 1})</summary>${pm.slice(1).map((r) => pastRowHtml(r, today)).join("")}</details></div>` : ""}
       <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
-    const quiz = `<div class="plSec plEar"><b>🎮 게임</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고 · 목소리 게임은 연습 천재에 있어요</div>${modeMenu(s, "data-pl")}</div>`;
+    const quiz = `<div class="plSec plEar"><b>🎮 게임</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고 해 주세요</div>${modeMenu(s, "data-pl")}${voiceCards()}</div>`;
     return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${cheer}${past}${quiz}</div>`;
   }
   function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
@@ -689,6 +689,9 @@
 
   const lastHist = (s, key) => { const h = s[key]; return Array.isArray(h) && h.length ? h[h.length - 1].v : null; };
   // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
+  // (12/20 사용자 '모든 게임 수강생에게 오픈해') 놀이터에서도 세 게임이 다 보이게. 목소리 게임 둘은 마이크·음정 인식이 있는 연습 천재의 게임 화면으로 이어짐
+  const voiceCards = () => [["gSt", "star_card", "#3fa9ff", "#ffd84a", "스페이스 스타", "목소리 높이로<br>우주선을 움직여요", "오늘도 별 모으기!"], ["gDr", "dragon_card", "#f5cf62", "#ffd98a", "보컬 드래곤", "목소리로 여의주를<br>키워 싸워요", "용 깨우러 가기!"]]
+    .map(([c, im, gc, gt, n, t, b]) => `<button type="button" class="gCard ${c}" data-pl="go-game" style="--gc:${gc};--gt:${gt};background-image:url('${ART}${im}.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>${n}</b><small>${t}</small><small class="gBest">${b}</small></span></button>`).join("");
   function modeMenu(s, at) {
     let see = ""; try { if (G.GameLog && G.GameLog.on()) see = `<div class="muted" style="margin-top:8px;font-size:.82rem">게임 시간과 성적은 선생님도 볼 수 있어요</div>`; } catch (e) {}   // (12/13 안티그래비티) 기록이 공유되는 걸 알고 하게
     const sc = (s.sonic && s.sonic.clear) || {}, top = FALL_DIFF.map((x, i) => i).reverse().find((i) => sc[i]);
@@ -1233,6 +1236,7 @@
       if (a === "quiz") quizOpen(false);
       else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));
       else if (a === "mis-go") { const m = missionOf(day); if (m.go === "quiz") quizOpen(true); else openPitch(m.go); }
+      else if (a === "go-game") { openPitch("game"); misBase = null; }   // 미션이 아니라 놀이
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
