@@ -18,3 +18,14 @@ cv.onOctave(0, 0.04, 0); assert.strictEqual(writes, 2, "바뀐 게 없으면 저
   cv2.onOctave(0, 0.04, 0); assert.deepStrictEqual(r2.octave_marks, [{ t0: 0.04, t1: 0.12, d: 1 }]);
   assert.deepStrictEqual(cv2.pts.map(p => p[1]), [5000, 6200, 6200, 6200], "앞 조각만 내려가고 뒤 조각은 그대로(두 번 오르지 않음)"); }
 console.log("octave-mark ok");
+// (12/20 [76]) 맞닿은 표시 경계 점은 한 번만 · 선생님 표시 구간은 선 숨김(bad)에서 뺌
+{ const r3 = {}; const cv3 = { pts: [[0, 5000], [0.04, 5000], [0.08, 5000], [0.12, 5000]], _orig: {} };
+  new Function("r", "cv", "r4", "toO", "toA", "mkWrite", "paintFixN", blk)(r3, cv3, (x) => Math.round(x * 1e4) / 1e4, (x) => x, (x) => x, () => Promise.resolve(), () => {});
+  cv3.onOctave(0, 0.04, 1); cv3.onOctave(0.04, 0.08, 1);
+  assert.deepStrictEqual(cv3.pts.map(p => p[1]), [6200, 6200, 6200, 5000], "맞닿은 경계 점(0.04)도 한 옥타브만");
+  cv3.onOctave(0, 0.04, 0); assert.deepStrictEqual(cv3.pts.map(p => p[1]), [5000, 6200, 6200, 5000], "앞 표시 지우면 뒤 표시 구간은 그대로"); }
+{ const H2 = H; assert.ok(H2.includes('cv.octSpans = () => (r.octave_marks || []).filter(m => m.d).map(m => [toA(m.t0), toA(m.t1)]);'), "표시 구간 알려 줌");
+  const m = T.match(/function badOf\(cv\) \{[\s\S]*?\n  \}\n/)[0], badOf = new Function(m + "return badOf;")();
+  const cv = { bad: [[22.48, 23.62], [30, 31]], octSpans: () => [[22.48, 22.92], [22.92, 23.12], [23.12, 23.56]] };
+  assert.deepStrictEqual(badOf(cv).map(x => x.map(v => +v.toFixed(2))), [[23.56, 23.62], [30, 31]], "표시 구간만 숨김에서 빠짐");
+  console.log("octave bad ok"); }

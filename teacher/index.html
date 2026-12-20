@@ -754,7 +754,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=60fa634460"></script>
+<script src="../tune.js?v=9fae3965dd"></script>
 <script src="../songdeck.js?v=74ea78ee7a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=37ad4d8880"></script>
@@ -8639,6 +8639,7 @@ async function openMkJob(j, backTo) {
     const tnSnap = () => (tc ? JSON.stringify({ n: tc.doc.notes, d: tc.doc.deleted || [] }) : ""), tn0 = tnSnap();
     const octHit = (a, b) => (r.octave_marks || []).find(m => m.t0 < b - 0.005 && m.t1 > a + 0.005);
     cv.octOf = (t0, t1) => (octHit(r4(toO(t0)), r4(toO(t1))) || {}).d || 0;
+    cv.octSpans = () => (r.octave_marks || []).filter(m => m.d).map(m => [toA(m.t0), toA(m.t1)]);   // (12/20 [76]) 선생님 옥타브 표시 구간 = 선 숨김(bad)에서 뺌
     cv.onOctave = (t0, t1, d) => { const a = r4(toO(t0)), b = r4(toO(t1)), old = r.octave_marks || [], nx = [];
       // (12/16 코덱스 [66] P1) 겹친 옛 표시는 고른 구간 밖 조각을 남기고(나눈 음의 뒤쪽 조각이 한 옥타브 더 올라가던 것) · 점 옮기기는 octSet 하나로(되돌리기와 같은 길)
       old.forEach(m => { if (!(m.t0 < b - 0.005 && m.t1 > a + 0.005)) { nx.push({ ...m }); return; } if (m.t0 < a - 0.005) nx.push({ ...m, t1: a }); if (m.t1 > b + 0.005) nx.push({ ...m, t0: b }); });
@@ -8646,7 +8647,8 @@ async function openMkJob(j, backTo) {
       octSet(nx); mkWrite().catch(() => {}); try { paintFixN(); } catch {} try { cv._histRec && cv._histRec(`🎚 옥타브 ${d > 0 ? "위로" : d < 0 ? "아래로" : "표시 지움"}`); } catch {} };
     // (12/13 사용자 '옥타브 적용했는데 undo가 잘 안 돼') 옥타브 표시도 되돌리기 기록에 넣음 · 되돌릴 때 그래프 점도 그만큼 되돌림
     const octShift = (m, sg) => { const t0 = toA(m.t0), t1 = toA(m.t1), dl = sg * (m.d || 0) * 1200, o_ = cv._orig || {}, rd = cv._rend || {}; if (!dl) return;
-      (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && p[0] <= t1 + 0.001) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += dl; if (o_[i] != null) o_[i] += dl; if (rd[i] != null) rd[i] += dl; } }); };
+      const nx_ = (r.octave_marks || []).some(q => q !== m && Math.abs(toA(q.t0) - t1) < 0.002);   /* (12/20 [76]) 맞닿은 다음 표시가 있으면 경계 점은 그쪽 몫(두 번 올라가던 것) */
+      (cv.pts || []).forEach((p, i) => { if (p[0] >= t0 - 0.001 && (nx_ ? p[0] < t1 - 0.001 : p[0] <= t1 + 0.001)) { for (let c = 1; c < p.length; c++) if (p[c] != null) p[c] += dl; if (o_[i] != null) o_[i] += dl; if (rd[i] != null) rd[i] += dl; } }); };
     const octSet = (marks) => { const a = JSON.stringify(r.octave_marks || []), b = JSON.stringify(marks || []); if (a === b) return; (r.octave_marks || []).forEach(m => octShift(m, -1)); r.octave_marks = (marks || []).map(m => ({ ...m })); r.octave_marks.forEach(m => octShift(m, 1)); if (!r.octave_marks.length) delete r.octave_marks; };
     // (12/19 사용자 '옥타브를 올려서 저장했는데 다시 한 옥타브 아래로') 옥타브 표시는 저장만 되고 그래프 점은 '완성본 다시 만들기' 뒤에야 서버가 바꿔 줌
     //   → 화면을 다시 열면 표시(8va↑)는 있는데 음은 옛 높이로 돌아가 있었음. 이번 완성본에 아직 안 들어간 표시는 열 때 그래프 점에 바로 입힘
