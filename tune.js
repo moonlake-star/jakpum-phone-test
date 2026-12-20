@@ -733,9 +733,12 @@
     if (k) for (const p of O.pts) { const d = p[1] != null && p[k] != null ? p[k] - p[1] : 0; if (d) (m || (m = new Map())).set(Math.round(p[0] * (O.fps || 25)), d); } Object.defineProperty(O, "_sh", { value: m }); return m; }
   function hasBack(cv) { return !!(cv && cv.back && Array.isArray(cv.back.pts) && cv.back.pts.length > 2); }
   function badOf(cv) {
-    const B = (cv && cv.bad) || []; if (!B.length) return B; if (cv._badS && cv._badS.src === B) return cv._badS.v;
+    const B = (cv && cv.bad) || []; if (!B.length) return B; const OS = typeof cv.octSpans === "function" ? cv.octSpans() || [] : [], ok_ = JSON.stringify(OS); if (cv._badS && cv._badS.src === B && cv._badS.ok === ok_) return cv._badS.v;
     const tm = cv.tmap && cv.tmap.length > 2 ? cv.tmap : null, toNew = (x) => { if (!tm) return x; let j = 1; while (j < tm.length - 1 && tm[j][1] < x) j++; const a = tm[j - 1], b = tm[j]; return b[1] > a[1] ? a[0] + (b[0] - a[0]) * (x - a[1]) / (b[1] - a[1]) : a[0]; };
-    const v = B.filter(r => r && r.length >= 2).map(r => [toNew(+r[0]), toNew(+r[1])]); cv._badS = { src: B, v }; return v;
+    let v = B.filter(r => r && r.length >= 2).map(r => [toNew(+r[0]), toNew(+r[1])]);
+    // (12/20 [76]) 선생님이 '인식 옥타브'로 직접 바로잡은 구간은 믿을 수 있는 높이 → 선을 숨기지 않음(자동 옥타브 바로잡기 구간이라 bad에 들어 있었음). OS = 화면 시간 [시작, 끝]
+    for (const [a, b] of OS) { const nv = []; for (const [x, y] of v) { if (y <= a || x >= b) { nv.push([x, y]); continue; } if (x < a) nv.push([x, a]); if (y > b) nv.push([b, y]); } v = nv; }
+    cv._badS = { src: B, ok: ok_, v }; return v;
   }
   function fixAbs(cv) {
     function wMed(v, w) { const o = v.map((x, i) => [x, w[i]]).filter(q => q[0] != null).sort((p, q) => p[0] - q[0]); const T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) return q[0]; } return o.length ? o[o.length >> 1][0] : 0; }
