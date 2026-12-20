@@ -249,12 +249,13 @@
     if (gapOrOverlap < 0) { one(mA, t0, dur + 1.2, 0.16); one(mB, t0 + 0.6, dur, 0.16); return (dur + 1.3) * 1000; }
     one(mA, t0, dur, 0.22); one(mB, t0 + dur + gapOrOverlap, dur, 0.22); return (2 * dur + gapOrOverlap + 0.1) * 1000;
   }
+  const CUE_V = 0.22 * Math.pow(10, 4 / 20);   // (12/20 사용자 '스페이스 소닉 제시음 볼륨 4dB 업') 볼 음·기준 도만 · 막대 소리와 효과음은 그대로
   function playSeq(ms, dur, gap) {   // 한 음씩 차례로(보스 공 · 음 간격 다시 듣기)
     const Ctx = G.AudioContext || G.webkitAudioContext; if (!Ctx) return 0;
     try { AC = AC || new Ctx(); if (AC.state === "suspended") AC.resume(); } catch (e) { return 0; }
     const t0 = AC.currentTime + 0.05;
     ms.forEach((m, i) => { const t = t0 + i * (dur + gap), o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.06); g.gain.setValueAtTime(0.22, t + dur - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(noteOut()); o.start(t); o.stop(t + dur + 0.05); });
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(CUE_V, t + 0.06); g.gain.setValueAtTime(CUE_V, t + dur - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(noteOut()); o.start(t); o.stop(t + dur + 0.05); });
     return ms.length * (dur + gap) * 1000;
   }
   let held = null;
