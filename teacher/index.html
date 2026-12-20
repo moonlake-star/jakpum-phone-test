@@ -3939,7 +3939,7 @@ function intakeCard(st) {
 //   맨 위 = 높이가 고정된 한 줄(다음 레슨 브리핑, 누르면 펼침) → 레슨 목록 → 그 아래에 늦게 오는 것들(리포트·성장 한 줄·입학 설문·카톡 · 맨 아래 한 말 확인 #858).
 function lessonRowsHTML(rows) {
   return rows.length ? rows.map((r, i) => r.err ? `<div class="lesson retry" data-i="${i}" title="${esc(r.err)}"><span>${esc(r.l.name)}</span><span class="chip todo">불러오기 실패(다시 시도)</span></div>`
-    : `<div class="lesson" data-i="${i}"><span>${esc(r.l.name)}${/회차확인필요$/.test(r.l.name || "") ? ` <button type="button" class="small sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem">🔢 회차 정하기</button>` : ""}</span><span class="row" style="gap:4px"><span class="chip ${r.fb ? "ok" : r.skip ? "" : "todo"}">${r.fb ? "피드백 ✓" : r.skip ? "⏭ 건너뜀" : "피드백 전"}</span>${cfg.practice_check ? `<span class="chip ${r.ck ? "ok" : ""}">${r.ck ? "점검 ✓" : "점검 –"}</span>` : ""}</span></div>`).join("")
+    : `<div class="lesson" data-i="${i}"><span>${esc(r.l.name)}${/회차확인필요$/.test(r.l.name || "") ? ` <button type="button" class="small sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem">🔢 회차 정하기</button>` : ""}${typeof sessJump === "function" && sessJump(rows, i) ? ` <button type="button" class="small ghost sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem" title="앞 레슨 다음은 ${sessJump(rows, i)}회차예요">🔢 회차 확인</button>` : ""}</span><span class="row" style="gap:4px"><span class="chip ${r.fb ? "ok" : r.skip ? "" : "todo"}">${r.fb ? "피드백 ✓" : r.skip ? "⏭ 건너뜀" : "피드백 전"}</span>${cfg.practice_check ? `<span class="chip ${r.ck ? "ok" : ""}">${r.ck ? "점검 ✓" : "점검 –"}</span>` : ""}</span></div>`).join("")
     : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`;
 }
 function lessonsTabHTML(st, rows) {
@@ -5464,15 +5464,17 @@ async function setLessonSkip(sid, i, on) {
 // 폴더 id·녹음·분석·피드백은 그대로(서버는 회차를 폴더 이름으로만 씀). 추천 = 바로 앞(이전 날짜) 회차 + 1.
 function sessGuess(rows, i) {
   const me = String(rows[i]?.l?.name || "").slice(0, 10); let best = null;
-  for (const r of rows) { const m = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.exec(r?.l?.name || ""); if (m && m[1] <= me && (!best || m[1] > best.d || (m[1] === best.d && +m[2] > best.n))) best = { d: m[1], n: +m[2] }; }
+  for (const r of rows) { if (r === rows[i]) continue; const m = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.exec(r?.l?.name || ""); if (m && m[1] <= me && (!best || m[1] > best.d || (m[1] === best.d && +m[2] > best.n))) best = { d: m[1], n: +m[2] }; }
   return best ? best.n + 1 : 1;
 }
+// (12/20 사용자 그림 '12/13 17회차 → 12/20 26회차') 회차가 앞 레슨 + 1이 아니면(건너뜀·거꾸로) 목록에서 바로 고칠 수 있게
+function sessJump(rows, i) { const m = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.exec(rows[i]?.l?.name || ""); if (!m) return 0; const has = rows.some((r, k) => k !== i && /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.test(r?.l?.name || "") && String(r.l.name).slice(0, 10) <= m[1]); if (!has) return 0; const g = sessGuess(rows, i); return +m[2] !== g ? g : 0; }
 function sessName(name, n) { return String(name).slice(0, 10) + "_" + String(n).padStart(2, "0") + "회차"; }
 function sessFixSheet(sid, i) {
   const st = cfg.students[sid], r = st?._rows?.[i]; if (!r || r.err) return; document.getElementById("lsMenu")?.remove();
   const g = sessGuess(st._rows, i), d = document.createElement("div"); d.id = "lsMenu"; d.className = "attSheet"; d.dataset.ly = "1";
   d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">🔢 ${esc(st.name)} · ${esc(r.l.name.slice(0, 10))} 회차 정하기</h3>
-    <p class="muted" style="margin:0 0 8px">녹음 때 캘린더 일정과 짝을 못 찾아 회차를 모르는 레슨이에요. 회차만 정하면 이름이 바뀌고, 녹음·분석·피드백은 그대로예요.</p>
+    <p class="muted" style="margin:0 0 8px">${/회차확인필요$/.test(r.l.name) ? "녹음 때 캘린더 일정과 짝을 못 찾아 회차를 모르는 레슨이에요." : `지금 ${esc(r.l.name.slice(11))}인데, 바로 앞 레슨 다음이면 ${g}회차예요(캘린더 일정 수로 세다 다른 일정까지 셌을 수 있어요).`} 회차만 정하면 이름이 바뀌고, 녹음·분석·피드백은 그대로예요.</p>
     <div class="row" style="gap:8px;align-items:center"><button type="button" class="ghost small" id="sfMinus">−</button><input id="sfNum" type="number" min="1" max="999" value="${g}" style="width:80px;text-align:center;font-size:1.2rem"><button type="button" class="ghost small" id="sfPlus">＋</button><span class="muted">회차 <small>(추천 ${g})</small></span></div>
     <button type="button" class="full" id="sfOk" style="margin-top:10px">이 회차로 정하기</button>
     ${r.fb ? "" : `<button type="button" class="ghost full" id="sfSkip" style="margin-top:6px">${r.skip ? "건너뛰기 취소" : "⏭ 회차 없이 피드백도 건너뛰기(보강·상담 등)"}</button>`}
