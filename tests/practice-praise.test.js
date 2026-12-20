@@ -33,3 +33,5 @@ let c = P.check({ who: "A", voice: {}, today: "2026-12-16" }, { toast: false });
 store.sn_games = JSON.stringify({ days: { "A|2026-12-16": [{ t: 5, g: "quiz", s: 40, e: 1, v: 3 }, { t: 7, g: "quiz", s: 60, e: 1, v: 6 }] } });
 c = P.check({ who: "A", voice: {}, today: "2026-12-16" }, { toast: false }); assert.ok(c.fresh.length && c.fresh[0].t.includes("개인 최고"), "게임 개인 최고 칭찬");
 console.log("practice-praise ok");
+// (12/20 스페이스 스타 80→60초) 별 전체 수가 달라져도 비율로 개인 최고를 가림 · 보여 주는 숫자는 실제로 모은 별
+{ const mk = (t, v, n) => ({ t, day: "2026-12-20", g: "star", s: 60, e: 1, v, n, d: 0 }), b = (...a) => P.summary({ today: "2026-12-20", plays: a, voice: {} }).bests; assert.deepStrictEqual(Array.from(b(mk(1, 48, 60), mk(2, 40, 45)), (x) => x.v), [40]); assert.strictEqual(b(mk(1, 48, 60), mk(2, 35, 45)).length, 0); }
