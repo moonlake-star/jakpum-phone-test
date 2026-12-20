@@ -3938,9 +3938,10 @@ function intakeCard(st) {
 // (11/20 사용자 '수강생 페이지가 로딩되면서 엉뚱한 걸 누르게 됨' · 다른 AI 검토 반영) 레슨 목록 위에는 높이가 바뀌는 것을 두지 않는다:
 //   맨 위 = 높이가 고정된 한 줄(다음 레슨 브리핑, 누르면 펼침) → 레슨 목록 → 그 아래에 늦게 오는 것들(리포트·성장 한 줄·입학 설문·카톡 · 맨 아래 한 말 확인 #858).
 function lessonRowsHTML(rows) {
-  return rows.length ? rows.map((r, i) => r.err ? `<div class="lesson retry" data-i="${i}" title="${esc(r.err)}"><span>${esc(r.l.name)}</span><span class="chip todo">불러오기 실패(다시 시도)</span></div>`
+  const nb = typeof sessBack === "function" ? rows.filter((r, i) => !r.err && sessBack(rows, i)).length : 0;
+  return (nb ? `<button type="button" class="small" id="sessAuto" style="margin:0 0 8px">🔢 회차확인필요 ${nb}개에 회차 붙이기(앞 회차부터 거꾸로)</button>` : "") + (rows.length ? rows.map((r, i) => r.err ? `<div class="lesson retry" data-i="${i}" title="${esc(r.err)}"><span>${esc(r.l.name)}</span><span class="chip todo">불러오기 실패(다시 시도)</span></div>`
     : `<div class="lesson" data-i="${i}"><span>${esc(r.l.name)}${/회차확인필요$/.test(r.l.name || "") ? ` <button type="button" class="small sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem">🔢 회차 정하기</button>` : ""}${typeof sessJump === "function" && sessJump(rows, i) ? ` <button type="button" class="small ghost sessFix" data-sess="${i}" style="margin-left:6px;padding:4px 10px;font-size:.85rem" title="앞 레슨 다음은 ${sessJump(rows, i)}회차예요">🔢 회차 확인</button>` : ""}</span><span class="row" style="gap:4px"><span class="chip ${r.fb ? "ok" : r.skip ? "" : "todo"}">${r.fb ? "피드백 ✓" : r.skip ? "⏭ 건너뜀" : "피드백 전"}</span>${cfg.practice_check ? `<span class="chip ${r.ck ? "ok" : ""}">${r.ck ? "점검 ✓" : "점검 –"}</span>` : ""}</span></div>`).join("")
-    : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`;
+    : `<p class="muted">아직 레슨 녹음이 없어요. 녹음이 정리되면 여기에 날짜별로 생기고, 누르면 검수 화면이 열립니다.</p>`);
 }
 function lessonsTabHTML(st, rows) {
   return `<details class="card briefLine" id="stuBriefD"><summary><b>🤖 AI 자동 브리핑</b><span class="muted briefNote" id="stuBriefN">불러오는 중…</span></summary><div id="stuBrief"></div><div id="stuWish"></div></details>`
@@ -3950,7 +3951,13 @@ function lessonsTabHTML(st, rows) {
 //#stulayout-end
 function bindLessonRows(sid) {
   const st = cfg.students[sid], rows = st._rows || [];
-  $("stuLessons")?.querySelectorAll(".sessFix").forEach(b => b.onclick = (e) => { e.stopPropagation(); sessFixSheet(sid, +b.dataset.sess); });   // (12/09 사용자) '회차확인필요'는 목록에서 바로 회차 정하기
+  $("stuLessons")?.querySelectorAll(".sessFix").forEach(b => b.onclick = (e) => { e.stopPropagation(); sessFixSheet(sid, +b.dataset.sess); });
+  { const ab = $("sessAuto"); if (ab) ab.onclick = async () => { const L = rows.map((r, i) => ({ r, i, n: !r.err && sessBack(rows, i) })).filter(x => x.n);   // (12/20) 한 번에 거꾸로 붙이기
+    if (!L.length || !confirm("이렇게 이름을 바꿀까요?\n\n" + L.map(x => `${x.r.l.name} → ${sessName(x.r.l.name, x.n)}`).join("\n") + "\n\n(녹음·분석·피드백은 그대로예요)")) return;
+    ab.disabled = true; let ok = 0;
+    for (const x of L) { const nm = sessName(x.r.l.name, x.n); try { await api(`${DRIVE}/files/${x.r.l.id}?fields=id,name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nm }) }); x.r.l.name = nm; ok++; } catch (e) { toast("바꾸지 못했어요: " + errMsg(e)); break; } }
+    try { const c = LS.get("vn_list") || []; LS.set("vn_list", c.map(y => y.sid === sid ? { ...y, rows: (y.rows || []).map((z, k) => z?.l && rows[k]?.l ? { ...z, l: { ...z.l, name: rows[k].l.name } } : z) } : y)); } catch {}
+    toast(`🔢 ${ok}개에 회차를 붙였어요`); if (stuCur?.sid === sid) refreshLessonRows(sid); }; }   // (12/09 사용자) '회차확인필요'는 목록에서 바로 회차 정하기
   $("stuLessons")?.querySelectorAll(".lesson").forEach(el => { el.onclick = () => { if (el._long) { el._long = false; return; } rows[+el.dataset.i]?.err
     ? (st._rows = null, openStudent(sid, "lesson")) : openLesson(sid, +el.dataset.i, () => openStudent(sid, "lesson")); };
     if (!rows[+el.dataset.i]?.err && !isTeacher(st)) longPress(el, () => { el._long = true; lessonMenu(sid, +el.dataset.i); }); });   // (11/23 사용자) 길게 누르면 피드백 건너뛰기
@@ -5469,10 +5476,13 @@ function sessGuess(rows, i) {
 }
 // (12/20 사용자 그림 '12/13 17회차 → 12/20 26회차') 회차가 앞 레슨 + 1이 아니면(건너뜀·거꾸로) 목록에서 바로 고칠 수 있게
 function sessJump(rows, i) { const m = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.exec(rows[i]?.l?.name || ""); if (!m) return 0; const has = rows.some((r, k) => k !== i && /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/.test(r?.l?.name || "") && String(r.l.name).slice(0, 10) <= m[1]); if (!has) return 0; const g = sessGuess(rows, i); return +m[2] !== g ? g : 0; }
+// (12/20 사용자 '직전 레슨들의 회차 숫자만 역순으로 붙이라는 것') '회차확인필요' = 회차가 정해진 가장 가까운 뒤 레슨에서 한 칸씩 거꾸로(목록은 최신이 위)
+const SESS_RE = /^(\d{4}-\d{2}-\d{2})_(\d+)회차$/;
+function sessBack(rows, i) { if (!/회차확인필요$/.test(rows[i]?.l?.name || "")) return 0; for (let j = i - 1; j >= 0; j--) { const m = SESS_RE.exec(rows[j]?.l?.name || ""); if (m) { const n = +m[2] - (i - j); return n >= 1 ? n : 0; } } return 0; }
 function sessName(name, n) { return String(name).slice(0, 10) + "_" + String(n).padStart(2, "0") + "회차"; }
 function sessFixSheet(sid, i) {
   const st = cfg.students[sid], r = st?._rows?.[i]; if (!r || r.err) return; document.getElementById("lsMenu")?.remove();
-  const g = sessGuess(st._rows, i), d = document.createElement("div"); d.id = "lsMenu"; d.className = "attSheet"; d.dataset.ly = "1";
+  const g = sessBack(st._rows, i) || sessGuess(st._rows, i), d = document.createElement("div"); d.id = "lsMenu"; d.className = "attSheet"; d.dataset.ly = "1";
   d.innerHTML = `<div class="attBox"><h3 style="margin:0 0 6px">🔢 ${esc(st.name)} · ${esc(r.l.name.slice(0, 10))} 회차 정하기</h3>
     <p class="muted" style="margin:0 0 8px">${/회차확인필요$/.test(r.l.name) ? "녹음 때 캘린더 일정과 짝을 못 찾아 회차를 모르는 레슨이에요." : `지금 ${esc(r.l.name.slice(11))}인데, 바로 앞 레슨 다음이면 ${g}회차예요(캘린더 일정 수로 세다 다른 일정까지 셌을 수 있어요).`} 회차만 정하면 이름이 바뀌고, 녹음·분석·피드백은 그대로예요.</p>
     <div class="row" style="gap:8px;align-items:center"><button type="button" class="ghost small" id="sfMinus">−</button><input id="sfNum" type="number" min="1" max="999" value="${g}" style="width:80px;text-align:center;font-size:1.2rem"><button type="button" class="ghost small" id="sfPlus">＋</button><span class="muted">회차 <small>(추천 ${g})</small></span></div>
