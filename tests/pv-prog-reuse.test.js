@@ -14,7 +14,7 @@ const env = {
   pvPraatLoad: async () => {}, pvOffExt: () => fixes, pvClusters: (f) => f, pvAdvPlan: () => null, pvAdvMaps: () => null,
   pvTotalBins: (cv, l, cls) => { const m = new Map(); for (const f of cls) for (let k = Math.round(f.t0 * 25); k < Math.round(f.t1 * 25); k++) m.set(k, f.midi); return m; },
   pvBadSpans: () => [], pvTimePlan: () => ({ sig: "", regs: [] }), pvSibP90: () => null, pvLevelRuns: () => [], pvSrc: (b, c, a, z) => new Float64Array(z - a),
-  pvFtrue: () => undefined, pvGainRange: () => null, pvShiftAt: () => 0,
+  pvFtrue: () => undefined, pvGainRange: () => null, pvShiftAt: () => 0, pvAud: () => 0,
   PraatCore: { analyze: async (x) => ({ t: [0], f: [0] }), apply: async (x, sr, t, f, sh) => { made.push(1); return Float64Array.from(x); } },
 };
 const run = new Function(...Object.keys(env), code + "; return { pvProgStart, pvProgRun };")(...Object.values(env));
