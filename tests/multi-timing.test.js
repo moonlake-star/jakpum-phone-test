@@ -19,7 +19,7 @@ assert.strictEqual(flexPlan(base, 4, 1, -2.5), null, "2배 넘음");
 assert.strictEqual(flexPlan(base, 4, 1, 4.5), null, "뒤집힘");
 // tmapOf: 붙은 두 음을 같이 늘여도 둘 다 남음
 const s2 = T.slice(T.indexOf("  function tmapOf(edits, dur) {"), T.indexOf("  function mapT(t, tm, inv) {"));
-const TW = 0.4, TMIN = 0.03, TMAX = 4; const f = eval("(" + s2.trim() + ")");
+const TW = 0.4, TMIN = 0.03, TMAX = 4, TATT = 0.06; const f = eval("(" + s2.trim() + ")");
 const m = f([{ t0: 1, t1: 2, nt0: 1, nt1: 2.1 }, { t0: 2, t1: 3, nt0: 2.1, nt1: 3.2 }], 10);
 assert.ok(m.some(p => p[0] === 2 && p[1] === 2.1) && m.some(p => p[0] === 3 && p[1] === 3.2), "붙은 음 둘 다: " + JSON.stringify(m));
 console.log("multi-timing ok");

@@ -741,18 +741,35 @@
     cv._badS = { src: B, ok: ok_, v }; return v;
   }
   function fixAbs(cv) {
+    // (12/20 사용자 '피치 수정 시 수정 위치 시작 모양이 자연스럽지 않아') 서버 pitch._grow_fixes와 같은 규칙: 고친 음 앞뒤 0.15초 안, 같은 소리 덩어리에서
+    //   그 음 부른 높이(가운데 값)와 70센트 안으로 이어 부른 점은 고친 음으로 이어 줌. 예전 앱은 이걸 안 해서 화면 선·미리듣기는 시작 직전이 다른 보정(꺾임),
+    //   완성본은 이어진 모양 → 고친 직후 시작 모양이 달랐음. 다른 고침(🎤 원음·나누기만 한 조각 포함) 자리와 앞 음이 이미 가져간 점은 안 건드림
+    const GROW_S = 0.15, GROW_C = 70;
+    function fixGrow(P, F, all) {
+      const out = new Map(), blk = (all || F).filter(f => f), inFix = (t) => blk.some(f => t >= f.t0 - 0.001 && t <= f.t1 + 0.001), took = new Set();
+      for (const f of [...F].sort((a, b) => a.t0 - b.t0)) { let i0 = -1, i1 = -1; const v = [];
+        for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t < f.t0 - 0.001) continue; if (t > f.t1 + 0.001) break; if (P[i][1] == null) continue; if (i0 < 0) i0 = i; i1 = i; v.push(P[i][1]); }
+        if (i0 < 0) { out.set(f, [f.t0, f.t1]); continue; }
+        v.sort((a, b) => a - b); const med = v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2; let g0 = f.t0, g1 = f.t1;
+        for (let k = i0 - 1; k >= 0; k--) { const p = P[k], q = P[k + 1]; if (p[1] == null || q[0] - p[0] > 0.06 || inFix(p[0]) || took.has(k) || P[i0][0] - p[0] > GROW_S + 1e-6 || Math.abs(p[1] - med) > GROW_C) break; took.add(k); g0 = p[0]; }
+        for (let k = i1 + 1; k < P.length; k++) { const p = P[k], q = P[k - 1]; if (p[1] == null || p[0] - q[0] > 0.06 || inFix(p[0]) || took.has(k) || p[0] - P[i1][0] > GROW_S + 1e-6 || Math.abs(p[1] - med) > GROW_C) break; took.add(k); g1 = p[0]; }
+        out.set(f, [g0, g1]); }
+      return out;
+    }
     function wMed(v, w) { const o = v.map((x, i) => [x, w[i]]).filter(q => q[0] != null).sort((p, q) => p[0] - q[0]); const T = o.reduce((s_, q) => s_ + q[1], 0); let acc = 0; for (const q of o) { acc += q[1]; if (acc >= T / 2) return q[0]; } return o.length ? o[o.length >> 1][0] : 0; }
     const F = (cv._fixes || []).filter(f => f && !f.off && !f.cut && f.midi != null), P = cv.pts || [];   // (11/16 16:12 사용자 '쪼개기만 했는데 보정 라인이 바뀜') 나누기만 한 조각(cut)은 서버·미리듣기처럼 무시
     const LK = fixLinks(cv._fixes); let sig = P.length + "|" + F.map(f => f.t0 + ":" + f.t1 + ":" + f.midi + ":" + JSON.stringify(LK.get(f) || 0)).join(",");
-    const FR = Array.isArray(cv.fix_ref) ? cv.fix_ref : null; sig += "|fr" + (FR ? FR.length : 0);
+    const FR = Array.isArray(cv.fix_ref) ? cv.fix_ref : null; sig += "|fr" + (FR ? FR.length : 0) + "|off" + (cv._fixes || []).filter(f => f && f.off).map(f => f.t0 + ":" + f.t1).join(",");
+    { let h = 7; for (const p of P) if (p[1] != null) h = (h * 31 + Math.round(p[1])) | 0; sig += "|h" + h; }   // (12/20 독립 검토) 부른 높이가 바뀌면(옥타브 표시 등) 다시 셈 — 늘이기(fixGrow)가 높이에 따라 달라짐
     if (cv._fxAbs && cv._fxAbs.sig === sig) return cv._fxAbs.m;
-    const m = new Map();
-    for (const f of F) { const ids = [], lk = LK.get(f), ext = [], kOf = new Map(); for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t > (lk ? lk.e1 : f.t1) + 0.001) break; if (P[i][1] == null) continue;
-        if (t >= f.t0 - 0.001 && t <= f.t1 + 0.001) ids.push(i); else if (lk && t >= lk.e0 - 0.001 && t < f.t0) { ext.push(i); kOf.set(i, lk.kL); } else if (lk && t > f.t1 && t <= lk.e1 + 0.001) { ext.push(i); kOf.set(i, lk.kR); } }
+    const m = new Map(), GR = fixGrow(P, F, (cv._fixes || []).filter(f => f));   // 다른 고침·🎤 원음·나누기만 한 조각 자리로는 안 이어 줌(서버 _grow_fixes block과 같음)
+    for (const f of F) { const ids = [], lk = LK.get(f), ext = [], kOf = new Map(), [g0, g1] = GR.get(f) || [f.t0, f.t1]; for (let i = 0; i < P.length; i++) { const t = P[i][0]; if (t > Math.max(lk ? lk.e1 : f.t1, g1) + 0.001) break; if (P[i][1] == null) continue;
+        if (t >= g0 - 0.001 && t <= g1 + 0.001) ids.push(i); else if (lk && t >= lk.e0 - 0.001 && t < f.t0) { ext.push(i); kOf.set(i, lk.kL); } else if (lk && t > f.t1 && t <= lk.e1 + 0.001) { ext.push(i); kOf.set(i, lk.kR); } }
       // (12/13 사용자 'C#5로 했는데 샵으로 들려' · [64]·[65]) 서버가 완성본을 만들 때 쓴 음별 기준(fix_ref)이 있으면 그대로 → 미리듣기 = 완성본
       //  같은 구간(±0.01초)이고 음 높이도 같을 때(옆 조각과 이어진 음은 꼭) · 옆과 안 이어진 음은 높이만 바꿔도 기준은 같음(부른 소리로만 정해짐)
       { const fr = FR && FR.find(x => x && Math.abs(+x.t0 - f.t0) <= 0.01 && Math.abs(+x.t1 - f.t1) <= 0.01 && (!lk || Math.abs(+x.midi - f.midi) <= 0.005) && Number.isFinite(+x.ref));
-        if (fr) { for (const i of ids) { const k = Math.round(P[i][0] * 25) - (+fr.k0 || 0), rv = Array.isArray(fr.r) && k >= 0 && fr.r[k] != null ? +fr.r[k] : +fr.ref; m.set(i, Math.max(f.midi * 100 - 1200, Math.min(f.midi * 100 + 1200, f.midi * 100 + (P[i][1] - rv)))); } continue; } }
+        if (fr) { for (const i of ids) { const k = Math.round(P[i][0] * 25) - (+fr.k0 || 0), has = Array.isArray(fr.r) && k >= 0 && fr.r[k] != null; if (!has && (P[i][0] < f.t0 - 0.001 || P[i][0] > f.t1 + 0.001)) continue;   // 늘인 자리는 서버도 그 음으로 본 점만
+            const rv = has ? +fr.r[k] : +fr.ref; m.set(i, Math.max(f.midi * 100 - 1200, Math.min(f.midi * 100 + 1200, f.midi * 100 + (P[i][1] - rv)))); } continue; } }
       const W = new Map(); for (const i of ids.concat(ext)) { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i], dt = Math.max(1e-3, b[0] - a[0]);
         const v = a === b ? 0 : Math.abs(b[1] - a[1]) / dt, w = 1 / (1 + (v / 400) ** 2); if (w > 0.5) W.set(i, w * (kOf.has(i) ? kOf.get(i) : 1)); }   // 옆 조각 점 = 음 차이만큼 덜 봄
       // (11/16 14:50 사용자 '자른 뒤 뒤 음이 튀어 올라감') 미끄러짐의 꺾이는 꼭짓점 한 점(그 점만 느림)은 '머문' 점이 아님 → 앞뒤 점도 느려야 머문 점
@@ -773,8 +790,13 @@
         for (let j = i + 1; j < P.length && P[j][0] - t0_ <= 0.1 + 1e-6; j++) { const w = W.get(j); if (w) { s_ += P[j][1] * w; c_ += w; } }
         if (c_ > 0) { cen.set(i, s_ / c_); got.push(i); } }
       // 머문 점이 없는 음(통째로 미끄러짐·떨림만) = 그 음 전체의 가운데(빠르기 가중 중앙값)를 기준으로
-      const cMed = got.length ? null : wMed(ids.map(i => P[i][1]), ids.map(i => { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i]; const v = a === b ? 0 : Math.abs(b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]); return 1 / (1 + (v / 400) ** 2); }));
-      for (const i of ids) { let c = cMed; if (c == null) { c = cen.get(i); if (c == null) { let b = got[0]; for (const g of got) if (Math.abs(g - i) < Math.abs(b - i)) b = g; c = cen.get(b); } }
+      // ([77] 코덱스·안티그라비티) 통째로 미끄러지는 짧은 음(0.15초 이하)이 바로 붙은 다음 고친 음과 끝점을 나눠 가지면, 끝점 하나(다음 음의 첫 점·느림)가
+      //   무게를 독차지해 기준이 다음 음 높이가 되고 보정 방향까지 뒤집힘 → 좁은 조건에서만 그 끝점을 빼고 셈(서버는 촘촘한 점으로 음 앞쪽 느린 곳을 봄)
+      let skipE = -1; if (!got.length && f.t1 - f.t0 <= 0.15 + 1e-6 && F.some(n => n !== f && Math.abs(n.t0 - f.t1) <= 0.001)) { const e_ = ids.filter(i => P[i][0] >= f.t1 - 0.001), rest = ids.filter(i => P[i][0] < f.t1 - 0.001), rv_ = rest.map(i => P[i][1]);
+        if (e_.length === 1 && rest.length >= 3 && Math.max(...rv_) - Math.min(...rv_) >= 150) skipE = e_[0]; }
+      const idC = skipE >= 0 ? ids.filter(i => i !== skipE) : ids;
+      const cMed = got.length ? null : wMed(idC.map(i => P[i][1]), idC.map(i => { const a = P[i - 1] && P[i - 1][1] != null ? P[i - 1] : P[i], b = P[i + 1] && P[i + 1][1] != null ? P[i + 1] : P[i]; const v = a === b ? 0 : Math.abs(b[1] - a[1]) / Math.max(1e-3, b[0] - a[0]); return 1 / (1 + (v / 400) ** 2); }));
+      for (const i of ids) { if (i === skipE) continue; let c = cMed; if (c == null) { c = cen.get(i); if (c == null) { let b = got[0]; for (const g of got) if (Math.abs(g - i) < Math.abs(b - i)) b = g; c = cen.get(b); } }
         m.set(i, Math.max(f.midi * 100 - 1200, Math.min(f.midi * 100 + 1200, f.midi * 100 + (P[i][1] - c)))); } }   // (11/16 16:04 사용자 '비브라토 진폭을 줄임'·'끝이 뿔처럼 튐') 14:59에 넣은 ±150센트 줄이기는 뺌 — 떨림·끝 처짐 모양은 그대로
     cv._fxAbs = { sig, m }; return m;
   }
@@ -838,12 +860,16 @@
     let gr = null;
     const flush = () => { if (!gr) return; const g_ = gr; gr = null; if (g_.v.length < 3) return; const sv = g_.v.slice().sort((x, y_) => x - y_);
       if (sv[Math.floor(sv.length * 0.9)] - sv[Math.floor(sv.length * 0.1)] <= 250) { if (g_.t1 - g_.t0 >= 0.1) push(g_.t0, g_.t1, g_.v); return; }
-      const s0 = med(g_.v.slice(0, 3)), s1 = med(g_.v.slice(-3)); if (Math.abs(s1 - s0) < 200) return;   // 한 음에서 다른 음으로 가는 미끄러짐만(크게 떠는 비브라토·흔들림은 잘게 쪼개지 않음)
-      const lo_ = Math.min(s0, s1) - 50, hi_ = Math.max(s0, s1) + 50;
+      const s0 = med(g_.v.slice(0, 3)), s1 = med(g_.v.slice(-3));
+      // (12/20 [78] 사용자 'D#4 음 부분은 블롭이 있어야 맞아') 앞뒤 높이 차이가 200 미만이면 예전엔 통째로 버림 — 양 끝 건너가는 점 두 개 때문에 폭이 넓어 보였을 뿐
+      //   가운데 0.18초를 머문 음(D#4)도 사라졌음 → 버리지 않고 0.12초 이상 머문 조각만 막대로(13클립: 새 자리 20, 사라진 막대 0)
+      let sw_ = 0; { let dir = 0, hi = g_.v[0], lo = hi; for (const v of g_.v) { hi = Math.max(hi, v); lo = Math.min(lo, v); if (dir >= 0 && hi - v >= 40) { if (dir > 0) sw_++; dir = -1; hi = lo = v; } else if (dir <= 0 && v - lo >= 40) { if (dir < 0) sw_++; dir = 1; hi = lo = v; } } }
+      if (Math.abs(s1 - s0) < 200 && sw_ >= 3) return;   // (12/20 독립 검토) 크게 오르내리는 떨림(비브라토)은 예전처럼 쪼개지 않음
+      const flat = Math.abs(s1 - s0) < 200, lo_ = flat ? -Infinity : Math.min(s0, s1) - 50, hi_ = flat ? Infinity : Math.max(s0, s1) + 50, minS = flat ? 0.12 : 0.06;
       let a = 0;   // 미끄러짐 안에서 머문 곳 찾기: 지금 조각 가운데 값에서 60센트 안에 머무는 동안 한 조각
       for (let k = 1; k <= g_.p.length; k++) { const seg = g_.p.slice(a, k).map(p => p[1]), m_ = med(seg);
         if (k === g_.p.length || Math.abs(g_.p[k][1] - m_) > 60) { const t0 = g_.p[a][0], t1 = g_.p[k - 1][0] + 0.04, sv2 = seg.slice().sort((x, y_) => x - y_);
-          if (t1 - t0 >= 0.06 && seg.length >= 2 && sv2[sv2.length - 1] - sv2[0] <= 120 && m_ > lo_ && m_ < hi_) push(t0, t1, seg); a = k; } } };
+          if (t1 - t0 >= minS - 1e-6 && seg.length >= 2 && sv2[sv2.length - 1] - sv2[0] <= 120 && m_ > lo_ && m_ < hi_) push(t0, t1, seg); a = k; } } };
     for (let vi = 0; vi < P.length; vi++) { const p = P[vi]; if ((p[kt] != null && !tiny.has(p)) || p[1] == null) { flush(); continue; }
       if (gr && (p[0] - gr.tl > 0.13 || gcB.some(x => x > gr.tl + 1e-6 && x <= p[0] + 1e-6))) flush();
       if (gr && gr.v.length >= 3 && lmd[vi] != null) { const gm = med(gr.v), l2 = lmd[vi + 2]; if (Math.abs(lmd[vi] - gm) > 150 && (l2 == null || Math.abs(l2 - gm) > 150)) flush(); }
@@ -1616,7 +1642,7 @@
   // (11/03 02:54 사용자) 고친 정음은 바로바로 저장됨 — 창(고치기 창·전체화면)을 빠져나올 때 저장이 끝날 때까지 '저장 중…' → '✓ 저장됨' 잠깐 표시
   // (11/03 13:08 사용자 승인) 타이밍·길이 고치기 시간표 — ⚠ 서버 app/jakpum/timing.py clusters()/tmap()과 같은 규칙(시험 tests/time-edits.test.js가 같은 값인지 확인)
   // edits [{t0,t1,nt0,nt1}](원래 시간) → [[원래, 새], ...] (사이는 직선, 밖은 그대로)
-  const TW = 0.4, TMIN = 0.03, TMAX = 4.0;
+  const TW = 0.4, TMIN = 0.03, TMAX = 4.0, TATT = 0.06;
   // (11/24 사용자 'ㅅ·ㅊ 치찰음은 모음 음표의 왼쪽 앞에 붙이기') 음 바로 앞(0.15초 안) 치찰음의 시작 — 음을 옮기면 그 치찰음도 같이 움직임(서버 timing.parse와 같은 규칙)
   const SIB_GAP = 0.15;
   function sibBefore(cv, st, t0) { let L = []; try { L = G.TuneAdv && G.TuneAdv.uvList ? G.TuneAdv.uvList(cv, st) : (cv.uv || []); } catch { L = cv.uv || []; }
@@ -1632,12 +1658,16 @@
     for (const e of eds) { const we = Math.max(TW, 1.5 * Math.max(Math.abs(e[2] - e[0]), Math.abs(e[3] - e[1]))), a = Math.max(0, Math.min(e[0], e[2]) - we), b = Math.min(dur, Math.max(e[1], e[3]) + we);
       const L = groups[groups.length - 1]; if (L && a <= L[1]) { L[1] = Math.max(L[1], b); L[2].push(e); } else groups.push([a, b, [e]]); }
     const ok = (P) => { for (let i = 0; i + 1 < P.length; i++) { const [o0, n0] = P[i], [o1, n1] = P[i + 1]; if (o1 - o0 < TMIN || n1 - n0 < TMIN) return false; const r = (n1 - n0) / (o1 - o0); if (r > TMAX || r < 1 / TMAX) return false; } return true; };
+    // (12/20 사용자 '블롭 길이를 고치면 시작 모양이 자연스럽지 않아') 길이를 바꾼 음의 첫머리(0.06초, 짧은 음은 ¼)는 늘이지 않고 옮기기만 — 서버 timing._attack과 같은 규칙
+    const att = (e) => { if (Math.abs((e[3] - e[2]) - (e[1] - e[0])) < 0.005 || e[1] - e[0] < 0.12) return []; const A = r4(Math.min(TATT, 0.25 * (e[1] - e[0]))); return [[r4(e[0] + A), r4(e[2] + A)]]; };
     const out = [[0, 0]];
-    for (const [a, b, es0] of groups) { let es = es0.slice();
-      while (es.length) { let P = es.flatMap(e => [[e[0], e[2]], [e[1], e[3]]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]); P = [[a, a], ...P, [b, b]];
-        P = P.filter((q, i) => !(i > 0 && Math.abs(q[0] - P[i - 1][0]) < 1e-6 && Math.abs(q[1] - P[i - 1][1]) < 1e-6));   // (11/12) 붙은 음을 함께 옮기면 경계점이 똑같이 두 번 → 하나로(서버 timing.clusters와 같은 규칙)
-        if (a <= 0 && P[1][0] <= TMIN && P[1][1] <= TMIN) P = P.slice(1);
-        if (ok(P)) { out.push(...P); break; } es = es.slice(0, -1); } }
+    for (const [a, b, es0] of groups) { let es = es0.slice(), done = false;
+      while (es.length && !done) { for (const wa of [true, false]) {   // 첫머리 기준점을 넣어 보고, 말이 안 되면 예전처럼 빼고
+          let P = es.flatMap(e => [[e[0], e[2]], [e[1], e[3]]].concat(wa ? att(e) : [])).sort((x, y) => x[0] - y[0] || x[1] - y[1]); P = [[a, a], ...P, [b, b]];
+          P = P.filter((q, i) => !(i > 0 && Math.abs(q[0] - P[i - 1][0]) < 1e-6 && Math.abs(q[1] - P[i - 1][1]) < 1e-6));   // (11/12) 붙은 음을 함께 옮기면 경계점이 똑같이 두 번 → 하나로(서버 timing.clusters와 같은 규칙)
+          if (a <= 0 && P[1][0] <= TMIN && P[1][1] <= TMIN) P = P.slice(1);
+          if (ok(P)) { out.push(...P); done = true; break; } }
+        if (!done) es = es.slice(0, -1); } }
     out.push([dur, dur]);
     const seen = new Set(), res = [];
     for (const [o_, n_] of out.sort((x, y) => x[0] - y[0] || x[1] - y[1])) { const k = Math.round(o_ * 1e4); if (seen.has(k)) continue; seen.add(k); res.push([r4(o_), r4(n_)]); }
@@ -3225,5 +3255,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapIdx = leapIdx; G.Tune._leapView = leapView; G.Tune._steepCut = steepCut;
+  G.Tune = { popSync: popSyncF, fixLinks, fixAbs, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapIdx = leapIdx; G.Tune._leapView = leapView; G.Tune._steepCut = steepCut;
 })(typeof window !== "undefined" ? window : globalThis);

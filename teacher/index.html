@@ -754,7 +754,7 @@ html[data-theme="light"] #v3 mark.v3w{background:#ffe27a!important;color:#3a2a00
 <div id="v2Shade" class="v2only"></div>
 <div id="toast"></div>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
-<script src="../tune.js?v=9fae3965dd"></script>
+<script src="../tune.js?v=e4b1e39ffe"></script>
 <script src="../songdeck.js?v=74ea78ee7a"></script>
 <script src="../adv.js?v=56f0008e3b"></script>
 <script src="../game-log.js?v=3557bb5179"></script>
@@ -6809,8 +6809,13 @@ function pvTotalBins(cv, lvCol, cls, mp) {   // 칸마다 '보정 전 소리(p0)
   const fps = cv.fps || 25, raw = pvBins(cv, 1), ren = new Map(), m = new Map(), fxs = cls.flatMap((c) => c.fx), teach = new Set();
   for (const p of cv.pts || []) if (p[lvCol] != null) ren.set(Math.round(p[0] * fps), p[lvCol]);
   const adv = mp && mp.any ? mp.delta : null, K = (cv.levels || []).length ? 2 + cv.levels.length - 1 : 0;
+  // (12/20 사용자 '피치 수정 시 시작 모양이 자연스럽지 않아' · [77] '화면과 미리듣기가 같은 기준을 써야') 고친 음 기준 높이 = 화면 선과 같은 계산(Tune.fixAbs) 하나로:
+  //   서버처럼 고친 음 앞뒤로 같은 음을 이어 줌(fixGrow) · 통째로 미끄러지는 짧은 음의 끝점 예외 · 큰 떨림 음 평균 · 서버 기준(fix_ref)까지 화면과 똑같이
+  const faK = new Map(); try { if (typeof Tune !== "undefined" && Tune.fixAbs) { const fa_ = Tune.fixAbs({ pts: cv.pts || [], _fixes: fxs, fix_ref: cv.fix_ref }); for (const [i, v] of fa_) { const p = (cv.pts || [])[i]; if (p) faK.set(Math.round(p[0] * fps), v); } } } catch (e) { console.warn("fixAbs", e); }
   for (const [k, r0] of raw) { const tk = k / fps, f = fxs.find((x) => tk >= x.t0 - 0.001 && tk <= x.t1 + 0.001), rk = ren.get(k); let cor = null;
     if (f && f.off) cor = 0;   // (11/09) 🎤 원음 = 보정 안 함
+    else if (faK.has(k)) { cor = Math.max(-1200, Math.min(1200, faK.get(k) - r0)); if (adv && lvCol === K && adv.get(k) != null) cor += adv.get(k); teach.add(k); }
+    else if (f && f.cut) { if (rk != null) cor = rk - r0; }   // 나누기만 한 조각 = 서버·화면처럼 아무것도 안 옮김(서버 보정 그대로)
     else if (f) { const cen = pvFixCenter(f, raw, fps), s_ = cen.get(k) ?? r0, c_ = 1;   /* (11/14 20:54 사용자 '살짝 내렸더니 다음 음 넘어가는 곳이 출렁') 서버와 같게: 그 음 안 '머문' 칸만 평균, 미끄러지는 끝 칸은 가까운 머문 칸 기준 */
       cor = f.midi * 100 - s_ / c_; cor = Math.max(-1200, Math.min(1200, cor)); /* (11/16 16:04) ±150센트 줄이기 뺌(비브라토 진폭·끝 뿔) */ if (adv && lvCol === K && adv.get(k) != null) cor += adv.get(k); teach.add(k); }   // (11/12 10:39 사용자 '쪼개기만 했는데 튐') 8센트 안쪽을 0으로 자르던 규칙 삭제(칸마다 0↔8센트로 오락가락 = 튐 · 서버는 선생님 음에 무시 폭 없음)
     else if (rk != null) cor = rk - r0;
