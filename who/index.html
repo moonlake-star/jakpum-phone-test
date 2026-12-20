@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- (12/20 사용자 '이쪽 컴퓨터에서, 모바일도') 화자 확인: 3초 소리를 듣고 누가 말했는지 한 번 누르기.
+     소리와 답은 로그인한 원장 드라이브에만 있다(이 공개 페이지에는 자료 없음). 파일: 화자확인_소리.json(읽기) · 화자확인_답.json(이 페이지가 만든 답만 쓰기) -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>누가 말했나요</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:18px;font-family:system-ui,sans-serif;background:#26282c;color:#f4f4f4;text-align:center}
+h1{font-size:26px;margin:14px 0}p{font-size:17px;line-height:1.6}#bar{display:block;width:100%;height:16px;accent-color:#ffd54a}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.t{grid-template-columns:repeat(3,1fr)}
+button{font:inherit;font-size:24px;font-weight:700;min-height:96px;padding:8px 4px;border:2px solid #6b7280;border-radius:16px;background:#3a3e45;color:#fff;cursor:pointer;touch-action:manipulation}
+button:active{background:#59606b}.s button{font-size:18px;min-height:64px}.one{width:100%;background:#ffd54a;color:#222;border-color:#ffd54a}#st{min-height:1.6em;font-size:16px;color:#ffe08a}
+</style></head><body>
+<main id="a"><h1>3초 듣고, 주로 말한 사람을 누르세요</h1><p>누르면 저장되고 다음 소리가 바로 나옵니다.</p><button id="go" class="one">구글 로그인</button></main>
+<main id="b" hidden><div id="n"></div><progress id="bar" max="1" value="0"></progress><h1>누가 말했나요?</h1>
+<div class="g"><button data-v="선생님">선생님</button><button data-v="수강생">수강생</button></div>
+<div class="g t s"><button data-v="둘 다">둘 다</button><button data-v="노래·발성">노래·발성</button><button data-v="모름">모름</button></div>
+<div class="g s"><button id="re">↺ 다시 듣기</button><button id="pv">← 이전</button></div></main>
+<main id="c" hidden><h1 id="ch"></h1></main>
+<p id="st" role="status"></p><button id="fix" class="one" hidden>다시 로그인해 저장하기</button>
+<script>
+const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com", SCOPE = "https://www.googleapis.com/auth/drive";   // 강사 앱과 같은 로그인
+const D = "https://www.googleapis.com/drive/v3/files", U = "https://www.googleapis.com/upload/drive/v3/files", LKEY = "who_ans_v8";
+const $ = (i) => document.getElementById(i), A = new Audio();
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let pack = null, S = LS.get(LKEY) || {}, ansId = null, i = 0, dirty = false, saving = null;
+const tok = () => { const v = LS.get("vn_tok"); return v && v.exp > Date.now() ? v.t : null; };
+function login() {
+  return new Promise((ok, no) => {
+    if (!window.google?.accounts) return no(new Error("로그인 준비 중입니다. 2~3초 뒤 다시 눌러 주세요"));
+    google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: LS.get("vn_hint") || undefined,
+      callback: (r) => { if (r.error) return no(new Error("로그인 실패: " + r.error)); LS.set("vn_tok", { t: r.access_token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(); },
+      error_callback: (e) => no(new Error(e.type === "popup_closed" ? "로그인 창이 닫혔습니다" : "로그인 창이 막혔습니다. 주소창의 팝업 차단을 풀고 다시 눌러 주세요")) }).requestAccessToken({ prompt: LS.get("vn_hint") ? "" : "select_account" });
+  });
+}
+async function api(url, o = {}) {
+  const t = tok(); if (!t) throw Object.assign(new Error("로그인이 끝났습니다"), { auth: true });
+  const r = await fetch(url, { ...o, headers: { Authorization: "Bearer " + t, ...(o.headers || {}) } });
+  if (r.status === 401) { LS.set("vn_tok", null); throw Object.assign(new Error("로그인이 끝났습니다"), { auth: true }); }
+  if (!r.ok) throw new Error("드라이브 오류 " + r.status); return r;
+}
+const find = async (cond) => (await (await api(`${D}?q=${encodeURIComponent(cond + " and 'me' in owners and trashed=false")}&orderBy=modifiedTime desc&fields=files(id,parents)`)).json()).files[0];
+async function load() {
+  $("st").textContent = "소리 불러오는 중…"; $("go").hidden = true;
+  const f = await find("name='화자확인_소리.json'"); if (!f) throw new Error("이 계정 드라이브에 확인할 소리가 없습니다. 원장님 계정으로 로그인해 주세요");
+  const p = await (await api(`${D}/${f.id}?alt=media`)).json(); p.folder = f.parents[0];
+  const a = await find(`name='화자확인_답.json' and '${p.folder}' in parents`);
+  if (a) { const r = await (await api(`${D}/${a.id}?alt=media`)).json(); ansId = a.id; S = { ...r, ...S }; }
+  pack = p; i = pack.ids.findIndex((k) => !S[k]); if (i < 0) i = pack.ids.length;
+  $("st").textContent = ""; $("go").hidden = false; $("go").textContent = i >= pack.ids.length ? "모두 끝남" : i ? `▶ 이어서 (${i + 1}번부터)` : "▶ 시작";
+  if (Object.keys(S).length) save();
+}
+function save() {   // 한 번에 하나씩, 밀린 답은 묶어서
+  dirty = true; LS.set(LKEY, S); if (saving) return saving;
+  return saving = (async () => {
+    try {
+      while (dirty) {
+        dirty = false; const body = JSON.stringify(S);
+        if (!ansId) {
+          const B = "who" + Date.now(), m = JSON.stringify({ name: "화자확인_답.json", parents: [pack.folder], mimeType: "application/json" });
+          ansId = (await (await api(`${U}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + B },
+            body: `--${B}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${m}\r\n--${B}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${B}--` })).json()).id;
+        } else await api(`${U}/${ansId}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+      }
+      $("fix").hidden = true; $("st").textContent = "저장됨";
+    } catch (e) { dirty = true; $("fix").hidden = false; $("fix").textContent = e.auth ? "다시 로그인해 저장하기" : "다시 저장하기"; $("st").textContent = "아직 드라이브에 저장 못 했습니다(이 기기에는 남아 있음)"; }
+    finally { saving = null; done(); }
+  })();
+}
+function done() { if (pack && i >= pack.ids.length) $("ch").textContent = dirty || saving ? "저장하는 중입니다" : "끝났습니다. 모두 저장됐습니다"; }
+function show() {
+  const e = i >= pack.ids.length; $("a").hidden = true; $("b").hidden = e; $("c").hidden = !e; A.pause(); if (e) return done();
+  $("n").textContent = `${i + 1} / ${pack.ids.length}`; $("bar").value = 0; A.src = "data:audio/mpeg;base64," + pack.audio[pack.ids[i]]; A.play().catch(() => {});
+}
+A.ontimeupdate = () => { $("bar").value = A.duration ? A.currentTime / A.duration : 0; };
+$("go").onclick = async () => { if (pack) return show(); try { if (!tok()) await login(); await load(); } catch (e) { $("go").hidden = false; $("st").textContent = e.message; } };
+$("fix").onclick = async () => { try { if (!tok()) await login(); await save(); } catch (e) { $("st").textContent = e.message; } };
+$("re").onclick = () => { A.currentTime = 0; A.play(); };
+$("pv").onclick = () => { if (i) { i--; show(); } };
+document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { S[pack.ids[i]] = b.dataset.v; i++; save(); show(); });
+if (tok()) load().catch((e) => { $("go").hidden = false; $("st").textContent = e.message; });
+</script></body></html>
