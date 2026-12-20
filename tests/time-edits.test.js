@@ -3,9 +3,9 @@ const fs = require("fs"), assert = require("assert");
 require("../tune.js"); const T = globalThis.Tune;
 // 서버 시험 test_tmap_vector_for_app_parity 와 같은 예시·같은 답
 assert.deepStrictEqual(T.tmapOf([{ t0: 1, t1: 2, nt0: 1.2, nt1: 2.5 }, { t0: 2.6, t1: 3, nt0: 2.7, nt1: 3 }], 10),
-  [[0, 0], [0.25, 0.25], [1, 1.2], [2, 2.5], [2.6, 2.7], [3, 3], [3.4, 3.4], [10, 10]]);
+  [[0, 0], [0.25, 0.25], [1, 1.2], [1.06, 1.26], [2, 2.5], [2.6, 2.7], [2.66, 2.76], [3, 3], [3.4, 3.4], [10, 10]]);   // (12/20) 길이 바꾼 음 첫머리 0.06초는 옮기기만
 // 많이 옮기면 창이 넓어짐(서버 test_big_move_widens_window)
-{ const tm = T.tmapOf([{ t0: 2, t1: 3, nt0: 2.6, nt1: 4.6 }], 20); assert.deepStrictEqual(tm, [[0, 0], [2, 2.6], [3, 4.6], [7, 7], [20, 20]]); }
+{ const tm = T.tmapOf([{ t0: 2, t1: 3, nt0: 2.6, nt1: 4.6 }], 20); assert.deepStrictEqual(tm, [[0, 0], [2, 2.6], [2.06, 2.66], [3, 4.6], [7, 7], [20, 20]]); }
 // 말이 안 되는 고침은 버림(서버와 같게)
 assert.deepStrictEqual(T.tmapOf([{ t0: 1, t1: 2, nt0: 1.5, nt1: 1.51 }], 10), [[0, 0], [10, 10]]);
 assert.deepStrictEqual(T.tmapOf([], 10), [[0, 0], [10, 10]]);
