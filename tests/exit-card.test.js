@@ -101,4 +101,4 @@ assert.ok(T.includes("const n_ = nd = { id: e.pointerId, y: e.clientY, fine: tru
 // (11/07 09:47 사용자 시안 고) 고급 모드 한마디: 번호 + 지나갈 때·번호 톡 말풍선 + 체크 버튼(기기에 기억)
 assert.ok(T.includes("function drawFlags(g, st, t, xs, L, w, T, HP, vis, yf, auto)") && T.includes('mk("advNoteB", "💬 피드백")') && T.includes('localStorage.setItem("tune_adv_notes"') && T.includes("const want = H_.filter(h => h.act)") && T.includes("drawFlags(g, st, t, xs, L, w, T, HP, vis, y, popM ? !st.notesHidden : !!st.advNotes)") && T.includes("Math.hypot(le.x - q.x, le.y - q.y) <= 16") && T.includes("const POP_MIN = 3") && T.includes("const down = ai === 1".replace("const down","down")) , "(11/26) 주석: 강사 핸들 늘 보임 · 💬 피드백 켜면 말풍선도(기본·고급) · 수강생 늘 둘 다 · 겹치면 아래");
 
-assert.ok(T.includes("PV_SHOW = 6000") && T.includes('el.classList.toggle("gone", !on && performance.now() - L.at > PV_SHOW)'), "(11/09) 고친 곳 듣기 버튼 6초 뒤 사라짐");
+assert.ok(T.includes("PV_SHOW = 6000") && T.includes('el.classList.toggle("gone", !on && !wt && performance.now() - L.at > PV_SHOW)'), "(11/09) 고친 곳 듣기 버튼 6초 뒤 사라짐");
