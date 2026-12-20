@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const H = fs.readFileSync(path.join(__dirname, "../pitch/index.html"), "utf8");
 assert.ok(/CFG_KEYS = \[[^\]]*'last'/.test(H), "마지막 것을 설정 칸에 저장");
 assert.ok(H.includes("const LAST0 = CFG.last;"), "첫 화면 그리기 전에 읽어 둠(코스 0단계로 덮이지 않게)");
-assert.ok(H.includes("if (cur === 'practice') afterVoice(() => { if (GO) setMode(GO); else resumeLast(); });"), "미션 바로가기가 먼저, 없으면 직전 것 · 목소리 고른 뒤에");
+assert.ok(H.includes("if (cur === 'practice') afterVoice(() => { if (GO === 'game') gameOpen(); else if (GO) setMode(GO); else resumeLast(); });"), "미션 바로가기가 먼저, 없으면 직전 것 · 목소리 고른 뒤에");
 assert.ok(H.includes("if (gameLy) { gameLeave(); setLast({ ...CFG.last, v: 'game' });"), "(코덱스 P1) 닫기 버튼으로 나가도 게임 기억");
 assert.ok(H.includes("gameOffAt = -1e9; setLast(lastNow());"), "(코덱스 P2) 새로 고른 연습은 게임으로 덮이지 않음");
 assert.ok(H.includes("if (L.v === 'game') { gameOpen(); return; }"), "(12/14) 게임을 하던 중이었으면 게임 고르는 화면까지만");

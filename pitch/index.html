@@ -424,7 +424,7 @@ summary{cursor:pointer;color:var(--ink2)}
 
 <script src="../game-log.js?v=37ad4d8880"></script>
 <script src="../game-snd.js?v=23ca8a9f90"></script>
-<script src="../play.js?v=77fdd8bc50"></script>
+<script src="../play.js?v=e8a546074c"></script>
 <script src="../star-voice.js?v=0014716a86"></script>
 <script src="../vocal-defense.js?v=191f08508f"></script>
 <script>
@@ -2728,9 +2728,9 @@ if (C.mode === 'vib' && !vibUnlocked()) C.mode = 'free';
 resize(); if (C.mode === 'course') loadStage(0); else renderCourseUI(); P.raf = requestAnimationFrame(loop); setTimeout(checkReminder, 1500);
 function goFromPlay() {   // (12/06) 수강생 앱 '오늘의 뽑기 미션' → 그 연습(자유·코스·비브라토·발성)으로 바로. 수강생 앱이 30초 안에 남긴 표시(vn_pitch_go)만, 한 번 쓰면 지움
   let g = null; try { g = JSON.parse(localStorage.getItem('vn_pitch_go') || 'null'); localStorage.removeItem('vn_pitch_go'); } catch (e) {}
-  return g && SN && /^(free|course|vib|scale)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
+  return g && SN && /^(free|course|vib|scale|game)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
 }
-{ const GO = goFromPlay(); if (cur === 'practice') afterVoice(() => { if (GO) setMode(GO); else resumeLast(); }); }
+{ const GO = goFromPlay(); if (cur === 'practice') afterVoice(() => { if (GO === 'game') gameOpen(); else if (GO) setMode(GO); else resumeLast(); }); }
 function afterVoice(fn) {   // (12/13 코덱스 P2) 목소리 고르는 창이 떠 있으면 고른 뒤에(고르면 자유 화면으로 바뀌므로 그 뒤에 미션·직전 연습을 엶)
   if (!$('#voicePop')) { fn(); return; }
   const ob = new MutationObserver(() => { if (!$('#voicePop')) { ob.disconnect(); setTimeout(fn, 0); } }); ob.observe(document.body, { childList: true });
