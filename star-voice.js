@@ -14,7 +14,7 @@
   /* (12/13 사용자 '우주선 더 작게 · 앞 구간 훨씬 길게 · 음정 조절 더 세분화') 세 칸(4반음씩) → 편한 음을 '도'로 한 일곱 음(라시도레미파솔), 앞은 2.8초 → 약 9초(12/14 사용자 '오케이 다 진행' — 가로 화면. 세로로 들면 화면을 90도 돌려 그림)
      (12/14 사용자 '한 판 길이 2배') 짧은 노래 열두 줄(한 줄 약 4초) + 줄 사이 숨 쉴 자리 */
   const DEG = [[-3, "라"], [-1, "시"], [0, "도"], [2, "레"], [4, "미"], [5, "파"], [7, "솔"]], LO = -4, HI = 8;
-  const LEAD = 4.2, LINE = 6.4, LINES = 12, DUR = 80, PX = 28, SX = 128, SPD = 84, VH = 430, NEAR = .28 * SPD, LAVA = -4.9;   // LAVA = 우주선 가운데가 여기까지 내려가면 용암에 닿음(가장 낮은 별 '라'보다 2반음 아래)
+  const LEAD = 4.2, LINE = 6.4, LINES = 9, DUR = 60, PX = 28, SX = 128, SPD = 84, VH = 430, NEAR = .28 * SPD, LAVA = -4.9;   // LAVA = 우주선 가운데가 여기까지 내려가면 용암에 닿음(가장 낮은 별 '라'보다 2반음 아래)
   const ship0 = () => ({ y: 0, v: 0, tgt: 0, ref: null, cand: null, ct: 0, quiet: 9, rest: true, pk: 0 });
   function step(s, m, lv, dt, o = O) {
     if (!(dt > 0)) return s;
@@ -55,13 +55,14 @@
   /* 난이도 여섯(12/14 사용자 '현재 어려움이 중간 · 더 어려운 난이도 추가'). 숫자는 시작값(실제 목소리로 조정)
      note 별 사이 초 · cnt 한 줄 별 수 · leap 다음 별까지 계단 수(뽑기) · half 반음 별 비율 · reach 이 반음 안이면 별에 닿음 · win 별과 만나는 앞뒤 초 · gap 운석과 별 길 사이 · rk 운석 비율 · both 위아래 운석 비율 · big 큰 운석 수
      grace초 넘게 쉬면 초당 fall반음 내려감 → 바닥 용암에 닿으면 −lava · hit 운석 · heal 별 회복 · full 레이저가 차는 초 */
+  // (12/20 사용자 '한 판 60초로') 80초 열두 줄 → 60초 아홉 줄 · 큰 운석도 같은 비율로. 별 수가 달라져 기록 비교는 개수가 아니라 비율로(game-log.js starPct)
   const DIFF = [
     { n: "쉬움", note: .9, cnt: 5, leap: [0, 1, 1, 1], half: 0, reach: 1, win: .28, gap: 2.6, rk: .5, both: 0, big: 0, grace: Infinity, fall: 0, lava: 0, hit: 18, heal: 5, full: 2.5, tip: "쉬어도 높이는 그대로예요" },
-    { n: "보통", note: .9, cnt: 5, leap: [1], half: 0, reach: .85, win: .28, gap: 2.6, rk: .65, both: 0, big: 4, grace: 1, fall: 1, lava: 12, hit: 22, heal: 5, full: 2.5, tip: "오래 쉬면 용암으로 내려가고 큰 운석이 나와요" },
-    { n: "어려움", note: .9, cnt: 5, leap: [1, 1, 1, 2], half: 0, reach: .85, win: .28, gap: 2.5, rk: .75, both: .15, big: 6, grace: .6, fall: 2, lava: 15, hit: 22, heal: 5, full: 2.5, tip: "쉬면 빨리 내려가고 큰 운석이 더 나와요" },
-    { n: "전설", note: .74, cnt: 6, leap: [1, 1, 2, 2], half: 0, reach: .7, win: .22, gap: 2.3, rk: .85, both: .35, big: 7, grace: .5, fall: 2.6, lava: 18, hit: 25, heal: 4, full: 2.2, tip: "별이 촘촘하고 음이 건너뛰어요" },
-    { n: "신화", note: .64, cnt: 7, leap: [1, 2, 2, 3], half: .15, reach: .6, win: .18, gap: 2.1, rk: .9, both: .5, big: 8, grace: .4, fall: 2.9, lava: 22, hit: 28, heal: 3, full: 2, tip: "크게 건너뛰고 반음 별이 섞여요" },
-    { n: "초월", note: .55, cnt: 8, leap: [1, 2, 3, 3, 4], half: .3, reach: .5, win: .14, gap: 1.9, rk: 1, both: .7, big: 9, grace: .35, fall: 3.4, lava: 26, hit: 32, heal: 3, full: 1.8, tip: "가장 빠르고 좁아요 · 숨은 아주 짧게" }];
+    { n: "보통", note: .9, cnt: 5, leap: [1], half: 0, reach: .85, win: .28, gap: 2.6, rk: .65, both: 0, big: 3, grace: 1, fall: 1, lava: 12, hit: 22, heal: 5, full: 2.5, tip: "오래 쉬면 용암으로 내려가고 큰 운석이 나와요" },
+    { n: "어려움", note: .9, cnt: 5, leap: [1, 1, 1, 2], half: 0, reach: .85, win: .28, gap: 2.5, rk: .75, both: .15, big: 4, grace: .6, fall: 2, lava: 15, hit: 22, heal: 5, full: 2.5, tip: "쉬면 빨리 내려가고 큰 운석이 더 나와요" },
+    { n: "전설", note: .74, cnt: 6, leap: [1, 1, 2, 2], half: 0, reach: .7, win: .22, gap: 2.3, rk: .85, both: .35, big: 5, grace: .5, fall: 2.6, lava: 18, hit: 25, heal: 4, full: 2.2, tip: "별이 촘촘하고 음이 건너뛰어요" },
+    { n: "신화", note: .64, cnt: 7, leap: [1, 2, 2, 3], half: .15, reach: .6, win: .18, gap: 2.1, rk: .9, both: .5, big: 6, grace: .4, fall: 2.9, lava: 22, hit: 28, heal: 3, full: 2, tip: "크게 건너뛰고 반음 별이 섞여요" },
+    { n: "초월", note: .55, cnt: 8, leap: [1, 2, 3, 3, 4], half: .3, reach: .5, win: .14, gap: 1.9, rk: 1, both: .7, big: 7, grace: .35, fall: 3.4, lava: 26, hit: 32, heal: 3, full: 1.8, tip: "가장 빠르고 좁아요 · 숨은 아주 짧게" }];
   const rng = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   /* (12/14 사용자 '한 판 더 할 때 멜로디 라인이 동일하지 않게') 판마다 새로 지음: 한 줄은 '도레미…' 계단 위를 걷되 가던 방향을 되도록 이어 가서 노래처럼 굽이침. 같은 줄은 한 판에 두 번 안 나오고 직전 판과도 겹치지 않음 */
   let lastTune = [];
@@ -82,7 +83,7 @@
   /* 운석: 별 길(앞뒤 별까지)에서 gap반음 넘게 떨어진 곳에만 둠(별을 따라 부르면 안 부딪힘) · 줄 사이 숨 쉬는 자리에는 없음. 큰 운석(b)는 별 길을 막고 레이저로 깨거나 돌아감 */
   function stage(dif, seed) {
     const D = DIFF[dif], rnd = rng(seed), T = tuneOf(dif, rnd), star = T.flatMap((m, l) => m.map((x, k) => ({ t: LEAD + l * LINE + k * D.note, m: x, l, end: k === D.cnt - 1 }))), big = [], rocks = [];
-    const ls = Array.from({ length: LINES - 1 }, (_, i) => i + 1); while (big.length < D.big) { const l = ls.splice(Math.floor(rnd() * ls.length), 1)[0], c = D.cnt >> 1; big.push({ t: LEAD + l * LINE + (c - .5 + D.cnt % 2) * D.note, m: (T[l][c - 1 + D.cnt % 2] + T[l][c + D.cnt % 2]) / 2, r: 1.5, b: 1 }); }
+    const ls = Array.from({ length: LINES - 1 }, (_, i) => i + 1); while (big.length < D.big && ls.length) { const l = ls.splice(Math.floor(rnd() * ls.length), 1)[0], c = D.cnt >> 1; big.push({ t: LEAD + l * LINE + (c - .5 + D.cnt % 2) * D.note, m: (T[l][c - 1 + D.cnt % 2] + T[l][c + D.cnt % 2]) / 2, r: 1.5, b: 1 }); }
     star.forEach((s, i) => { if ((D.fall && (!i || star[i - 1].l !== s.l)) || rnd() > D.rk || big.some((b) => Math.abs(b.t - s.t) < 1.2)) return;   // 내려가는 난이도는 줄 첫 별의 운석도 뺌
       const near = star.filter((q) => Math.abs(q.t - s.t) < D.note * 1.1).map((q) => q.m), hi = Math.max(...near) + D.gap + .1 + rnd() * .9, lo = Math.min(...near) - D.gap - .1 - rnd() * .9, ok = [hi, lo].filter((m) => m >= -3.6 && m <= 8.4); if (!ok.length) return;
       const zero = ok.find((m) => Math.abs(m) < 1.6); (rnd() < D.both ? ok : [zero != null && rnd() < .7 ? zero : ok[Math.floor(rnd() * ok.length)]]).forEach((m) => rocks.push({ t: s.t, m: Math.round(m * 10) / 10 })); });

@@ -71,10 +71,11 @@
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
   const line = (p) => `${label(p)} — ${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
+  const starPct = (p) => Math.min(100, Math.round(100 * N(p.v) / (N(p.n) || 9)));   // 판 길이가 바뀌어도(12/20 80→60초) 예전 판과 견줄 수 있게 모은 별은 비율로
   const key = (p) => p.g + (p.g === "fall" || p.g === "star" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
   function groups(days) {   // 종목·난이도별: 판 수·시간·처음→최근·최고(끝까지 한 판만)
     const m = new Map(); plays(days).sort((a, b) => a.t - b.t).forEach((p) => { const k = key(p); if (!m.has(k)) m.set(k, { p, n: 0, s: 0, done: [] }); const o = m.get(k); o.n++; o.s += N(p.s); if (p.e) o.done.push(p); });
-    return [...m.values()].map((o) => { const low = o.p.g === "auto" || o.p.g === "slide", v = o.done.map((p) => N(p.v)), u = low ? "센트" : o.p.g === "fall" ? "점" : o.p.g === "vdef" ? "마리" : "개";
+    return [...m.values()].map((o) => { const low = o.p.g === "auto" || o.p.g === "slide", v = o.done.map((p) => p.g === "star" ? starPct(p) : N(p.v)), u = low ? "센트" : o.p.g === "star" ? "%" : o.p.g === "fall" ? "점" : o.p.g === "vdef" ? "마리" : "개";
       const er = o.done.filter((p) => N(p.h));   // 스페이스소닉은 배율·클리어에 따라 점수가 크게 달라 '평균 오차'로 변화를 봄
       return { name: label(o.p.g === "star" ? Object.assign({}, o.p, { d: N(o.p.d) }) : o.p), e0: er.length ? N(er[0].a) : null, e1: er.length ? N(er[er.length - 1].a) : null, en: er.length, n: o.n, s: o.s, u, low, done: v.length, wins: o.done.filter((p) => p.w).length, first: v[0], last: v[v.length - 1], best: v.length ? (low ? Math.min(...v) : Math.max(...v)) : null, g: o.p.g }; }).sort((a, b) => b.s - a.s);
   }
@@ -110,13 +111,13 @@
     const w = who(), P = mineOf(w), V = store("sn_vdef"), so = store("sn_play").sonic || {}, t0 = now() / 1000;
     const wk = P.filter((p) => p.t > t0 - 7 * 86400), had = (g) => wk.filter((p) => p.g === g).length;
     /* 무엇이 늘었나: 같은 게임·같은 난이도끼리만 비교(난이도가 바뀌면 숫자가 달라지므로). 가장 많이 한 것 */
-    const M = new Map(); P.filter((p) => p.t > t0 - HOLD * 86400).forEach((p) => { const v = p.g === "fall" && N(p.h) && p.a != null ? N(p.a) : p.g === "vdef" && p.a != null ? N(p.a) : p.g === "star" && p.e && N(p.n) ? N(p.v) : null; if (v == null) return; const k = key(p); if (!M.has(k)) M.set(k, { p, v: [] }); M.get(k).v.push(v); });
+    const M = new Map(); P.filter((p) => p.t > t0 - HOLD * 86400).forEach((p) => { const v = p.g === "fall" && N(p.h) && p.a != null ? N(p.a) : p.g === "vdef" && p.a != null ? N(p.a) : p.g === "star" && p.e && N(p.n) ? starPct(p) : null; if (v == null) return; const k = key(p); if (!M.has(k)) M.set(k, { p, v: [] }); M.get(k).v.push(v); });
     const top = [...M.values()].sort((a, b) => b.v.length - a.v.length)[0]; let main = null;
     if (top && top.v.length > 1) { const v = top.v, k = Math.min(3, v.length >> 1), av = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length), low = top.p.g === "fall", a = av(v.slice(0, k)), b = av(v.slice(-k));
-      main = { name: top.p.g === "fall" ? `소닉 ${DIF[N(top.p.d)] || DIF[0]}` : top.p.g === "star" ? `스타 ${DIF[N(top.p.d)] || DIF[0]}` : `${DRG[top.p.l] || "드래곤"} ${VDIF[N(top.p.d)] || VDIF[0]}`, what: low ? "음정 차이" : top.p.g === "star" ? "모은 별" : "음정 정확도", u: low ? "센트" : top.p.g === "star" ? "개" : "%", a, b, up: low ? b < a : b > a, n: v.length, line: v.slice(-12).map((x) => low ? -x : x) }; }
-    const c = so.clear || {}, son = DIF.map((x, i) => i).filter((i) => c[i] === true || c[i] === 1).pop(), bs = Math.max(0, ...Object.values(so.best || {}).map(N)), star = Math.max(0, N((store("sn_play").star || {}).best), ...P.filter((p) => p.g === "star").map((p) => N(p.v)));
+      main = { name: top.p.g === "fall" ? `소닉 ${DIF[N(top.p.d)] || DIF[0]}` : top.p.g === "star" ? `스타 ${DIF[N(top.p.d)] || DIF[0]}` : `${DRG[top.p.l] || "드래곤"} ${VDIF[N(top.p.d)] || VDIF[0]}`, what: low ? "음정 차이" : top.p.g === "star" ? "모은 별" : "음정 정확도", u: low ? "센트" : "%", a, b, up: low ? b < a : b > a, n: v.length, line: v.slice(-12).map((x) => low ? -x : x) }; }
+    const c = so.clear || {}, son = DIF.map((x, i) => i).filter((i) => c[i] === true || c[i] === 1).pop(), bs = Math.max(0, ...Object.values(so.best || {}).map(N)), sp = Math.max(0, ...P.filter((p) => p.g === "star").map(starPct)), sb = N((store("sn_play").star || {}).best), star = sp ? `별 최고 ${sp}%` : sb ? `최고 별 ${sb}개` : "";
     const won = (d) => Math.max(-1, ...VK.map((k, i) => (V.clear || {})[d + "|" + k] ? i : -1), ...P.filter((p) => p.g === "vdef" && p.l === d && p.w).map((p) => N(p.d))), rank = (i) => i < 3 ? i : i === 3 ? 2.5 : i, dr = Object.keys(DRG).map((d) => [d, won(d)]).sort((a, b) => rank(b[1]) - rank(a[1]))[0];
-    return { n: wk.length, s: wk.reduce((a, p) => a + N(p.s), 0), all: P.length, main, tiles: [["fall", "소닉", son != null ? `${DIF[son]} 클리어` : bs ? `최고 ${num(bs)}점` : "", had("fall")], ["star", "스타", star ? `최고 별 ${star}개` : "", had("star")], ["vdef", "드래곤", dr[1] >= 0 ? `${DRG[dr[0]]} ${VDIF[dr[1]]} 승리` : P.some((p) => p.g === "vdef") ? "도전 중" : "", had("vdef")]] };
+    return { n: wk.length, s: wk.reduce((a, p) => a + N(p.s), 0), all: P.length, main, tiles: [["fall", "소닉", son != null ? `${DIF[son]} 클리어` : bs ? `최고 ${num(bs)}점` : "", had("fall")], ["star", "스타", star, had("star")], ["vdef", "드래곤", dr[1] >= 0 ? `${DRG[dr[0]]} ${VDIF[dr[1]]} 승리` : P.some((p) => p.g === "vdef") ? "도전 중" : "", had("vdef")]] };
   }
   function board() {
     const g = growth(), m = g.main, any = g.all || g.tiles.some((t) => t[2]); if (!any) return `<div class="gmGr non">🌱 한 판만 해도 여기에 내 성장이 쌓여요</div>`;
