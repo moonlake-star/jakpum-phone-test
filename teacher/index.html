@@ -427,6 +427,8 @@
   #toast::before { content:""; position:absolute; left:14px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#ffb86b; box-shadow:0 0 8px rgba(255,184,107,.8); }
   #toast.on { opacity:1; transform:translate(-50%, 0); }
   body.v2 #toast { bottom:calc(118px + env(safe-area-inset-bottom)); } body.v2.miniOn #toast { bottom:calc(250px + env(safe-area-inset-bottom)); }
+  /* (12/21 사용자 '위 버튼을 누르면 팝업 글씨가 맨 아래 버튼들을 가려') 전달 창이 열려 있으면 안내는 화면 위(창 위 어두운 곳)에 */
+  body.v2send #toast { top:calc(14px + env(safe-area-inset-top)); bottom:auto; transform:translate(-50%, -12px); z-index:10050; } body.v2send #toast.on { transform:translate(-50%, 0); }
   .hidden { display:none; }
   /* 재생바가 '뿅' 생기지 않고 아래로 펼쳐지게(2026-10-27 사용자 요청) */
   .tpslot { overflow:hidden; max-height:0; opacity:0; transform:translateY(-6px); transition:max-height .32s ease, opacity .25s ease, transform .32s ease; }
