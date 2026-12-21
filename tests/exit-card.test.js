@@ -9,7 +9,7 @@ const M = new Function("noteName", "performance", "localStorage", T.slice(a, b) 
 // 1) 기록 → 닫기(디스크 저장) → 다시 열기 = 이어 씀
 let state = JSON.stringify({ fx: [], te: [], ne: null });
 const o = { histKey: "mk:1", histGet: () => state, histSet: async (s) => { state = s; }, onFix: (f) => { state = JSON.stringify({ fx: [f], te: [], ne: null }); } };
-let h = M.mkHist(o, () => {}); h.o.onFix({ t0: 1, t1: 2, midi: 60 }); h.o.onFix({ t0: 1, t1: 2, midi: 62 });
+let h = M.mkHist(o, () => {}); h.o.onFix({ t0: 1, t1: 2, midi: 60 }); h.o.onFix({ t0: 3, t1: 4, midi: 62 });
 assert.strictEqual(h.S.length, 3); h.keep(true);
 assert.ok(store.tune_hist_v1 && JSON.parse(store.tune_hist_v1)["mk:1"].S.length === 3, "기기에 보관");
 let h2 = M.mkHist(o, () => {}); assert.strictEqual(h2.S.length, 3, "다시 열면 이어 씀"); assert.strictEqual(h2.ptr, 2); assert.ok(h2.canU());
@@ -20,7 +20,7 @@ const h3 = M.mkHist(o, () => {}); assert.strictEqual(h3.S.length, 1, "상태가 
 // 3) 다른 곡 키 = 따로
 const h4 = M.mkHist({ ...o, histKey: "mk:2" }, () => {}); assert.strictEqual(h4.S.length, 1);
 // 4) 50단계까지만
-const o5 = { ...o, histKey: "mk:5" }; const h5 = M.mkHist(o5, () => {}); for (let i = 0; i < 70; i++) h5.o.onFix({ t0: 1, t1: 2, midi: 40 + i }); h5.keep(true);
+const o5 = { ...o, histKey: "mk:5" }; const h5 = M.mkHist(o5, () => {}); for (let i = 0; i < 70; i++) h5.o.onFix({ t0: 2 * i, t1: 2 * i + 1, midi: 40 + i }); h5.keep(true);
 assert.strictEqual(JSON.parse(store.tune_hist_v1)["mk:5"].S.length, 50, "50단계");
 // 5) 고친 곳 세기
 const base = JSON.stringify({ fx: [{ t0: 1, t1: 2, midi: 60 }], te: [], ne: null });
