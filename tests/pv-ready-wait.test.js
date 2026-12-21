@@ -25,3 +25,8 @@ assert.ok(T.includes('sc("뒤길이", tOut, { step: 0.02, min: -(L0 + 0.6), max:
 assert.ok(T.includes("const lo = Math.max(0.06, L0 * 0.3), hi = L0 * 2;"));
 assert.ok(H.includes("job.fin = true; job.err = true;") && H.includes("pvNoWait: () => { mkPlay._w0 = 1; }") && T.includes("o.pvNoWait && o.pvNoWait()"));
 console.log("pv-ready-wait ok");
+// (12/21 사용자 '수정 후 처음 재생할 때 음이 끊기고 튐') 작업이 끝난 트랙만 다시 계산 · 바뀐 트랙만 갈아 끼움
+assert.ok(H.includes("function pvStale(n) { const o = mkPv.orig[n]; if (o) o.sig = \"?\"; }"));
+assert.ok(!/setTimeout\(\(\) => \{[^}]*for \(const o of Object\.values\(mkPv\.orig\)\) o\.sig = "\?"/.test(H.slice(H.indexOf("async function pvRunQ("), H.indexOf("function pvReadyRange("))), "다른 트랙까지 다시 쓰지 않음");
+assert.ok(H.includes("if (ch && mkPlaying) for (const t of chT) mkSwapTracks(t);"), "바뀐 트랙만 갈아 끼움");
+console.log("pv-stale ok");

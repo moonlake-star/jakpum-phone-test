@@ -6874,6 +6874,10 @@ function pvAud(n) { try { return typeof mkLastGain !== "undefined" && mkLastGain
 function pvQueue(key, name, t, fn, warp, rg) {
   let done; const pr = new Promise((r) => { done = r; }); (PVP.wait || (PVP.wait = [])).push({ key, name, t, fn, done, warp: warp || null, t0: rg ? rg[0] : t, t1: rg ? rg[1] : t });
   PVP.pend.set(key, pr); PVP.jobs.push(pr); pvRunQ(); return pr; }
+// (12/21 사용자 '수정 후 처음 재생할 때 음이 끊기고 튐') 예전: 어느 트랙 작업이 끝나든 모든 트랙을 '다시 계산'으로 표시 → 지금 듣는 트랙까지 재생 중에
+//   소리를 원래대로 되돌렸다 다시 써넣고(그 사이를 재생이 읽으면 튐) 모든 트랙을 갈아 끼웠음. 듣는 트랙을 먼저 만들게 바꾼 뒤엔 나머지 두 트랙이 재생 중에 끝나며 더 자주 일어남
+//   → 작업이 끝난 그 트랙만 다시 계산, 갈아 끼우기도 바뀐 트랙만
+function pvStale(n) { const o = mkPv.orig[n]; if (o) o.sig = "?"; }
 async function pvRunQ() {
   if (PVP.running) return; PVP.running = true;
   try { while ((PVP.wait || []).length) {
@@ -6884,9 +6888,11 @@ async function pvRunQ() {
       const j = PVP.wait.shift(); PVP.cur = j;
       try { await j.fn(); } catch (e) { PVP.cache.set(j.key, null); console.warn("Praat 구간 실패(간이 소리로 계속)", e); }
       PVP.cur = null; PVP.pend.delete(j.key); j.done();
-      if (!PVP.wait.some((w) => w.name === j.name && (w.warp ? w.warp() : pvLiveKey(w.key)))) { PVP.apPend = (PVP.apPend || 0) + 1; setTimeout(() => { PVP.apPend--; for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} if (!PVP.pend.size) PVP.flush(); }, 0); }   // ④
+      if (PVP.wait.some((w) => w.name === j.name && (w.warp ? w.warp() : pvLiveKey(w.key)))) (PVP.ran || (PVP.ran = new Set())).add(j.name);   // 아직 반영 안 된 트랙(남은 일이 나중에 건너뛰어지면 마지막에 반영)
+      else { if (PVP.ran) PVP.ran.delete(j.name); PVP.apPend = (PVP.apPend || 0) + 1; setTimeout(() => { PVP.apPend--; pvStale(j.name); try { pvApplyAll(); } catch {} if (!PVP.pend.size) PVP.flush(); }, 0); }   // ④
     } } finally { PVP.running = false; }
-  if (!PVP.pend.size) { PVP.jobs.length = 0; setTimeout(() => { for (const o of Object.values(mkPv.orig)) o.sig = "?"; try { pvApplyAll(); } catch {} PVP.flush(); }, 0); }   // (독립 검토) 다 끝나면 한 번 더 반영(건너뛴 일 뒤에 남은 소리도 빠짐없이)
+  const ran = PVP.ran || new Set(); PVP.ran = null;   // (독립 검토) 화음 작업이 남아 있어도 비움 — 다음에 엉뚱한 트랙을 다시 쓰지 않게
+  if (!PVP.pend.size) { PVP.jobs.length = 0; setTimeout(() => { for (const n of ran) pvStale(n); try { pvApplyAll(); } catch {} PVP.flush(); }, 0); }   // (독립 검토) 다 끝나면 한 번 더 반영(건너뛴 일 뒤에 남은 소리도 빠짐없이)
 }
 // (12/21 사용자 '방금 고친 곳 듣기를 누를 때 바로 재생하지 말고, 소리 반영까지 시간이 걸리면 모래시계') 지금 듣는 트랙의 [a, b]초 소리가 고친 그대로 다 만들어졌나
 //   ① 엔진을 아직 불러오는 중 ② 곡 전체 보정 조각(FULL) 중 이 구간이 남음 ③ 이 구간에 걸친 구간 작업(높이·타이밍)이 줄에 있거나 만드는 중 → 아직
@@ -7246,7 +7252,7 @@ function voiceTone(t0, t1, midi, src_, cv_) {   // src_·cv_ = 화음(없으면 
     stop(fast) { const t = mkCtx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fast ? 0.02 : 0.08)); s.stop(t + 0.12); } catch {} if (vtNow === h) vtNow = null; audioIdle(); } };
   return (vtNow = h);
 }
-function pvApplyAll() { try { pvTimePlan(); } catch (e) { console.warn("타이밍 미리듣기", e); mkPv.tplan = { sig: "", regs: [] }; } let ch = false; for (const n of Object.keys(mkTracks)) if (pvApply(n)) ch = true; if (ch) mkPhone = null; if (ch && mkPlaying) mkSwapTracks(); return ch; }   // (11/12) 고친 소리도 멈췄다 다시 틀지 않고 끊김 없이 이어 받음   // 재생 중이면 같은 자리에서 다시(바뀐 소리로)
+function pvApplyAll() { try { pvTimePlan(); } catch (e) { console.warn("타이밍 미리듣기", e); mkPv.tplan = { sig: "", regs: [] }; } let ch = false; const chT = []; for (const n of Object.keys(mkTracks)) if (pvApply(n)) { ch = true; chT.push(mkTracks[n]); } if (ch) mkPhone = null; if (ch && mkPlaying) for (const t of chT) mkSwapTracks(t); return ch; }   // (11/12) 고친 소리도 멈췄다 다시 틀지 않고 끊김 없이 이어 받음   // 재생 중이면 같은 자리에서 다시(바뀐 소리로)
 function mkStop() { for (const t of Object.values(mkTracks)) { try { t.src?.stop(); } catch {} t.src = null; } mkPlaying = false; try { Brand.focusHold?.("mk", false); } catch {} audioIdle(); }
 // (11/05 사용자 '에어팟: 이 앱에서 재생하다 다른 앱을 재생하면 볼륨 조절이 한동안 안 먹다가 갑자기 먹음') 소리 장치를 다 쓰고도 계속 열어 두면 블루투스가 이 앱 소리 연결을 안 놓아서,
 // 재생이 멈추고 1.5초 지나면(그리고 화면을 벗어나면) 소리 장치를 쉬게 함 — 다시 재생할 때 자동으로 깨움
