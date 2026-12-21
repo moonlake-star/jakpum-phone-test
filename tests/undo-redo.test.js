@@ -10,7 +10,7 @@ let changed = 0; let now = 1000; const perf = { now: () => now };
 const mkHist = new Function("noteName", "performance", T.slice(a, b) + "; return mkHist;")((m) => "N" + m, perf);
 const h = mkHist(o, () => changed++);
 assert.deepStrictEqual([h.canU(), h.canR(), h.L.length], [false, false, 1]);
-h.o.onFix({ t0: 12, t1: 13, midi: 60 }); now += 2000; h.o.onFix({ t0: 12, t1: 13, midi: 62 }); now += 2000; h.o.onFixMany([{ t0: 1, t1: 2 }, { t0: 3, t1: 4 }]);
+h.o.onFix({ t0: 12, t1: 13, midi: 60 }); now += 2000; h.o.onFix({ t0: 14, t1: 15, midi: 62 }); now += 2000; h.o.onFixMany([{ t0: 1, t1: 2 }, { t0: 3, t1: 4 }]);
 assert.strictEqual(h.S.length, 4, "세 번 고침 = 세 칸"); assert.ok(h.L[1].includes("0:12") && h.L[1].includes("N60") && h.L[3].includes("2음"), "이름표: 시각·음·개수");
 // 0.5초 안에 이어진 호출(나누기가 두 번 저장하는 경우 등)은 한 칸
 now += 100; h.o.onTime({ t0: 5 }); now += 100; h.o.onAdv(); assert.strictEqual(h.S.length, 4, "0.5초 안에 이어진 건 앞 칸에 합침"); assert.ok(h.L[3].includes("디테일"), "합친 칸 이름표는 마지막 고침");
