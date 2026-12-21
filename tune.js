@@ -241,7 +241,7 @@
   function runHead(cv, kt, t0, fxOf) { const P = cv.pts || []; let lo = 0, hi = P.length; while (lo < hi) { const m = (lo + hi) >> 1; if (+P[m][0] < t0 - 1e-6) lo = m + 1; else hi = m; } if (!P[lo]) return t0;
     const c = P[lo][kt], f = fxOf(+P[lo][0]); let i = lo; while (i > 0 && P[i - 1][kt] === c && P[i][0] - P[i - 1][0] < BAR_GAP && t0 - P[i - 1][0] < 4 && fxOf(+P[i - 1][0]) === f) i--; return +P[i][0]; }
   // (12/14 사용자 '이 음은 그 음의 연장선 — "-"가 들어가면') 새 글자 없이 앞 글자를 이어 부르며 높이만 바뀐 블록의 시작들 — 블록 위에만 '-'(아래 가사창·저장 자료에는 없음)
-  //  조건: 앞 블록과 0.15초 안에 이어짐 · 다음 글자까지 0.15초 이상 남음 · 이음 자리에 자음(ㅅ·ㅊ 등) 소리 없음 · 앞 글자 구간 안
+  //  조건: 앞 블록과 0.15초 안에 이어짐 · 다음 글자까지 0.2초 이상 남음 · 이음 자리에 자음(ㅅ·ㅊ 등) 소리 없음 · 앞 글자 구간 안
   function noteRuns(cv) { const kt = tgCol(cv), R = []; let r = null; if (kt) for (const p of cv.pts || []) { if (p[kt] == null) continue; const t = +p[0], c = +p[kt]; if (r && r.c === c && t - r.b < BAR_GAP) { r.b = t; r.n++; } else R.push(r = { a: t, b: t, c, n: 1 }); } return R; }
   // (12/14 사용자 '이런 구간에선 "-"가 더 나오게') 자동 보정이 정음을 안 정한 곳(회색 점선 블록)도 0.14초 넘게 머물렀으면 음 하나로 셈
   function sungRuns(cv) { const R = noteRuns(cv), kt = tgCol(cv), gh = typeof ghostsOf === "function" && kt ? ghostsOf(cv, kt) : []; return gh.filter(g => g.t1 - g.t0 >= 0.14).map(g => ({ a: g.t0, b: Math.max(g.t0, g.t1 - 0.04), c: g.c, n: 2 })).concat(R).sort((x, y) => x.a - y.a); }
@@ -252,7 +252,7 @@
       // (12/14 사용자 '붙어 있던 음절을 이동시키면 그 사이에 "-"가 자동으로') 사람이 옮긴 글자 바로 앞의 빈 블록: 소리가 잠깐 끊겼거나 자음이 끼어도, 같은 높이여도 '-'(사람이 '여기가 글자 시작이 아님'을 정해 준 자리)
       const hm = (q) => !!(q && q.wd && q.wd.m), hand = (hm(n) || hm(x)) && ((n && x.wd === n.wd) || b.a - p.b <= 0.25), jo = b.a - p.b <= 0.15 || joined(p.b, b.a); if (!hand && (!jo || Math.abs(b.c - p.c) < 50)) continue;
       if (x.e < b.a && !hand && !(b.a - x.e < 1.5 && joined(Math.min(x.e, p.a), b.a))) continue;
-      const end = Math.min(te, n ? Math.min(n.t, vt(n)) : 1e9); if (end - b.a < (hand ? 0.1 : 0.15)) continue;
+      const end = Math.min(te, n ? Math.min(n.t, vt(n)) : 1e9); if (end - b.a < (hand ? 0.1 : 0.2)) continue;   // (12/21 사용자 '~가 조금 자주 나옴, 가까운 구간에선 안 나와도') 다음 글자까지 0.15→0.2초 이상 남아야
       if (!hand && U.some(u => +u[0] < b.a + 0.06 && +u[1] > p.b - 0.02)) continue;
       out.push({ t: b.a, c: b.c, p: x }); } return out; }
   // 사람이 넣고 뺀 '-'(cv.lyr.dash = [{t} 넣음 · {t, off:1} 자동을 뺌], t = 블록 시작 초)까지 합친 것
