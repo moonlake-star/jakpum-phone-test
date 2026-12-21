@@ -268,7 +268,8 @@
   function lyrDashes(cv, S) { const R = sungRuns(cv), M = (cv.lyr && Array.isArray(cv.lyr.dash) ? cv.lyr.dash : []).filter(d => d && isFinite(+d.t)), near = (a, b) => Math.abs(a - b) < DASH_NEAR;
     const out = melis(cv, S, R).filter(d => !M.some(m => near(+m.t, d.t))); for (const m of M) if (!m.off) { const r = R.filter(x => near(x.a, +m.t)).sort((a, b) => Math.abs(a.a - m.t) - Math.abs(b.a - m.t))[0]; out.push({ t: r ? r.a : +m.t, man: 1 }); }
     return { R, D: out.sort((a, b) => a.t - b.t) }; }
-  const sylBd = (q, n, b) => { const c = Array.isArray(q) ? q[2] : null; if (!Array.isArray(c) || c.length !== n) return null; const r = c.map(Number); for (let i = 0; i < n; i++) if (!isFinite(r[i]) || (i && r[i] < r[i - 1])) return null; return b > r[n - 1] ? [...r, b] : null; };
+  // (12/21 사용자 '뒷부분에 노래 더 있는데 가사가 다 ~') 줄 끝 글자가 다음 가사 없는 뒤 노래로 끌려간 자료(0.3초 간격 글자 뒤 17초) → 그 글자부터는 앞 글자 바로 뒤로, 낱말 끝도 거기서 1.6초까지(서버 clip_lyrics.col_jump와 같은 기준)
+  const sylBd = (q, n, b) => { const c = Array.isArray(q) ? q[2] : null; if (!Array.isArray(c) || c.length !== n) return null; const r = c.map(Number); for (let i = 0; i < n; i++) if (!isFinite(r[i]) || (i && r[i] < r[i - 1])) return null; if (n > 1) { const g = []; for (let k = 1; k < n - 1; k++) g.push(r[k] - r[k - 1]); g.sort((u, v) => u - v); const md = g.length ? g[g.length >> 1] : 0.35; if (r[n - 1] - r[n - 2] > Math.max(8, 10 * md)) { r[n - 1] = r[n - 2] + Math.min(0.6, Math.max(0.2, md)); b = Math.min(b, r[n - 1] + 1.6); } }   /* 끝 글자만 십몇 초 뒤로 끌려간 것 → 앞 글자 옆으로(앞 글자를 몇 초 끈 것은 그대로) */ return b > r[n - 1] ? [...r, b] : null; };
   // (12/11 사용자 '하나씩 제보·수동 수정은 힘듦 → 글자 시작 찍기') 글자 하나의 시작을 tn(초)으로: 그 낱말의 글자 시각을 셋째 칸에 모두 적고(안 건드린 글자는 지금 그려진 자리 그대로) 넷째 칸 "m"
   //  낱말이 줄 첫 낱말이면 줄 시작도 같이 · 원본 가사(cv.lyr.lines)를 고침 → 저장은 부르는 쪽 · 되돌리기용 이전 값을 돌려줌
   function lyrMove(cv, q, ci, tn) {
