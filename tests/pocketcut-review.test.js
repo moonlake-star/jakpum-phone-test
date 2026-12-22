@@ -19,6 +19,10 @@ const f = R.build(fr, [{ do: "cap_text", i: 0, x: "가".repeat(50) }, { do: "cam
 assert.deepStrictEqual(f.acts, [{ do: "cap_text", i: 0, x: "가".repeat(40) }, { do: "cam", v: 200 }, { do: "fx", t: 3.2, k: "punch" }, { do: "fx", t: 5, k: "shake" }]);
 assert.ok(R.label({ do: "cam", v: 60 }, fr).includes("60%") && R.label({ do: "fx", k: "close", t: 61 }, fr).includes("1:01 가까이"));
 assert.strictEqual(fs.readFileSync(root + "/pocketcut/ver.txt", "utf8").trim(), /const PAGE_V = "(\d+)"/.exec(P)[1], "화면 번호와 ver.txt가 같아야 함(다르면 폰이 계속 다시 불러옴)");
+const MF = JSON.parse(fs.readFileSync(root + "/pocketcut/manifest.webmanifest", "utf8"));   // 앱 설치(12/23): 설명 파일·아이콘 실제 파일
+assert.ok(P.includes('<link rel="manifest" href="manifest.webmanifest">') && MF.display === "standalone" && MF.start_url === "./" && MF.scope === "./");
+assert.ok(MF.icons.some(i => i.sizes === "512x512") && MF.icons.every(i => fs.existsSync(root + "/pocketcut/" + i.src)));
+assert.ok(fs.readFileSync(root + "/pocketcut/sw.js", "utf8").includes("fetch") && !/caches\.|respondWith/.test(fs.readFileSync(root + "/pocketcut/sw.js", "utf8")));
 assert.ok(P.includes('id="frameBox"') && P.includes("data-fx="));
 assert.ok(/^\d+_[a-z0-9]+\.json$/.test(R.reqName()));
 

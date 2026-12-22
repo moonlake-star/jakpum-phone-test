@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>포켓컷 검수</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon/192.png">
+<meta name="theme-color" content="#1f1f23">
 <style>
   :root { --bg: #2a2a2e; --card: #36363c; --fg: #f3f3f3; --dim: #b9b9c0; --link: #ffe14d; --ok: #7cff66; --bad: #ff7b7b; }
   * { box-sizing: border-box; }
@@ -74,7 +77,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "7";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "8";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -334,6 +337,7 @@ async function start() {
     if (k && list.items.some(x => x.key === k)) { history.replaceState(null, "", location.pathname); openItem(k); } else renderList(); watch(); }
   catch (e) { $("vList").innerHTML = `<div class="card">${esc(e.message)}</div>`; show("list"); say(e.message, 5000); }
 }
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});   // 폰 바탕화면에 앱으로 설치되게
 start();
 </script>
 </body>
