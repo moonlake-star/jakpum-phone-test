@@ -37,7 +37,14 @@
       : a.do === "note" ? `${R.clock(a.t)} 부근: ${a.x}` : a.do === "cam" ? `카메라 움직임 ${a.v}%` : a.do === "fx" ? `${R.clock(a.t)} ${R.FX[a.k] || "효과"}`
       : a.v === "drop" ? "버림" : "채택";
   };
-  R.badge = (st) => ({ "검수 대기": "#ffd84d", "수정본 도착": "#7cff66", "고치는 중": "#4ae3ff", "채택": "#9ad", "버림": "#888", "고치기 실패": "#ff7b7b", "보류": "#ffb347" })[st] || "#ccc";
+  // 보이는 상태(12/23 '수정 중인 영상은 수정 중으로'): 보낸 뒤 노트북이 아직 안 가져갔어도(판·상태가 보낼 때 그대로) '수정 중',
+  // 30분 넘게 그대로면 '수정 대기'(노트북이 꺼져 있을 수 있음). 채택·버림만 보낸 것은 '반영 중'. 노트북이 쓰는 '고치는 중'도 '수정 중'으로 보인다.
+  R.view = (it, p, now) => {
+    if (p && p.rev === it.rev && it.state === p.st) return p.v ? "반영 중" : now - p.at > 30 * 60e3 ? "수정 대기" : "수정 중";
+    return it.state === "고치는 중" ? "수정 중" : it.state;
+  };
+  R.waiting = (st) => ["수정 중", "수정 대기", "반영 중", "다시 시도 대기"].includes(st);
+  R.badge = (st) => ({ "검수 대기": "#ffd84d", "수정본 도착": "#7cff66", "고치는 중": "#4ae3ff", "수정 중": "#4ae3ff", "수정 대기": "#ffb347", "반영 중": "#4ae3ff", "채택": "#9ad", "버림": "#888", "고치기 실패": "#ff7b7b", "보류": "#ffb347" })[st] || "#ccc";
   R.reqName = () => Date.now() + "_" + Math.random().toString(36).slice(2, 8) + ".json";
   if (typeof module !== "undefined") module.exports = R; else g.PCR = R;
 })(this);

@@ -3,7 +3,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
-  .replace('<script src="review.js?v=4"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+  .replace('<script src="review.js?v=5"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
 const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg", prev: "p2_short_03_r9.mp4",
   caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
   { key: "f:A", edit: "frame_A", title: "틀형 · 첫 촬영", form: "short", rev: 1, dur: 34, state: "검수 대기", fixes: 0, video: "f_A_r1.mp4", frame: { cam: 100 },
@@ -80,6 +80,7 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   const srt = (x) => x.map(y => JSON.stringify(y)).sort();
   assert.deepStrictEqual(srt(body.acts), srt([{ do: "cap_text", i: 0, x: "고음 실화?" }, { do: "cap_del", i: 1 }, { do: "drop_scene", id: "c2" }]));
   assert.strictEqual(body.key, "p2:short_03"); assert.strictEqual(body.rev, 9);
+  assert.ok(d.getElementById("oneInfo").textContent.startsWith("수정 중") && JSON.parse(w.localStorage.getItem("pc_sent"))["p2:short_03"].rev === 9);
   assert.ok(d.getElementById("basket").classList.contains("hidden"));
   d.getElementById("keep").click(); await wait(50);
   assert.ok(calls.filter(c => c.u.includes("upload/drive")).length === 2);
