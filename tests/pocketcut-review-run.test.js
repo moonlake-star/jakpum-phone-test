@@ -3,9 +3,11 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
-  .replace('<script src="review.js?v=3"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+  .replace('<script src="review.js?v=4"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
 const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg",
   caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
+  { key: "f:A", edit: "frame_A", title: "틀형 · 첫 촬영", form: "short", rev: 1, dur: 34, state: "검수 대기", fixes: 0, video: "f_A_r1.mp4", frame: { cam: 100 },
+    caps: [{ i: 0, t: 1, e: 3, x: "첫 마디 / 둘째 줄", m: 40, k: "say" }], scenes: [{ i: 0, id: "0", t0: 0, t1: 34 }] },
   { key: "p2:long_01", edit: "long_01", title: "롱폼 하나", form: "long", rev: 9, dur: 300, state: "수정본 도착", fixes: 2, video: "v.mp4", caps: [], scenes: [{ i: 0, id: "c9", t0: 0, t1: 300 }] }] };
 (async () => {
   const calls = [];
@@ -26,9 +28,9 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   const w = dom.window, d = w.document, wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
   await wait(80);
   const cards = d.querySelectorAll("#vList .card[data-k]");
-  assert.strictEqual(cards.length, 2); assert.ok(d.querySelector("#vList").textContent.includes("고친 횟수 2"));
+  assert.strictEqual(cards.length, 3); assert.ok(cards[1].textContent.includes("틀형 쇼츠")); assert.ok(d.querySelector("#vList").textContent.includes("고친 횟수 2"));
   assert.ok(cards[0].querySelector(".th.short").style.backgroundImage.includes("blob:x"), "쇼츠 카드에 썸네일");
-  assert.ok(cards[1].querySelector(".th.long") && !calls.some(c => decodeURIComponent(c.u).includes("name=''")), "썸네일 없는 항목은 묻지 않음");
+  assert.ok(cards[2].querySelector(".th.long") && !calls.some(c => decodeURIComponent(c.u).includes("name=''")), "썸네일 없는 항목은 묻지 않음");
   calls.forEach(c => assert.strictEqual(c.o.headers.Authorization, "Bearer TOK"));
   cards[0].click(); await wait(80);
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
@@ -46,5 +48,16 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   assert.ok(d.getElementById("basket").classList.contains("hidden"));
   d.getElementById("keep").click(); await wait(50);
   assert.ok(calls.filter(c => c.u.includes("upload/drive")).length === 2);
+  assert.ok(d.getElementById("frameBox").classList.contains("hidden"), "일반 쇼츠엔 카메라 세기 없음");
+  cards[1].click(); await wait(80);                                                    // 틀형: 카메라 세기·효과, 다른 문구 버튼 없음
+  assert.ok(!d.getElementById("frameBox").classList.contains("hidden") && d.getElementById("camV").textContent === "100%");
+  assert.ok(!d.querySelector('#caps [data-do="cap_alt"]') && d.querySelector("#caps input").maxLength === 40);
+  d.getElementById("cam").value = "60"; d.getElementById("cam").oninput(); d.getElementById("camOk").click();
+  d.getElementById("vid").currentTime = 0; d.querySelector('[data-fx="shake"]').click();
+  assert.ok(d.getElementById("bList").textContent.includes("카메라 움직임 60%") && d.getElementById("bList").textContent.includes("흔들기"));
+  d.getElementById("send").click(); await wait(80);
+  const up2 = calls.filter(c => c.u.includes("upload/drive")).pop();
+  const b2 = JSON.parse(up2.o.body.split("\r\n\r\n")[2].split("\r\n--")[0]);
+  assert.strictEqual(b2.key, "f:A"); assert.deepStrictEqual(b2.acts, [{ do: "cam", v: 60 }, { do: "fx", t: 0, k: "shake" }]);
   w.close(); console.log("pocketcut-review-run OK"); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

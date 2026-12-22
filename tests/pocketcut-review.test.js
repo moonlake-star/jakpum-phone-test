@@ -13,6 +13,12 @@ assert.strictEqual(r.key, "p2:short_03"); assert.strictEqual(r.rev, 9);
 assert.deepStrictEqual(R.build(it, [{ do: "verdict", v: "drop" }]).acts, [{ do: "verdict", v: "drop" }]);
 assert.ok(R.label({ do: "cap_del", i: 1 }, it).includes("둘") && R.label({ do: "drop_scene", id: "a4" }, it).includes("0:00~0:10"));
 assert.strictEqual(R.clock(75.9), "1:15");
+// 틀형(12/23 '카메라 움직임을 영상별로 조정'): 자막마다 글자 수 한도(m), 카메라 세기는 마지막 값만·0~200, 효과는 아는 것만
+const fr = { key: "f:A", rev: 2, frame: { cam: 100 }, caps: [{ i: 0, t: 1, e: 3, x: "대사", m: 40 }], scenes: [] };
+const f = R.build(fr, [{ do: "cap_text", i: 0, x: "가".repeat(50) }, { do: "cam", v: 70 }, { do: "cam", v: 999 }, { do: "fx", k: "punch", t: 3.21 }, { do: "fx", k: "boom", t: 1 }, { do: "fx", k: "shake", t: 5 }]);
+assert.deepStrictEqual(f.acts, [{ do: "cap_text", i: 0, x: "가".repeat(40) }, { do: "cam", v: 200 }, { do: "fx", t: 3.2, k: "punch" }, { do: "fx", t: 5, k: "shake" }]);
+assert.ok(R.label({ do: "cam", v: 60 }, fr).includes("60%") && R.label({ do: "fx", k: "close", t: 61 }, fr).includes("1:01 가까이"));
+assert.ok(P.includes('id="frameBox"') && P.includes("data-fx="));
 assert.ok(/^\d+_[a-z0-9]+\.json$/.test(R.reqName()));
 
 // 공개 저장소: 검색 차단, 드라이브 파일 ID 없음(폴더는 이름으로 찾음), 로그인 토큰은 구글 드라이브 주소로만
