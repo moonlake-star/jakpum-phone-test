@@ -1,0 +1,24 @@
+// (12/22 사용자 '폰에서 검수하고 쉽게 고치고 수정본 확인') 포켓컷 폰 검수 페이지 — 요청 만들기 규칙과 공개 저장소 안전
+const fs = require("fs"), assert = require("assert"), path = require("path");
+const root = path.join(__dirname, "..");
+const R = require(root + "/pocketcut/review.js");
+const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8");
+
+const it = { key: "p2:short_03", rev: 9, caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 4, e: 6, x: "둘" }], scenes: [{ i: 0, id: "a4", t0: 0, t1: 10 }] };
+// 같은 자막을 두 번 고치면 마지막 것만, 지운 자막의 다른 문구 요청은 버림, 빈 글자는 버림, 16자로 자름
+const r = R.build(it, [{ do: "cap_text", i: 0, x: "처음" }, { do: "cap_text", i: 0, x: "가".repeat(20) }, { do: "cap_alt", i: 1 }, { do: "cap_del", i: 1 },
+                        { do: "note", x: "  ", t: 3 }, { do: "note", x: "여기 더 웃기게", t: 12.345 }, { do: "drop_scene", id: "a4" }, { do: "rm" }]);
+assert.deepStrictEqual(r.acts, [{ do: "cap_text", i: 0, x: "가".repeat(16) }, { do: "cap_del", i: 1 }, { do: "note", t: 12.3, x: "여기 더 웃기게" }, { do: "drop_scene", id: "a4" }]);
+assert.strictEqual(r.key, "p2:short_03"); assert.strictEqual(r.rev, 9);
+assert.deepStrictEqual(R.build(it, [{ do: "verdict", v: "drop" }]).acts, [{ do: "verdict", v: "drop" }]);
+assert.ok(R.label({ do: "cap_del", i: 1 }, it).includes("둘") && R.label({ do: "drop_scene", id: "a4" }, it).includes("0:00~0:10"));
+assert.strictEqual(R.clock(75.9), "1:15");
+assert.ok(/^\d+_[a-z0-9]+\.json$/.test(R.reqName()));
+
+// 공개 저장소: 검색 차단, 드라이브 파일 ID 없음(폴더는 이름으로 찾음), 로그인 토큰은 구글 드라이브 주소로만
+assert.ok(P.includes('<meta name="robots" content="noindex, nofollow">'));
+assert.ok(!/['"][0-9A-Za-z_-]{28,}['"]/.test(P.replace(/968783074130-[a-z0-9]+\.apps\.googleusercontent\.com/, "")), "드라이브 ID 같은 긴 값 없음");
+const hosts = [...P.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map(m => m[1]);
+assert.ok(hosts.every(h => ["www.googleapis.com", "accounts.google.com"].includes(h)), "다른 사이트로 보내지 않음: " + hosts);
+assert.ok(P.includes('find(PCR.FOLDER, null, true)') && P.includes('LS.get("vn_tok")'));
+console.log("pocketcut-review OK");

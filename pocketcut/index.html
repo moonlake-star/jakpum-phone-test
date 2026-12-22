@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>포켓컷 검수</title>
+<style>
+  :root { --bg: #2a2a2e; --card: #36363c; --fg: #f3f3f3; --dim: #b9b9c0; --link: #ffe14d; --ok: #7cff66; --bad: #ff7b7b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Malgun Gothic", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #1f1f23; padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
+  header h1 { font-size: 19px; margin: 0; flex: 1; }
+  button { font: inherit; font-size: 16px; border: 0; border-radius: 10px; padding: 10px 14px; background: #4a4a52; color: var(--fg); min-height: 44px; }
+  button.y { background: var(--link); color: #1a1a1a; font-weight: 700; }
+  button.g { background: #2f6b2a; } button.r { background: #7a2d2d; } button.s { padding: 6px 10px; min-height: 38px; font-size: 15px; }
+  main { padding: 12px; max-width: 760px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { display: inline-block; border-radius: 99px; padding: 1px 10px; color: #111; font-size: 14px; font-weight: 700; }
+  .dim { color: var(--dim); font-size: 15px; } .t { color: var(--link); min-width: 48px; font-variant-numeric: tabular-nums; }
+  video { width: 100%; max-height: 62vh; background: #000; border-radius: 12px; }
+  .cap { border-top: 1px solid #4a4a52; padding: 8px 0; } .cap.on { background: #44443a; border-radius: 8px; }
+  .x { font-size: 18px; flex: 1; min-width: 50%; } .gone { text-decoration: line-through; color: #888; }
+  input, textarea { width: 100%; font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #666; background: #1f1f23; color: var(--fg); }
+  #basket { position: sticky; bottom: 0; background: #1f1f23; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 2px solid var(--link); }
+  .hidden { display: none !important; } h2 { font-size: 18px; margin: 18px 0 6px; } a { color: var(--link); }
+  #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
+</style>
+</head>
+<body>
+<header><button id="back" class="s hidden">‹ 목록</button><h1 id="head">포켓컷 검수</h1><button id="reload" class="s">새로고침</button></header>
+<main>
+  <section id="vLogin" class="card hidden">
+    <p>보컬노트 선생님 앱과 같은 구글 계정으로 들어가면, 노트북이 만든 영상이 여기 보입니다.</p>
+    <button id="login" class="y">구글로 들어가기</button>
+  </section>
+  <section id="vList"></section>
+  <section id="vOne" class="hidden">
+    <video id="vid" controls playsinline preload="metadata"></video>
+    <div id="oneInfo" class="dim"></div>
+    <div class="row" style="margin:10px 0"><button class="g" id="keep">👍 채택</button><button class="r" id="drop">버림</button></div>
+    <h2>자막 <span class="dim">— 글자를 누르면 그 자리로 갑니다</span></h2>
+    <div id="caps"></div>
+    <h2>말로 고치기 <span class="dim">— 지금 보는 위치에 붙습니다</span></h2>
+    <textarea id="note" rows="2" placeholder="예) 여기 자막을 더 재미있게 / 이 부분 자막 빼 줘"></textarea>
+    <div class="row" style="margin-top:6px"><button id="addNote">바구니에 담기</button></div>
+    <h2>장면 <span class="dim">— 필요 없는 장면 빼기</span></h2>
+    <div id="scenes"></div>
+    <div style="height:90px"></div>
+  </section>
+</main>
+<div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
+<div id="msg" class="hidden"></div>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="review.js?v=2"></script>
+<script>
+const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
+const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
+const $ = (id) => document.getElementById(id);
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let token = null, dirs = {}, list = null, cur = null, basket = [], vidUrl = null, poll = null;
+function say(t, ms = 2500) { const m = $("msg"); m.textContent = t; m.classList.remove("hidden"); clearTimeout(say.t); say.t = setTimeout(() => m.classList.add("hidden"), ms); }
+function saved() { const v = LS.get("vn_tok"); return v && v.exp > Date.now() ? v.t : null; }   // 선생님 앱 로그인을 그대로 이어 씀
+function login() {
+  return new Promise((ok, bad) => {
+    if (!window.google?.accounts) return setTimeout(() => login().then(ok, bad), 300);
+    google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: LS.get("vn_hint") || undefined,
+      callback: (r) => { if (r.error) return bad(new Error(r.error)); token = r.access_token; LS.set("vn_tok", { t: token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(token); },
+      error_callback: () => bad(new Error("로그인 창이 닫혔어요")) }).requestAccessToken();
+  });
+}
+async function api(url, opt = {}) {
+  token = saved() || token;
+  if (!token) { show("login"); throw new Error("로그인이 필요해요"); }
+  const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: "Bearer " + token } });
+  if (r.status === 401) { localStorage.removeItem("vn_tok"); token = null; show("login"); throw new Error("다시 로그인해 주세요"); }
+  if (!r.ok) throw new Error("드라이브 응답 " + r.status);
+  return r;
+}
+const q = (s) => encodeURIComponent(s);
+async function find(name, parent, folder) {
+  const cond = `name='${name.replace(/'/g, "\\'")}' and trashed=false` + (parent ? ` and '${parent}' in parents` : "") + (folder ? " and mimeType='application/vnd.google-apps.folder'" : "");
+  const r = await (await api(`${DRIVE}/files?q=${q(cond)}&orderBy=modifiedTime desc&pageSize=5&fields=files(id,modifiedTime)`)).json();
+  return r.files?.[0]?.id || null;
+}
+async function folders() {
+  if (dirs.root) return dirs;
+  const root = await find(PCR.FOLDER, null, true);
+  if (!root) throw new Error("아직 노트북이 영상을 올리지 않았어요");
+  dirs = { root, vid: await find("영상", root, true), req: await find("요청", root, true) };
+  return dirs;
+}
+async function loadList() {
+  const d = await folders(), id = await find("목록.json", d.root);
+  if (!id) throw new Error("목록이 아직 없어요");
+  list = await (await api(`${DRIVE}/files/${id}?alt=media`, { cache: "no-store" })).json();
+  return list;
+}
+function show(v) {
+  for (const x of ["vLogin", "vList", "vOne"]) $(x).classList.toggle("hidden", x !== "v" + v[0].toUpperCase() + v.slice(1));
+  $("back").classList.toggle("hidden", v !== "one");
+  $("basket").classList.toggle("hidden", v !== "one" || !basket.length);
+}
+function renderList() {
+  const items = list?.items || [], el = $("vList");
+  $("head").textContent = "포켓컷 검수";
+  const card = (it) => `<div class="card" data-k="${esc(it.key)}"><div class="row"><b style="flex:1">${esc(it.title)}</b>
+    <span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
+    <div class="dim">${it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div>`;
+  const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
+  el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
+    + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
+  el.querySelectorAll(".card[data-k]").forEach(c => c.onclick = () => openItem(c.dataset.k));
+  show("list");
+}
+async function openItem(k, keepBasket) {
+  cur = list.items.find(x => x.key === k);
+  if (!cur) return renderList();
+  cur.caps = Array.isArray(cur.caps) ? cur.caps : []; cur.scenes = Array.isArray(cur.scenes) ? cur.scenes : [];
+  if (!keepBasket) basket = [];
+  history.pushState({ k }, "", "#" + encodeURIComponent(k));
+  $("head").textContent = cur.title;
+  $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${cur.state}${cur.note ? " · " + cur.note : ""}`;
+  renderCaps(); renderScenes(); renderBasket(); show("one");
+  const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
+  try {
+    say("영상 받는 중…", 60000);
+    const id = await find(cur.video, dirs.vid);
+    if (!id) throw new Error("영상 파일을 아직 못 찾았어요(드라이브 올리는 중일 수 있어요)");
+    const b = await (await api(`${DRIVE}/files/${id}?alt=media`)).blob();
+    if (cur.key !== k) return;
+    vidUrl = URL.createObjectURL(b); v.src = vidUrl; say("준비됐어요", 1200);
+  } catch (e) { say(e.message, 5000); }
+}
+function seek(t) { const v = $("vid"); v.currentTime = Math.max(0, t - .3); v.play().catch(() => {}); }
+function mark(i) { return basket.filter(a => a.i === i && a.do.startsWith("cap_")).pop(); }
+function renderCaps() {
+  const el = $("caps");
+  if (!cur.caps.length) { el.innerHTML = '<p class="dim">예능 자막이 없는 편이에요. 아래 "말로 고치기"로 넣어 달라고 할 수 있어요.</p>'; return; }
+  el.innerHTML = cur.caps.map(c => { const m = mark(c.i);
+    const shown = m?.do === "cap_text" ? `<span class="gone">${esc(c.x)}</span> → ${esc(m.x)}` : m?.do === "cap_del" ? `<span class="gone">${esc(c.x)}</span>` : m?.do === "cap_alt" ? `${esc(c.x)} <span class="dim">(다른 문구로)</span>` : esc(c.x);
+    return `<div class="cap" data-i="${+c.i | 0}"><div class="row"><span class="t">${PCR.clock(c.t)}</span><span class="x" data-seek="${+c.t || 0}">${shown}</span></div>
+      <div class="row" style="margin-top:4px"><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button><button class="s" data-do="cap_alt">다른 문구</button>${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
+      <div class="edit hidden row" style="margin-top:6px"><input maxlength="16" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button></div></div>`; }).join("");
+  el.querySelectorAll(".cap").forEach(row => {
+    const i = +row.dataset.i;
+    row.querySelector("[data-seek]").onclick = (ev) => seek(+ev.target.closest("[data-seek]").dataset.seek);
+    row.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const d = b.dataset.do;
+      if (d === "cap_text") { row.querySelector(".edit").classList.toggle("hidden"); row.querySelector("input").focus(); return; }
+      basket = basket.filter(a => !(a.i === i && a.do.startsWith("cap_")));
+      if (d === "ok") { const x = row.querySelector("input").value.trim(); if (x) basket.push({ do: "cap_text", i, x }); }
+      else if (d !== "undo") basket.push({ do: d, i });
+      renderCaps(); renderBasket();
+    });
+  });
+}
+function renderScenes() {
+  const el = $("scenes");
+  el.innerHTML = cur.scenes.length < 2 ? '<p class="dim">장면이 하나뿐이라 뺄 수 없어요.</p>' : cur.scenes.map((s, k) => { const off = basket.some(a => a.do === "drop_scene" && a.id === s.id);
+    return `<div class="row cap"><span class="t" data-seek="${+s.t0 || 0}">${PCR.clock(s.t0)}</span><span class="x ${off ? "gone" : ""}" data-seek="${+s.t0 || 0}">장면 ${k + 1} (${Math.round(s.t1 - s.t0)}초)</span>
+      <button class="s" data-id="${esc(s.id)}">${off ? "되돌리기" : "빼기"}</button></div>`; }).join("");
+  el.querySelectorAll("[data-seek]").forEach(x => x.onclick = () => seek(+x.dataset.seek));
+  el.querySelectorAll("button[data-id]").forEach(b => b.onclick = () => { const id = b.dataset.id;
+    const had = basket.some(a => a.do === "drop_scene" && a.id === id);
+    basket = basket.filter(a => !(a.do === "drop_scene" && a.id === id)); if (!had) basket.push({ do: "drop_scene", id });
+    renderScenes(); renderBasket(); });
+}
+function renderBasket() {
+  $("bList").innerHTML = basket.length ? `고칠 것 ${basket.length}개: ` + basket.map(a => esc(PCR.label(a, cur))).join(" · ") : "";
+  $("basket").classList.toggle("hidden", !basket.length || $("vOne").classList.contains("hidden"));
+}
+async function send(acts) {
+  const body = PCR.build(cur, acts);
+  if (!body.acts.length) return say("보낼 것이 없어요");
+  const d = await folders(), meta = { name: PCR.reqName(), parents: [d.req], mimeType: "application/json" };
+  const bd = "pc" + Math.random().toString(36).slice(2);
+  const payload = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
+  await api(`${UP}/files?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + bd }, body: payload });
+  cur.state = "고치는 중"; basket = []; renderCaps(); renderScenes(); renderBasket();
+  $("oneInfo").textContent = "보냈어요. 노트북이 다시 만들면 '수정본 도착'으로 바뀝니다(쇼츠 몇 분, 롱폼은 더 걸려요).";
+  say("보냈어요", 3000); watch();
+}
+function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 다시 본다
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    if (!list?.items.some(x => x.state === "고치는 중") && !cur) return clearInterval(poll);
+    try { const before = cur && JSON.stringify([cur.rev, cur.state]); await loadList();
+      if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key); if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") { say("수정본이 왔어요", 4000); openItem(cur.key, true); } }
+      else renderList(); } catch {}
+  }, 60000);
+}
+$("keep").onclick = () => send([{ do: "verdict", v: "keep" }]).catch(e => say(e.message, 5000));
+$("drop").onclick = () => send([{ do: "verdict", v: "drop" }]).catch(e => say(e.message, 5000));
+$("send").onclick = () => send(basket).catch(e => say(e.message, 5000));
+$("clear").onclick = () => { basket = []; renderCaps(); renderScenes(); renderBasket(); };
+$("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
+$("back").onclick = () => history.back();
+$("reload").onclick = () => start();
+$("login").onclick = () => login().then(start).catch(e => say(e.message, 5000));
+window.onpopstate = () => { cur = null; $("vid").pause(); renderList(); };
+async function start() {
+  if (!saved()) return show("login");
+  try { say("불러오는 중…", 30000); await loadList(); say("", 1); const k = decodeURIComponent(location.hash.slice(1));
+    if (k && list.items.some(x => x.key === k)) { history.replaceState(null, "", location.pathname); openItem(k); } else renderList(); watch(); }
+  catch (e) { $("vList").innerHTML = `<div class="card">${esc(e.message)}</div>`; show("list"); say(e.message, 5000); }
+}
+start();
+</script>
+</body>
+</html>

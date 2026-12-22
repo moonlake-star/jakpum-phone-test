@@ -1,0 +1,47 @@
+// 포켓컷 폰 검수 페이지를 가짜 드라이브로 실제 실행: 목록 → 영상 열기 → 자막 고치기·지우기·장면 빼기 → 보내기(요청 폴더에 올라가는 내용)
+const fs = require("fs"), assert = require("assert"), path = require("path");
+const root = path.join(__dirname, "..");
+let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
+const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
+  .replace('<script src="review.js?v=2"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4",
+  caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
+  { key: "p2:long_01", edit: "long_01", title: "롱폼 하나", form: "long", rev: 9, dur: 300, state: "수정본 도착", fixes: 2, video: "v.mp4", caps: [], scenes: [{ i: 0, id: "c9", t0: 0, t1: 300 }] }] };
+(async () => {
+  const calls = [];
+  const dom = new JSDOM(P, { url: "https://example.test/pocketcut/", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(w) {
+      w.localStorage.setItem("vn_tok", JSON.stringify({ t: "TOK", exp: Date.now() + 3e6 }));
+      w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
+      w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {};
+      w.fetch = async (u, o = {}) => { u = String(u); calls.push({ u, o });
+        const J = (x) => ({ ok: true, status: 200, json: async () => x, blob: async () => new w.Blob(["v"]) });
+        if (u.includes("upload/drive")) return J({ id: "new" });
+        if (u.includes("alt=media")) return u.includes("LISTID") ? J(LIST) : J({});
+        const qq = decodeURIComponent(u);
+        if (qq.includes("name='목록.json'")) return J({ files: [{ id: "LISTID" }] });
+        return J({ files: [{ id: qq.includes("'요청'") ? "REQ" : qq.includes("'영상'") ? "VID" : "F" }] }); };
+    } });
+  const w = dom.window, d = w.document, wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
+  await wait(80);
+  const cards = d.querySelectorAll("#vList .card[data-k]");
+  assert.strictEqual(cards.length, 2); assert.ok(d.querySelector("#vList").textContent.includes("고친 횟수 2"));
+  calls.forEach(c => assert.strictEqual(c.o.headers.Authorization, "Bearer TOK"));
+  cards[0].click(); await wait(80);
+  assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
+  const caps = d.querySelectorAll("#caps .cap");
+  caps[0].querySelector('[data-do="cap_text"]').click(); caps[0].querySelector("input").value = "고음 실화?"; caps[0].querySelector('[data-do="ok"]').click();
+  d.querySelectorAll("#caps .cap")[1].querySelector('[data-do="cap_del"]').click();
+  d.querySelector('#scenes button[data-id="c2"]').click();
+  assert.ok(d.getElementById("bList").textContent.includes("고칠 것 3개") && !d.getElementById("basket").classList.contains("hidden"));
+  d.getElementById("send").click(); await wait(80);
+  const up = calls.find(c => c.u.includes("upload/drive"));
+  assert.ok(up && up.o.method === "POST" && up.o.body.includes('"parents":["REQ"]'));
+  const body = JSON.parse(up.o.body.split("\r\n\r\n")[2].split("\r\n--")[0]);
+  assert.deepStrictEqual(body.acts, [{ do: "cap_text", i: 0, x: "고음 실화?" }, { do: "cap_del", i: 1 }, { do: "drop_scene", id: "c2" }]);
+  assert.strictEqual(body.key, "p2:short_03"); assert.strictEqual(body.rev, 9);
+  assert.ok(d.getElementById("basket").classList.contains("hidden"));
+  d.getElementById("keep").click(); await wait(50);
+  assert.ok(calls.filter(c => c.u.includes("upload/drive")).length === 2);
+  w.close(); console.log("pocketcut-review-run OK"); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
