@@ -4,7 +4,7 @@ const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
   .replace('<script src="review.js?v=4"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
-const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg",
+const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg", prev: "p2_short_03_r9.mp4",
   caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
   { key: "f:A", edit: "frame_A", title: "틀형 · 첫 촬영", form: "short", rev: 1, dur: 34, state: "검수 대기", fixes: 0, video: "f_A_r1.mp4", frame: { cam: 100 },
     caps: [{ i: 0, t: 1, e: 3, x: "첫 마디 / 둘째 줄", m: 40, k: "say" }], scenes: [{ i: 0, id: "0", t0: 0, t1: 34 }] },
@@ -17,7 +17,7 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
       w.URL.createObjectURL = () => "blob:x"; w.CSS = w.CSS || {}; w.CSS.escape = w.CSS.escape || ((x) => String(x).replace(/["\\]/g, "\\$&")); w.URL.revokeObjectURL = () => {};
       w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {};
       w.fetch = async (u, o = {}) => { u = String(u);
-        if (u.startsWith("ver.txt")) { vers.push(o); return { ok: true, text: async () => "6" }; }   // 화면 버전 확인(로그인 표시 없이)
+        if (u.startsWith("ver.txt")) { vers.push(o); return { ok: true, text: async () => fs.readFileSync(root + "/pocketcut/ver.txt", "utf8") }; }   // 화면 버전 확인(로그인 표시 없이)
         calls.push({ u, o });
         const J = (x) => ({ ok: true, status: 200, json: async () => x, blob: async () => new w.Blob(["v"]) });
         if (u.includes("upload/drive")) return J({ id: "new" });
@@ -35,7 +35,13 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   assert.ok(cards[2].querySelector(".th.long") && !calls.some(c => decodeURIComponent(c.u).includes("name=''")), "썸네일 없는 항목은 묻지 않음");
   calls.forEach(c => assert.strictEqual(c.o.headers.Authorization, "Bearer TOK"));
   assert.ok(vers.length && vers.every(o => o.cache === "no-store" && !o.headers), "화면 버전은 캐시 없이, 토큰 없이 확인");
+  await wait(150);
+  assert.strictEqual(cards[0].querySelector(".th video").src, "blob:x", "목록 카드에 소리 없는 미리보기");
+  assert.ok(cards[0].querySelector(".th video").muted !== false);
+  assert.ok(d.querySelector('#vList [data-ready="p2_short_03_r9.mp4"]').textContent.includes("바로 재생"), "미리 받아 둔 영상 표시");
+  const before = calls.filter(c => c.u.includes("alt=media")).length;
   cards[0].click(); await wait(80);
+  assert.strictEqual(calls.filter(c => c.u.includes("alt=media")).length, before, "미리 받은 영상은 다시 받지 않음");
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
   const caps = d.querySelectorAll("#caps .cap");
   caps[0].querySelector('[data-do="cap_text"]').click(); caps[0].querySelector("input").value = "고음 실화";
