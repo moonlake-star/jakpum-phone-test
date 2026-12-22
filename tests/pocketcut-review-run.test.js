@@ -52,11 +52,33 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   d.querySelectorAll("#caps .cap")[1].querySelector('[data-do="cap_del"]').click();
   d.querySelector('#scenes button[data-id="c2"]').click();
   assert.ok(d.getElementById("bList").textContent.includes("고칠 것 3개") && !d.getElementById("basket").classList.contains("hidden"));
+  // 길게 누르면 여러 개 고르기: 손을 뗄 때 누름은 무시, 짧게 눌러 더 고르기, 한꺼번에 되돌리기 → 바구니가 원래대로
+  const fire = (el, n) => el.dispatchEvent(new w.Event(n, { bubbles: true }));
+  let c0 = d.querySelectorAll("#caps .cap")[0];
+  fire(c0, "pointerdown"); await wait(560); fire(c0, "pointerup"); d.querySelectorAll("#caps .cap")[0].click(); await wait(120);
+  assert.ok(!d.getElementById("pickBar").classList.contains("hidden") && d.getElementById("pickBar").textContent.includes("1개 골랐어요"));
+  assert.ok(!d.querySelector('#caps [data-do="cap_del"]'), "고르기 상태에선 줄마다 버튼 숨김");
+  d.querySelectorAll("#caps .cap")[1].click();
+  assert.ok(d.getElementById("pickBar").textContent.includes("2개 골랐어요"));
+  d.querySelector('#pickBar [data-pk="cap_del"]').click(); await wait(60);
+  assert.ok(d.getElementById("pickBar").classList.contains("hidden") && d.querySelectorAll("#caps .gone").length === 2);
+  c0 = d.querySelectorAll("#caps .cap")[0]; fire(c0, "pointerdown"); await wait(560); fire(c0, "pointerup"); await wait(120);
+  const tap = (el) => { fire(el, "pointerdown"); el.click(); };                        // 실제 누름은 손대기 신호가 먼저
+  tap(d.querySelector('#pickBar [data-pk="all"]')); tap(d.querySelector('#pickBar [data-pk="undo"]')); await wait(60);
+  assert.ok(!d.getElementById("vOne").classList.contains("hidden"), "고르기를 끝내도 영상 화면 그대로");
+  c0 = d.querySelectorAll("#caps .cap")[0]; fire(c0, "pointerdown"); await wait(560); fire(c0, "pointerup"); await wait(30);
+  w.history.back(); await wait(60);                                                   // 고르기 중 뒤로 가기 = 고르기만 끝
+  assert.ok(d.getElementById("pickBar").classList.contains("hidden") && !d.getElementById("vOne").classList.contains("hidden"));
+  assert.strictEqual(d.querySelectorAll("#caps .gone").length, 0);
+  const cs = d.querySelectorAll("#caps .cap");
+  cs[0].querySelector('[data-do="cap_text"]').click(); cs[0].querySelector("input").value = "고음 실화?"; cs[0].querySelector('[data-do="ok"]').click();
+  d.querySelectorAll("#caps .cap")[1].querySelector('[data-do="cap_del"]').click();
   d.getElementById("send").click(); await wait(80);
   const up = calls.find(c => c.u.includes("upload/drive"));
   assert.ok(up && up.o.method === "POST" && up.o.body.includes('"parents":["REQ"]'));
   const body = JSON.parse(up.o.body.split("\r\n\r\n")[2].split("\r\n--")[0]);
-  assert.deepStrictEqual(body.acts, [{ do: "cap_text", i: 0, x: "고음 실화?" }, { do: "cap_del", i: 1 }, { do: "drop_scene", id: "c2" }]);
+  const srt = (x) => x.map(y => JSON.stringify(y)).sort();
+  assert.deepStrictEqual(srt(body.acts), srt([{ do: "cap_text", i: 0, x: "고음 실화?" }, { do: "cap_del", i: 1 }, { do: "drop_scene", id: "c2" }]));
   assert.strictEqual(body.key, "p2:short_03"); assert.strictEqual(body.rev, 9);
   assert.ok(d.getElementById("basket").classList.contains("hidden"));
   d.getElementById("keep").click(); await wait(50);
