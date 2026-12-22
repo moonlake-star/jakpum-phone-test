@@ -18,6 +18,7 @@ const fr = { key: "f:A", rev: 2, frame: { cam: 100 }, caps: [{ i: 0, t: 1, e: 3,
 const f = R.build(fr, [{ do: "cap_text", i: 0, x: "가".repeat(50) }, { do: "cam", v: 70 }, { do: "cam", v: 999 }, { do: "fx", k: "punch", t: 3.21 }, { do: "fx", k: "boom", t: 1 }, { do: "fx", k: "shake", t: 5 }]);
 assert.deepStrictEqual(f.acts, [{ do: "cap_text", i: 0, x: "가".repeat(40) }, { do: "cam", v: 200 }, { do: "fx", t: 3.2, k: "punch" }, { do: "fx", t: 5, k: "shake" }]);
 assert.ok(R.label({ do: "cam", v: 60 }, fr).includes("60%") && R.label({ do: "fx", k: "close", t: 61 }, fr).includes("1:01 가까이"));
+assert.strictEqual(fs.readFileSync(root + "/pocketcut/ver.txt", "utf8").trim(), /const PAGE_V = "(\d+)"/.exec(P)[1], "화면 번호와 ver.txt가 같아야 함(다르면 폰이 계속 다시 불러옴)");
 assert.ok(P.includes('id="frameBox"') && P.includes("data-fx="));
 assert.ok(/^\d+_[a-z0-9]+\.json$/.test(R.reqName()));
 

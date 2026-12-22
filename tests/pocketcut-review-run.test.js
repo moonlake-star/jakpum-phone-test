@@ -10,13 +10,15 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
     caps: [{ i: 0, t: 1, e: 3, x: "첫 마디 / 둘째 줄", m: 40, k: "say" }], scenes: [{ i: 0, id: "0", t0: 0, t1: 34 }] },
   { key: "p2:long_01", edit: "long_01", title: "롱폼 하나", form: "long", rev: 9, dur: 300, state: "수정본 도착", fixes: 2, video: "v.mp4", caps: [], scenes: [{ i: 0, id: "c9", t0: 0, t1: 300 }] }] };
 (async () => {
-  const calls = [];
+  const calls = [], vers = [];
   const dom = new JSDOM(P, { url: "https://example.test/pocketcut/", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(w) {
       w.localStorage.setItem("vn_tok", JSON.stringify({ t: "TOK", exp: Date.now() + 3e6 }));
       w.URL.createObjectURL = () => "blob:x"; w.CSS = w.CSS || {}; w.CSS.escape = w.CSS.escape || ((x) => String(x).replace(/["\\]/g, "\\$&")); w.URL.revokeObjectURL = () => {};
       w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {};
-      w.fetch = async (u, o = {}) => { u = String(u); calls.push({ u, o });
+      w.fetch = async (u, o = {}) => { u = String(u);
+        if (u.startsWith("ver.txt")) { vers.push(o); return { ok: true, text: async () => "5" }; }   // 화면 버전 확인(로그인 표시 없이)
+        calls.push({ u, o });
         const J = (x) => ({ ok: true, status: 200, json: async () => x, blob: async () => new w.Blob(["v"]) });
         if (u.includes("upload/drive")) return J({ id: "new" });
         if (u.includes("alt=media")) return u.includes("LISTID") ? J(LIST) : J({});
@@ -32,6 +34,7 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   assert.ok(cards[0].querySelector(".th.short").style.backgroundImage.includes("blob:x"), "쇼츠 카드에 썸네일");
   assert.ok(cards[2].querySelector(".th.long") && !calls.some(c => decodeURIComponent(c.u).includes("name=''")), "썸네일 없는 항목은 묻지 않음");
   calls.forEach(c => assert.strictEqual(c.o.headers.Authorization, "Bearer TOK"));
+  assert.ok(vers.length && vers.every(o => o.cache === "no-store" && !o.headers), "화면 버전은 캐시 없이, 토큰 없이 확인");
   cards[0].click(); await wait(80);
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
   const caps = d.querySelectorAll("#caps .cap");
