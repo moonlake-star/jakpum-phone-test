@@ -25,6 +25,10 @@
   input, textarea { width: 100%; font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #666; background: #1f1f23; color: var(--fg); }
   #basket { position: sticky; bottom: 0; background: #1f1f23; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 2px solid var(--link); }
   .hidden { display: none !important; } h2 { font-size: 18px; margin: 18px 0 6px; } a { color: var(--link); }
+  .item { display: flex; gap: 12px; align-items: center; padding: 10px; }
+  .th { flex: none; border-radius: 10px; background: #1a1a1d center/cover no-repeat; }
+  .th.short { width: 84px; height: 150px; } .th.long { width: 150px; height: 84px; }
+  .item .body { flex: 1; min-width: 0; }
   #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
 </style>
 </head>
@@ -53,7 +57,7 @@
 <div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
 <div id="msg" class="hidden"></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="review.js?v=2"></script>
+<script src="review.js?v=3"></script>
 <script>
 const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
 const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
@@ -106,14 +110,15 @@ function show(v) {
 function renderList() {
   const items = list?.items || [], el = $("vList");
   $("head").textContent = "포켓컷 검수";
-  const card = (it) => `<div class="card" data-k="${esc(it.key)}"><div class="row"><b style="flex:1">${esc(it.title)}</b>
-    <span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
-    <div class="dim">${it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div>`;
+  const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}"></div>
+    <div class="body"><b>${esc(it.title)}</b>
+    <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
+    <div class="dim">${it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div></div>`;
   const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
   el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
     + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
   el.querySelectorAll(".card[data-k]").forEach(c => c.onclick = () => openItem(c.dataset.k));
-  show("list");
+  show("list"); loadThumbs();
 }
 async function openItem(k, keepBasket) {
   cur = list.items.find(x => x.key === k);
@@ -133,6 +138,19 @@ async function openItem(k, keepBasket) {
     if (cur.key !== k) return;
     vidUrl = URL.createObjectURL(b); v.src = vidUrl; say("준비됐어요", 1200);
   } catch (e) { say(e.message, 5000); }
+}
+const thumbs = new Map();   // 이름 → 사진 주소(한 번 받은 것은 다시 받지 않음)
+async function loadThumbs() {
+  const els = [...document.querySelectorAll("#vList [data-th]")].filter(e => e.dataset.th);
+  for (const e of els) { if (thumbs.has(e.dataset.th)) e.style.backgroundImage = `url("${thumbs.get(e.dataset.th)}")`; }
+  for (const e of els) {
+    const n = e.dataset.th; if (thumbs.has(n)) continue;
+    try { const d = await folders(); if (!d.thumb) d.thumb = await find("썸네일", d.root, true); if (!d.thumb) return;
+      const id = await find(n, d.thumb); if (!id) continue;
+      const u = URL.createObjectURL(await (await api(`${DRIVE}/files/${id}?alt=media`)).blob()); thumbs.set(n, u);
+      document.querySelectorAll(`#vList [data-th="${CSS.escape(n)}"]`).forEach(x => x.style.backgroundImage = `url("${u}")`);
+    } catch {}
+  }
 }
 function seek(t) { const v = $("vid"); v.currentTime = Math.max(0, t - .3); v.play().catch(() => {}); }
 function mark(i) { return basket.filter(a => a.i === i && a.do.startsWith("cap_")).pop(); }

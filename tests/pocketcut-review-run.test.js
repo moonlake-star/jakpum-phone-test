@@ -3,8 +3,8 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
-  .replace('<script src="review.js?v=2"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
-const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4",
+  .replace('<script src="review.js?v=3"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg",
   caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
   { key: "p2:long_01", edit: "long_01", title: "롱폼 하나", form: "long", rev: 9, dur: 300, state: "수정본 도착", fixes: 2, video: "v.mp4", caps: [], scenes: [{ i: 0, id: "c9", t0: 0, t1: 300 }] }] };
 (async () => {
@@ -12,7 +12,7 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   const dom = new JSDOM(P, { url: "https://example.test/pocketcut/", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(w) {
       w.localStorage.setItem("vn_tok", JSON.stringify({ t: "TOK", exp: Date.now() + 3e6 }));
-      w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
+      w.URL.createObjectURL = () => "blob:x"; w.CSS = w.CSS || {}; w.CSS.escape = w.CSS.escape || ((x) => String(x).replace(/["\\]/g, "\\$&")); w.URL.revokeObjectURL = () => {};
       w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {};
       w.fetch = async (u, o = {}) => { u = String(u); calls.push({ u, o });
         const J = (x) => ({ ok: true, status: 200, json: async () => x, blob: async () => new w.Blob(["v"]) });
@@ -20,12 +20,15 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
         if (u.includes("alt=media")) return u.includes("LISTID") ? J(LIST) : J({});
         const qq = decodeURIComponent(u);
         if (qq.includes("name='목록.json'")) return J({ files: [{ id: "LISTID" }] });
+        if (qq.includes("name='p2_short_03_r9.jpg'")) return J({ files: [{ id: "THUMB" }] });
         return J({ files: [{ id: qq.includes("'요청'") ? "REQ" : qq.includes("'영상'") ? "VID" : "F" }] }); };
     } });
   const w = dom.window, d = w.document, wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
   await wait(80);
   const cards = d.querySelectorAll("#vList .card[data-k]");
   assert.strictEqual(cards.length, 2); assert.ok(d.querySelector("#vList").textContent.includes("고친 횟수 2"));
+  assert.ok(cards[0].querySelector(".th.short").style.backgroundImage.includes("blob:x"), "쇼츠 카드에 썸네일");
+  assert.ok(cards[1].querySelector(".th.long") && !calls.some(c => decodeURIComponent(c.u).includes("name=''")), "썸네일 없는 항목은 묻지 않음");
   calls.forEach(c => assert.strictEqual(c.o.headers.Authorization, "Bearer TOK"));
   cards[0].click(); await wait(80);
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
