@@ -2,14 +2,15 @@
 (function (g) {
   const R = {};
   R.FOLDER = "PocketCut_검수";
-  R.KINDS = ["verdict", "cap_text", "cap_del", "cap_alt", "drop_scene", "note"];
+  R.KINDS = ["verdict", "cap_text", "cap_del", "cap_alt", "drop_scene", "note", "cam", "fx"];   // cam·fx는 틀형 영상 전용
+  R.FX = { punch: "빠른 줌", shake: "흔들기", close: "가까이 3초" };
   R.clock = (t) => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
   // 바구니(고칠 것 모음) → 노트북이 받을 요청. 같은 자막을 여러 번 고치면 마지막 것만, 지운 자막의 다른 고치기는 버림.
   R.build = (it, basket) => {
     const last = new Map(), out = [];
     for (const a of basket) {
       if (!R.KINDS.includes(a.do)) continue;
-      const k = a.do === "drop_scene" ? "s" + a.id : a.do === "note" ? "n" + out.length + Math.random() : a.do === "verdict" ? "v" : "c" + a.i;
+      const k = a.do === "drop_scene" ? "s" + a.id : a.do === "note" || a.do === "fx" ? "n" + last.size + Math.random() : a.do === "verdict" ? "v" : a.do === "cam" ? "cam" : "c" + a.i;
       last.set(k, a);
     }
     const del = new Set([...last.values()].filter(a => a.do === "cap_del").map(a => a.i));
@@ -20,7 +21,9 @@
       if ("id" in a) b.id = String(a.id);
       if ("t" in a) b.t = Math.round((+a.t || 0) * 10) / 10;
       if (a.do === "verdict") b.v = a.v === "drop" ? "drop" : "keep";
-      if (a.do === "cap_text") b.x = String(a.x || "").trim().slice(0, 16);
+      if (a.do === "cap_text") { const c = (it.caps || []).find(c => c.i === a.i); b.x = String(a.x || "").trim().slice(0, (c && +c.m) || 16); }
+      if (a.do === "cam") b.v = Math.max(0, Math.min(200, Math.round(+a.v || 0)));
+      if (a.do === "fx") { if (!R.FX[a.k]) continue; b.k = a.k; }
       if (a.do === "note") b.x = String(a.x || "").trim().slice(0, 300);
       if ((a.do === "cap_text" || a.do === "note") && !b.x) continue;
       out.push(b);
@@ -31,7 +34,8 @@
     const c = (it.caps || []).find(c => c.i === a.i), sc = (it.scenes || []).find(s => s.id === a.id);
     return a.do === "cap_text" ? `자막 "${c ? c.x : "?"}" → "${a.x}"` : a.do === "cap_del" ? `자막 "${c ? c.x : "?"}" 지우기`
       : a.do === "cap_alt" ? `자막 "${c ? c.x : "?"}" 다른 문구로` : a.do === "drop_scene" ? `장면 ${sc ? R.clock(sc.t0) + "~" + R.clock(sc.t1) : "?"} 빼기`
-      : a.do === "note" ? `${R.clock(a.t)} 부근: ${a.x}` : a.v === "drop" ? "버림" : "채택";
+      : a.do === "note" ? `${R.clock(a.t)} 부근: ${a.x}` : a.do === "cam" ? `카메라 움직임 ${a.v}%` : a.do === "fx" ? `${R.clock(a.t)} ${R.FX[a.k] || "효과"}`
+      : a.v === "drop" ? "버림" : "채택";
   };
   R.badge = (st) => ({ "검수 대기": "#ffd84d", "수정본 도착": "#7cff66", "고치는 중": "#4ae3ff", "채택": "#9ad", "버림": "#888", "고치기 실패": "#ff7b7b", "보류": "#ffb347" })[st] || "#ccc";
   R.reqName = () => Date.now() + "_" + Math.random().toString(36).slice(2, 8) + ".json";

@@ -46,6 +46,13 @@
     <div class="row" style="margin:10px 0"><button class="g" id="keep">👍 채택</button><button class="r" id="drop">버림</button></div>
     <h2>자막 <span class="dim">— 글자를 누르면 그 자리로 갑니다</span></h2>
     <div id="caps"></div>
+    <div id="frameBox" class="hidden">
+      <h2>카메라 움직임 <span class="dim">— 100%가 지금 기본</span></h2>
+      <div class="row"><input id="cam" type="range" min="0" max="200" step="10" style="flex:1"><b id="camV" style="min-width:56px;text-align:right"></b><button class="s" id="camOk">담기</button></div>
+      <div class="dim">말할 때는 자동으로 더 차분하게, 노래·연주 때는 조금 더 움직입니다.</div>
+      <h2>효과 넣기 <span class="dim">— 지금 보는 위치에</span></h2>
+      <div class="row"><button class="s" data-fx="punch">빠른 줌</button><button class="s" data-fx="shake">흔들기</button><button class="s" data-fx="close">가까이 3초</button></div>
+    </div>
     <h2>말로 고치기 <span class="dim">— 지금 보는 위치에 붙습니다</span></h2>
     <textarea id="note" rows="2" placeholder="예) 여기 자막을 더 재미있게 / 이 부분 자막 빼 줘"></textarea>
     <div class="row" style="margin-top:6px"><button id="addNote">바구니에 담기</button></div>
@@ -57,7 +64,7 @@
 <div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
 <div id="msg" class="hidden"></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="review.js?v=3"></script>
+<script src="review.js?v=4"></script>
 <script>
 const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
 const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
@@ -113,7 +120,7 @@ function renderList() {
   const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}"></div>
     <div class="body"><b>${esc(it.title)}</b>
     <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
-    <div class="dim">${it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div></div>`;
+    <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div></div>`;
   const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
   el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
     + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
@@ -128,7 +135,7 @@ async function openItem(k, keepBasket) {
   history.pushState({ k }, "", "#" + encodeURIComponent(k));
   $("head").textContent = cur.title;
   $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${cur.state}${cur.note ? " · " + cur.note : ""}`;
-  renderCaps(); renderScenes(); renderBasket(); show("one");
+  renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
   try {
     say("영상 받는 중…", 60000);
@@ -160,8 +167,8 @@ function renderCaps() {
   el.innerHTML = cur.caps.map(c => { const m = mark(c.i);
     const shown = m?.do === "cap_text" ? `<span class="gone">${esc(c.x)}</span> → ${esc(m.x)}` : m?.do === "cap_del" ? `<span class="gone">${esc(c.x)}</span>` : m?.do === "cap_alt" ? `${esc(c.x)} <span class="dim">(다른 문구로)</span>` : esc(c.x);
     return `<div class="cap" data-i="${+c.i | 0}"><div class="row"><span class="t">${PCR.clock(c.t)}</span><span class="x" data-seek="${+c.t || 0}">${shown}</span></div>
-      <div class="row" style="margin-top:4px"><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button><button class="s" data-do="cap_alt">다른 문구</button>${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
-      <div class="edit hidden row" style="margin-top:6px"><input maxlength="16" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button></div></div>`; }).join("");
+      <div class="row" style="margin-top:4px"><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-do="cap_alt">다른 문구</button>'}${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
+      <div class="edit hidden row" style="margin-top:6px"><input maxlength="${+c.m || 16}" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button></div></div>`; }).join("");
   el.querySelectorAll(".cap").forEach(row => {
     const i = +row.dataset.i;
     row.querySelector("[data-seek]").onclick = (ev) => seek(+ev.target.closest("[data-seek]").dataset.seek);
@@ -186,6 +193,15 @@ function renderScenes() {
     basket = basket.filter(a => !(a.do === "drop_scene" && a.id === id)); if (!had) basket.push({ do: "drop_scene", id });
     renderScenes(); renderBasket(); });
 }
+function renderFrame() {   // 틀형 영상만: 카메라 세기·효과
+  $("frameBox").classList.toggle("hidden", !cur.frame);
+  if (!cur.frame) return;
+  const c = basket.filter(a => a.do === "cam").pop(), v = c ? c.v : (cur.frame.cam ?? 100);
+  $("cam").value = v; $("camV").textContent = v + "%";
+}
+$("cam").oninput = () => { $("camV").textContent = $("cam").value + "%"; };
+$("camOk").onclick = () => { basket = basket.filter(a => a.do !== "cam"); basket.push({ do: "cam", v: +$("cam").value }); renderBasket(); say("담았어요"); };
+document.querySelectorAll("[data-fx]").forEach(b => b.onclick = () => { basket.push({ do: "fx", k: b.dataset.fx, t: $("vid").currentTime || 0 }); renderBasket(); say(PCR.FX[b.dataset.fx] + " 담았어요"); });
 function renderBasket() {
   $("bList").innerHTML = basket.length ? `고칠 것 ${basket.length}개: ` + basket.map(a => esc(PCR.label(a, cur))).join(" · ") : "";
   $("basket").classList.toggle("hidden", !basket.length || $("vOne").classList.contains("hidden"));
@@ -206,14 +222,17 @@ function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 �
   poll = setInterval(async () => {
     if (!list?.items.some(x => x.state === "고치는 중") && !cur) return clearInterval(poll);
     try { const before = cur && JSON.stringify([cur.rev, cur.state]); await loadList();
-      if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key); if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") { say("수정본이 왔어요", 4000); openItem(cur.key, true); } }
+      if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key); if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") {
+        const moved = n.rev !== cur.rev && basket.some(a => a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene");
+        if (n.rev !== cur.rev) basket = basket.filter(a => !(a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene"));   // 새 판은 번호·시각이 달라 담아 둔 고치기를 비움
+        say(moved ? "수정본이 왔어요. 담아 둔 자막·장면 고치기는 새 판에서 다시 골라 주세요" : "수정본이 왔어요", 5000); openItem(cur.key, true); } }
       else renderList(); } catch {}
   }, 60000);
 }
 $("keep").onclick = () => send([{ do: "verdict", v: "keep" }]).catch(e => say(e.message, 5000));
 $("drop").onclick = () => send([{ do: "verdict", v: "drop" }]).catch(e => say(e.message, 5000));
 $("send").onclick = () => send(basket).catch(e => say(e.message, 5000));
-$("clear").onclick = () => { basket = []; renderCaps(); renderScenes(); renderBasket(); };
+$("clear").onclick = () => { basket = []; renderCaps(); renderScenes(); renderFrame(); renderBasket(); };
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
 $("reload").onclick = () => start();
