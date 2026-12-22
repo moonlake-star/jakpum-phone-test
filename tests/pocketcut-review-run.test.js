@@ -17,7 +17,7 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
       w.URL.createObjectURL = () => "blob:x"; w.CSS = w.CSS || {}; w.CSS.escape = w.CSS.escape || ((x) => String(x).replace(/["\\]/g, "\\$&")); w.URL.revokeObjectURL = () => {};
       w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = () => {};
       w.fetch = async (u, o = {}) => { u = String(u);
-        if (u.startsWith("ver.txt")) { vers.push(o); return { ok: true, text: async () => "5" }; }   // 화면 버전 확인(로그인 표시 없이)
+        if (u.startsWith("ver.txt")) { vers.push(o); return { ok: true, text: async () => "6" }; }   // 화면 버전 확인(로그인 표시 없이)
         calls.push({ u, o });
         const J = (x) => ({ ok: true, status: 200, json: async () => x, blob: async () => new w.Blob(["v"]) });
         if (u.includes("upload/drive")) return J({ id: "new" });
@@ -38,7 +38,11 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   cards[0].click(); await wait(80);
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && d.getElementById("vid").src === "blob:x");
   const caps = d.querySelectorAll("#caps .cap");
-  caps[0].querySelector('[data-do="cap_text"]').click(); caps[0].querySelector("input").value = "고음 실화?"; caps[0].querySelector('[data-do="ok"]').click();
+  caps[0].querySelector('[data-do="cap_text"]').click(); caps[0].querySelector("input").value = "고음 실화";
+  caps[0].querySelector('[data-sym="?"]').click();                                     // 특수문자 버튼은 입력칸 끝(커서)에
+  assert.strictEqual(caps[0].querySelector("input").value, "고음 실화?");
+  assert.ok(d.querySelector('#vOne > [data-symbar] [data-sym="♥"]'), "말로 고치기 칸에도 특수문자 버튼");
+  caps[0].querySelector('[data-do="ok"]').click();
   d.querySelectorAll("#caps .cap")[1].querySelector('[data-do="cap_del"]').click();
   d.querySelector('#scenes button[data-id="c2"]').click();
   assert.ok(d.getElementById("bList").textContent.includes("고칠 것 3개") && !d.getElementById("basket").classList.contains("hidden"));

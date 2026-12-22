@@ -25,6 +25,7 @@
   input, textarea { width: 100%; font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #666; background: #1f1f23; color: var(--fg); }
   #basket { position: sticky; bottom: 0; background: #1f1f23; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 2px solid var(--link); }
   .hidden { display: none !important; } h2 { font-size: 18px; margin: 18px 0 6px; } a { color: var(--link); }
+  .sym { flex-basis: 100%; gap: 4px; margin-top: 4px; } .sym button { min-width: 40px; min-height: 38px; padding: 4px 6px; font-size: 18px; background: #3d3d44; }
   .item { display: flex; gap: 12px; align-items: center; padding: 10px; }
   .th { flex: none; border-radius: 10px; background: #1a1a1d center/cover no-repeat; }
   .th.short { width: 84px; height: 150px; } .th.long { width: 150px; height: 84px; }
@@ -54,7 +55,7 @@
       <div class="row"><button class="s" data-fx="punch">빠른 줌</button><button class="s" data-fx="shake">흔들기</button><button class="s" data-fx="close">가까이 3초</button></div>
     </div>
     <h2>말로 고치기 <span class="dim">— 지금 보는 위치에 붙습니다</span></h2>
-    <textarea id="note" rows="2" placeholder="예) 여기 자막을 더 재미있게 / 이 부분 자막 빼 줘"></textarea>
+    <textarea id="note" rows="2" placeholder="예) 여기 자막을 더 재미있게 / 이 부분 자막 빼 줘"></textarea><div class="row sym" data-symbar></div>
     <div class="row" style="margin-top:6px"><button id="addNote">바구니에 담기</button></div>
     <h2>장면 <span class="dim">— 필요 없는 장면 빼기</span></h2>
     <div id="scenes"></div>
@@ -71,7 +72,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "5";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "6";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -175,11 +176,12 @@ function renderCaps() {
     const shown = m?.do === "cap_text" ? `<span class="gone">${esc(c.x)}</span> → ${esc(m.x)}` : m?.do === "cap_del" ? `<span class="gone">${esc(c.x)}</span>` : m?.do === "cap_alt" ? `${esc(c.x)} <span class="dim">(다른 문구로)</span>` : esc(c.x);
     return `<div class="cap" data-i="${+c.i | 0}"><div class="row"><span class="t">${PCR.clock(c.t)}</span><span class="x" data-seek="${+c.t || 0}">${shown}</span></div>
       <div class="row" style="margin-top:4px"><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-do="cap_alt">다른 문구</button>'}${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
-      <div class="edit hidden row" style="margin-top:6px"><input maxlength="${+c.m || 16}" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button></div></div>`; }).join("");
+      <div class="edit hidden row" style="margin-top:6px"><input maxlength="${+c.m || 16}" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button><div class="row sym" data-symbar></div></div></div>`; }).join("");
+  fillSym(el);
   el.querySelectorAll(".cap").forEach(row => {
     const i = +row.dataset.i;
     row.querySelector("[data-seek]").onclick = (ev) => seek(+ev.target.closest("[data-seek]").dataset.seek);
-    row.querySelectorAll("button").forEach(b => b.onclick = () => {
+    row.querySelectorAll("button[data-do]").forEach(b => b.onclick = () => {
       const d = b.dataset.do;
       if (d === "cap_text") { row.querySelector(".edit").classList.toggle("hidden"); row.querySelector("input").focus(); return; }
       basket = basket.filter(a => !(a.i === i && a.do.startsWith("cap_")));
@@ -200,6 +202,20 @@ function renderScenes() {
     basket = basket.filter(a => !(a.do === "drop_scene" && a.id === id)); if (!had) basket.push({ do: "drop_scene", id });
     renderScenes(); renderBasket(); });
 }
+// 자주 쓰는 특수문자(12/23 사용자 '특수문자 입력이 안 됨'): 누르면 바로 앞 입력칸의 커서 자리에 들어감. 모두 자막 글꼴로 그려지는 것만
+const SYM = ["!", "?", "~", "…", "♪", "♥", "★", "→", "↑", "↓", "※", "✔", "「", "」", "😂", "👍"];
+function fillSym(box) {
+  box.querySelectorAll("[data-symbar]").forEach(bar => { if (bar.children.length) return;
+    bar.innerHTML = SYM.map(c => `<button type="button" data-sym="${c}">${c}</button>`).join("");
+    bar.querySelectorAll("[data-sym]").forEach(b => {
+      b.onmousedown = (ev) => ev.preventDefault();               // 입력칸 커서·키보드를 그대로 둔다
+      b.onclick = () => { const f = bar.parentElement.querySelector("input, textarea"); if (!f) return;
+        const a = f.selectionStart ?? f.value.length, z = f.selectionEnd ?? a, max = f.maxLength > 0 ? f.maxLength : 1e9;
+        if (f.value.length - (z - a) + b.dataset.sym.length > max) return say("글자 수가 다 찼어요");
+        f.setRangeText(b.dataset.sym, a, z, "end"); f.focus(); };
+    }); });
+}
+fillSym(document);
 function renderFrame() {   // 틀형 영상만: 카메라 세기·효과
   $("frameBox").classList.toggle("hidden", !cur.frame);
   if (!cur.frame) return;
