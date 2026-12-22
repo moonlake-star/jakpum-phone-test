@@ -146,11 +146,12 @@ function renderList() {
   show("list"); loadThumbs(); prefetch();
 }
 async function openItem(k, keepBasket) {
+  const was = cur;
   cur = list.items.find(x => x.key === k);
   if (!cur) return renderList();
   cur.caps = Array.isArray(cur.caps) ? cur.caps : []; cur.scenes = Array.isArray(cur.scenes) ? cur.scenes : [];
   if (!keepBasket) basket = [];
-  pick = null;
+  if (!(keepBasket && was && cur && was.key === cur.key && was.rev === cur.rev)) pick = null;   // 1분 감시가 같은 판을 다시 열면 고른 것 유지
   history.pushState({ k }, "", "#" + encodeURIComponent(k));
   $("head").textContent = cur.title;
   $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${cur.state}${cur.note ? " · " + cur.note : ""}`;
@@ -246,6 +247,16 @@ function mark(i) { return basket.filter(a => a.i === i && a.do.startsWith("cap_"
 let pick = null, justHeld = false;   // 고른 자막 번호 모음(Set), 고르기 상태가 아니면 null
 document.addEventListener("click", (ev) => { if (justHeld) { justHeld = false; ev.stopPropagation(); ev.preventDefault(); } }, true);   // 길게 누른 손을 뗄 때 생기는 누름 한 번만 삼킴
 document.addEventListener("pointerdown", () => { justHeld = false; }, true);                                                         // 그 누름이 안 생겨도 다음 손대기에서 풀림
+function steady(fn) {   // 다시 그려도 보던 줄이 같은 자리에 있게(버튼이 숨거나 나타나 화면이 튀지 않게)
+  const top = [...document.querySelectorAll("#caps .cap")].find(r => r.getBoundingClientRect().bottom > 70);
+  const i = top?.dataset.i, y = top?.getBoundingClientRect().top;
+  fn();
+  const now = i != null && document.querySelector(`#caps .cap[data-i="${i}"]`);
+  if (now) window.scrollBy(0, now.getBoundingClientRect().top - y);
+}
+function leavePick() {   // 고르기 끝: 들어올 때 넣은 기록을 되돌리면(뒤로 가기와 같은 길) popstate가 정리
+  if (history.state?.pick) history.back(); else { pick = null; steady(renderCaps); }
+}
 function renderPick() {
   const bar = $("pickBar");
   bar.classList.toggle("hidden", !pick);
@@ -254,14 +265,14 @@ function renderPick() {
     <div class="row" style="margin-top:6px"><button class="s r" data-pk="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-pk="cap_alt">다른 문구</button>'}<button class="s" data-pk="undo">되돌리기</button></div>`;
   bar.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => {
     const d = b.dataset.pk;
-    if (d === "all") { pick = new Set(cur.caps.map(c => +c.i | 0)); return renderCaps(); }
+    if (d === "all") { pick = new Set(cur.caps.map(c => +c.i | 0)); return steady(renderCaps); }
     if (d !== "cancel") {
       if (!pick.size) return say("고른 자막이 없어요");
       basket = basket.filter(x => !(pick.has(x.i) && x.do.startsWith("cap_")));
       if (d !== "undo") for (const i of pick) basket.push({ do: d, i });
       say(`${pick.size}개 ${d === "cap_del" ? "지우기" : d === "cap_alt" ? "다른 문구" : "되돌리기"} 담았어요`);
     }
-    pick = null; renderCaps(); renderBasket();
+    renderBasket(); leavePick();
   });
 }
 function holdToPick(row, i) {   // 0.5초 길게 누르면 고르기 상태로(손가락이 움직이면 취소 — 스크롤과 구분)
@@ -270,11 +281,11 @@ function holdToPick(row, i) {   // 0.5초 길게 누르면 고르기 상태로(�
   row.addEventListener("pointerdown", (ev) => {
     if (pick || ev.target.closest("button, input")) return;
     x0 = ev.clientX || 0; y0 = ev.clientY || 0; stop();
-    tm = setTimeout(() => { tm = null; pick = new Set([i]); justHeld = true; navigator.vibrate?.(25); renderCaps(); }, 500);
+    tm = setTimeout(() => { tm = null; pick = new Set([i]); justHeld = true; navigator.vibrate?.(25); history.pushState({ k: cur.key, pick: 1 }, ""); steady(renderCaps); }, 500);
   });
   row.addEventListener("pointermove", (ev) => { if (tm && Math.hypot((ev.clientX || 0) - x0, (ev.clientY || 0) - y0) > 12) stop(); });
   ["pointerup", "pointercancel", "pointerleave"].forEach(n => row.addEventListener(n, stop));
-  row.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  row.addEventListener("contextmenu", (ev) => { if (!ev.target.closest("input")) ev.preventDefault(); });   // 입력칸은 붙여넣기 메뉴 그대로
 }
 function renderCaps() {
   const el = $("caps");
@@ -292,7 +303,7 @@ function renderCaps() {
     row.addEventListener("click", (ev) => {
       if (!pick) return;
       ev.stopPropagation();
-      pick.has(i) ? pick.delete(i) : pick.add(i); renderCaps();
+      pick.has(i) ? pick.delete(i) : pick.add(i); steady(renderCaps);
     }, true);
     row.querySelector("[data-seek]").onclick = (ev) => { if (!pick) seek(+ev.target.closest("[data-seek]").dataset.seek); };
     row.querySelectorAll("button[data-do]").forEach(b => b.onclick = () => {
@@ -369,12 +380,14 @@ function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 �
 $("keep").onclick = () => send([{ do: "verdict", v: "keep" }]).catch(e => say(e.message, 5000));
 $("drop").onclick = () => send([{ do: "verdict", v: "drop" }]).catch(e => say(e.message, 5000));
 $("send").onclick = () => send(basket).catch(e => say(e.message, 5000));
-$("clear").onclick = () => { basket = []; pick = null; renderCaps(); renderScenes(); renderFrame(); renderBasket(); };
+$("clear").onclick = () => { basket = []; if (pick) leavePick(); renderCaps(); renderScenes(); renderFrame(); renderBasket(); };
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
 $("reload").onclick = async () => { if (await fresh()) start(); };
 $("login").onclick = () => login().then(start).catch(e => say(e.message, 5000));
-window.onpopstate = () => { cur = null; $("vid").pause(); renderList(); };
+window.onpopstate = () => {
+  if (pick) { pick = null; steady(renderCaps); return; }   // 고르기 중 뒤로 가기는 고르기만 끝냄
+  cur = null; $("vid").pause(); renderList(); };
 async function start() {
   if (!(await fresh())) return;
   if (!saved()) return show("login");

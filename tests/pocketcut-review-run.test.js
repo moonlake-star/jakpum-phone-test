@@ -60,11 +60,15 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   assert.ok(!d.querySelector('#caps [data-do="cap_del"]'), "고르기 상태에선 줄마다 버튼 숨김");
   d.querySelectorAll("#caps .cap")[1].click();
   assert.ok(d.getElementById("pickBar").textContent.includes("2개 골랐어요"));
-  d.querySelector('#pickBar [data-pk="cap_del"]').click();
+  d.querySelector('#pickBar [data-pk="cap_del"]').click(); await wait(60);
   assert.ok(d.getElementById("pickBar").classList.contains("hidden") && d.querySelectorAll("#caps .gone").length === 2);
   c0 = d.querySelectorAll("#caps .cap")[0]; fire(c0, "pointerdown"); await wait(560); fire(c0, "pointerup"); await wait(120);
   const tap = (el) => { fire(el, "pointerdown"); el.click(); };                        // 실제 누름은 손대기 신호가 먼저
-  tap(d.querySelector('#pickBar [data-pk="all"]')); tap(d.querySelector('#pickBar [data-pk="undo"]'));
+  tap(d.querySelector('#pickBar [data-pk="all"]')); tap(d.querySelector('#pickBar [data-pk="undo"]')); await wait(60);
+  assert.ok(!d.getElementById("vOne").classList.contains("hidden"), "고르기를 끝내도 영상 화면 그대로");
+  c0 = d.querySelectorAll("#caps .cap")[0]; fire(c0, "pointerdown"); await wait(560); fire(c0, "pointerup"); await wait(30);
+  w.history.back(); await wait(60);                                                   // 고르기 중 뒤로 가기 = 고르기만 끝
+  assert.ok(d.getElementById("pickBar").classList.contains("hidden") && !d.getElementById("vOne").classList.contains("hidden"));
   assert.strictEqual(d.querySelectorAll("#caps .gone").length, 0);
   const cs = d.querySelectorAll("#caps .cap");
   cs[0].querySelector('[data-do="cap_text"]').click(); cs[0].querySelector("input").value = "고음 실화?"; cs[0].querySelector('[data-do="ok"]').click();
