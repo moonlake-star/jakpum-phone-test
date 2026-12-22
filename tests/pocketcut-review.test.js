@@ -13,6 +13,15 @@ assert.strictEqual(r.key, "p2:short_03"); assert.strictEqual(r.rev, 9);
 assert.deepStrictEqual(R.build(it, [{ do: "verdict", v: "drop" }]).acts, [{ do: "verdict", v: "drop" }]);
 assert.ok(R.label({ do: "cap_del", i: 1 }, it).includes("둘") && R.label({ do: "drop_scene", id: "a4" }, it).includes("0:00~0:10"));
 assert.strictEqual(R.clock(75.9), "1:15");
+// 수정 중 표시(12/23): 보낸 뒤 그대로면 수정 중 → 30분 넘으면 수정 대기, 노트북이 가져가면(고치는 중) 수정 중, 새 판이면 그 상태
+const itS = { key: "f:A", rev: 3, state: "수정본 도착" }, sentP = { rev: 3, st: "수정본 도착", at: 1000 };
+assert.strictEqual(R.view(itS, sentP, 1000 + 60e3), "수정 중");
+assert.strictEqual(R.view(itS, sentP, 1000 + 31 * 60e3), "수정 대기");
+assert.strictEqual(R.view({ ...itS, state: "고치는 중" }, sentP, 2000), "수정 중");
+assert.strictEqual(R.view({ ...itS, rev: 4 }, sentP, 2000), "수정본 도착");
+assert.strictEqual(R.view({ ...itS, state: "채택" }, { ...sentP, v: true }, 2000), "채택");
+assert.strictEqual(R.view(itS, { ...sentP, v: true }, 2000), "반영 중");
+assert.ok(R.waiting("수정 대기") && !R.waiting("채택"));
 // 틀형(12/23 '카메라 움직임을 영상별로 조정'): 자막마다 글자 수 한도(m), 카메라 세기는 마지막 값만·0~200, 효과는 아는 것만
 const fr = { key: "f:A", rev: 2, frame: { cam: 100 }, caps: [{ i: 0, t: 1, e: 3, x: "대사", m: 40 }], scenes: [] };
 const f = R.build(fr, [{ do: "cap_text", i: 0, x: "가".repeat(50) }, { do: "cam", v: 70 }, { do: "cam", v: 999 }, { do: "fx", k: "punch", t: 3.21 }, { do: "fx", k: "boom", t: 1 }, { do: "fx", k: "shake", t: 5 }]);

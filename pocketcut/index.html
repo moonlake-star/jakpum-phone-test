@@ -73,14 +73,14 @@
 <div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
 <div id="msg" class="hidden"></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="review.js?v=4"></script>
+<script src="review.js?v=5"></script>
 <script>
 const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
 const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "9";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "10";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -132,11 +132,12 @@ function show(v) {
   $("basket").classList.toggle("hidden", v !== "one" || !basket.length);
 }
 function renderList() {
+  tidySent();
   const items = list?.items || [], el = $("vList");
   $("head").textContent = "포켓컷 검수";
   const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}" data-at="${esc(it.at || "")}" data-pv="${esc(it.prev || "")}"><video muted loop playsinline preload="none"></video></div>
     <div class="body"><b>${esc(it.title)}</b>
-    <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
+    <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(stateOf(it))}">${esc(stateOf(it))}</span></div>
     <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div>
     <div class="dim" data-ready="${esc(it.video || "")}"></div></div></div>`;
   const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
@@ -154,7 +155,7 @@ async function openItem(k, keepBasket) {
   if (!(keepBasket && was && cur && was.key === cur.key && was.rev === cur.rev)) pick = null;   // 1분 감시가 같은 판을 다시 열면 고른 것 유지
   history.pushState({ k }, "", "#" + encodeURIComponent(k));
   $("head").textContent = cur.title;
-  $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${cur.state}${cur.note ? " · " + cur.note : ""}`;
+  $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${stateOf(cur)}${cur.note ? " · " + cur.note : ""}`;
   renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
   const it = cur; opening++;
@@ -354,6 +355,13 @@ function renderBasket() {
   $("bList").innerHTML = basket.length ? `고칠 것 ${basket.length}개: ` + basket.map(a => esc(PCR.label(a, cur))).join(" · ") : "";
   $("basket").classList.toggle("hidden", !basket.length || $("vOne").classList.contains("hidden"));
 }
+let sent = LS.get("pc_sent") || {};   // 보낸 요청: 편 → {판, 보낼 때 상태, 시각, 채택·버림만인지}
+function stateOf(it) { return PCR.view(it, sent[it.key], Date.now()); }
+function tidySent() {   // 판이나 상태가 바뀌면(노트북이 가져감·다 만듦) 기록을 지운다
+  for (const k of Object.keys(sent)) { const it = list?.items.find(x => x.key === k);
+    if (!it || it.rev !== sent[k].rev || it.state !== sent[k].st || Date.now() - sent[k].at > 2 * 86400e3) delete sent[k]; }
+  LS.set("pc_sent", sent);
+}
 async function send(acts) {
   const body = PCR.build(cur, acts);
   if (!body.acts.length) return say("보낼 것이 없어요");
@@ -361,16 +369,20 @@ async function send(acts) {
   const bd = "pc" + Math.random().toString(36).slice(2);
   const payload = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
   await api(`${UP}/files?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + bd }, body: payload });
-  cur.state = "고치는 중"; basket = []; renderCaps(); renderScenes(); renderBasket();
-  $("oneInfo").textContent = "보냈어요. 노트북이 다시 만들면 '수정본 도착'으로 바뀝니다(쇼츠 몇 분, 롱폼은 더 걸려요).";
+  const old = sent[cur.key], keepFix = old && !old.v && old.rev === cur.rev && old.st === cur.state;   // 고치기 보낸 뒤 채택을 눌러도 '수정 중' 유지
+  sent[cur.key] = { rev: cur.rev, st: cur.state, at: keepFix ? old.at : Date.now(), v: !keepFix && body.acts.every(a => a.do === "verdict") }; LS.set("pc_sent", sent);
+  basket = []; renderCaps(); renderScenes(); renderBasket();
+  $("oneInfo").textContent = `${stateOf(cur)} · 보냈어요. 노트북이 다시 만들면 '수정본 도착'으로 바뀝니다(쇼츠 몇 분, 롱폼은 더 걸려요).`;
   say("보냈어요", 3000); watch();
 }
 function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 다시 본다
   clearInterval(poll);
   poll = setInterval(async () => {
-    if (!list?.items.some(x => x.state === "고치는 중") && !cur) return clearInterval(poll);
-    try { const before = cur && JSON.stringify([cur.rev, cur.state]); await loadList();
-      if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key); if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") {
+    if (!list?.items.some(x => PCR.waiting(stateOf(x))) && !cur) return clearInterval(poll);
+    try { const before = cur && JSON.stringify([cur.rev, cur.state]); await loadList(); tidySent();
+      if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key);
+        if (n && PCR.waiting(stateOf(n))) $("oneInfo").textContent = `${stateOf(n)} · 노트북이 다시 만드는 중이에요.`;
+        if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") {
         const moved = n.rev !== cur.rev && basket.some(a => a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene");
         if (n.rev !== cur.rev) basket = basket.filter(a => !(a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene"));   // 새 판은 번호·시각이 달라 담아 둔 고치기를 비움
         say(moved ? "수정본이 왔어요. 담아 둔 자막·장면 고치기는 새 판에서 다시 골라 주세요" : "수정본이 왔어요", 5000); openItem(cur.key, true); } }
