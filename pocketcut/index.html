@@ -27,7 +27,9 @@
   .hidden { display: none !important; } h2 { font-size: 18px; margin: 18px 0 6px; } a { color: var(--link); }
   .sym { flex-basis: 100%; gap: 4px; margin-top: 4px; } .sym button { min-width: 40px; min-height: 38px; padding: 4px 6px; font-size: 18px; background: #3d3d44; }
   .item { display: flex; gap: 12px; align-items: center; padding: 10px; }
-  .th { flex: none; border-radius: 10px; background: #1a1a1d center/cover no-repeat; }
+  .th { flex: none; border-radius: 10px; background: #1a1a1d center/cover no-repeat; position: relative; overflow: hidden; }
+  .th video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; max-height: none; border-radius: 0; background: transparent; }
+  .ready { color: var(--ok); }
   .th.short { width: 84px; height: 150px; } .th.long { width: 150px; height: 84px; }
   .item .body { flex: 1; min-width: 0; }
   #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
@@ -72,7 +74,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "6";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "7";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -90,11 +92,12 @@ function login() {
       error_callback: () => bad(new Error("로그인 창이 닫혔어요")) }).requestAccessToken();
   });
 }
-async function api(url, opt = {}) {
+async function api(url, opt = {}) {   // quiet: 뒤에서 미리 받는 요청은 로그인이 끊겨도 보던 화면을 바꾸지 않는다
+  const { quiet, ...o } = opt;
   token = saved() || token;
-  if (!token) { show("login"); throw new Error("로그인이 필요해요"); }
-  const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: "Bearer " + token } });
-  if (r.status === 401) { localStorage.removeItem("vn_tok"); token = null; show("login"); throw new Error("다시 로그인해 주세요"); }
+  if (!token) { if (!quiet) show("login"); throw new Error("로그인이 필요해요"); }
+  const r = await fetch(url, { ...o, headers: { ...(o.headers || {}), Authorization: "Bearer " + token } });
+  if (r.status === 401) { if (quiet) throw new Error("로그인이 필요해요"); localStorage.removeItem("vn_tok"); token = null; show("login"); throw new Error("다시 로그인해 주세요"); }
   if (!r.ok) throw new Error("드라이브 응답 " + r.status);
   return r;
 }
@@ -125,15 +128,16 @@ function show(v) {
 function renderList() {
   const items = list?.items || [], el = $("vList");
   $("head").textContent = "포켓컷 검수";
-  const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}"></div>
+  const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}" data-at="${esc(it.at || "")}" data-pv="${esc(it.prev || "")}"><video muted loop playsinline preload="none"></video></div>
     <div class="body"><b>${esc(it.title)}</b>
     <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(it.state)}">${esc(it.state)}</span></div>
-    <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div></div></div>`;
+    <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div>
+    <div class="dim" data-ready="${esc(it.video || "")}"></div></div></div>`;
   const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
   el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
     + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
   el.querySelectorAll(".card[data-k]").forEach(c => c.onclick = () => openItem(c.dataset.k));
-  show("list"); loadThumbs();
+  show("list"); loadThumbs(); prefetch();
 }
 async function openItem(k, keepBasket) {
   cur = list.items.find(x => x.key === k);
@@ -145,26 +149,88 @@ async function openItem(k, keepBasket) {
   $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${cur.state}${cur.note ? " · " + cur.note : ""}`;
   renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
+  const it = cur; opening++;
   try {
-    say("영상 받는 중…", 60000);
-    const id = await find(cur.video, dirs.vid);
-    if (!id) throw new Error("영상 파일을 아직 못 찾았어요(드라이브 올리는 중일 수 있어요)");
-    const b = await (await api(`${DRIVE}/files/${id}?alt=media`)).blob();
-    if (cur.key !== k) return;
-    vidUrl = URL.createObjectURL(b); v.src = vidUrl; say("준비됐어요", 1200);
-  } catch (e) { say(e.message, 5000); }
+    const b = await media("영상", it.video, it.at, (p) => { if (cur?.key === k) say(p == null ? "영상 받는 중…" : `영상 받는 중 ${p}%`, 60000); });
+    if (cur?.key !== k) return;
+    vidUrl = URL.createObjectURL(b); v.src = vidUrl; say("준비됐어요", 1000); showReady(it.video);
+  } catch (e) { if (cur?.key === k) say(e.message, 5000); }
+  finally { opening--; }
 }
-const thumbs = new Map();   // 이름 → 사진 주소(한 번 받은 것은 다시 받지 않음)
+// 받은 파일은 폰에 보관(12/23 '누르면 그때서야 받아서 또 기다림'): 영상·사진·미리보기를 브라우저 저장소(Cache Storage)에 두고
+// 다시 받지 않는다. 보관 이름에 목록의 올린 시각(at)을 넣어, 같은 이름으로 다시 올린 영상은 새로 받는다. 목록에 없는 옛 판은 먼저 지운다.
+const BOX = "pocketcut-media", going = new Map(), mem = new Map();
+let opening = 0, box;
+const keyOf = (fold, name, ver) => new URL("_pc/" + encodeURIComponent(fold) + "/" + encodeURIComponent(name) + "?at=" + encodeURIComponent(ver || ""), location.href).href;
+async function store() { if (box === undefined) { try { box = await caches.open(BOX); } catch { box = null; } } return box; }
+async function has(k) { const b = await store(); if (b) { try { if (await b.match(k)) return true; } catch {} } return mem.has(k); }
+async function boxGet(k) { const b = await store(); if (b) { try { const r = await b.match(k); if (r) return await r.blob(); } catch {} } return mem.get(k) || null; }
+async function boxPut(k, blob) {   // 저장에 성공했을 때만 true(공간이 모자라면 그냥 재생만)
+  const b = await store();
+  if (b) { try { await b.put(k, new Response(blob, { headers: { "Content-Type": blob.type || "application/octet-stream" } })); return true; } catch { return false; } }
+  if (blob.size < 5e6) { mem.set(k, blob); return true; }   // 저장소가 없는 브라우저: 작은 것만 이번 화면 동안
+  return false;
+}
+function media(fold, name, ver, prog, quiet) {   // 같은 파일을 두 번 받지 않음(미리 받는 중이면 그것을 기다림)
+  const k = keyOf(fold, name, ver);
+  if (going.has(k)) { const g = going.get(k); if (prog) g.watch.push(prog); return g.p; }
+  const g = { watch: prog ? [prog] : [] }, tell = (p) => g.watch.forEach(f => { try { f(p); } catch {} });
+  g.p = (async () => {
+    const got = await boxGet(k); if (got) return got;
+    const d = await folders(), key = { "영상": "vid", "썸네일": "thumb", "미리보기": "prev" }[fold];
+    if (!d[key]) d[key] = await find(fold, d.root, true);
+    if (!d[key]) throw new Error("폴더를 아직 못 찾았어요");
+    const id = await find(name, d[key]);
+    if (!id) throw new Error("파일을 아직 못 찾았어요(드라이브 올리는 중일 수 있어요)");
+    const r = await api(`${DRIVE}/files/${id}?alt=media`, { quiet }), n = +r.headers?.get?.("Content-Length") || 0;
+    let blob;
+    if (r.body?.getReader && n) {                    // 받은 만큼 % 표시
+      const rd = r.body.getReader(), parts = []; let got2 = 0, last = -1;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got2 += value.length;
+        const p = Math.floor(got2 * 100 / n); if (p !== last) { last = p; tell(p); } }
+      blob = new Blob(parts, { type: r.headers.get("Content-Type") || "video/mp4" });
+    } else { tell(null); blob = await r.blob(); }
+    await boxPut(k, blob); return blob;
+  })().finally(() => going.delete(k));
+  going.set(k, g); return g.p;
+}
+function showReady(name) { document.querySelectorAll(`#vList [data-ready="${CSS.escape(name)}"]`).forEach(x => { x.textContent = "⚡ 바로 재생"; x.className = "dim ready"; }); }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let pf = null, again = false;
+function prefetch() { if (pf) { again = true; return; } pf = (async () => { do { again = false; await prefetchOnce(); } while (again); })().finally(() => { pf = null; }); }
+async function prefetchOnce() {   // 와이파이로 확인될 때만 전부, 모바일 데이터·데이터 절약·알 수 없음은 위쪽 3편만
+  if (!list) return;
+  const items = [...list.items.filter(x => x.form === "short"), ...list.items.filter(x => x.form !== "short")].filter(x => x.video);
+  const keep = new Set(list.items.flatMap(x => [["영상", x.video], ["썸네일", x.thumb], ["미리보기", x.prev]].filter(y => y[1]).map(y => keyOf(y[0], y[1], x.at))));
+  const b = await store();
+  if (b) { try { for (const r of await b.keys()) if (!keep.has(r.url)) await b.delete(r); } catch {} }
+  for (const k of [...mem.keys()]) if (!keep.has(k)) mem.delete(k);
+  for (const it of items) if (await has(keyOf("영상", it.video, it.at))) showReady(it.video);
+  const c = navigator.connection, wifi = !!c && !c.saveData && ["wifi", "ethernet"].includes(c.type);
+  for (const it of items.slice(0, wifi ? items.length : 3)) {
+    if (again) return;
+    while (opening) await sleep(800);              // 누른 영상을 받는 동안은 쉬어서 그 영상이 먼저 오게
+    try { await media("영상", it.video, it.at, null, true); if (await has(keyOf("영상", it.video, it.at))) showReady(it.video); }
+    catch (e) { if (/로그인/.test(e.message)) return; }
+  }
+}
+let seen = null;
+const urls = new Map();   // 보관 이름 → 사진·미리보기 주소(약속) — 다시 그려도 한 번만 만든다
+function urlOf(fold, name, ver) {
+  const k = keyOf(fold, name, ver);
+  if (!urls.has(k)) urls.set(k, media(fold, name, ver, null, true).then(b => URL.createObjectURL(b)).catch(e => { urls.delete(k); throw e; }));
+  return urls.get(k);
+}
 async function loadThumbs() {
-  const els = [...document.querySelectorAll("#vList [data-th]")].filter(e => e.dataset.th);
-  for (const e of els) { if (thumbs.has(e.dataset.th)) e.style.backgroundImage = `url("${thumbs.get(e.dataset.th)}")`; }
-  for (const e of els) {
-    const n = e.dataset.th; if (thumbs.has(n)) continue;
-    try { const d = await folders(); if (!d.thumb) d.thumb = await find("썸네일", d.root, true); if (!d.thumb) return;
-      const id = await find(n, d.thumb); if (!id) continue;
-      const u = URL.createObjectURL(await (await api(`${DRIVE}/files/${id}?alt=media`)).blob()); thumbs.set(n, u);
-      document.querySelectorAll(`#vList [data-th="${CSS.escape(n)}"]`).forEach(x => x.style.backgroundImage = `url("${u}")`);
-    } catch {}
+  if (seen) seen.disconnect();                     // 목록을 다시 그릴 때 옛 카드는 그만 지켜봄
+  seen = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => es.forEach(e => {   // 화면에 보이는 카드만 재생
+    const v = e.target.querySelector("video"); if (!v || !v.src) return; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: .3 }) : null;
+  const live = new Set(list.items.flatMap(x => [keyOf("썸네일", x.thumb, x.at), keyOf("미리보기", x.prev, x.at)]));
+  for (const [k, p] of [...urls]) if (!live.has(k)) { urls.delete(k); p.then(u => URL.revokeObjectURL(u), () => {}); }
+  for (const e of document.querySelectorAll("#vList [data-th]")) {
+    const ver = e.dataset.at;
+    if (e.dataset.th) urlOf("썸네일", e.dataset.th, ver).then(u => { e.style.backgroundImage = `url("${u}")`; }, () => {});
+    if (e.dataset.pv) urlOf("미리보기", e.dataset.pv, ver).then(u => { const v = e.querySelector("video"); v.muted = v.defaultMuted = true; v.src = u; if (seen) seen.observe(e); }, () => {});
   }
 }
 function seek(t) { const v = $("vid"); v.currentTime = Math.max(0, t - .3); v.play().catch(() => {}); }
