@@ -3,7 +3,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-review-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
-  .replace('<script src="review.js?v=5"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+  .replace('<script src="review.js?v=6"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
 const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 셋", form: "short", rev: 9, dur: 40, state: "검수 대기", fixes: 0, video: "p2_short_03_r9.mp4", thumb: "p2_short_03_r9.jpg", prev: "p2_short_03_r9.mp4",
   caps: [{ i: 0, t: 1, e: 3, x: "하나" }, { i: 1, t: 5, e: 7, x: "둘" }], scenes: [{ i: 0, id: "c1", t0: 0, t1: 20 }, { i: 1, id: "c2", t0: 20, t1: 40 }] },
   { key: "f:A", edit: "frame_A", title: "틀형 · 첫 촬영", form: "short", rev: 1, dur: 34, state: "검수 대기", fixes: 0, video: "f_A_r1.mp4", frame: { cam: 100 },
@@ -52,6 +52,12 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   d.querySelectorAll("#caps .cap")[1].querySelector('[data-do="cap_del"]').click();
   d.querySelector('#scenes button[data-id="c2"]').click();
   assert.ok(d.getElementById("bList").textContent.includes("고칠 것 3개") && !d.getElementById("basket").classList.contains("hidden"));
+  // 하트: ♡ 누르면 ♥, 다시 누르면 취소 / 지금 장면 좋아요
+  d.querySelector('#caps [data-do="like"]').click();
+  assert.strictEqual(d.querySelector('#caps [data-do="like"]').textContent, "♥");
+  d.querySelector('#caps [data-do="like"]').click();
+  assert.strictEqual(d.querySelector('#caps [data-do="like"]').textContent, "♡");
+  assert.ok(d.getElementById("loveAt"));
   // 길게 누르면 여러 개 고르기: 손을 뗄 때 누름은 무시, 짧게 눌러 더 고르기, 한꺼번에 되돌리기 → 바구니가 원래대로
   const fire = (el, n) => el.dispatchEvent(new w.Event(n, { bubbles: true }));
   let c0 = d.querySelectorAll("#caps .cap")[0];

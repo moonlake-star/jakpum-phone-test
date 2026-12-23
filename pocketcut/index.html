@@ -52,7 +52,8 @@
   <section id="vOne" class="hidden">
     <video id="vid" controls playsinline preload="metadata"></video>
     <div id="oneInfo" class="dim"></div>
-    <div class="row" style="margin:10px 0"><button class="g" id="keep">👍 채택</button><button class="r" id="drop">버림</button></div>
+    <div class="row" style="margin:10px 0"><button class="g" id="keep">👍 채택</button><button class="r" id="drop">버림</button><button id="loveAt" style="color:#ff6b8a">♥ 지금 장면 좋아요</button></div>
+    <div class="dim" style="margin:-4px 0 8px">마음에 드는 자막·효과에 ♥ — 다음 연출부터 그런 것을 더 자주 씁니다(영상은 다시 만들지 않아요).</div>
     <h2>자막 <span class="dim">— 글자를 누르면 그 자리로 갑니다</span></h2>
     <div id="pickBar" class="hidden"></div><div id="caps"></div>
     <div id="frameBox" class="hidden">
@@ -73,14 +74,14 @@
 <div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
 <div id="msg" class="hidden"></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="review.js?v=5"></script>
+<script src="review.js?v=6"></script>
 <script>
 const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
 const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "10";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "11";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -263,12 +264,13 @@ function renderPick() {
   bar.classList.toggle("hidden", !pick);
   if (!pick) return;
   bar.innerHTML = `<div class="row"><b style="flex:1">${pick.size}개 골랐어요</b><button class="s" data-pk="all">모두</button><button class="s" data-pk="cancel">끝내기</button></div>
-    <div class="row" style="margin-top:6px"><button class="s r" data-pk="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-pk="cap_alt">다른 문구</button>'}<button class="s" data-pk="undo">되돌리기</button></div>`;
+    <div class="row" style="margin-top:6px"><button class="s" data-pk="like_cap" style="color:#ff6b8a">♥ 좋아요</button><button class="s r" data-pk="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-pk="cap_alt">다른 문구</button>'}<button class="s" data-pk="undo">되돌리기</button></div>`;
   bar.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => {
     const d = b.dataset.pk;
     if (d === "all") { pick = new Set(cur.caps.map(c => +c.i | 0)); return steady(renderCaps); }
     if (d !== "cancel") {
       if (!pick.size) return say("고른 자막이 없어요");
+      if (d === "like_cap") { for (const i of pick) if (!basket.some(x => x.do === "like_cap" && x.i === i)) basket.push({ do: "like_cap", i }); say(`${pick.size}개 ♥ 담았어요`); renderBasket(); return leavePick(); }
       basket = basket.filter(x => !(pick.has(x.i) && x.do.startsWith("cap_")));
       if (d !== "undo") for (const i of pick) basket.push({ do: d, i });
       say(`${pick.size}개 ${d === "cap_del" ? "지우기" : d === "cap_alt" ? "다른 문구" : "되돌리기"} 담았어요`);
@@ -295,7 +297,7 @@ function renderCaps() {
   el.innerHTML = (pick ? "" : '<p class="dim" style="margin:0 0 4px">자막을 길게 누르면 여러 개를 골라 한꺼번에 고칠 수 있어요.</p>') + cur.caps.map(c => { const m = mark(c.i), on = pick?.has(+c.i | 0);
     const shown = m?.do === "cap_text" ? `<span class="gone">${esc(c.x)}</span> → ${esc(m.x)}` : m?.do === "cap_del" ? `<span class="gone">${esc(c.x)}</span>` : m?.do === "cap_alt" ? `${esc(c.x)} <span class="dim">(다른 문구로)</span>` : esc(c.x);
     return `<div class="cap${on ? " on" : ""}" data-i="${+c.i | 0}"><div class="row">${pick ? `<span style="min-width:28px;font-size:20px">${on ? "☑" : "☐"}</span>` : ""}<span class="t">${PCR.clock(c.t)}</span><span class="x" data-seek="${+c.t || 0}">${shown}</span></div>
-      ${pick ? "" : `<div class="row" style="margin-top:4px"><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-do="cap_alt">다른 문구</button>'}${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
+      ${pick ? "" : `<div class="row" style="margin-top:4px"><button class="s" data-do="like" style="color:#ff6b8a;min-width:44px">${basket.some(a => a.do === "like_cap" && a.i === (+c.i | 0)) ? "♥" : "♡"}</button><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-do="cap_alt">다른 문구</button>'}${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
       <div class="edit hidden row" style="margin-top:6px"><input maxlength="${+c.m || 16}" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button><div class="row sym" data-symbar></div></div>`}</div>`; }).join("");
   fillSym(el);
   el.querySelectorAll(".cap").forEach(row => {
@@ -309,6 +311,11 @@ function renderCaps() {
     row.querySelector("[data-seek]").onclick = (ev) => { if (!pick) seek(+ev.target.closest("[data-seek]").dataset.seek); };
     row.querySelectorAll("button[data-do]").forEach(b => b.onclick = () => {
       const d = b.dataset.do;
+      if (d === "like") {   // ♡ ↔ ♥: 좋아한 자막(다른 고치기와 따로 담긴다)
+        const had = basket.some(a => a.do === "like_cap" && a.i === i);
+        basket = had ? basket.filter(a => !(a.do === "like_cap" && a.i === i)) : [...basket, { do: "like_cap", i }];
+        return steady(() => { renderCaps(); renderBasket(); });
+      }
       if (d === "cap_text") { row.querySelector(".edit").classList.toggle("hidden"); row.querySelector("input").focus(); return; }
       basket = basket.filter(a => !(a.i === i && a.do.startsWith("cap_")));
       if (d === "ok") { const x = row.querySelector("input").value.trim(); if (x) basket.push({ do: "cap_text", i, x }); }
@@ -380,10 +387,11 @@ async function send(acts) {
   const payload = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${bd}--`;
   const made = await (await api(`${UP}/files?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + bd }, body: payload })).json().catch(() => ({}));
   const old = sent[cur.key], keepFix = old && !old.v && old.rev === cur.rev && old.st === cur.state;   // 고치기 보낸 뒤 채택을 눌러도 '수정 중' 유지
-  sent[cur.key] = { rev: cur.rev, st: cur.state, at: keepFix ? old.at : Date.now(), v: !keepFix && body.acts.every(a => a.do === "verdict"),
+  sent[cur.key] = { rev: cur.rev, st: cur.state, at: keepFix ? old.at : Date.now(), v: !keepFix && body.acts.every(a => PCR.QUIET.includes(a.do)),
                     ids: [...(keepFix ? old.ids || [] : []), made.id].filter(Boolean) }; LS.set("pc_sent", sent);
-  basket = []; renderCaps(); renderScenes(); renderBasket();
-  $("oneInfo").textContent = `${stateOf(cur)} · 보냈어요. 노트북이 다시 만들면 '수정본 도착'으로 바뀝니다(쇼츠 몇 분, 롱폼은 더 걸려요).`;
+  basket = acts === basket ? [] : basket.filter(a => !acts.includes(a)); renderCaps(); renderScenes(); renderBasket();   // 보낸 것만 비운다
+  $("oneInfo").textContent = sent[cur.key].v ? `${stateOf(cur)} · 보냈어요. 영상은 다시 만들지 않고, ♥는 다음 연출부터 반영돼요.`
+    : `${stateOf(cur)} · 보냈어요. 노트북이 다시 만들면 '수정본 도착'으로 바뀝니다(쇼츠 몇 분, 롱폼은 더 걸려요).`;
   say("보냈어요", 3000); watch();
 }
 function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 다시 본다
@@ -392,19 +400,21 @@ function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 �
     if (!list?.items.some(x => PCR.waiting(stateOf(x))) && !cur) return clearInterval(poll);
     try { const before = cur && JSON.stringify([cur.rev, cur.state]), was = cur && stateOf(cur); await loadList(); await doneReqs().catch(() => {}); tidySent();
       if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key);
-        if (n && PCR.waiting(stateOf(n))) $("oneInfo").textContent = `${stateOf(n)} · 노트북이 다시 만드는 중이에요.`;
+        if (n && PCR.waiting(stateOf(n))) $("oneInfo").textContent = `${stateOf(n)} · ${sent[n.key]?.v ? "노트북이 기록하는 중이에요." : "노트북이 다시 만드는 중이에요."}`;
         else if (n && was !== stateOf(n) && JSON.stringify([n.rev, n.state]) === before) { cur = n; $("oneInfo").textContent = `${PCR.clock(n.dur)} · ${stateOf(n)}${n.note ? " · " + n.note : ""}`; }   // 같은 판으로 끝남(보류 등)
         if (n && JSON.stringify([n.rev, n.state]) !== before && n.state !== "고치는 중") {
-        const moved = n.rev !== cur.rev && basket.some(a => a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene");
-        if (n.rev !== cur.rev) basket = basket.filter(a => !(a.do.startsWith("cap_") || a.do === "fx" || a.do === "drop_scene"));   // 새 판은 번호·시각이 달라 담아 둔 고치기를 비움
+        const moved = n.rev !== cur.rev && basket.some(a => a.do.startsWith("cap_") || a.do.startsWith("like_") || a.do === "fx" || a.do === "drop_scene");
+        if (n.rev !== cur.rev) basket = basket.filter(a => !(a.do.startsWith("cap_") || a.do.startsWith("like_") || a.do === "fx" || a.do === "drop_scene"));   // 새 판은 번호·시각이 달라 담아 둔 고치기를 비움
         say(moved ? "수정본이 왔어요. 담아 둔 자막·장면 고치기는 새 판에서 다시 골라 주세요" : "수정본이 왔어요", 5000); openItem(cur.key, true); } }
       else renderList(); } catch {}
   }, 60000);
 }
-$("keep").onclick = () => send([{ do: "verdict", v: "keep" }]).catch(e => say(e.message, 5000));
-$("drop").onclick = () => send([{ do: "verdict", v: "drop" }]).catch(e => say(e.message, 5000));
+const hearts = () => basket.filter(a => a.do === "like_cap" || a.do === "like_at");   // 채택·버림에 담아 둔 하트를 같이 보낸다
+$("keep").onclick = () => send([{ do: "verdict", v: "keep" }, ...hearts()]).catch(e => say(e.message, 5000));
+$("drop").onclick = () => send([{ do: "verdict", v: "drop" }, ...hearts()]).catch(e => say(e.message, 5000));
 $("send").onclick = () => send(basket).catch(e => say(e.message, 5000));
 $("clear").onclick = () => { basket = []; if (pick) leavePick(); renderCaps(); renderScenes(); renderFrame(); renderBasket(); };
+$("loveAt").onclick = () => { basket.push({ do: "like_at", t: $("vid").currentTime || 0 }); renderBasket(); say(`♥ ${PCR.clock($("vid").currentTime)} 장면 담았어요`); };
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
 $("reload").onclick = async () => { if (await fresh()) start(); };
