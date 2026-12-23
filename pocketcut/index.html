@@ -39,6 +39,7 @@
   .th.short { width: 84px; height: 150px; } .th.long { width: 150px; height: 84px; }
   .item .body { flex: 1; min-width: 0; }
   #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
+  #resumeBar { position: fixed; left: 12px; right: 12px; top: 64px; background: #ffd84a; color: #111; font-weight: 700; padding: 14px; border-radius: 12px; text-align: center; z-index: 10; }
 </style>
 </head>
 <body>
@@ -81,30 +82,52 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "11";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "12";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
   return true;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) fresh(); });
-let token = null, dirs = {}, list = null, cur = null, basket = [], vidUrl = null, poll = null;
+let listY = 0, token = null, dirs = {}, list = null, cur = null, basket = [], vidUrl = null, poll = null;
 function say(t, ms = 2500) { const m = $("msg"); m.textContent = t; m.classList.remove("hidden"); clearTimeout(say.t); say.t = setTimeout(() => m.classList.add("hidden"), ms); }
 function saved() { const v = LS.get("vn_tok"); return v && v.exp > Date.now() ? v.t : null; }   // 선생님 앱 로그인을 그대로 이어 씀
-function login() {
-  return new Promise((ok, bad) => {
-    if (!window.google?.accounts) return setTimeout(() => login().then(ok, bad), 300);
-    google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: LS.get("vn_hint") || undefined,
-      callback: (r) => { if (r.error) return bad(new Error(r.error)); token = r.access_token; LS.set("vn_tok", { t: token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(token); },
-      error_callback: () => bad(new Error("로그인 창이 닫혔어요")) }).requestAccessToken();
+let pending = null;
+function login() {   // (12/24 사용자 '구글 로그인 매번 뜨는 거 해결') 계정을 알면 계정 고르기 없이(prompt '') — 창이 잠깐 열렸다 저절로 닫힘
+  if (pending) return pending;
+  pending = new Promise((ok, bad) => {
+    const go = () => google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: LS.get("vn_hint") || undefined,
+      callback: (r) => { pending = null; if (r.error) return bad(new Error(r.error)); token = r.access_token; LS.set("vn_tok", { t: token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(token); remember(); },
+      error_callback: () => { pending = null; bad(new Error("로그인 창이 닫혔어요")); } }).requestAccessToken({ prompt: LS.get("vn_hint") ? "" : "select_account" });
+    if (window.google?.accounts) return go();
+    const t0 = Date.now(); (function wait() { if (window.google?.accounts) return go(); if (Date.now() - t0 > 8000) { pending = null; return bad(new Error("구글 로그인 준비가 늦어요 — 다시 눌러 주세요")); } setTimeout(wait, 150); })();
   });
+  return pending;
 }
+async function remember() {   // 다음부터 계정 고르기 없이 들어오게 계정 주소만 기억(선생님 앱과 같은 칸)
+  if (LS.get("vn_hint")) return;
+  try { const r = await (await fetch(`${DRIVE}/about?fields=user(emailAddress)`, { headers: { Authorization: "Bearer " + token } })).json();
+    if (r.user?.emailAddress) LS.set("vn_hint", r.user.emailAddress); } catch {}
+}
+const tokenLeft = () => { const v = LS.get("vn_tok"); return v ? v.exp - Date.now() : -1; };
+document.addEventListener("pointerdown", () => {   // 출입증이 15분 안에 끝나면 아무 데나 누를 때 미리 새로 받아 둠(끊기기 전에)
+  if (LS.get("vn_hint") && tokenLeft() > 0 && tokenLeft() < 15 * 60 * 1000 && !pending) login().catch(() => {});
+}, true);
+function resumeOnTap() {   // 출입증이 끝났으면 로그인 화면 대신 지난 목록 + '한 번 누르면 이어서 연결'(구글 정책상 한 번 누름은 필요)
+  if ($("resumeBar")) return;
+  const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔄 화면을 한 번 누르면 이어서 연결돼요";
+  document.body.appendChild(bar);
+  const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true); bar.textContent = "연결 중…";
+    login().then(() => { bar.remove(); start(); }).catch(err => { bar.remove(); say(err.message, 5000); show("login"); }); };
+  document.addEventListener("click", go, true);
+}
+function needLogin() { if (LS.get("vn_hint") && list) resumeOnTap(); else show("login"); }
 async function api(url, opt = {}) {   // quiet: 뒤에서 미리 받는 요청은 로그인이 끊겨도 보던 화면을 바꾸지 않는다
   const { quiet, ...o } = opt;
   token = saved() || token;
-  if (!token) { if (!quiet) show("login"); throw new Error("로그인이 필요해요"); }
+  if (!token) { if (!quiet) needLogin(); throw new Error("로그인이 필요해요"); }
   const r = await fetch(url, { ...o, headers: { ...(o.headers || {}), Authorization: "Bearer " + token } });
-  if (r.status === 401) { if (quiet) throw new Error("로그인이 필요해요"); localStorage.removeItem("vn_tok"); token = null; show("login"); throw new Error("다시 로그인해 주세요"); }
+  if (r.status === 401) { if (quiet) throw new Error("로그인이 필요해요"); localStorage.removeItem("vn_tok"); token = null; needLogin(); throw new Error("다시 연결해 주세요"); }
   if (!r.ok) throw new Error("드라이브 응답 " + r.status);
   return r;
 }
@@ -125,6 +148,7 @@ async function loadList() {
   const d = await folders(), id = await find("목록.json", d.root);
   if (!id) throw new Error("목록이 아직 없어요");
   list = await (await api(`${DRIVE}/files/${id}?alt=media`, { cache: "no-store" })).json();
+  try { localStorage.setItem("pc_list", JSON.stringify(list)); } catch {}   // 출입증이 끝나도 지난 목록은 바로 보이게
   return list;
 }
 function show(v) {
@@ -145,7 +169,9 @@ function renderList() {
   el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
     + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
   el.querySelectorAll(".card[data-k]").forEach(c => c.onclick = () => openItem(c.dataset.k));
+  const back = $("vList").classList.contains("hidden");
   show("list"); loadThumbs(); prefetch();
+  if (back) requestAnimationFrame(() => window.scrollTo(0, listY));   // 영상에서 돌아오면 보던 목록 자리로
 }
 async function openItem(k, keepBasket) {
   const was = cur;
@@ -154,10 +180,12 @@ async function openItem(k, keepBasket) {
   cur.caps = Array.isArray(cur.caps) ? cur.caps : []; cur.scenes = Array.isArray(cur.scenes) ? cur.scenes : [];
   if (!keepBasket) basket = [];
   if (!(keepBasket && was && cur && was.key === cur.key && was.rev === cur.rev)) pick = null;   // 1분 감시가 같은 판을 다시 열면 고른 것 유지
-  history.pushState({ k }, "", "#" + encodeURIComponent(k));
+  const same = was && was.key === k && !$("vOne").classList.contains("hidden");
+  if (!same) { if (!$("vList").classList.contains("hidden")) listY = window.scrollY; history.pushState({ k }, "", "#" + encodeURIComponent(k)); }   // 1분 감시가 같은 편을 다시 열 땐 기록·자리 그대로
   $("head").textContent = cur.title;
   $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${stateOf(cur)}${cur.note ? " · " + cur.note : ""}`;
   renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
+  if (!same) window.scrollTo(0, 0);   // (12/24 사용자 '영상 목록 터치하면 맨 아래로 스크롤돼 있음') 목록에서 내려온 자리를 이어받지 않고 맨 위부터
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
   const it = cur; opening++;
   try {
@@ -424,7 +452,11 @@ window.onpopstate = () => {
   cur = null; $("vid").pause(); renderList(); };
 async function start() {
   if (!(await fresh())) return;
-  if (!saved()) return show("login");
+  if (!saved()) {
+    const old = (() => { try { return JSON.parse(localStorage.getItem("pc_list")); } catch { return null; } })();
+    if (LS.get("vn_hint") && old?.items) { list = old; renderList(); resumeOnTap(); return; }
+    return show("login");
+  }
   try { say("불러오는 중…", 30000); await loadList(); say("", 1); const k = decodeURIComponent(location.hash.slice(1));
     if (k && list.items.some(x => x.key === k)) { history.replaceState(null, "", location.pathname); openItem(k); } else renderList(); watch(); }
   catch (e) { $("vList").innerHTML = `<div class="card">${esc(e.message)}</div>`; show("list"); say(e.message, 5000); }
