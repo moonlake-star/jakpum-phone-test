@@ -93,14 +93,15 @@ let listY = 0, token = null, dirs = {}, list = null, cur = null, basket = [], vi
 function say(t, ms = 2500) { const m = $("msg"); m.textContent = t; m.classList.remove("hidden"); clearTimeout(say.t); say.t = setTimeout(() => m.classList.add("hidden"), ms); }
 function saved() { const v = LS.get("vn_tok"); return v && v.exp > Date.now() ? v.t : null; }   // 선생님 앱 로그인을 그대로 이어 씀
 let pending = null;
-function login() {   // (12/24 사용자 '구글 로그인 매번 뜨는 거 해결') 계정을 알면 계정 고르기 없이(prompt '') — 창이 잠깐 열렸다 저절로 닫힘
+function login(pick) {   // pick: 로그인 화면 버튼 — 계정을 고를 수 있게   // (12/24 사용자 '구글 로그인 매번 뜨는 거 해결') 계정을 알면 계정 고르기 없이(prompt '') — 창이 잠깐 열렸다 저절로 닫힘
   if (pending) return pending;
   pending = new Promise((ok, bad) => {
     const go = () => google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, hint: LS.get("vn_hint") || undefined,
-      callback: (r) => { pending = null; if (r.error) return bad(new Error(r.error)); token = r.access_token; LS.set("vn_tok", { t: token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(token); remember(); },
-      error_callback: () => { pending = null; bad(new Error("로그인 창이 닫혔어요")); } }).requestAccessToken({ prompt: LS.get("vn_hint") ? "" : "select_account" });
+      callback: (r) => { clearTimeout(stuck); pending = null; if (r.error) return bad(new Error(r.error)); token = r.access_token; LS.set("vn_tok", { t: token, exp: Date.now() + (r.expires_in - 120) * 1000 }); ok(token); },
+      error_callback: () => { clearTimeout(stuck); pending = null; bad(new Error("로그인 창이 닫혔어요")); } }).requestAccessToken({ prompt: LS.get("vn_hint") && !pick ? "" : "select_account" });
+    const stuck = setTimeout(() => { pending = null; bad(new Error("연결이 늦어요 — 다시 눌러 주세요")); }, 60000);   // 구글이 답을 안 주면 멈춘 채 남지 않게
     if (window.google?.accounts) return go();
-    const t0 = Date.now(); (function wait() { if (window.google?.accounts) return go(); if (Date.now() - t0 > 8000) { pending = null; return bad(new Error("구글 로그인 준비가 늦어요 — 다시 눌러 주세요")); } setTimeout(wait, 150); })();
+    const t0 = Date.now(); (function wait() { if (window.google?.accounts) return go(); if (Date.now() - t0 > 3500) { clearTimeout(stuck); pending = null; return bad(new Error("구글 로그인 준비가 늦어요 — 다시 눌러 주세요")); } setTimeout(wait, 150); })();   // 누른 지 오래되면 창이 막힘
   });
   return pending;
 }
@@ -110,15 +111,20 @@ async function remember() {   // 다음부터 계정 고르기 없이 들어오�
     if (r.user?.emailAddress) LS.set("vn_hint", r.user.emailAddress); } catch {}
 }
 const tokenLeft = () => { const v = LS.get("vn_tok"); return v ? v.exp - Date.now() : -1; };
-document.addEventListener("pointerdown", () => {   // 출입증이 15분 안에 끝나면 아무 데나 누를 때 미리 새로 받아 둠(끊기기 전에)
-  if (LS.get("vn_hint") && tokenLeft() > 0 && tokenLeft() < 15 * 60 * 1000 && !pending) login().catch(() => {});
+let early = 0;
+document.addEventListener("click", () => {   // 출입증이 15분 안에 끝나면 아무 데나 누를 때 미리 새로 받아 둠(끊기기 전에). 폰은 click이어야 창이 안 막힘, 실패하면 3분 쉼
+  if (LS.get("vn_hint") && tokenLeft() > 0 && tokenLeft() < 15 * 60 * 1000 && !pending && Date.now() - early > 180000) { early = Date.now(); login().catch(() => {}); }
 }, true);
 function resumeOnTap() {   // 출입증이 끝났으면 로그인 화면 대신 지난 목록 + '한 번 누르면 이어서 연결'(구글 정책상 한 번 누름은 필요)
   if ($("resumeBar")) return;
   const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔄 화면을 한 번 누르면 이어서 연결돼요";
   document.body.appendChild(bar);
   const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true); bar.textContent = "연결 중…";
-    login().then(() => { bar.remove(); start(); }).catch(err => { bar.remove(); say(err.message, 5000); show("login"); }); };
+    const want = e.target?.closest?.(".card[data-k]")?.dataset.k;   // 누른 영상은 연결 뒤 바로 연다
+    login().then(async () => { bar.remove();
+      if (cur && !$("vOne").classList.contains("hidden")) { try { await loadList(); } catch {} watch(); return; }   // 보던 영상·담아 둔 고치기는 그대로
+      await start(); if (want && list?.items.some(x => x.key === want) && !cur) openItem(want); })
+      .catch(err => { bar.remove(); say(err.message, 5000); resumeOnTap(); }); };   // 실패해도 목록은 두고 띠를 다시
   document.addEventListener("click", go, true);
 }
 function needLogin() { if (LS.get("vn_hint") && list) resumeOnTap(); else show("login"); }
@@ -149,6 +155,7 @@ async function loadList() {
   if (!id) throw new Error("목록이 아직 없어요");
   list = await (await api(`${DRIVE}/files/${id}?alt=media`, { cache: "no-store" })).json();
   try { localStorage.setItem("pc_list", JSON.stringify(list)); } catch {}   // 출입증이 끝나도 지난 목록은 바로 보이게
+  remember();   // 이 계정으로 목록을 실제로 받은 뒤에만 계정을 기억
   return list;
 }
 function show(v) {
@@ -446,7 +453,7 @@ $("loveAt").onclick = () => { basket.push({ do: "like_at", t: $("vid").currentTi
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
 $("reload").onclick = async () => { if (await fresh()) start(); };
-$("login").onclick = () => login().then(start).catch(e => say(e.message, 5000));
+$("login").onclick = () => login(true).then(start).catch(e => say(e.message, 5000));
 window.onpopstate = () => {
   if (pick) { pick = null; steady(renderCaps); return; }   // 고르기 중 뒤로 가기는 고르기만 끝냄
   cur = null; $("vid").pause(); renderList(); };
@@ -459,8 +466,10 @@ async function start() {
   }
   try { say("불러오는 중…", 30000); await loadList(); say("", 1); const k = decodeURIComponent(location.hash.slice(1));
     if (k && list.items.some(x => x.key === k)) { history.replaceState(null, "", location.pathname); openItem(k); } else renderList(); watch(); }
-  catch (e) { $("vList").innerHTML = `<div class="card">${esc(e.message)}</div>`; show("list"); say(e.message, 5000); }
+  catch (e) { if (!saved() && LS.get("vn_hint") && localStorage.getItem("pc_list")) return start();   // 서버가 출입증을 거절했으면 지난 목록 + 띠로
+    $("vList").innerHTML = `<div class="card">${esc(e.message)}</div>`; show("list"); say(e.message, 5000); }
 }
+try { history.scrollRestoration = "manual"; } catch {}   // 스크롤 자리는 페이지가 직접 맞춤
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});   // 폰 바탕화면에 앱으로 설치되게
 start();
 </script>

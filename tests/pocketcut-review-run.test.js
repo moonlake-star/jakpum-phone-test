@@ -104,11 +104,11 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   const up2 = calls.filter(c => c.u.includes("upload/drive")).pop();
   const b2 = JSON.parse(up2.o.body.split("\r\n\r\n")[2].split("\r\n--")[0]);
   assert.strictEqual(b2.key, "f:A"); assert.deepStrictEqual(b2.acts, [{ do: "cam", v: 60 }, { do: "fx", t: 0, k: "shake" }]);
-  w.close(); console.log("pocketcut-review-run OK"); process.exit(0);
-})().catch(e => { console.error(e); process.exit(1); });
+  w.close(); console.log("pocketcut-review-run OK");
+})().then(() => resume()).then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1); });
 
 // (12/24 사용자 '구글 로그인 매번 뜨는 거') 출입증이 끝났어도 계정을 알면 로그인 화면 대신 지난 목록 + 한 번 누르면 이어서 연결
-(async () => {
+async function resume() {
   const L = { items: [{ key: "p2:long_03", edit: "long_03", title: "롱폼 셋", form: "long", rev: 16, dur: 240, state: "수정본 도착", caps: [], scenes: [] }] };
   let asked = null;
   const dom = new JSDOM(P, { url: "https://example.test/pocketcut/", runScripts: "dangerously", pretendToBeVisual: true,
@@ -134,5 +134,11 @@ const LIST = { items: [{ key: "p2:short_03", edit: "short_03", title: "쇼츠 �
   assert.strictEqual(asked?.prompt, "", "계정을 알면 계정 고르기 없이");
   assert.ok(!d.getElementById("resumeBar"), "연결되면 안내 띠가 사라짐");
   assert.strictEqual(JSON.parse(w.localStorage.getItem("vn_tok")).t, "NEW");
-  console.log("pocketcut-resume OK");
-})().catch(e => { console.error(e); process.exit(1); });
+  // 상세 화면에서 출입증이 끝나 다시 연결해도 담아 둔 고치기는 그대로
+  d.querySelector("#vList .card[data-k]").click(); await wait(60);
+  w.eval('basket.push({ do: "note", x: "메모", t: 1 })');
+  w.localStorage.setItem("vn_tok", JSON.stringify({ t: "OLD", exp: Date.now() - 1000 })); w.eval("resumeOnTap()");
+  d.body.click(); await wait(60);
+  assert.ok(!d.getElementById("vOne").classList.contains("hidden") && w.eval("basket.length") === 1, "보던 영상·담아 둔 고치기 유지");
+  w.close(); console.log("pocketcut-resume OK");
+}
