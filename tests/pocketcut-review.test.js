@@ -13,6 +13,13 @@ assert.strictEqual(r.key, "p2:short_03"); assert.strictEqual(r.rev, 9);
 assert.deepStrictEqual(R.build(it, [{ do: "verdict", v: "drop" }]).acts, [{ do: "verdict", v: "drop" }]);
 assert.ok(R.label({ do: "cap_del", i: 1 }, it).includes("둘") && R.label({ do: "drop_scene", id: "a4" }, it).includes("0:00~0:10"));
 assert.strictEqual(R.clock(75.9), "1:15");
+// 하트(12/23): 좋아한 자막은 같은 자막 고치기와 따로, 장면 좋아요는 여러 개, 다시 만들지 않는 종류
+const hb = R.build({ key: "f:A", rev: 1, caps: [{ i: 0, x: "좋은 말 ♪", m: 40 }] },
+  [{ do: "like_cap", i: 0 }, { do: "cap_text", i: 0, x: "더 좋은 말" }, { do: "like_at", t: 3.04 }, { do: "like_at", t: 9 }, { do: "like_cap", i: 0 }]);
+assert.strictEqual(hb.acts.filter(a => a.do === "like_cap").length, 1);
+assert.strictEqual(hb.acts.filter(a => a.do === "like_at").length, 2);
+assert.ok(hb.acts.some(a => a.do === "cap_text") && hb.acts.find(a => a.do === "like_at").t === 3);
+assert.ok(R.label({ do: "like_cap", i: 0 }, { caps: [{ i: 0, x: "좋은 말 ♪" }] }).includes("♥") && R.QUIET.includes("like_at") && !R.QUIET.includes("cap_text"));
 // 수정 중 표시(12/23): 보낸 뒤 그대로면 수정 중 → 30분 넘으면 수정 대기, 노트북이 가져가면(고치는 중) 수정 중, 새 판이면 그 상태
 const itS = { key: "f:A", rev: 3, state: "수정본 도착" }, sentP = { rev: 3, st: "수정본 도착", at: 1000 };
 assert.strictEqual(R.view(itS, sentP, 1000 + 60e3), "수정 중");

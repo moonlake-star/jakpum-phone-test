@@ -2,7 +2,8 @@
 (function (g) {
   const R = {};
   R.FOLDER = "PocketCut_검수";
-  R.KINDS = ["verdict", "cap_text", "cap_del", "cap_alt", "drop_scene", "note", "cam", "fx"];   // cam·fx는 틀형 영상 전용
+  R.KINDS = ["verdict", "cap_text", "cap_del", "cap_alt", "drop_scene", "note", "cam", "fx", "like_cap", "like_at"];
+  R.QUIET = ["verdict", "like_cap", "like_at"];   // 영상을 다시 만들지 않는 것(채택·버림·하트) — 노트북은 기록·학습만   // cam·fx는 틀형 영상 전용
   R.FX = { punch: "빠른 줌", shake: "흔들기", close: "가까이 3초" };
   R.clock = (t) => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + String(s).padStart(2, "0"); };
   // 바구니(고칠 것 모음) → 노트북이 받을 요청. 같은 자막을 여러 번 고치면 마지막 것만, 지운 자막의 다른 고치기는 버림.
@@ -10,7 +11,7 @@
     const last = new Map(), out = [];
     for (const a of basket) {
       if (!R.KINDS.includes(a.do)) continue;
-      const k = a.do === "drop_scene" ? "s" + a.id : a.do === "note" || a.do === "fx" ? "n" + last.size + Math.random() : a.do === "verdict" ? "v" : a.do === "cam" ? "cam" : "c" + a.i;
+      const k = a.do === "drop_scene" ? "s" + a.id : a.do === "like_cap" ? "h" + a.i : a.do === "note" || a.do === "fx" || a.do === "like_at" ? "n" + last.size + Math.random() : a.do === "verdict" ? "v" : a.do === "cam" ? "cam" : "c" + a.i;
       last.set(k, a);
     }
     const del = new Set([...last.values()].filter(a => a.do === "cap_del").map(a => a.i));
@@ -28,13 +29,15 @@
       if ((a.do === "cap_text" || a.do === "note") && !b.x) continue;
       out.push(b);
     }
-    return { key: it.key, rev: it.rev, acts: out.slice(0, 40), at: new Date().toISOString() };
+    const love = (a) => a.do === "like_cap" || a.do === "like_at";   // 고치기를 먼저 싣고 하트는 뒤에(넘쳐도 고치기는 안 잘리게)
+    return { key: it.key, rev: it.rev, acts: [...out.filter(a => !love(a)), ...out.filter(love)].slice(0, 80), at: new Date().toISOString() };
   };
   R.label = (a, it) => {
     const c = (it.caps || []).find(c => c.i === a.i), sc = (it.scenes || []).find(s => s.id === a.id);
     return a.do === "cap_text" ? `자막 "${c ? c.x : "?"}" → "${a.x}"` : a.do === "cap_del" ? `자막 "${c ? c.x : "?"}" 지우기`
       : a.do === "cap_alt" ? `자막 "${c ? c.x : "?"}" 다른 문구로` : a.do === "drop_scene" ? `장면 ${sc ? R.clock(sc.t0) + "~" + R.clock(sc.t1) : "?"} 빼기`
       : a.do === "note" ? `${R.clock(a.t)} 부근: ${a.x}` : a.do === "cam" ? `카메라 움직임 ${a.v}%` : a.do === "fx" ? `${R.clock(a.t)} ${R.FX[a.k] || "효과"}`
+      : a.do === "like_cap" ? `♥ 자막 "${c ? c.x : "?"}"` : a.do === "like_at" ? `♥ ${R.clock(a.t)} 장면 연출 좋아요`
       : a.v === "drop" ? "버림" : "채택";
   };
   // 보이는 상태(12/23 '수정 중인 영상은 수정 중으로'): 보낸 뒤 노트북이 아직 안 가져갔어도(판·상태가 보낼 때 그대로) '수정 중',
