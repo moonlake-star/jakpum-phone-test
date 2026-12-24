@@ -168,6 +168,8 @@
     easeRed: { easy: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .15, beamRamp: 0 }, normal: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .25, beamRamp: .5 }, hard: { pitchToleranceCents: 100, pulseGapSeconds: [.1, 2.5], connectGapSeconds: [.1, 2.5], toneWeight: .35, beamRamp: 1 } },
     aboveRed: { legend: { beamMaxSeconds: 4.5, toneWeight: .45, beamRamp: 1.6 }, myth: { beamMaxSeconds: 5, toneWeight: .55, beamRamp: 2.2 }, beyond: { beamMaxSeconds: 5.5, toneWeight: .65, beamRamp: 2.8 } },
     attack: { windup: .03, startDelay: .05, travel: .42, blueGap: .045, pulseDelay: .06, pulseTravel: .3 },
+    /* (12/24 사용자 '점수칸이 당연히 있어야지') 점수: 정화한 요괴마다 kill점 × 한 번에 여럿이면 +chain씩 × 난이도 배율, 이기면 win + 남은 체력 1%당 hp. 금룡은 100% 뒤 더 끌수록 그 발사의 점수 ×(최대 over.max, over.sec초) */
+    score: { kill: { wisp: 100, swift: 120, armored: 200, giant: 400, boss: 1500 }, chain: .25, diff: { easy: 1, normal: 1.3, hard: 1.6, master: 1.8, legend: 2, myth: 2.5, beyond: 3 }, win: 2000, hp: 20, over: { sec: 4, max: 2 } },
     killHeal: { wisp: 1, swift: 1, armored: 2, giant: 3, boss: 0 },   // (12/24 사용자 '무찌를 때도 조금씩 체력') 두 배로 · 차는 순간 체력 막대가 초록으로 빛남   // (12/18 사용자 '몬스터를 죽일 때도 체력이 소폭 채워지게 기본으로') 물리칠 때마다 차는 체력(%)
     knock: { base: .05, perE: .1, beam: .002, stun: .3, by: { blue: .5, red: .3 } },   // (12/18 사용자 '화염을 맞고 죽지 않은 것들은 뒤로 밀려나게') 보스 말고 나머지: base + perE×(에너지/100)만큼 뒤로(화면 폭 비율), stun초 뒤 다시 전진. 적룡은 쉬지 않고, 청룡은 빨리 쏘므로 by배만
     boss: { knockbackTo: .5, push: .28, beamPush: .06, stun: 1.25, pushMax: .95, dying: 3.8 },

@@ -25,25 +25,26 @@
     const most = (T.swarm.most || {})[dragon.id] || Infinity, front = (range) => api.enemies.filter((e) => e.x <= range + 1e-9).sort((a, b) => a.x - b.x).slice(0, most);   // 한 번에 맞히는 수: 앞에 온 것부터. 화면 전체를 한꺼번에 맞히면 아무리 몰려와도 어려워지지 않음
     let lanes = []; const laneOf = () => { if (!S.inPack || !lanes.length) { lanes = Array.from({ length: S.pack }, (_, i) => S.pack < 2 ? R() * 2 - 1 : -1 + 2 * i / (S.pack - 1)); for (let i = lanes.length - 1; i > 0; i--) { const k = Math.floor(R() * (i + 1)); [lanes[i], lanes[k]] = [lanes[k], lanes[i]]; } } return lanes.pop(); };   // 한 떼는 높이를 고르게 나눠 겹쳐 보이지 않게
     const S = { phase: "ready", wave: 0, waves: cfg.waves.length, hp: D.dragonHp, maxHp: D.dragonHp, E: 0, clock: 0, waveT: 0, rec: 0, recFull: C.recoverySeconds, enemies: [], queue: [], next: 0, spawned: 0, total: 0, paused: false,
-      stats: { kills: 0, seen: 0, all: cfg.waves.reduce((a, w, i) => a + waveOf(cfg, diff, i + 1, dragon.id, stage).total, 0), bestChain: 0, shots: [], contacts: 0, dealt: 0 } };
+      stats: { kills: 0, seen: 0, all: cfg.waves.reduce((a, w, i) => a + waveOf(cfg, diff, i + 1, dragon.id, stage).total, 0), bestChain: 0, shots: [], contacts: 0, dealt: 0 }, score: 0 };
     let id = 0, hits = [], atk = 0; const atks = {};
     const api = {
       cfg, D, diff, context: context || {}, get E() { return S.E; }, get phase() { return S.phase; }, get enemies() { return S.enemies.filter((e) => e.hp > 0); },
       setE(v) { S.E = cl(v, 0, C.maxEnergyPct); }, addE(v) { if (v < 0 && S.guard) return; S.E = cl(S.E + v, 0, C.maxEnergyPct); }, heal(p) { if (S.hp > 0 && S.phase === "active") S.hp = Math.min(S.maxHp, S.hp + S.maxHp * p / 100); }, emit,
       recover(sec) { S.why = null; S.phase = "recovery"; S.rec = S.recFull = sec || C.recoverySeconds; emit("recover", { sec: S.rec }); },
       /* 관통 공격: 사거리 안의 적이(앞에서부터 most마리까지) 각자 한 번(청룡은 여러 타로 나눔). 가까운 적부터 차례로 터짐 */
-      attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind, E = 0 }) {
-        const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length };
+      attack({ range, damage, pieces = 1, gap = 0, delay = 0, travel = .4, kind, E = 0, mul = 1 }) {
+        const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length * pieces, kind, n: list.length, mul };
         list.forEach((e) => { const d = damage(e); for (let i = 0; i < pieces; i++) hits.push({ t: delay + e.x * travel + i * gap, e, d: d / pieces, push: E / 100 * T.boss.push / pieces, knock: (T.knock.base + T.knock.perE * E / 100) * ((T.knock.by || {})[dragon.id] || 1) / pieces, sum: d, k, last: i === pieces - 1 }); });
         if (!list.length) delete atks[k]; return list.length; },
       tick(damage, range = 1) { const k = ++atk, list = front(range); atks[k] = { kills: 0, left: list.length, kind: "beam", n: list.length, quiet: true }; list.forEach((e) => hits.push({ t: 0, e, d: damage, push: T.boss.push * T.boss.beamPush, knock: T.knock.beam, k, last: true, beam: true })); if (!list.length) delete atks[k]; return list.length; }
     };
     const M = dragon.create(api);
     const alive = () => S.enemies.some((e) => e.hp > 0);
+    const P = T.score, dMul = P.diff[diff] || 1;   // 점수(config tune.score)
     function strike(h) {
-      const e = h.e, a = atks[h.k]; if (a) a.left--;
+      const e = h.e, a = atks[h.k]; let pts = 0; if (a) a.left--;
       if (e.hp > 0 && !e.gone) { const d = Math.min(e.hp, h.d); e.hp -= h.d; if (e.hp < 1e-6) e.hp = 0; S.stats.dealt += d; e.hurt = .25; const kill = e.hp <= 0; if (!kill) { const B = e.kind === "boss"; e.push = (e.push || 0) + (B ? h.push || 0 : h.knock || 0); if (!h.beam) e.stun = Math.max(e.stun || 0, B ? T.boss.stun : T.knock.stun); }   /* (12/18 사용자) 보스 용은 맞으면 여의주 에너지에 비례해 뒤로 밀림 */
-        if (kill) { e.gone = true; S.stats.kills++; const up = T.killHeal[e.kind] || 0; if (up && S.hp > 0 && S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + S.maxHp * up / 100); emit("heal", {}); } if (a) a.kills++; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; } S.why = null; S.dying = true; S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
+        if (kill) { e.gone = true; S.stats.kills++; const up = T.killHeal[e.kind] || 0; if (up && S.hp > 0 && S.hp < S.maxHp) { S.hp = Math.min(S.maxHp, S.hp + S.maxHp * up / 100); emit("heal", {}); } if (a) a.kills++; pts = Math.round((P.kill[e.kind] || 100) * (a && a.mul || 1) * (1 + P.chain * Math.max(0, (a ? a.kills : 1) - 1)) * dMul); S.score += pts; if (e.kind === "boss") { if (S.phase === "active") { if (M.pause) M.pause(); S.phase = "recovery"; S.rec = 0; } S.why = null; S.dying = true; S.rec = Math.max(S.rec, T.boss.dying); S.recFull = Math.max(S.recFull, S.rec); emit("dying", {}); } }   /* (12/18 사용자 '죽을 때 비명이 중간에 끊긴다') 비명이 끝날 때까지 다음 노래 차례·승리 화면을 미룸 */ emit("hit", { e, dmg: d, sum: h.sum || h.d, kill, pts, n: a ? a.kills : 0, kind: a && a.kind, beam: !!h.beam, last: h.last }); }
       if (a && a.left <= 0) { S.stats.bestChain = Math.max(S.stats.bestChain, a.kills); if (a.kills >= 3) emit("chain", { n: a.kills, kind: a.kind }); delete atks[h.k]; }
     }
     function contact(e) {   // 여의주 충전량은 그대로, 용의 체력만 줄어듦
@@ -51,7 +52,7 @@
       if (e.kind === "boss") { e.push = 0; e.x = T.boss.knockbackTo; e.hold = C.bossReapproachDelaySeconds; } else { e.hp = 0; e.gone = true; }
       if (S.hp <= 0) finish("lost");
     }
-    function finish(p) { S.phase = p; hits = []; if (M.stop) M.stop(); emit(p, {}); }
+    function finish(p) { let bonus = 0; if (p === "won" && S.phase !== "won") { bonus = Math.round((P.win + P.hp * S.hp / S.maxHp * 100) * dMul); S.score += bonus; } S.phase = p; hits = []; if (M.stop) M.stop(); emit(p, { bonus }); }
     const E = {
       S, api, module: M, events() { return out.splice(0); },
       startWave(n) { lanes = []; S.wave = n; const W = waveOf(cfg, diff, n, dragon.id, stage); S.queue = spawnList(W, R); S.total = S.queue.length; S.spawned = 0; S.waveT = 0; S.next = C.waveStartDelaySeconds; S.gap = W.gap; S.pack = W.pack; S.inPack = 0; S.enemies = []; hits = []; S.phase = "active"; S.dying = false; if (M.reset) M.reset(); emit("wave", { n, total: S.total }); },

@@ -70,7 +70,7 @@
     if (p.g === "star") return `별 ${N(p.v)}/${N(p.n) || 9}${N(p.v) ? `(소리 내며 ${N(p.i)} · 쉬면서 ${Math.max(0, N(p.v) - N(p.i))})` : ""} · ${N(p.n) > 9 ? `높은 ${N(p.sh)} · 가운데 ${N(p.sm)} · 낮은 ${N(p.sl)}${N(p.c) >= 3 ? ` · 최고 ${N(p.c)}연속` : ""}${p.r != null ? ` · ${p.w ? "끝까지 비행" : "도중 착륙"} · HP ${N(p.r)} · 부딪힘 ${N(p.h)}번` : ""}${N(p.b) ? ` · 용암 ${N(p.b)}번` : ""}${p.k != null ? ` · 레이저 격파 ${N(p.k)}` : ""}${p.p != null ? ` · 고르게 낸 소리 ${(N(p.p) / 10).toFixed(1)}초` : ""}` : `높은 ${N(p.sh)}/3 · 가운데 ${N(p.sm)}/4 · 낮은 ${N(p.sl)}/2`}`;
     return N(p.i) ? `평균 오차 ${N(p.v)}센트${lean(p)} · 가장 정확 ${N(p.b)}센트` : "맞춘 음 없음";
   }
-  const line = (p) => `${label(p)} — ${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
+  const line = (p) => `${label(p)} — ${(p.g === "star" || p.g === "vdef") && p.pt != null ? `${num(p.pt)}점 · ` : ""}${score(p)} · ${dur(p.s)}${p.e ? "" : " · 도중에 그만둠"}`;
   const starPct = (p) => Math.min(100, Math.round(100 * N(p.v) / (N(p.n) || 9)));   // 판 길이가 바뀌어도(12/20 80→60초) 예전 판과 견줄 수 있게 모은 별은 비율로
   const key = (p) => p.g + (p.g === "fall" || p.g === "star" ? N(p.d) : p.g === "vdef" ? (p.l || "") + N(p.d) : p.g === "quiz" ? p.l || "" : "");
   function groups(days) {   // 종목·난이도별: 판 수·시간·처음→최근·최고(끝까지 한 판만)
