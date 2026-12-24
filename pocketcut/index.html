@@ -82,7 +82,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "12";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "13";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -170,10 +170,14 @@ function renderList() {
   const card = (it) => `<div class="card item" data-k="${esc(it.key)}"><div class="th ${it.form === "short" ? "short" : "long"}" data-th="${esc(it.thumb || "")}" data-at="${esc(it.at || "")}" data-pv="${esc(it.prev || "")}"><video muted loop playsinline preload="none"></video></div>
     <div class="body"><b>${esc(it.title)}</b>
     <div style="margin:4px 0"><span class="badge" style="background:${PCR.badge(stateOf(it))}">${esc(stateOf(it))}</span></div>
-    <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div>
+    <div class="dim">${it.frame ? "틀형 쇼츠" : it.form === "short" ? "쇼츠" : it.form === "song" ? "테이크" + (it.take ? " " + it.take : "") : "롱폼"} · ${PCR.clock(it.dur)} · 자막 ${(it.caps || []).length}개${it.fixes ? " · 고친 횟수 " + it.fixes : ""}${it.note ? " · " + esc(it.note) : ""}</div>
     <div class="dim" data-ready="${esc(it.video || "")}"></div></div></div>`;
-  const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short");
-  el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
+  const sh = items.filter(x => x.form === "short"), lo = items.filter(x => x.form !== "short" && x.form !== "song"), tk = items.filter(x => x.form === "song");
+  const groups = [];                                   // 곡별 테이크: 같은 곡끼리 묶어 테이크 순서대로
+  for (const x of tk) { let g = groups.find(g => g.song === (x.song || "곡 모름")); if (!g) groups.push(g = { song: x.song || "곡 모름", xs: [] }); g.xs.push(x); }
+  for (const g of groups) g.xs.sort((a, b) => (a.take || 0) - (b.take || 0));
+  const songs = groups.map(g => `<h3>${esc(g.song)} <span class="dim">테이크 ${g.xs.length}개</span></h3>` + g.xs.map(card).join("")).join("");
+  el.innerHTML = (items.length ? "" : '<p class="dim">아직 올라온 영상이 없어요.</p>') + (groups.length ? "<h2>곡별 테이크</h2>" + songs : "") + (sh.length ? "<h2>쇼츠</h2>" + sh.map(card).join("") : "") + (lo.length ? "<h2>롱폼</h2>" + lo.map(card).join("") : "")
     + `<p class="dim">고친 것은 노트북이 다시 만들어 여기로 올립니다(노트북이 켜져 있을 때). 고친 내용은 다음 자동 편집이 배웁니다.</p>`;
   el.querySelectorAll(".card[data-k]").forEach(c => c.onclick = () => openItem(c.dataset.k));
   const back = $("vList").classList.contains("hidden");
@@ -190,7 +194,7 @@ async function openItem(k, keepBasket) {
   const same = was && was.key === k && !$("vOne").classList.contains("hidden");
   if (!same) { if (!$("vList").classList.contains("hidden")) listY = window.scrollY; history.pushState({ k }, "", "#" + encodeURIComponent(k)); }   // 1분 감시가 같은 편을 다시 열 땐 기록·자리 그대로
   $("head").textContent = cur.title;
-  $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : "롱폼"} · ${PCR.clock(cur.dur)} · ${stateOf(cur)}${cur.note ? " · " + cur.note : ""}`;
+  $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : cur.form === "song" ? "테이크" : "롱폼"} · ${PCR.clock(cur.dur)} · ${stateOf(cur)}${cur.note ? " · " + cur.note : ""}`;
   renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
   if (!same) window.scrollTo(0, 0);   // (12/24 사용자 '영상 목록 터치하면 맨 아래로 스크롤돼 있음') 목록에서 내려온 자리를 이어받지 않고 맨 위부터
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
