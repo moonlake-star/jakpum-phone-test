@@ -61,7 +61,7 @@
       hush() { if (!o.ear) ramp(sfx, 0, .1); },
       bgm(m) { if (m) { mood = m; bgmOn = true; if (!bt) { next = now() + .5; /* (12/18 사용자) 들어갈 때 음악은 0.5초 뒤에 */ step = 0; bt = G.setInterval(tick, 80); } } else { bgmOn = false; if (bt) { G.clearInterval(bt); bt = null; } } api.sing(singing); },
       charge(E, un) { if (!o.ear || !singing) return; humOn(); hums.forEach((h, i) => { h.g.gain.setTargetAtTime(E > i * 24 ? .06 + E / 1600 : 0, now(), .12); h.s.frequency.setTargetAtTime(55 * [1, 1.5, 2, 3][i] * (1 + E / 420 + (un ? Math.sin(now() * 40) * .03 : 0)), now(), .05); }); },
-      stage(n) { const b = o.ear ? sfx : low, t = now(); for (let i = 0; i < 2 + n; i++) noise({ t: t + i * .045, d: .09 + n * .02, v: .2 + n * .07, type: "bandpass", f0: 5200 + i * 700, f1: 8200, q: 1.4, bus: b }); if (o.ear) bell(t, 69 + n * 5, .1, .5); },
+      stage(n) { if (!o.ear) return; const b = sfx, t = now();   /* (12/24 사용자) 스피커면 20·50·75% 소리 없음 — 그 '딸깍'이 마이크로 들어가 음 인식이 튀며 풀리던 것 */ for (let i = 0; i < 2 + n; i++) noise({ t: t + i * .045, d: .09 + n * .02, v: .2 + n * .07, type: "bandpass", f0: 5200 + i * 700, f1: 8200, q: 1.4, bus: b }); if (o.ear) bell(t, 69 + n * 5, .1, .5); },
       /* (12/18 사용자 '100% 됐을 때 효과음') 샤라랑-쾅. 스피커로 부르는 중이면 목소리 음정 범위(60~1000Hz) 위의 짧은 소리만 따로 낸 길(top)로 — 다른 소리는 여전히 꺼 둠. 되돌려 주는 값 = 스피커로 났는지 */
       full(id) { const t = now(), open = !singing || o.ear, b = open ? sfx : top;
         if (id === "gold") { if (open) blast(t); else { noise({ t, a: .3, d: .03, v: .55, type: "highpass", f0: 2400, f1: 6500, bus: b }); noise({ t: t + .32, a: .002, d: .4, v: 1.1, type: "highpass", f0: 2600, f1: 3600, bus: b }); } return !open; }   // 스피커로 노래 중이면 마이크에 섞이지 않게 음 없는 '휘익-촤'만
