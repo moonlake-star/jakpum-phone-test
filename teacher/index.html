@@ -889,7 +889,7 @@ let resumeMode = false;
 function resumeOnTap() {
   resumeMode = true;   // 출입증이 끝난 채로 열었을 때: 지난 목록 위에 안내 띠, 첫 터치로 이어서 연결(그 터치는 다른 버튼으로 가지 않게 막음)
   const bar = document.createElement("div"); bar.id = "resumeBar";
-  bar.innerHTML = hasDeepLink() ? "🔔 화면을 한 번 누르면 알림 화면이 열려요" : "🔄 화면을 한 번 누르면 이어서 연결돼요";   // (12/14) 출입증이 끝난 채 알림으로 열림: 구글 정책상 한 번 누름은 꼭 필요 — 무엇이 열리는지 알림
+  bar.innerHTML = hasDeepLink() ? "🔔 알림 화면이에요 · 한 번 누르면 최신으로 연결돼요" : "🔄 화면을 한 번 누르면 이어서 연결돼요";   // (12/14) 출입증이 끝난 채 알림으로 열림: 구글 정책상 한 번 누름은 꼭 필요 — 무엇이 열리는지 알림
   document.body.appendChild(bar);
   const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true);
     bar.textContent = "연결 중…";
@@ -1816,7 +1816,8 @@ function deepClear() {
 }
 async function openDeep(u) {
   deepClear();
-  const q = new URL(u, location.href).searchParams, go = q.get("go"), sid = q.get("brief") || q.get("sid"), st = sid && cfg?.students?.[sid];
+  const q = new URL(u, location.href).searchParams; try { if (q.get("nid")) LS.set("vn_deep_done", q.get("nid")); } catch {}   // (12/24) 같은 알림을 우편함으로 두 번 열지 않게
+  const go = q.get("go"), sid = q.get("brief") || q.get("sid"), st = sid && cfg?.students?.[sid];
   if (q.has("brief")) { if (st) return openBrief(sid); return; }
   if (go === "cal") return openCal();
   if (go === "home") return renderList();
@@ -1840,11 +1841,36 @@ function deepLink() {
   if (cfg?.students) openDeep(u).catch(() => {});
 }
 const briefLink = deepLink;   // 예전 이름
+// (12/24 사용자 '여전히 알림을 누르면 해당 페이지로 안 열림 — 세세하게 다 연결') 실제 브라우저 재현: 출입증(1시간)이 끝난 뒤 온 알림 = 거의 모든 알림이
+//   목록 + '한 번 누르면' 띠에서 멈췄음 → 출입증이 없어도 저장본(지난 목록·수강생 자료)으로 그 화면을 먼저 열고, 연결은 뒤에서(아이폰 앱은 조용한 재로그인, 다른 기기는 첫 터치)
+//   또 아이폰이 알림 주소를 무시하고 첫 화면으로 열거나 열린 앱에 보낸 메시지가 사라지는 경우를 위해, 서비스워커가 누른 주소를 '우편함'(캐시 vn-deep)에 남기고 앱이 열릴 때·다시 보일 때 꺼내 씀
+const DEEP_BOX = "vn-deep", DEEP_KEY = "./__deep", DEEP_MAX_MS = 3 * 60 * 1000;
+async function deepMailbox() {   // 서비스워커가 남긴 알림 주소(3분 안·한 번만) — 없으면 null
+  try { if (typeof caches === "undefined") return null; const c = await caches.open(DEEP_BOX), r = await c.match(DEEP_KEY); if (!r) return null; await c.delete(DEEP_KEY);
+    const m = await r.json(); if (!m || !m.url || Date.now() - (+m.at || 0) > DEEP_MAX_MS || m.id === LS.get("vn_deep_done")) return null;
+    if (m.id && new URLSearchParams(location.search).get("nid") === m.id) return null;   // 이미 그 주소로 열리는 중(첫 실행이 곧 엶)
+    LS.set("vn_deep_done", m.id); return m; } catch { return null; }
+}
+let deepBusy = null;
+async function deepArrive(u) {   // 알림 주소가 어느 때 오든(첫 실행·열린 앱·다시 보임) 그 화면으로
+  if (!hasDeepLink(u)) { if (cfg?.students && savedToken()) renderList(); return; }
+  try { const x = new URL(u, location.href); history.replaceState(history.state, "", location.pathname + x.search); } catch {}
+  if (!cfg?.students) { if (!document.getElementById("resumeBar") && !savedToken()) location.href = u; return; }   // 아무 저장본도 없음: 그 주소로 새로 열어 로그인 뒤 그 화면
+  if (savedToken() && !resumeMode) { deepLink(); return; }
+  const wasResume = resumeMode; resumeMode = true;   // 출입증 없음: 저장본에 없는 자료를 받으려고 로그인 창을 억지로 띄우지 않게(누르기 전엔 막힘)
+  try { await openDeep(location.href); } catch {}
+  resumeMode = wasResume;   // 출입증이 없어도 저장본으로 그 화면(주소는 지우지 않음 — 연결 뒤 start()가 최신으로 다시 엶)
+  if (IOS_APP && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { const bar = document.getElementById("resumeBar") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "resumeBar" })); bar.textContent = "🔔 알림 화면 연결 중…"; return loginRedirect(true); }
+  if (!resumeMode) resumeOnTap(); else { const bar = document.getElementById("resumeBar"); if (bar) bar.textContent = "🔔 알림 화면이에요 · 한 번 누르면 최신으로 연결돼요"; }
+}
+async function deepCheckBox() { if (deepBusy) return deepBusy; deepBusy = (async () => { const m = await deepMailbox(); if (m) await deepArrive(m.url); })().finally(() => { deepBusy = null; }); return deepBusy; }
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {   // 앱이 열려 있을 때 알림을 누름 → 새로고침 없이 그 화면
   const d = e.data || {}; if (d.type !== "vn-open" || !d.url) return;
-  if (!cfg?.students || !savedToken()) { location.href = d.url; return; }   // (12/14) 출입증이 끝난 채 열려 있던 앱: 그 주소로 다시 열어 '한 번 누르면 알림 화면' 흐름으로(예전엔 조용히 실패)
-  if (hasDeepLink(d.url)) openDeep(d.url).catch(() => {}); else renderList();   // (12/14) 주소 없는 알림도 목록으로(예전엔 열린 앱이 다른 화면이면 그대로였음)
+  if (d.id) { if (d.id === LS.get("vn_deep_done")) return; LS.set("vn_deep_done", d.id); try { caches.open(DEEP_BOX).then(c => c.delete(DEEP_KEY)).catch(() => {}); } catch {} }   // 우편함과 두 번 열지 않게
+  deepArrive(d.url).catch(() => {});
 });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") deepCheckBox(); });   // 알림을 눌러 앱이 다시 앞으로 왔는데 메시지가 사라진 경우
+window.addEventListener("pageshow", () => deepCheckBox());
 async function openStudent(sid, tab) {
   const st = cfg.students[sid];
   tab = tab || (isTeacher(st) ? "mk" : (stuCur?.sid === sid ? stuCur.tab : "lesson"));
@@ -11273,8 +11299,9 @@ if (savedToken()) {
 else if (LS.get("vn_hint") && LS.get("vn_list") && LS.get("vn_cfg")) { cfg = LS.get("vn_cfg"); show("vList"); try { paintList(LS.get("vn_list"), true); } catch {}
   // (12/14 사용자 '1시간 넘은 뒤 알림이 페이지와 연결 안 되는 건 치명적 — 꼭 해결') 알림으로 열렸고 출입증이 끝났으면: 누르기를 기다리지 않고 바로 조용한 재로그인(페이지 이동) → 돌아오면 그 화면
   // (12/16 사용자 아이패드 '액세스 차단됨 redirect_uri_mismatch') 페이지 이동 로그인은 구글 설정상 아이폰 홈 화면 앱에서만 됨(11/10 결정) → 다른 기기는 '화면 한 번 누르기'(로그인 창)
-  if (IOS_APP && hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔔 알림 화면 여는 중…"; document.body.appendChild(bar); loginRedirect(true); }
-  else resumeOnTap(); }
+  // (12/24) 출입증이 끝났어도 저장본으로 알림 화면부터(목록에서 멈추지 않게) — 주소는 남겨 연결 뒤 최신으로 다시 엶. resumeMode = 저장본에 없는 자료는 로그인 창을 억지로 띄우지 않고 '연결 대기'로
+  if (IOS_APP && hasDeepLink() && !(Date.now() - (+LS.get("vn_rd_fail") || 0) < 10 * 60 * 1000)) { resumeMode = true; queueMicrotask(() => { try { openDeep(location.href).catch(() => {}); } catch {} }); const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔔 알림 화면 여는 중…"; document.body.appendChild(bar); loginRedirect(true); }
+  else { resumeOnTap(); if (hasDeepLink()) queueMicrotask(() => { try { openDeep(location.href).catch(() => {}); } catch {} }); } }   // 아래 goBack 선언이 끝난 뒤에 엶
 else document.documentElement.classList.remove("bootHide");   // (12/09 사용자 '삼성 브라우저에서 보컬노트 글자만 뜨고 진행 안 됨') 그릴 저장본이 없으면 로그인 칸을 가리지 않음
 let goBack = () => renderList();
 $("btnBack").onclick = () => goBack();

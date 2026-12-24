@@ -1507,7 +1507,17 @@ async function pushPaint() {
     pushPaint(); };
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "sn-open" && typeof d.url === "string" && /\?new=1$/.test(d.url)) location.href = d.url; });   // (12/14) 알림 누름 + 열린 앱을 서비스워커가 직접 못 옮길 때 → 새 노트 화면으로 다시 열기
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "sn-open" && typeof d.url === "string" && /\?new=1$/.test(d.url)) location.href = d.url; });
+// (12/24 사용자 '여전히 알림을 누르면 해당 페이지로 안 열림') 우편함: 서비스워커가 알림을 누른 시각을 남김(3분) → ?new=1 없이 열렸거나(아이폰이 주소 무시) 메시지가 사라졌으면 새 노트 화면으로
+const SN_BOOT_NEW = /[?&]new=1(&|$)/.test(location.search);
+async function snDeepBox(boot) {
+  try { if (typeof caches === "undefined") return; const c = await caches.open("sn-deep"), r = await c.match("./__deep"); if (!r) return; await c.delete("./__deep");
+    const m = await r.json(); if (!m || Date.now() - (+m.at || 0) > 3 * 60 * 1000) return;
+    if (boot && SN_BOOT_NEW) return;   // 이미 새 노트 주소로 열림
+    location.replace("./?new=1"); } catch {}
+}
+snDeepBox(true);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") snDeepBox(false); });   // (12/14) 알림 누름 + 열린 앱을 서비스워커가 직접 못 옮길 때 → 새 노트 화면으로 다시 열기
 // (12/11 사용자 '수강생 화면에 왜 마디 세로선이 없냐') 앱을 켜 둔 채로 쓰면 아침 버전이 그대로 남아 새로 고친 화면이 안 보였음
 //  → 앱으로 돌아올 때(그리고 30분마다) 새 버전이 올라왔는지 보고, 재생·전체화면 중이 아니면 조용히 새로 불러옴
 (() => { const mine = (document.querySelector('script[src*="tune.js?v="]') || {}).src || ""; const vOf = (t) => { const m = /tune\.js\?v=([\w]+)/.exec(t || ""); return m ? m[1] : ""; }, cur = vOf(mine); if (!cur) return;
