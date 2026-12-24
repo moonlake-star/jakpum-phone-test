@@ -5411,6 +5411,7 @@ function stuMenu(sid) {
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">다니는 중 · 쉬는 중 · 그만둠 — 그만둠·쉬는 중이면 챙기기·수강권 알림에서 빠지고 목록 아래로 가요(기록은 그대로)</p>
     <button type="button" class="full" id="smShare" disabled>🔗 베스트 링크 공유 허용 <span style="font-weight:400" id="smShareS">(확인 중…)</span></button>
     <button type="button" class="full" id="smSongs" disabled>🎵 곡서랍 기능 사용 허용 <span style="font-weight:400" id="smSongsS">(확인 중…)</span></button>
+    ${isStaffApp() ? "" : `<button type="button" class="ghost full" id="smSongList">🎓 이 수강생이 넣은 곡 보기</button>`}
     <p class="muted" style="margin:4px 0 10px;font-size:.85rem">켜면 수강생이 공개된 오늘의 베스트를 ‘링크로 자랑하기’로 보낼 수 있어요(링크 7일, 이름·날짜 안 나옴) · 기본은 꺼짐 · 미성년자는 보호자 동의를 확인한 뒤 켜 주세요 · 끄면 이미 보낸 링크도 모두 끊겨요</p>
     <button type="button" class="full" id="smDel" style="background:#5a2323;color:#ffd6d6;border:1.5px solid #ff8a7a">수강생 삭제</button>
     <p class="muted" style="margin:4px 0 0;font-size:.85rem">목록에서 빼고 폴더(녹음·노트)는 드라이브 휴지통으로 · 30일 안엔 더보기 → 🗑 휴지통에서 되살릴 수 있어요${st.status === "test" ? "" : " · 실제 수강생은 이름을 한 번 더 입력해야 지워져요"}</p>`}
@@ -5422,6 +5423,7 @@ function stuMenu(sid) {
   if ($("smDel")) $("smDel").onclick = () => { close(); deleteStudent(sid); };
   if ($("smShare")) shareOkWire(sid);
   if ($("smSongs")) songsOkWire(sid);
+  if ($("smSongList")) $("smSongList").onclick = () => { close(); songStuOpen(sid); };
 }
 // (12/05 사용자 결정 '3번 공개 링크') 수강생별 '베스트 링크 공유 허용' — 원장만, 서버(수강생노트 share_ok)에 기록. 끄면 서버가 그 수강생의 링크를 모두 끊음
 async function shareOkWire(sid) {
@@ -7653,6 +7655,8 @@ function songSave(blob, name) {
 // ── 🎵 곡 서랍(11/07 10:58 사용자 '고고'): 원곡(유튜브)을 보컬·반주로 나눠 쌓아 두는 공용 곡 목록 ──
 // 드라이브 _시스템/db_backup/곡서랍/<곡 폴더>/song.json(+ MP3 3개) · 앱은 곡 폴더와 song.json(status queued)을 만들고 서버를 깨움 · 서버(song_lib.py)가 받고·나눔
 const SONG_LIB = "곡서랍", SONG_ST = { queued: ["⏳", "서버 대기"], home_wait: ["🏠", "서버가 원곡 받는 중"], working: ["⚙️", "보컬·반주 나누는 중"], done: ["✓", "준비됨"], error: ["⚠", "실패"] };
+const STU_SONG_ROOT = "작품보컬노트_수강생곡서랍";   // 수강생노트.gs STU_SONG_ROOT · song_lib.STU_ROOT 와 같음
+const songStuName = (d) => (d && d.by === "student" && d.sid && cfg?.students?.[d.sid]?.name) || (d && d.sid) || "";
 let songLib = { root: null, list: [], open: null, poll: 0, q: "", who: "", gen: 0 };   // who: (11/24 사용자 '원장이 강사 곡서랍 보기') "" = 내 곡서랍 · 강사 번호 = 그 강사 곡서랍(원장 앱만)
 async function songRoot(create) {
   if (songLib.root) return songLib.root;
@@ -7661,6 +7665,8 @@ async function songRoot(create) {
   if (isStaffApp()) { const sf = cfg?.folder; if (!sf) throw new Error("강사 폴더를 찾지 못했어요");
     const f = (await list(sf)).find(x => x.name === SONG_LIB && x.mimeType === "application/vnd.google-apps.folder");
     if (f) return (songLib.root = f.id); if (!create) return null; return (songLib.root = await joinMakeFolder(SONG_LIB, sf)); }
+  if (songLib.who === "stu") { const r = await (await api(`${DRIVE}/files?q=${q(`name='${STU_SONG_ROOT}' and 'root' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)`)).json();   // (12/24 사용자 '수강생의 곡서랍 내역은 왜 안 보이지') 수강생이 넣은 곡(수강생노트 서버가 만든 폴더) — 원장 앱만, 보기·연습
+    if (songLib.who !== "stu") throw new Error("곡서랍을 바꿨어요"); const id = r.files?.[0]?.id; return id ? (songLib.root = id) : null; }
   if (songLib.who) { const w0 = songLib.who, r = await songStaffRoot(w0, create); if (songLib.who !== w0) throw new Error("곡서랍을 바꿨어요"); return r ? (songLib.root = r) : null; }   // (검토) 고르는 사이 바뀌면 버림   // 원장이 강사 곡서랍을 볼 때(강사 폴더는 원장 드라이브 안 — 복사 없음)
   const db = cfg?.system?.db_backup; if (!db) throw new Error("시스템 폴더를 찾지 못했어요");
   const f = (await list(db)).find(x => x.name === SONG_LIB && x.mimeType === "application/vnd.google-apps.folder");
@@ -8134,21 +8140,23 @@ async function jamOpenSong(si, gi) {
     box.innerHTML = `<p class="muted">${net ? "인터넷 연결이 잠깐 끊겨서 못 받았어요(세 번 시도)." : "못 열었어요: " + esc(errMsg(e))}</p><button type="button" class="ghost small" id="jamRetry">다시 받기</button>`;
     const rb = $("jamRetry"); if (rb) rb.onclick = () => jamOpenSong(si, gi); }
 }
+// (12/24 사용자 '수강생의 곡서랍 내역은 왜 안 보이지') 수강생 메뉴 → 그 수강생이 넣은 곡만(이름으로 찾기)
+function songStuOpen(sid) { const nm = cfg.students[sid]?.name || sid; try { songDestroy(); } catch {} clearTimeout(songLib.poll); songLib.gen++; songLib.who = "stu"; songLib.root = null; songLib.open = null; songLib.list = songCacheGet() || []; songLib.q = nm; openSongs(); }
 async function openSongs(focus) {
-  goBack = () => { if (songLib.who) { songLib.gen++; songLib.who = ""; songLib.root = null; songLib.list = []; songLib.open = null; } renderList(); }; show("vSongs"); songLib.open = focus || songLib.open;   // (검토) 나가면 다시 내 곡서랍
+  goBack = () => { if (songLib.who) { if (songLib.who === "stu") songLib.q = ""; songLib.gen++; songLib.who = ""; songLib.root = null; songLib.list = []; songLib.open = null; } renderList(); }; show("vSongs"); songLib.open = focus || songLib.open;   // (검토) 나가면 다시 내 곡서랍
   const v = $("vSongs");
   v.innerHTML = `<h2 style="margin:4px 0 2px">🎵 곡 서랍</h2><p class="muted" style="margin:0 0 10px;font-size:.88rem">곡 이름(또는 유튜브 주소)을 넣으면 서버가 원곡을 받아 <b>보컬·반주</b>로 나눠요 · 보컬 볼륨을 조절하며 듣고, MR·보컬·원곡을 받을 수 있어요 · 메이크업에 같은 곡을 쓰면 다시 안 나눠요</p>
-    <div class="card" style="padding:12px"><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="slT" placeholder="곡 이름" maxlength="60" style="flex:2;min-width:0"><input id="slA" placeholder="가수(알면)" maxlength="40" style="flex:1;min-width:0"></div>
+    <div class="card" style="padding:12px${songLib.who === "stu" ? ";display:none" : ""}"><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="slT" placeholder="곡 이름" maxlength="60" style="flex:2;min-width:0"><input id="slA" placeholder="가수(알면)" maxlength="40" style="flex:1;min-width:0"></div>
       <input id="slY" type="url" inputmode="url" placeholder="유튜브 주소 — 넣으면 곡 이름·가수가 저절로 (비우면 곡 이름으로 찾음)" style="width:100%;margin-top:6px"><div id="slYh" class="muted" style="font-size:.78rem;min-height:1em;margin-top:3px"></div>
       <label class="row" style="gap:8px;align-items:center;margin-top:6px;font-size:.88rem;cursor:pointer"><span class="ghost small" style="display:inline-block;padding:6px 12px;border-radius:14px;border:1px solid var(--line,#3a3f49)">📁 파일로 넣기</span><span id="slFn" class="muted" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">음원·영상 파일(mp3·m4a·wav·mp4…)</span><input id="slF" type="file" multiple accept="audio/*,video/*,.mp3,.m4a,.wav,.flac,.aac,.ogg,.mp4,.mov" style="display:none"></label>
       <button type="button" id="slAdd" style="width:100%;margin-top:8px">＋ 곡 넣기</button></div>
-    <div id="slHome" class="muted" style="font-size:.82rem;margin:8px 2px 0"></div>${!isStaffApp() && Object.keys(staffOf()).length ? `<div id="slWho" class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><button type="button" class="small${songLib.who ? " ghost" : ""}" data-who="">내 곡서랍</button>${Object.entries(staffOf()).map(([t, st]) => `<button type="button" class="small${songLib.who === t ? "" : " ghost"}" data-who="${esc(t)}">${esc(st.name || t)} 곡서랍</button>`).join("")}</div>` : ""}
-    <div id="slIn"></div><input id="slQ" placeholder="🔍 곡 찾기" value="${esc(songLib.q)}" style="width:100%;margin:10px 0 4px"><div id="slList"><p class="muted">불러오는 중…</p></div>`;
+    <div id="slHome" class="muted" style="font-size:.82rem;margin:8px 2px 0"></div>${!isStaffApp() ? `<div id="slWho" class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0 0"><button type="button" class="small${songLib.who ? " ghost" : ""}" data-who="">내 곡서랍</button>${Object.entries(staffOf()).map(([t, st]) => `<button type="button" class="small${songLib.who === t ? "" : " ghost"}" data-who="${esc(t)}">${esc(st.name || t)} 곡서랍</button>`).join("")}<button type="button" class="small${songLib.who === "stu" ? "" : " ghost"}" data-who="stu">🎓 수강생이 넣은 곡</button></div>` : ""}
+    <div id="slIn"></div><input id="slQ" placeholder="🔍 곡 찾기" value="${esc(songLib.q)}" style="width:100%;margin:10px 0 4px"><div id="slList"><p class="muted">불러오는 중…</p></div>${songLib.who === "stu" ? `<p class="muted" style="font-size:.8rem;margin:6px 2px 0">수강생이 수강생 앱 곡서랍에 넣은 곡이에요 · 누르면 같은 곡 화면으로 듣고 볼 수 있어요(곡 넣기는 수강생 앱에서)</p>` : ""}`;
   $("slAdd").onclick = songAdd; songInbox();
   $("slF").onchange = () => { const fs = [...$("slF").files], f = fs.length === 1 ? fs[0] : null;   // (12/21 사용자 '여러 파일 한꺼번에') 여러 개면 개수·합계만 — 곡 이름은 파일 이름으로 하나씩
     if (fs.length > 1) { $("slFn").textContent = `${fs.length}개 파일 · ${(fs.reduce((n, x) => n + x.size, 0) / 1048576).toFixed(1)}MB · 곡 이름은 파일 이름으로`; return; }
     $("slFn").textContent = f ? `${f.name} · ${(f.size / 1048576).toFixed(1)}MB` : "음원·영상 파일(mp3·m4a·wav·mp4…)"; if (f && !$("slT").value.trim()) $("slT").value = f.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").slice(0, 60); };   // (12/12 사용자 '곡 넣기에 파일 업로드로도') 파일 이름으로 곡 이름 미리 채움(고칠 수 있음)
-  v.querySelectorAll("[data-who]").forEach(b => b.onclick = () => { if (songLib.who === b.dataset.who) return; songDestroy(); clearTimeout(songLib.poll); songLib.gen++; songLib.who = b.dataset.who; songLib.root = null; songLib.open = null; songLib.list = songCacheGet() || []; openSongs(); });   // (11/24 사용자) 원장: 강사 곡서랍 보기(복사 없이 그 자리에서)
+  v.querySelectorAll("[data-who]").forEach(b => b.onclick = () => { if (songLib.who === b.dataset.who) return; songDestroy(); clearTimeout(songLib.poll); songLib.gen++; if (songLib.who === "stu") songLib.q = ""; songLib.who = b.dataset.who; songLib.root = null; songLib.open = null; songLib.list = songCacheGet() || []; openSongs(); });   // (11/24 사용자) 원장: 강사 곡서랍 보기(복사 없이 그 자리에서)
   $("slY").oninput = () => { clearTimeout(songLib.ytT); songLib.ytT = setTimeout(async () => { const p_ = ytParse($("slY").value.trim()); if (!p_ || songLib.ytFor === p_.url) return; songLib.ytFor = p_.url;
     const h = $("slYh"); h.textContent = "유튜브에서 곡 정보 가져오는 중…";
     try { const i = await ytInfo(p_.url); if ($("slY").value.trim() && ytParse($("slY").value.trim())?.url === p_.url) { if (!$("slT").value.trim()) $("slT").value = i.title; if (!$("slA").value.trim()) $("slA").value = i.artist; h.textContent = "✓ 유튜브 제목으로 채웠어요 · 틀리면 고쳐 주세요"; } }
@@ -8218,15 +8226,15 @@ function songPaintList() { songPaintList0(); try { songSyncLayer(); } catch {} }
 function songPaintList0() {
   const box = $("slList"); if (!box) return; songCachePut(); const q = songLib.q.toLowerCase();
   const keep = sgCur?.folder && sgCur.el && box.contains(sgCur.el) && !sgCur.eng.isDead() ? sgCur : null; if (keep) keep.el.remove();   // 듣는 중인 카드는 떼어 두었다가 새 목록에 그대로 끼움(재생·불러오기 유지)
-  const L = songLib.list.filter(x => !q || `${x.d.title} ${x.d.artist}`.toLowerCase().includes(q));
-  if (!L.length) { if (keep) songDestroy(); box.innerHTML = `<p class="muted">${songLib.list.length ? "찾는 곡이 없어요" : "아직 곡이 없어요 · 위에서 곡을 넣어 보세요"}</p>`; return; }
+  const L = songLib.list.filter(x => !q || `${x.d.title} ${x.d.artist} ${songStuName(x.d)}`.toLowerCase().includes(q));
+  if (!L.length) { if (keep) songDestroy(); box.innerHTML = `<p class="muted">${songLib.list.length ? "찾는 곡이 없어요" : (songLib.who === "stu" ? "수강생이 넣은 곡이 아직 없어요" : "아직 곡이 없어요 · 위에서 곡을 넣어 보세요")}</p>`; return; }
   const mm = (t) => (t ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "");
   box.innerHTML = L.map(x => { const d = x.d, [ic, lab] = SONG_ST[d.status] || ["·", d.status || ""], op = songLib.open === x.folder && d.status === "done";
     return `<div class="card slRow${op ? " op" : ""}${songLib.sel?.has(x.folder) ? " slSel" : ""}" data-sl="${esc(x.folder)}" style="padding:${op ? "10px 12px" : "8px 10px 8px 12px"};margin:${op ? "8px" : "6px"} 0">
       <div class="row" style="gap:6px;flex-wrap:${op ? "wrap" : "nowrap"};align-items:center;justify-content:flex-end"><div style="flex:${op ? "1 1 100%" : "1"};min-width:0${d.status === "done" ? ";cursor:pointer" : ""}" data-slt><b>${esc(d.title || (d.youtube ? "유튜브 곡 · 제목은 받은 뒤 채워져요" : "(이름 없음)"))}</b>${d.artist ? ` <span class="muted">— ${esc(d.artist)}</span>` : ""}
-        <div class="muted" style="font-size:.8rem">${ic} ${esc(lab)}${songSrcNote(x)}${d.status === "done" && d.dur ? ` · ${mm(d.dur)}` : ""}${d.by === "makeup" ? " · 메이크업에서" : ""}${x.ref ? " · 👥 원장 곡 공유" : ""}${d.status === "error" && d.error ? ` · ${esc(String(d.error).slice(0, 80))}` : ""}</div></div>
+        <div class="muted" style="font-size:.8rem">${ic} ${esc(lab)}${songSrcNote(x)}${d.status === "done" && d.dur ? ` · ${mm(d.dur)}` : ""}${d.by === "makeup" ? " · 메이크업에서" : ""}${x.ref ? " · 👥 원장 곡 공유" : ""}${songStuName(d) ? ` · 🎓 ${esc(songStuName(d))}` : ""}${d.status === "error" && d.error ? ` · ${esc(String(d.error).slice(0, 80))}` : ""}</div></div>
         ${d.status === "done" ? (op ? `<button type="button" class="small" data-slp>접기</button>` : "") : d.status === "error" && !x.ref ? `<button type="button" class="small" data-slr>다시</button>` : ["queued", "home_wait", "working"].includes(d.status) ? `<div class="sgSp" style="width:16px;height:16px;border:2px solid #444;border-top-color:#ffb86b;border-radius:50%;animation:sgSpin 1s linear infinite"></div>` : ""}
-        <span ${op ? 'style="display:contents"' : "hidden"}>${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}${!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId ? `<button type="button" class="ghost small" data-slst aria-label="수강생에게 보내기" style="flex:none">🎓</button>` : ""}${d.status === "done" && d.stems && d.stems.voc ? `<button type="button" class="ghost small" data-slg aria-label="보컬 그래프로 보기" style="flex:none">📈</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button></span>${op ? "" : `<button type="button" class="ghost small" data-slmore aria-label="메뉴 — 보내기·제목 고치기" style="flex:none;min-width:40px;padding:6px 10px">⋯</button>`}<button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button></div>
+        <span ${op ? 'style="display:contents"' : "hidden"}>${!isStaffApp() && !songLib.who && !x.ref && d.status === "done" && Object.keys(staffOf()).length ? `<button type="button" class="ghost small" data-sls aria-label="강사에게 보내기" style="flex:none">👥</button>` : ""}${!songLib.who && d.status === "done" && d.stems && d.stems.mr && x.fileId ? `<button type="button" class="ghost small" data-slst aria-label="수강생에게 보내기" style="flex:none">🎓</button>` : ""}${d.status === "done" && d.stems && d.stems.voc ? `<button type="button" class="ghost small" data-slg aria-label="보컬 그래프로 보기" style="flex:none">📈</button>` : ""}<button type="button" class="ghost small" data-sle aria-label="제목·가수 고치기" style="flex:none">✎</button></span>${op ? "" : `<button type="button" class="ghost small" data-slmore aria-label="메뉴 — 보내기·제목 고치기" style="flex:none;min-width:40px;padding:6px 10px">⋯</button>`}${songLib.who === "stu" ? "" : `<button type="button" class="ghost small" data-sld aria-label="곡 지우기" style="flex:none">🗑</button>`}</div>
       ${op ? `<div class="slPl" style="margin-top:8px"></div>` : ""}</div>`; }).join("");
   box.querySelectorAll("[data-sl]").forEach(row => { const x = songLib.list.find(y => y.folder === row.dataset.sl); if (!x) return;
     const pb = row.querySelector("[data-slp]"); if (pb) pb.onclick = () => { const opening = songLib.open !== x.folder; songLib.open = opening ? x.folder : null; songLib.auto = opening ? x.folder : null; songDestroy(); songPaintList(); if (opening) songOpenScroll(x.folder); };
@@ -8255,7 +8263,7 @@ function songPaintList0() {
       const old = x.d, ch = { title: t.trim(), artist: a.trim(), sig }; x.d = { ...x.d, ...ch }; songPaintList(); toast(sig !== sg0 ? `고쳤어요 · ${sig} 마디는 서버가 다음 처리 때(보통 15분 안) 다시 맞춰요` : "고쳤어요");   // (12/07) 화면 먼저 바꾸고 저장은 뒤에서
       (async () => { const cur = await songReadD(x).catch(() => null), base = cur && typeof cur === "object" ? cur : x.d; x.d = { ...base, ...ch }; await songWrite(x); })()   // 저장 직전 최신 기록을 다시 읽어 일꾼이 쓴 분석을 덮지 않음
         .catch((e) => { x.d = old; songPaintList(); toast("고치기 실패 · 원래대로 돌렸어요: " + errMsg(e)); }); };
-    row.querySelector("[data-sld]").onclick = async () => { if (x.ref) { if (!confirm(`‘${x.d.title || "이 곡"}’ 공유를 이 곡서랍에서 뺄까요?\n(원장 원본은 그대로 · 강사가 고친 것만 휴지통)`)) return;   // 공유곡: 원본 폴더는 절대 안 지움 — 바로가기·수정 파일만
+    if (row.querySelector("[data-sld]")) row.querySelector("[data-sld]").onclick = async () => { if (x.ref) { if (!confirm(`‘${x.d.title || "이 곡"}’ 공유를 이 곡서랍에서 뺄까요?\n(원장 원본은 그대로 · 강사가 고친 것만 휴지통)`)) return;   // 공유곡: 원본 폴더는 절대 안 지움 — 바로가기·수정 파일만
         const at = songLib.list.indexOf(x); songLib.list = songLib.list.filter(y => y !== x); if (songLib.open === x.folder) { songDestroy(); songLib.open = null; } songPaintList(); toast("공유를 뺐어요");   // (12/07) 화면에서 먼저 빼고 뒤에서 처리
         (async () => { const tid = isStaffApp() ? "" : songLib.who; if (tid) await songUnshare(x.folder, tid, [x.ref]); else { await api(`${DRIVE}/files/${x.ref}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }); if (x.ovId) await api(`${DRIVE}/files/${x.ovId}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {}); } })()
           .catch((e) => { if (!songLib.list.includes(x)) songLib.list.splice(Math.max(0, at), 0, x); songPaintList(); toast("실패 · 다시 넣어 뒀어요: " + errMsg(e)); }); return; }
