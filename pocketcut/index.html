@@ -249,7 +249,7 @@ let pf = null, again = false;
 function prefetch() { if (pf) { again = true; return; } pf = (async () => { do { again = false; await prefetchOnce(); } while (again); })().finally(() => { pf = null; }); }
 async function prefetchOnce() {   // 와이파이로 확인될 때만 전부, 모바일 데이터·데이터 절약·알 수 없음은 위쪽 3편만
   if (!list) return;
-  const items = [...list.items.filter(x => x.form === "short"), ...list.items.filter(x => x.form !== "short")].filter(x => x.video);
+  const items = [...list.items.filter(x => x.form === "short"), ...list.items.filter(x => x.form !== "short" && x.form !== "song")].filter(x => x.video);
   const keep = new Set(list.items.flatMap(x => [["영상", x.video], ["썸네일", x.thumb], ["미리보기", x.prev]].filter(y => y[1]).map(y => keyOf(y[0], y[1], x.at))));
   const b = await store();
   if (b) { try { for (const r of await b.keys()) if (!keep.has(r.url)) await b.delete(r); } catch {} }
