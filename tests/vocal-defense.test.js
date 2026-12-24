@@ -168,3 +168,7 @@ for (const beam of [false, true]) { const e = mk("gold"); e.S.queue.length = 0; 
 /* (코덱스 검토) 옛 잣대로 저장한 기준·못 잰 값이 있어도 NaN이 안 나옴 */
 { const T = C.tune.red, W = C.red ? C.red.qualityWeights : C.dragons && C.dragons.red.qualityWeights, w = W || { timbreSimilarity: .5, periodicityConsistency: .3, pitch: .2 }, f = { hi: null, band: 5, tilt: 3, h1h2: 1 }, old = { mid: { tilt: 3, h1h2: 1, cpp: 9 }, spread: { tilt: 4, h1h2: 4 } };
   A.ok(Number.isFinite(V.similarity(f, old, w, 0, 50, T)), "옛 기준"); const r = V.reference([f, f, f], T); A.ok(r.mid.hi === null && Number.isFinite(V.similarity(f, r, w, 0, 50, T)), "못 잰 값"); }
+// (12/24 사용자 '점수칸') 정화마다 점수 · 한 번에 여럿이면 둘째부터 +25% · 발사 배율(mul) · 난이도 배율 · 이기면 승리 점수 + 남은 체력
+{ const e = mk("gold", "hard"), P = C.tune.score, m = P.diff.hard; e.S.enemies.length = 0; e.S.queue.length = 0; put(e, "wisp", .3); put(e, "armored", .32); e.api.attack({ range: 1, damage: () => 999, mul: 2 }); for (let i = 0; i < 30; i++) e.step(FR);
+  A.strictEqual(e.S.score, Math.round(100 * 2 * m) + Math.round(200 * 2 * 1.25 * m)); const pts = e.events().filter((q) => q.type === "hit" && q.kill).map((q) => q.pts); A.strictEqual(pts.reduce((a, b) => a + b, 0), e.S.score, "정화 소식에 점수가 실림"); }
+{ const src = R("vdef/dragons.js"), g = R("vdef/game.js"); A.ok(/over \+= f\.dt/.test(src) && src.includes("mul: m") && g.includes("×${v.over.toFixed(1)}</small>") && g.includes('class="fr vSc se"') && g.includes("pt: +x.score || 0"), "금룡 100% 뒤 끌수록 점수 배율 · 점수 칸 · 기록 pt"); }

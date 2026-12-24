@@ -33,20 +33,21 @@
     id: "gold", name: "금룡", skill: "지속음", how: "음정을 균일하게 이어 가면 여의주가 커져요", verb: "소리를 멈추면 발사! · 여의주를 누르면 제시음", graph: "pitch", window: (c) => c.analysis.goldGraphWindowSeconds, range: (c) => c.analysis.goldGraphRangeCents,
     tiers: ["황금 화염탄", "황룡파", "홍염폭", "천룡강림"], colors: { main: "#ffcf63", line: "#7dff5a", glow: "#ffb347" }, tol: (D) => D.goldToleranceCents,
     create(api) {
-      const { D, cfg } = api, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), K = streak(cfg.tune.streak), shots = api.context.shots || []; let win = [], st = "wait", c = null, shown = false, fit = 0;
+      const { D, cfg } = api, g = voiceGate(cfg.tune.voice.confirmMs / 1000), H = holdStat(), K = streak(cfg.tune.streak), shots = api.context.shots || []; let win = [], st = "wait", c = null, shown = false, fit = 0, over = 0;
+      const O = cfg.tune.score.over, oMul = () => Math.round((1 + Math.min(1, over / O.sec) * (O.max - 1)) * 10) / 10;   // (12/24 사용자 '100% 뒤 더 길게 끌었다 쏠수록 점수') 가득 찬 채 맞는 음을 이은 시간
       return {
         frame(f, live) {
           const was = g.up(f.cents != null, f.dt);
           if (f.cents != null) { win.push([f.t, f.cents]); win = win.filter((x) => f.t - x[0] < cfg.tune.voice.goldSmoothMs / 1000); c = med(win.map((x) => x[1])); } else if (!g.on) { win = []; }
           if (!live) return;
           if (g.on) { const ok = Math.abs(c) <= D.goldToleranceCents; H.voiced += f.dt; st = ok ? "ok" : c > 0 ? "high" : "low";
-            K.add(ok, f.dt); fit = ok ? 1 - Math.abs(c) / D.goldToleranceCents : 0; if (ok) { const [hi, lo] = cfg.tune.goldFit; const k = lo + (hi - lo) * fit; H.good += f.dt; H.add(f.dt); if (api.E >= 100) api.heal(cfg.tune.goldHeal * k * f.dt); api.addE(100 * f.dt / D.goldChargeSeconds * k * K.mul()); } else api.addE(-D.pitchLossPctPointsPerSecond * f.dt); }
+            K.add(ok, f.dt); fit = ok ? 1 - Math.abs(c) / D.goldToleranceCents : 0; if (ok) { const [hi, lo] = cfg.tune.goldFit; const k = lo + (hi - lo) * fit; H.good += f.dt; H.add(f.dt); if (api.E >= 100) { api.heal(cfg.tune.goldHeal * k * f.dt); over += f.dt; } api.addE(100 * f.dt / D.goldChargeSeconds * k * K.mul()); } else api.addE(-D.pitchLossPctPointsPerSecond * f.dt); }
           else { K.add(false, f.dt); if (g.fresh) { st = "wait"; return; } if (released(api, g, f.quiet)) { this.fire(); return; } if (!cfg.tune.release.auto || api.E < cfg.common.minFireEnergyPct) api.addE(-silenceLoss(D, was, g.sil)); if (g.sil > D.silenceGraceSeconds) { H.end(); st = api.E > 0 ? "silent" : "wait"; } }
-          if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) shown = false;
+          if (api.E >= 100 && !shown) { shown = true; api.emit("full", {}); } else if (api.E < 99) { shown = false; over = 0; }
         },
-        fire() { const r = shoot(api, "gold", (b) => ({ damage: () => b })); if (r && !r.weak) { K.reset(); H.end(); shots.push(r.E); } return r; },
-        reset() { K.reset(); H.end(); g.reset(); win = []; st = "wait"; }, resume() { this.reset(); }, stop() { H.end(); },
-        view: () => ({ state: st, cents: g.on ? c : null, hold: H.now, bonus: K.mul(), full: api.E >= 100, heal: g.on && st === "ok" && api.E >= 100, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 나타나면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : st === "ok" ? (fit < .4 ? (c > 0 ? "조금만 낮추면 더 빨리 차요" : "조금만 높이면 더 빨리 차요") : api.E >= cfg.common.minFireEnergyPct ? "정확해요 · 멈추면 발사돼요" : "정확해요 · 빠르게 차고 있어요") : st === "high" ? "조금 높아요 · 살짝 내려요" : st === "low" ? "조금 낮아요 · 살짝 올려요" : st === "silent" ? "조금만 더 모아요 · 다시 소리 내요" : "편안하게 “아—” 소리 내요" }),
+        fire() { const m = api.E >= 99 ? oMul() : 1; over = 0; const r = shoot(api, "gold", (b) => ({ damage: () => b, mul: m })); if (r && !r.weak) { K.reset(); H.end(); shots.push(r.E); } return r; },
+        reset() { K.reset(); H.end(); g.reset(); win = []; st = "wait"; over = 0; }, resume() { const o = over; this.reset(); over = o; }, stop() { H.end(); },
+        view: () => ({ state: st, cents: g.on ? c : null, hold: H.now, bonus: K.mul(), full: api.E >= 100, over: oMul(), heal: g.on && st === "ok" && api.E >= 100, line: st === "wait" && api.E >= cfg.common.minFireEnergyPct ? "다시 소리 냈다가 멈추면 발사돼요" : st === "silent" && api.E >= cfg.common.minFireEnergyPct ? "몬스터가 나타나면 바로 발사!" : api.E >= 100 ? "가득 찼어요 · 소리를 멈추면 발사!" : st === "ok" ? (fit < .4 ? (c > 0 ? "조금만 낮추면 더 빨리 차요" : "조금만 높이면 더 빨리 차요") : api.E >= cfg.common.minFireEnergyPct ? "정확해요 · 멈추면 발사돼요" : "정확해요 · 빠르게 차고 있어요") : st === "high" ? "조금 높아요 · 살짝 내려요" : st === "low" ? "조금 낮아요 · 살짝 올려요" : st === "silent" ? "조금만 더 모아요 · 다시 소리 내요" : "편안하게 “아—” 소리 내요" }),
         report: () => Object.assign(H.report(), { shots: shots.slice() })
       };
     }
