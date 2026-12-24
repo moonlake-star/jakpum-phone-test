@@ -49,14 +49,17 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.title || '보컬노트', { body: d.body || '', tag: d.tag || undefined, icon: '../brand/app-192.png?v=20261209V', badge: '../brand/badge-96.png?v=20261210B', data: { url: d.url || './?go=home' } }));
 });
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close(); const url = new URL((e.notification.data && e.notification.data.url) || './?go=home', self.registration.scope).href;
+  e.notification.close(); const nid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), u0 = new URL((e.notification.data && e.notification.data.url) || './?go=home', self.registration.scope);
+  u0.searchParams.set('nid', nid); const url = u0.href;
+  // (12/24 사용자 '여전히 해당 페이지로 안 열림') 우편함: 누른 주소를 캐시(vn-deep)에 3분 남김 — 아이폰이 주소를 무시하고 첫 화면을 열거나, 열린 앱에 보낸 메시지가 사라져도 앱이 열릴 때·다시 보일 때 꺼내 엶
+  const box = Promise.resolve().then(() => caches.open('vn-deep')).then((c) => c.put(new Request('./__deep'), new Response(JSON.stringify({ url, id: nid, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
   // (12/09 사용자) 알림 = 그 화면 열기. 앱이 열려 있으면 새로고침 없이 주소만 보내고(postMessage), 닫혀 있으면 그 주소로 새로 엶
   // (12/14 점검) focus()가 거부돼도(아이폰 등) 새 창으로 이어서 열고, 앱 범위가 아닌 창은 건드리지 않음
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
-    for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ type: 'vn-open', url }); try { return await c.focus(); } catch (err) { break; } }
+  e.waitUntil(box.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then(async (cs) => {
+    for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ type: 'vn-open', url, id: nid }); try { return await c.focus(); } catch (err) { break; } }
     // (12/14) 같은 앱의 다른 화면(연습 천재 단독 화면 등 — 이 범위 밖)에 있으면 그 화면이 알림 주소로 넘어가게 알리고, 새 창도 엶(안드로이드는 열린 앱을 앞으로)
     const root = new URL('../', self.registration.scope).href;
-    for (const c of cs) if (c.url.startsWith(root)) { try { c.postMessage({ type: 'vn-open', url }); } catch (err) {} }
+    for (const c of cs) if (c.url.startsWith(root)) { try { c.postMessage({ type: 'vn-open', url, id: nid }); } catch (err) {} }
     return self.clients.openWindow(url);
   }));
 });

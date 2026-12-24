@@ -24,7 +24,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   // (12/14 사용자 '알림 누르면 해당 페이지로') 새 노트 알림 = 홈이 아니라 '새 노트'를 바로 엶(?new=1 → 앱이 안 읽은 가장 최근 노트, 없으면 가장 최근 노트를 폄. 알림 본문이 비어 있어 레슨 id는 앱이 로그인 뒤 정함)
   const url = new URL('./?new=1', self.registration.scope).href, scope = new URL('./', self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (cs) => {
+  // (12/24 사용자 '여전히 해당 페이지로 안 열림') 우편함: 누른 시각을 캐시(sn-deep)에 3분 남김 — 아이폰이 ?new=1을 무시하고 첫 화면을 열거나 메시지가 사라져도 앱이 열릴 때·다시 보일 때 새 노트로
+  const box = Promise.resolve().then(() => caches.open('sn-deep')).then((c) => c.put(new Request('./__deep'), new Response(JSON.stringify({ at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
+  e.waitUntil(box.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then(async (cs) => {
     for (const c of cs) if (c.url.startsWith(scope) && 'focus' in c) {
       try { await c.focus(); } catch (err) { break; }
       try { return await c.navigate(url); } catch (err) { c.postMessage({ type: 'sn-open', url }); return; }   // navigate가 안 되는 기기: 앱이 메시지로 직접 열기

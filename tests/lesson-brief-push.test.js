@@ -11,7 +11,7 @@ assert.ok(T.includes("모든 알림이 이 앱 알림으로 와요(앱을 닫아
 assert.ok(T.includes('pushStep("드라이브에 저장"') && T.includes('pushStep("설정 파일 읽기"') && T.includes('pushStep("폰 알림 주소 받기"'), "실패 단계 표시 + 연결 끊김은 다시 시도");
 assert.ok(T.includes('window.addEventListener("online", again)'), "연결되면 저절로 다시");
 assert.ok(T.includes('<details class="card ownerOnly"') && T.includes("👑 원장 전용"), "원장 전용 메뉴 표시");
-assert.ok(SW.includes("c.postMessage({ type: 'vn-open', url })") && SW.includes("openWindow(url)"), "서비스 워커가 알림 주소로 엶");
+assert.ok(SW.includes("c.postMessage({ type: 'vn-open', url, id: nid })") && SW.includes("openWindow(url)"), "서비스 워커가 알림 주소로 엶");
 console.log("lesson-brief-push ok");
 // (12/06 사용자 '이거 해결 아직이야?') 열린 화면 레슨 알림: 일정 파일 없으면 출석현황으로, 폰 알림 켜진 기기는 쉼
 { const vm2 = require("vm"), T2 = require("./_teacher.js")();
