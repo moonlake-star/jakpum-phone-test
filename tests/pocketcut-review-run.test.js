@@ -140,5 +140,8 @@ async function resume() {
   w.localStorage.setItem("vn_tok", JSON.stringify({ t: "OLD", exp: Date.now() - 1000 })); w.eval("resumeOnTap()");
   d.body.click(); await wait(60);
   assert.ok(!d.getElementById("vOne").classList.contains("hidden") && w.eval("basket.length") === 1, "보던 영상·담아 둔 고치기 유지");
+  const note = d.getElementById("note"); note.value = "쓰던 글"; note.focus();
+  d.getElementById("vid").dispatchEvent(new w.Event("pointerdown"));
+  assert.ok(d.activeElement !== note && note.value === "쓰던 글", "영상을 만지면 입력칸 초점만 놓고 글은 그대로");
   w.close(); console.log("pocketcut-resume OK");
 }

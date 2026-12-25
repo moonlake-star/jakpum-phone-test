@@ -82,7 +82,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "13";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "14";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -454,6 +454,10 @@ $("drop").onclick = () => send([{ do: "verdict", v: "drop" }, ...hearts()]).catc
 $("send").onclick = () => send(basket).catch(e => say(e.message, 5000));
 $("clear").onclick = () => { basket = []; if (pick) leavePick(); renderCaps(); renderScenes(); renderFrame(); renderBasket(); };
 $("loveAt").onclick = () => { basket.push({ do: "like_at", t: $("vid").currentTime || 0 }); renderBasket(); say(`♥ ${PCR.clock($("vid").currentTime)} 장면 담았어요`); };
+// (12/25 사용자 '타이핑하다 타임라인을 움직이면 자꾸 아래로 스크롤') 입력칸에 초점이 있으면 폰 브라우저가 그 칸을 보이게 하려고 화면을 끌어내린다
+// → 영상을 만지는 순간 입력칸 초점을 놓는다(쓴 글은 그대로, 자판만 내려감)
+const letGo = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); };
+for (const ev of ["touchstart", "pointerdown"]) $("vid").addEventListener(ev, letGo, { passive: true, capture: true });
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
 $("reload").onclick = async () => { if (await fresh()) start(); };
