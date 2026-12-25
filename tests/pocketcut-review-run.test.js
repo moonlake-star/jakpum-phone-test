@@ -129,7 +129,7 @@ async function resume() {
   await wait(80);
   assert.ok(d.getElementById("vLogin").classList.contains("hidden"), "로그인 화면을 띄우지 않음");
   assert.strictEqual(d.querySelectorAll("#vList .card[data-k]").length, 1, "지난 목록이 바로 보임");
-  assert.ok(d.getElementById("resumeBar").textContent.includes("한 번 누르면"));
+  assert.strictEqual(d.getElementById("resumeBar").className, "quiet", "(12/25) 노란 띠는 숨김 — 첫 누름에서 조용히 연결");
   d.body.click(); await wait(60);
   assert.strictEqual(asked?.prompt, "", "계정을 알면 계정 고르기 없이");
   assert.ok(!d.getElementById("resumeBar"), "연결되면 안내 띠가 사라짐");

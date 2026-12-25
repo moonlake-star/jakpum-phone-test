@@ -40,6 +40,7 @@
   .item .body { flex: 1; min-width: 0; }
   #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
   #resumeBar { position: fixed; left: 12px; right: 12px; top: 64px; background: #ffd84a; color: #111; font-weight: 700; padding: 14px; border-radius: 12px; text-align: center; z-index: 10; }
+  #resumeBar.quiet { display: none; }
 </style>
 </head>
 <body>
@@ -82,7 +83,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.goog
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "14";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "15";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -113,13 +114,13 @@ async function remember() {   // 다음부터 계정 고르기 없이 들어오�
 const tokenLeft = () => { const v = LS.get("vn_tok"); return v ? v.exp - Date.now() : -1; };
 let early = 0;
 document.addEventListener("click", () => {   // 출입증이 15분 안에 끝나면 아무 데나 누를 때 미리 새로 받아 둠(끊기기 전에). 폰은 click이어야 창이 안 막힘, 실패하면 3분 쉼
-  if (LS.get("vn_hint") && tokenLeft() > 0 && tokenLeft() < 15 * 60 * 1000 && !pending && Date.now() - early > 180000) { early = Date.now(); login().catch(() => {}); }
+  if (LS.get("vn_hint") && tokenLeft() > 0 && tokenLeft() < 30 * 60 * 1000 && !pending && Date.now() - early > 180000) { early = Date.now(); login().catch(() => {}); }
 }, true);
 function resumeOnTap() {   // 출입증이 끝났으면 로그인 화면 대신 지난 목록 + '한 번 누르면 이어서 연결'(구글 정책상 한 번 누름은 필요)
   if ($("resumeBar")) return;
-  const bar = document.createElement("div"); bar.id = "resumeBar"; bar.textContent = "🔄 화면을 한 번 누르면 이어서 연결돼요";
+  const bar = document.createElement("div"); bar.id = "resumeBar"; bar.className = "quiet";   // (12/25 사용자 '이 메시지 안 뜨게') 띠는 숨기고, 평소 누르는 첫 동작에서 조용히 다시 연결
   document.body.appendChild(bar);
-  const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true); bar.textContent = "연결 중…";
+  const go = (e) => { e.preventDefault(); e.stopPropagation(); document.removeEventListener("click", go, true); bar.className = ""; bar.textContent = "연결 중…";
     const want = e.target?.closest?.(".card[data-k]")?.dataset.k;   // 누른 영상은 연결 뒤 바로 연다
     login().then(async () => { bar.remove();
       if (cur && !$("vOne").classList.contains("hidden")) { try { await loadList(); } catch {} watch(); return; }   // 보던 영상·담아 둔 고치기는 그대로
