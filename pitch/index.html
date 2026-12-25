@@ -424,7 +424,7 @@ summary{cursor:pointer;color:var(--ink2)}
 
 <script src="../game-log.js?v=08a4282b68"></script>
 <script src="../game-snd.js?v=23ca8a9f90"></script>
-<script src="../play.js?v=c519b163b9"></script>
+<script src="../play.js?v=ba8632a46e"></script>
 <script src="../star-voice.js?v=a6307b2945"></script>
 <script src="../vocal-defense.js?v=6e3d230054"></script>
 <script>
@@ -1208,14 +1208,18 @@ function gameOpen() {
   abortCourse(); if (P.pressed != null) releaseKey(); vibReset(); endHold(); hideMicPop(); ['#earPop', '#freePop'].forEach(q => { const e = $(q); if (e) e.remove(); });
   GAME = true; gameMonOff = P.monOff; P.monOff = true; stopMonitor(); pianoCut();
   $('#v-practice').classList.add('gameView'); gamePaint(); renderCourseUI(); setLast({ ...lastNow(), v: 'game', g: CFG.last && CFG.last.g || '' });
-  gameLy = window.Brand && Brand.layer ? Brand.layer(() => { gameLy = null; gameOff(); }) : null;
+  gameLy = window.Brand && Brand.layer ? Brand.layer(() => { gameLy = null; if (GAME_AUTO && EMB) { GAME_AUTO = false; gameOff(); try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} return; } gameOff(); }) : null;
 }
+/* (12/25 사용자 영상·'강사 앱에서도 게임에서 나가면 놀이터가 아닌 다른 화면') 연습 천재가 열리자마자 게임 목록을 자동으로 연 경우(직전에 게임 · 놀이터 카드)
+   게임 목록에서 뒤로 = 연습 화면을 거치지 않고 연습 창째 닫아 원래 앱 화면으로. 사용자가 직접 게임 탭을 누른 경우는 예전처럼 연습 화면으로 */
+let GAME_AUTO = false;
+function gameOpenAuto() { gameOpen(); if (GAME) GAME_AUTO = true; }
 function gameOff() {   // 게임 탭 닫기(뒤로 가기) → 고르던 연습으로
   if (!GAME) return; GAME = false; P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; gameOffAt = performance.now(); setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' });
   renderCourseUI(); requestAnimationFrame(resize); if (cur === 'practice' && !P.monOff) startMonitor(false); if (C.mode === 'vib') vibEnter();
 }
 function gameLeave() {   // 다른 탭 버튼으로 나감: 기록 칸만 정리(마이크·화면은 부른 쪽이 맞춤)
-  if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
+  GAME_AUTO = false; if (!GAME) return; const l = gameLy; gameLy = null; GAME = false; setLast({ ...lastNow(), g: CFG.last && CFG.last.g || '' }); P.monOff = gameMonOff; $('#v-practice').classList.remove('gameView'); $('#gameBox').hidden = true; requestAnimationFrame(resize);
   if (l) try { l.close(); } catch (e) {}   // GAME이 이미 false라 닫는 함수(gameOff)는 아무것도 안 함
 }
 function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = false;   // (12/14 사용자 시안) 순서 ① 스페이스 소닉 ② 스페이스 스타 ③ 보컬 드래곤 · (12/18 사용자) 제목 '음감을 높여주는 게임들'을 멋지게
@@ -1224,7 +1228,7 @@ function gamePaint() { if (!GAME) return; const b = $('#gameBox'); b.hidden = fa
 /* (12/13 사용자 '구현해') 🌟 스페이스 스타 — 게임 탭은 마이크를 쉬게 두고(P.monOff), 이 게임만 자기 마이크를 따로 켰다 끔 → 연습 화면의 마이크·기록·설정은 그대로 */
 function starOpen() {
   if (!GAME || !window.StarVoice || StarVoice.isOpen()) return; setLast({ ...lastNow(), v: 'game', g: 'star' });
-  StarVoice.open({ ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, sens: () => P.sens / .012, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: gamePaint,
+  StarVoice.open({ ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, sens: () => P.sens / .012, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { if (!directGameClosed()) gamePaint(); },
     badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-star]')) starOpen(); });
@@ -1232,8 +1236,8 @@ document.addEventListener('click', e => { if (e.target && e.target.closest && e.
 let vdBusy = false;
 function vdefOpen() {
   if (!GAME || !window.VocalDefense || VocalDefense.isOpen() || vdBusy) return; setLast({ ...lastNow(), v: 'game', g: 'vdef' }); vdBusy = true; toast('용을 부르는 중이에요', 1200);
-  VocalDefense.open({ cut: pianoCut, ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
-    badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600)).finally(() => { vdBusy = false; });
+  VocalDefense.open({ cut: pianoCut, ear: gameEar, setEar, detectEar, actx, yin, oct: octFix, octReset, gate: () => P.sens / 3, tone: (m, sec, at) => { const c = actx(); pianoVoice(c, mFreq(m), c.currentTime + .03 + (at || 0), { dur: sec, hold: true, vol: .5 }); }, micMsg: e => e && e.name === 'insecure' ? MIC_MSG.insecure : MIC_MSG[micErrKind(e)] || MIC_MSG.other, onClose: () => { pianoCut(); if (!directGameClosed()) gamePaint(); }, live: () => GAME && !(window.StarVoice && StarVoice.isOpen()) && !document.getElementById('plSheet'), teacher: !FROM_STUDENT,
+    badges: FROM_STUDENT && EMB ? () => window.parent.postMessage({ vnPitch: 'badges' }, location.origin) : null }).catch(() => { DIRECT_GAME = null; toast('게임을 내려받지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요', 3600); }).finally(() => { vdBusy = false; });
 }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#gameBox [data-vdef]')) vdefOpen(); });
 document.addEventListener('play:closed', () => gamePaint());
@@ -2728,16 +2732,19 @@ if (C.mode === 'vib' && !vibUnlocked()) C.mode = 'free';
 resize(); if (C.mode === 'course') loadStage(0); else renderCourseUI(); P.raf = requestAnimationFrame(loop); setTimeout(checkReminder, 1500);
 function goFromPlay() {   // (12/06) 수강생 앱 '오늘의 뽑기 미션' → 그 연습(자유·코스·비브라토·발성)으로 바로. 수강생 앱이 30초 안에 남긴 표시(vn_pitch_go)만, 한 번 쓰면 지움
   let g = null; try { g = JSON.parse(localStorage.getItem('vn_pitch_go') || 'null'); localStorage.removeItem('vn_pitch_go'); } catch (e) {}
-  return g && SN && /^(free|course|vib|scale|game)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
+  return g && SN && /^(free|course|vib|scale|game|star|vdef)$/.test(g.go || '') && Math.abs(Date.now() - (+g.at || 0)) < 30000 ? g.go : null;
 }
-{ const GO = goFromPlay(); if (cur === 'practice') afterVoice(() => { if (GO === 'game') gameOpen(); else if (GO) setMode(GO); else resumeLast(); }); }
+// (12/25 사용자 영상 '드래곤 누르면 게임 모드로 들어가 한 번 더 눌러야 · 나갈 땐 또 이 모드 — NG') 놀이터 카드에서 고른 게임은 바로 시작, 끝내면 연습 창째 닫고 놀이터로
+let DIRECT_GAME = null;
+function directGameClosed() { if (!DIRECT_GAME) return false; DIRECT_GAME = null; if (EMB) { gameLeave(); setTimeout(() => { try { parent.postMessage({ vnPitch: 'close' }, location.origin); } catch (e) {} }, 300); return true; } return false; }   // 0.3초 = 뒤로 칸이 겹치지 않게(닫기 단추 흐름과 같음)
+{ const GO = goFromPlay(); if (cur === 'practice') afterVoice(() => { if (GO === 'star' || GO === 'vdef') { DIRECT_GAME = GO; gameOpenAuto(); if (GO === 'star') starOpen(); else vdefOpen(); } else if (GO === 'game') gameOpenAuto(); else if (GO) setMode(GO); else resumeLast(); }); }
 function afterVoice(fn) {   // (12/13 코덱스 P2) 목소리 고르는 창이 떠 있으면 고른 뒤에(고르면 자유 화면으로 바뀌므로 그 뒤에 미션·직전 연습을 엶)
   if (!$('#voicePop')) { fn(); return; }
   const ob = new MutationObserver(() => { if (!$('#voicePop')) { ob.disconnect(); setTimeout(fn, 0); } }); ob.observe(document.body, { childList: true });
 }
 function resumeLast() {   // (12/13) 들어오자마자 직전에 하던 연습·게임으로 — 미션 바로가기(vn_pitch_go)가 있으면 그게 먼저
   const L = LAST0; if (!L || typeof L !== 'object') return;
-  if (L.v === 'game') { gameOpen(); return; }   // (12/14 사용자) 직전에 게임을 하던 중이었으면 그 게임을 바로 시작하지 않고 게임 고르는 화면으로
+  if (L.v === 'game') { gameOpenAuto(); return; }   // (12/14 사용자) 직전에 게임을 하던 중이었으면 그 게임을 바로 시작하지 않고 게임 고르는 화면으로
   if (L.v === 'scale') { setMode('scale'); return; }
   if (L.v === 'course') { if (C.mode !== 'course') setMode('course'); const st = +L.st; if (st >= 0 && st < 3 && st !== C.stage) { loadStage(st); renderCourseUI(); } return; }
   if (L.v === 'vib' || L.v === 'free') { if (C.mode !== L.v) setMode(L.v); }
