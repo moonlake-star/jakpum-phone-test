@@ -68,7 +68,7 @@ assert.ok(J(P.actDays(D, { days: ["2026-12-02"] })).includes("2026-12-02") && J(
 // 카드 화면
 store.vn_pitch_me = JSON.stringify(D); delete store.sn_play;
 let h = P.cardHtml({ lessons: [{ id: "L9", date: "2026-12-05", cheer: "숨이 길어졌어요" }], status: null }, today);
-assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="qm-fall"') && (h.match(/data-pl="go-game"/g) || []).length === 2 && h.includes("보컬 드래곤") && h.includes("스페이스 스타") && !/qm-lv|qm-slide|높낮이 맞히기|음 맞추기 슬라이더/.test(h) && !h.includes("귀로 푸는"), "미션·게임(12/13 사용자 '저 두 게임은 삭제' — 스페이스소닉만)");
+assert.ok(h.includes("뮤지션 놀이터") && h.includes("오늘의 뽑기 미션") && h.includes('data-pl="mis-go"') && h.includes('data-pl="qm-fall"') && h.includes('data-pl="go-star"') && h.includes('data-pl="go-vdef"') && (h.indexOf('class="plCheer') < 0 || h.indexOf("plSec plEar") < h.indexOf('class="plCheer')) && (h.indexOf('class="plLock') < 0 || h.indexOf("plSec plEar") < h.indexOf('class="plLock')) && h.includes("보컬 드래곤") && h.includes("스페이스 스타") && !/qm-lv|qm-slide|높낮이 맞히기|음 맞추기 슬라이더/.test(h) && !h.includes("귀로 푸는"), "미션·게임(12/13 사용자 '저 두 게임은 삭제' — 스페이스소닉만)");
 { const P = require("fs").readFileSync(require("path").join(__dirname, "..", "play.js"), "utf8");
   assert.ok(P.includes('else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));') && P.includes('if (go === "lv") { M.mode = "lv"; paint(); }') && P.includes('if (a === "home") { ui("uiBack"); fallStop(); return quizClose(); }') && P.includes('if (!M.mode) return quizClose();') && !P.includes("종목을 골라 주세요"), "카드 종목 → 바로 그 종목, 나가면 종목 고르기 창 없이 바로 닫힘(12/18 사용자)"); }
 assert.ok(h.includes("선생님 응원 1/3") && h.includes("plPips") && !h.includes("숨이 길어졌어요"), "잠긴 응원은 글이 안 보임(오늘 연습 1일)");
@@ -83,7 +83,7 @@ assert.ok(!P.cardHtml({ lessons: [], status: null }, today).includes("선생님 
 const stu = fs.readFileSync(__dirname + "/../student/index.html", "utf8"), pit = fs.readFileSync(__dirname + "/../pitch/index.html", "utf8");
 assert.ok(/<script src="\.\.\/play\.js\?v=[\w]+"><\/script>/.test(stu) && stu.includes('Play.cardHtml({ lessons: ls, status: data.status })'), "수강생 첫 화면");
 assert.ok(stu.includes(': tab === "play" ? `${typeof Play !== "undefined" ? Play.cardHtml('), "놀이터 탭 맨 위(12/12 하단 탭)");
-assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("afterVoice(() => { if (GO === 'game') gameOpen(); else if (GO) setMode(GO); else resumeLast(); })"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
+assert.ok(pit.includes("function goFromPlay()") && pit.includes("localStorage.removeItem('vn_pitch_go')") && pit.includes("< 30000") && pit.includes("else if (GO === 'game') gameOpenAuto(); else if (GO) setMode(GO); else resumeLast(); })"), "연습 화면: 30초 안 표시만, 한 번 쓰고 지움");
 assert.ok(src.includes('LS.set("vn_pitch_go", { go, at: Date.now() })') && src.includes("G.Brand.layer("), "미션 → 연습 연결 · 퀴즈 창은 뒤로 가기 규칙");
 console.log("play ok");
 // (12/09 사용자) 다음 문제 → 바로 자동 재생, 버튼은 '다시 듣기'

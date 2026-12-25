@@ -519,7 +519,7 @@
 .plTx{flex:1;min-width:0}.plTx b{display:block}.plTx span{color:var(--muted);font-size:.92rem}.plBtns{display:flex;gap:8px;margin-top:8px}.plBtns button{flex:1;min-height:48px;padding:0 10px}
 .plSec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.plDone{color:var(--good);font-weight:700;margin-top:6px}
 .plLock{display:flex;align-items:center;gap:10px}.plLock .plIc{background:rgba(185,138,214,.16)}.plPips{display:flex;gap:6px;margin-top:6px}.plPips i{width:26px;height:10px;border-radius:5px;background:#2e343d;border:1px solid #465062}.plPips i.f{background:#b98ad6;border-color:#b98ad6}
-.plCheer{border:1.5px solid #b98ad6;border-radius:14px;padding:10px 12px;background:rgba(185,138,214,.08)}.plCheer p{margin:4px 0 0;white-space:pre-wrap}.plCheer.pop{animation:plPop .5s ease}@keyframes plPop{0%{transform:scale(.94);opacity:.4}100%{transform:none;opacity:1}}
+.plCheer{border:1.5px solid #b98ad6;border-radius:14px;padding:10px 12px;background:rgba(185,138,214,.08)}.plCheer summary{cursor:pointer;list-style:none}.plCheer summary::-webkit-details-marker{display:none}.plCheer p{margin:4px 0 0;white-space:pre-wrap}.plCheer.pop{animation:plPop .5s ease}@keyframes plPop{0%{transform:scale(.94);opacity:.4}100%{transform:none;opacity:1}}
 .plPast+.plPast{margin-top:12px}.plBar{display:flex;align-items:center;gap:8px;margin-top:4px}.plBl{flex:none;width:6.6em;font-size:.85rem;color:var(--muted)}.plBt{flex:1;height:12px;border-radius:6px;background:#2a2f38;overflow:hidden}
 .plBt i{display:block;height:100%;background:#6c7a8c;border-radius:6px}.plBt i.on{background:linear-gradient(90deg,#c8912e,#ffd27a)}.plBar b{flex:none;min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}.plPm{margin-top:4px;font-weight:700}.plPm.up{color:var(--good)}
 .plPast details summary{cursor:pointer;color:var(--accent);min-height:44px;display:flex;align-items:center}
@@ -666,7 +666,7 @@
     if (src) {
       const p = cheerProgress(CTX.lessons, actDays(D, s), today), key = src.from + "|" + src.text.length, fresh = p.open && s.cheerSeen !== key;
       cheer = p.open
-        ? `<div class="plSec"><div class="plCheer${fresh ? " pop" : ""}"><b>💌 ${fresh ? "선생님 응원이 열렸어요!" : "선생님 응원"}</b><p>${esc(src.text)}</p>${src.from ? `<div class="muted" style="margin-top:4px">${md(src.from)} ${src.own ? "선생님이 남긴 응원" : "레슨 노트에서"}</div>` : ""}</div></div>`
+        ? `<div class="plSec"><details class="plCheer${fresh ? " pop" : ""}"${fresh ? " open" : ""}><summary><b>💌 ${fresh ? "선생님 응원이 열렸어요!" : "선생님 응원"}</b> <span class="muted" style="font-size:.82rem">눌러서 보기</span></summary><p>${esc(src.text)}</p>${src.from ? `<div class="muted" style="margin-top:4px">${md(src.from)} ${src.own ? "선생님이 남긴 응원" : "레슨 노트에서"}</div>` : ""}</details></div>`
         : `<div class="plSec"><div class="plLock"><div class="plIc" aria-hidden="true">🔒</div><div class="plTx"><b>선생님 응원 ${p.n}/${p.need}</b><span>${p.need - p.n === 1 ? "하루만 더 연습하면 선생님 응원이 열려요" : `연습한 날이 ${p.need}일이 되면 선생님 응원이 열려요`}</span>
           <div class="plPips" aria-label="연습한 날 ${p.n}/${p.need}">${Array.from({ length: p.need }, (_, i) => `<i${i < p.n ? ' class="f"' : ""}></i>`).join("")}</div></div></div></div>`;
       if (fresh) { s.cheerSeen = key; save(s); }
@@ -675,7 +675,7 @@
     const past = pm.length ? `<div class="plSec"><b>🥊 과거의 나와 한 판</b>${pastRowHtml(pm[0], today)}${pm.length > 1 ? `<div class="plPast"><details><summary>다른 연습도 비교 (${pm.length - 1})</summary>${pm.slice(1).map((r) => pastRowHtml(r, today)).join("")}</details></div>` : ""}
       <div class="muted" style="font-size:.82rem;margin-top:6px">다른 사람이 아니라 지난 나와만 비교해요 · 숫자만 쓰고 녹음은 남기지 않아요</div></div>` : "";
     const quiz = `<div class="plSec plEar"><b>🎮 게임</b><div class="muted" style="font-size:.82rem">🤫 조용한 곳에서 소리를 켜고 해 주세요</div>${modeMenu(s, "data-pl")}${voiceCards()}</div>`;
-    return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${cheer}${past}${quiz}</div>`;
+    return `<div class="card play" id="playCard" role="region" aria-label="뮤지션 놀이터"><h2>🎲 뮤지션 놀이터</h2>${mis}${quiz}${past}${cheer}</div>`;   // (12/25 사용자 영상 '놀이터 누르면 응원 메시지가 먼저 — 안 될 것 같고') 게임이 먼저, 응원은 맨 아래 접어서
   }
   function refresh() { const d = G.document, el = d && d.getElementById("playCard"); if (el) el.outerHTML = cardHtml(CTX); }
   function toast(t) { try { if (typeof G.toastMsg === "function") return G.toastMsg(t); } catch (e) {} }
@@ -700,7 +700,7 @@
   // (12/12 사용자 '귀로 푸는 퀴즈 → 음감 트레이닝 놀이 · 아예 메뉴가 열려있게') 종목 목록 — 놀이터 카드(at="data-pl", 누르면 바로 그 종목)와 퀴즈 창이 같이 씀
   // (12/20 사용자 '모든 게임 수강생에게 오픈해') 놀이터에서도 세 게임이 다 보이게. 목소리 게임 둘은 마이크·음정 인식이 있는 연습 천재의 게임 화면으로 이어짐
   const voiceCards = () => [["gSt", "star_card", "#3fa9ff", "#ffd84a", "스페이스 스타", "목소리 높이로<br>우주선을 움직여요", "오늘도 별 모으기!"], ["gDr", "dragon_card", "#f5cf62", "#ffd98a", "보컬 드래곤", "목소리로 여의주를<br>키워 싸워요", "용 깨우러 가기!"]]
-    .map(([c, im, gc, gt, n, t, b]) => `<button type="button" class="gCard ${c}" data-pl="go-game" style="--gc:${gc};--gt:${gt};background-image:url('${ART}${im}.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>${n}</b><small>${t}</small><small class="gBest">${b}</small></span></button>`).join("");
+    .map(([c, im, gc, gt, n, t, b]) => `<button type="button" class="gCard ${c}" data-pl="go-${c === "gSt" ? "star" : "vdef"}" style="--gc:${gc};--gt:${gt};background-image:url('${ART}${im}.webp')"><em class="gLand">가로모드</em><span class="gTx"><b>${n}</b><small>${t}</small><small class="gBest">${b}</small></span></button>`).join("");
   function modeMenu(s, at) {
     let see = ""; try { if (G.GameLog && G.GameLog.on()) see = `<div class="muted" style="margin-top:8px;font-size:.82rem">게임 시간과 성적은 선생님도 볼 수 있어요</div>`; } catch (e) {}   // (12/13 안티그래비티) 기록이 공유되는 걸 알고 하게
     const sc = (s.sonic && s.sonic.clear) || {}, top = FALL_DIFF.map((x, i) => i).reverse().find((i) => sc[i]);
@@ -1257,6 +1257,7 @@
       else if (a.startsWith("qm-")) quizOpen(false, a.slice(3));
       else if (a === "mis-go") { const m = missionOf(day); if (m.go === "quiz") quizOpen(true); else openPitch(m.go); }
       else if (a === "go-game") { openPitch("game"); misBase = null; }   // 미션이 아니라 놀이
+      else if (a === "go-star" || a === "go-vdef") { openPitch(a.slice(3)); misBase = null; }   // (12/25 사용자 영상 '드래곤 누르면 게임 모드로 다시 들어가 한 번 더 눌러야 — NG') 그 게임을 바로 · 끝내면 놀이터로
       else if (a === "mis-done") { setMissionDone(day); toast("🎉 오늘의 미션 완료!"); refresh(); }
     });
   }
