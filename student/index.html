@@ -172,7 +172,7 @@
 .sgC .sgH{display:flex;align-items:center;gap:8px}.sgC .sgSrc{margin-left:auto;font-size:.72rem;color:var(--muted);background:rgba(127,127,127,.18);border-radius:20px;padding:2px 8px}
 .sgC .sgPl{display:flex;align-items:center;gap:10px;margin-top:8px}.sgC .sgPb{width:46px;height:46px;border-radius:50%;border:0;background:#ffb86b;color:#1b1408;font-size:18px;flex:none;padding:0}
 .sgC .sgSk{flex:1;min-width:0}.sgC input[type=range]{width:100%;accent-color:#ffb86b;margin:0}.sgC .sgTm{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
-.sgC .sgVo{margin-top:10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid var(--line)}.sgC .sgVl{display:flex;font-size:.9rem;color:#ffb86b;font-weight:700}.sgC .sgVl span{margin-left:auto}
+.sgC .sgVo{margin-top:10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid var(--line)}.sgC .sgVl{display:flex;font-size:.9rem;color:#ffb86b;font-weight:700}.sgC .sgVl span{margin-left:auto}html[data-theme="light"] .sgC .sgVl,html[data-theme="light"] .dk .dkBig{color:#2f6fe0}
 .sgC .sgPre{display:flex;gap:6px;margin-top:4px}.sgC .sgPre button{flex:1;background:transparent;border:1px solid var(--line);color:#ffb86b;border-radius:10px;padding:6px 0;font-size:.85rem;line-height:1.2}
 .sgC .sgPre button.on{border-color:#ffb86b;box-shadow:0 0 10px rgba(255,184,107,.45)}.sgC .sgPre small{display:block;font-size:.66rem;color:var(--muted)}
 .sgC .sgDl{display:flex;gap:6px;margin-top:10px}.sgC .sgDl button{flex:1;background:rgba(127,127,127,.18);color:var(--fg);border:0;border-radius:10px;padding:8px 0;font-size:.82rem;line-height:1.25}.sgC .sgDl small{display:block;font-size:.66rem;color:var(--muted)}
@@ -183,6 +183,7 @@
 </head>
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap" media="print" onload="this.media='all'"><!-- (12/09 사용자 '앱이 로고 화면에서 안 켜짐') 글꼴 서버가 늦어도 화면 그리기를 막지 않게 -->
+<script src="../audio-session.js?v=5075bc9ff5"></script>
 <script src="../brand.js?v=f245cc3d67"></script>
 <script src="../theme.js?v=f4870d4fe6"></script>
 <script src="../loudnorm.js?v=e3a794c8b8"></script>
@@ -195,7 +196,7 @@ document.addEventListener("click", (e) => { const b = e.target && e.target.close
 </main>
 <script src="../lesson-replies.js?v=fb1ceb5309"></script>
 <script src="../tune.js?v=1989d56092"></script>
-<script src="../songdeck.js?v=49c19fbc3f"></script>
+<script src="../songdeck.js?v=1ffda77794"></script>
 <script src="../pitch-embed.js?v=ac05ab7d1f"></script>
 <script src="../game-log.js?v=08a4282b68"></script>
 <script src="../game-snd.js?v=23ca8a9f90"></script>
@@ -1229,7 +1230,8 @@ function stemsHtml(mk) {
 // (12/26 사용자 '왜 아이폰 사파리에서는 곡서랍 소리가 안 날까 · 보컬 그래프 소리는 나와') 아이폰은 옆면 무음 스위치가 켜져 있으면 웹 오디오(AudioContext) 소리를 끔.
 //   곡서랍은 키·속도를 바꾸느라 웹 오디오를 쓰고, 보컬 그래프는 오디오 태그라 들렸음 → '음악 재생'으로 알려 무음 스위치와 상관없이 들리게(iOS 17+ navigator.audioSession).
 //   마이크를 쓰는 화면(연습 천재)은 'play-and-record'라 건드리지 않고, 곡 화면을 닫으면 'auto'로 되돌림
-function musicSession(on) { try { const S = typeof navigator !== "undefined" && navigator.audioSession; if (!S) return; if (on) { if (S.type !== "play-and-record") S.type = "playback"; } else if (S.type === "playback") S.type = "auto"; } catch {} }
+function musicSession(on) { try { if (typeof window !== "undefined" && window.__vnAudioSession) { window.__vnAudioSession.want(); return; }   // (12/26) 앱 공통(audio-session.js)이 있으면 그쪽이 정함
+  const S = typeof navigator !== "undefined" && navigator.audioSession; if (!S) return; if (on) { if (S.type !== "play-and-record") S.type = "playback"; } else if (S.type === "playback") S.type = "auto"; } catch {} }
 function musicCtx(AC) { musicSession(true); AC = AC || window.AudioContext || window.webkitAudioContext; try { return new AC({ latencyHint: "playback" }); } catch { return new AC(); } }
 // d = { vol, fetchBuf(k:"mr"|"voc") → Promise<ArrayBuffer>, onTick(E), onEnd(), AC?, Audio?, timers?, maxDecodeSec? }
 function stemEngine(d) {
