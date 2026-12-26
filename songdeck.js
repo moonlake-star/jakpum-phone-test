@@ -98,7 +98,11 @@ const SD_VENDOR = (() => { try { const s = document.currentScript && document.cu
 // 메모리가 걱정되는 긴 곡·디코드 실패·WebAudio 없음 → 오디오 태그 2개 폴백(어긋남 보정은 0.25초 넘을 때만·2초에 한 번)
 // (11/23 사용자 '곡 서랍·레슨 소리가 유튜브 뮤직보다 저음이 적고 날카로움 — 폰 EQ 꺼도 같음') 안드로이드 크롬은 기본(interactive)으로 웹 오디오를
 //   '저지연 경로'로 내보내는데, 기기에 따라 이 경로는 일반 음악 앱이 받는 기본 음향 처리(스피커·블루투스 보정)를 건너뜀 → 음악 재생용은 'playback'(일반 경로)으로 엶
-function musicCtx(AC) { AC = AC || window.AudioContext || window.webkitAudioContext; try { return new AC({ latencyHint: "playback" }); } catch { return new AC(); } }
+// (12/26 사용자 '왜 아이폰 사파리에서는 곡서랍 소리가 안 날까 · 보컬 그래프 소리는 나와') 아이폰은 옆면 무음 스위치가 켜져 있으면 웹 오디오(AudioContext) 소리를 끔.
+//   곡서랍은 키·속도를 바꾸느라 웹 오디오를 쓰고, 보컬 그래프는 오디오 태그라 들렸음 → '음악 재생'으로 알려 무음 스위치와 상관없이 들리게(iOS 17+ navigator.audioSession).
+//   마이크를 쓰는 화면(연습 천재)은 'play-and-record'라 건드리지 않고, 곡 화면을 닫으면 'auto'로 되돌림
+function musicSession(on) { try { const S = typeof navigator !== "undefined" && navigator.audioSession; if (!S) return; if (on) { if (S.type !== "play-and-record") S.type = "playback"; } else if (S.type === "playback") S.type = "auto"; } catch {} }
+function musicCtx(AC) { musicSession(true); AC = AC || window.AudioContext || window.webkitAudioContext; try { return new AC({ latencyHint: "playback" }); } catch { return new AC(); } }
 // d = { vol, fetchBuf(k:"mr"|"voc") → Promise<ArrayBuffer>, onTick(E), onEnd(), AC?, Audio?, timers?, maxDecodeSec? }
 function stemEngine(d) {
   const G = typeof globalThis !== "undefined" ? globalThis : window, AC = "AC" in d ? d.AC : (G.AudioContext || G.webkitAudioContext), MkAudio = d.Audio || ((...a) => new G.Audio(...a));
@@ -178,6 +182,7 @@ function stemEngine(d) {
       try { ctx = musicCtx(AC); const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { ctx = null; }
     },
     async play() {
+      if (mode === "web" || ctx) musicSession(true);
       await load(); if (dead) throw stale(); if (playing || starting) return; starting = true; tm.clear(idleT); idleT = null;
       try {
         if (mode === "web" && ctx.state !== "running") { await Promise.race([ctx.resume(), new Promise(res => setTimeout(res, d.resumeMs || 3000))]); if (dead) throw stale(); if (ctx.state !== "running") throw new Error("blocked"); }
@@ -221,6 +226,7 @@ function stemEngine(d) {
       try { if (was) { await Promise.all([mr.play(), voc.play()]); } } finally { swapping = false; }
     },
     destroy() {   // 화면을 떠나거나 곡을 바꿀 때: 타이머·소리·URL·AudioContext 모두 정리
+      musicSession(false);
       if (dead) return; dead = true; fh(false); stopTimer(); stopLoopT(); playing = false; killSrcs();
       if (au) { for (const a of [au.mr, au.voc]) { try { a.pause(); a.onended = a.onloadedmetadata = null; a.removeAttribute && a.removeAttribute("src"); a.load && a.load(); } catch {} } au = null; }
       const U = d.URL || G.URL; for (const u of urls) { try { U.revokeObjectURL(u); } catch {} } urls = []; buf = null; closeCtx();
@@ -376,10 +382,10 @@ function stretchEngine(d) {
     vol: () => vol, rate: () => rate, mrVol: () => mrVol, loop: () => (ss ? loop : base.loop()), fallbackReason: () => why || base.fallbackReason(), boost: () => boostOn,
     canKey: () => ss, key: () => semis, engine: () => (ss ? (R3 ? "R3" : "Signalsmith") : "파일"),   // 키를 앱에서 바로 바꿀 수 있나(엔진이 실시간 변환 방식일 때만)
     unlock() {   // 사용자 터치 안에서 동기로: 소리 장치를 미리 만들고 깨움(모바일 자동재생 정책)
-      if (dead) return; try { if (!ctx && !ss && !loading && AC) ctx = musicCtx(AC); if (ctx && ctx.state !== "running") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } } catch { if (!ss) ctx = null; }
+      if (dead) return; musicSession(true); try { if (!ctx && !ss && !loading && AC) ctx = musicCtx(AC); if (ctx && ctx.state !== "running") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } } catch { if (!ss) ctx = null; }
     },
     async play() {
-      await load(); if (dead) throw stale(); if (!ss) return base.play(); if (playing || starting) return; starting = true; tm.clear(idleT); idleT = null;
+      musicSession(true); await load(); if (dead) throw stale(); if (!ss) return base.play(); if (playing || starting) return; starting = true; tm.clear(idleT); idleT = null;
       try {
         if (ctx.state !== "running") { await Promise.race([ctx.resume(), new Promise((res) => setTimeout(res, d.resumeMs || 3000))]); if (dead) throw stale(); if (ctx.state !== "running") throw new Error("blocked"); }
         if (off >= dur0 - 0.05) off = 0;
@@ -403,7 +409,7 @@ function stretchEngine(d) {
     setMrVol(v) { mrVol = clamp(v); if (!ss) return base.setMrVol(v); if (gm) { const g = gm.gain, n = ctx.currentTime; try { g.cancelScheduledValues(n); g.setTargetAtTime(mrVol / 100, n, 0.015); } catch { g.value = mrVol / 100; } } },
     setLoop(a, b) { const l = (Number.isFinite(a) && Number.isFinite(b) && b - a >= 0.5) ? { a: +a, b: +b } : null; if (!ss) return base.setLoop(a, b); if (playing) { const T = ctx.currentTime + LEAD; off = posAt(T); t0 = T; loop = l; send(T, true); } else loop = l; },
     swap: (...a) => base.swap(...a),
-    destroy() { if (dead) return; dead = true; fh(false); stopTimer(); tm.clear(idleT); playing = false; closeAll(); base.destroy(); },
+    destroy() { if (dead) return; dead = true; musicSession(false); fh(false); stopTimer(); tm.clear(idleT); playing = false; closeAll(); base.destroy(); },
   };
   return E;
 }
