@@ -8,6 +8,7 @@
 .sgC .sgPl{display:flex;align-items:center;gap:10px;margin-top:8px}.sgC .sgPb{width:46px;height:46px;border-radius:50%;border:0;background:#ffb86b;color:#1b1408;font-size:18px;flex:none;padding:0}
 .sgC .sgSk{flex:1;min-width:0}.sgC input[type=range]{width:100%;accent-color:#ffb86b;margin:0}.sgC .sgTm{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
 .sgC .sgVo{margin-top:10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid var(--line)}.sgC .sgVl{display:flex;font-size:.9rem;color:#ffb86b;font-weight:700}.sgC .sgVl span{margin-left:auto}
+html[data-theme="light"] .sgC .sgVl,html[data-theme="light"] .dk .dkBig{color:#2f6fe0}   /* (12/26 사용자 '보컬 볼륨·반주 볼륨·키·속도 글씨 주황색 → 라이트 모드에서는 파란색') */
 .sgC .sgDl{display:flex;gap:6px;margin-top:10px}.sgC .sgDl button{flex:1;background:var(--chip);color:var(--fg);border:0;border-radius:10px;padding:8px 0;font-size:.82rem;line-height:1.25}.sgC .sgDl small{display:block;font-size:.66rem;color:var(--muted)}
 .dk .dkWv{position:relative;height:124px;border-radius:12px;background:#15181c;border:1px solid var(--line);overflow:hidden;margin-top:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}.dk canvas{width:100%;height:100%;display:block;touch-action:pan-y}
 /* (12/06 사용자 '이것도 라이트모드') 곡서랍 플레이어·들어보기·합주 테이크 파형은 라이트에서 흰 판 + 파랑 */
@@ -101,7 +102,8 @@ const SD_VENDOR = (() => { try { const s = document.currentScript && document.cu
 // (12/26 사용자 '왜 아이폰 사파리에서는 곡서랍 소리가 안 날까 · 보컬 그래프 소리는 나와') 아이폰은 옆면 무음 스위치가 켜져 있으면 웹 오디오(AudioContext) 소리를 끔.
 //   곡서랍은 키·속도를 바꾸느라 웹 오디오를 쓰고, 보컬 그래프는 오디오 태그라 들렸음 → '음악 재생'으로 알려 무음 스위치와 상관없이 들리게(iOS 17+ navigator.audioSession).
 //   마이크를 쓰는 화면(연습 천재)은 'play-and-record'라 건드리지 않고, 곡 화면을 닫으면 'auto'로 되돌림
-function musicSession(on) { try { const S = typeof navigator !== "undefined" && navigator.audioSession; if (!S) return; if (on) { if (S.type !== "play-and-record") S.type = "playback"; } else if (S.type === "playback") S.type = "auto"; } catch {} }
+function musicSession(on) { try { if (typeof window !== "undefined" && window.__vnAudioSession) { window.__vnAudioSession.want(); return; }   // (12/26) 앱 공통(audio-session.js)이 있으면 그쪽이 정함
+  const S = typeof navigator !== "undefined" && navigator.audioSession; if (!S) return; if (on) { if (S.type !== "play-and-record") S.type = "playback"; } else if (S.type === "playback") S.type = "auto"; } catch {} }
 function musicCtx(AC) { musicSession(true); AC = AC || window.AudioContext || window.webkitAudioContext; try { return new AC({ latencyHint: "playback" }); } catch { return new AC(); } }
 // d = { vol, fetchBuf(k:"mr"|"voc") → Promise<ArrayBuffer>, onTick(E), onEnd(), AC?, Audio?, timers?, maxDecodeSec? }
 function stemEngine(d) {
