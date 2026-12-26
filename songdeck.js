@@ -8,7 +8,7 @@
 .sgC .sgPl{display:flex;align-items:center;gap:10px;margin-top:8px}.sgC .sgPb{width:46px;height:46px;border-radius:50%;border:0;background:#ffb86b;color:#1b1408;font-size:18px;flex:none;padding:0}
 .sgC .sgSk{flex:1;min-width:0}.sgC input[type=range]{width:100%;accent-color:#ffb86b;margin:0}.sgC .sgTm{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
 .sgC .sgVo{margin-top:10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid var(--line)}.sgC .sgVl{display:flex;font-size:.9rem;color:#ffb86b;font-weight:700}.sgC .sgVl span{margin-left:auto}
-html[data-theme="light"] .sgC .sgVl,html[data-theme="light"] .dk .dkBig{color:#2f6fe0}   /* (12/26 사용자 '보컬 볼륨·반주 볼륨·키·속도 글씨 주황색 → 라이트 모드에서는 파란색') */
+html[data-theme="light"] .sgC .sgVl,html[data-theme="light"] .dk .dkBig{color:#2f6fe0}html[data-theme="light"] .sgC input[type=range]{accent-color:#2f6fe0}html[data-theme="light"] .sgC .sgVo,html[data-theme="light"] .dk .dkCd{background:#eef3fc;border-color:#d6e0f2}html[data-theme="light"] .dk .dkPm button{background:#fff;border-color:#c9d2e0;color:#1b2230}   /* (12/26 사용자 '보컬 볼륨·반주 볼륨·키·속도 글씨 주황색 → 라이트 모드에서는 파란색') */
 .sgC .sgDl{display:flex;gap:6px;margin-top:10px}.sgC .sgDl button{flex:1;background:var(--chip);color:var(--fg);border:0;border-radius:10px;padding:8px 0;font-size:.82rem;line-height:1.25}.sgC .sgDl small{display:block;font-size:.66rem;color:var(--muted)}
 .dk .dkWv{position:relative;height:124px;border-radius:12px;background:#15181c;border:1px solid var(--line);overflow:hidden;margin-top:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}.dk canvas{width:100%;height:100%;display:block;touch-action:pan-y}
 /* (12/06 사용자 '이것도 라이트모드') 곡서랍 플레이어·들어보기·합주 테이크 파형은 라이트에서 흰 판 + 파랑 */
