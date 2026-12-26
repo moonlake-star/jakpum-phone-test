@@ -635,6 +635,31 @@
   // (11/14 18:37 사용자 시안 B) 덩어리 색: 반투명 막대 색 → 어두운 바탕 위에서 같은 색이 나는 불투명 색 + 밝은 테두리
   function solidOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ""); if (!m) return c; const a = Math.min(1, (m[4] == null ? 1 : +m[4]) * (LT ? 0.9 : 1.55)), bg = LT ? [201, 205, 211] : [17, 21, 28]; return `rgb(${[1, 2, 3].map((i, j) => Math.round(bg[j] + (+m[i] - bg[j]) * a * 0.82)).join(",")})`; }
   function edgeOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c || ""); return m ? `rgba(${m[1]},${m[2]},${m[3]},.85)` : c; }
+  // (12/26 사용자 '보컬 그래프 화면 하단에 로직프로12처럼 웨이브 파형이 계속 지나가면 좋겠네') 그래프 아래쪽 띠에 보컬 파형 — 그래프와 같은 시간 축이라 재생하면 함께 흘러감.
+  //  폰에 받은 보컬이 있으면 실제 소리 봉우리(0.01초마다 최대 크기), 없으면 서버 보컬 크기(cv.env). 음정선·막대 뒤 배경으로만(가리지 않게). 임시 모양 — 코덱스 디자인 오면 그대로 바꿈
+  function peaksOf(buf) {
+    if (!buf || !buf.getChannelData) return null; if (buf._jpk) return buf._jpk;
+    const sr = buf.sampleRate, hop = Math.max(1, Math.round(sr * 0.01)), n = Math.floor(buf.length / hop), d = buf.getChannelData(0), e = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * hop, z = j + hop; j < z; j += 2) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; } e[i] = m; }
+    const so = Array.from(e).sort((x, y_) => x - y_), ref = so[Math.floor(so.length * 0.995)] || 1;
+    for (let i = 0; i < n; i++) e[i] = Math.pow(Math.min(1, e[i] / ref), 0.75);
+    return (buf._jpk = { e, hop: 0.01 });
+  }
+  function waveSrc(cv, st) { return (st && typeof st.vbuf === "function" ? peaksOf(st.vbuf()) : null) || envCv(cv); }
+  function waveBand(HP, full, st) { return full && st && !st.waveOff && HP > 220 ? Math.round(Math.max(34, Math.min(56, HP * 0.11))) : 0; }
+  function drawWave(g, cv, st, xs0, t0, W8, L, w, yb, hh) {
+    const S = waveSrc(cv, st); if (!S || !hh) return false;
+    const E = S.e, hop = S.hop, mid = yb - hh / 2, half = hh / 2 - 2, px = (w - L) / W8 * hop;   // 화면 1점당 칸 수 = 1/px
+    g.save(); g.fillStyle = TC("rgba(10,14,20,.38)", "rgba(255,255,255,.45)"); g.fillRect(L, yb - hh, w - L, hh);
+    g.fillStyle = TC("rgba(156,195,255,.16)", "rgba(40,70,120,.14)"); g.fillRect(L, Math.round(mid), w - L, 1);
+    g.fillStyle = TC("rgba(178,204,236,.62)", "rgba(52,84,128,.5)");
+    for (let x = L; x < w; x += 2) {
+      const a = Math.floor((t0 + (x - L) / (w - L) * W8) / hop), b = Math.max(a + 1, Math.floor((t0 + (x + 2 - L) / (w - L) * W8) / hop));
+      if (b <= 0 || a >= E.length) continue; let m = 0; for (let i = Math.max(0, a); i < Math.min(E.length, b); i++) if (E[i] > m) m = E[i];
+      const hgt = m * half; if (hgt < 0.4) continue; g.fillRect(x, mid - hgt, 1.6, hgt * 2);
+    }
+    g.restore(); return px > 0;
+  }
   function envCv(cv) { const e = cv && cv.env; if (!e || !e.fps || !e.v || !e.v.length) return null; if (e._ev) return e._ev; const f = new Float32Array(e.v.length); for (let i = 0; i < f.length; i++) f[i] = (e.v[i] || 0) / 99; return (e._ev = { e: f, hop: 1 / e.fps }); }
   function envAt(ev, t) { if (!ev) return 1; const i = Math.round(t / ev.hop); return i >= 0 && i < ev.e.length ? ev.e[i] : 0; }
   // (시안 C) 음정선 = 점 사이를 부드러운 곡선(카트멀-롬 → 베지어)으로. 실제 점은 그대로 지나감
@@ -1068,6 +1093,7 @@
       for (let i = 0; i < B.length; i++) { if (B[i] < t0 - 0.1) continue; if (B[i] > t0 + W8 + 0.1) break; const X = Math.round(xs0(B[i])) + 0.5, bar = PS ? PS[i] === 0 : (i - dn) % 4 === 0;   // (11/09 19:52 사용자 '음 길이를 늘리면 왜 눈금도 같이 이동') 박자 눈금은 곡의 박이라 고정(원래 좌표)
         g.fillStyle = bar ? TC("rgba(255,207,153,.32)", "rgba(130,78,18,.55)") : TC("rgba(255,207,153,.12)", "rgba(130,78,18,.22)"); g.fillRect(X, T, 1, HP);   // (12/06 사용자 '라이트 모드에선 마디 세로선이 잘 안 보여') 밝은 배경엔 진한 갈색
         if (bar && (PS || i >= dn)) { g.fillStyle = TC("rgba(255,207,153,.6)", "rgba(110,62,10,.85)"); g.fillText(String(PS ? cv._barNo[i] : Math.floor((i - dn) / 4) + 1), X + 3, T + 3); } } }
+    { const wb = waveBand(HP, full, st); if (wb) { const yb_ = lyrTop != null ? lyrTop - 2 : T + HP - 2; if (drawWave(g, cv, st, xs0, t0, W8, L, w, yb_, wb)) st._waveAt = { yb: yb_, h: wb }; } }
     if (full && kt) {   // 정음(목표음) = 초록 막대: 보정이 맞추려는 바로 그 음
       const bh = Math.max(6, (HP - 12) / ((hi - lo) / 100) * 0.55), bars = []; let run = null;
       const fxOf = (tt) => (cv._fixes || []).findIndex(x => tt >= x.t0 - 1e-6 && tt < x.t1 - 1e-6);   // 나눈·고친 구간 경계에서 막대도 끊음
@@ -3277,5 +3303,5 @@
   if (typeof document !== "undefined" && document.head) { const s2 = document.createElement("style"); s2.textContent = css2; document.head.appendChild(s2); }
   if (typeof document !== "undefined" && document.head) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); }
   if (typeof document !== "undefined" && document.head) { const s3 = document.createElement("style"); s3.textContent = css3; document.head.appendChild(s3); }
-  G.Tune = { popSync: popSyncF, fixLinks, fixAbs, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapIdx = leapIdx; G.Tune._leapView = leapView; G.Tune._steepCut = steepCut;
+  G.Tune = { popSync: popSyncF, fixLinks, fixAbs, tone, toneOff, draw, wire, load, legend, range, col, tgCol, fitAt, delta, semiLabel, sangLabel, sheet, undo, openFull, noteName, WIN, HEAD, ZOOM_HALF, tmapOf, mapT, backFix, hasBack, bodyOf, quantPlan, lyrMove, lyrRestore, lyrRetext, lyrBase, sylCut, sylTimes, lyrDashes, dashOp }; G.Tune._leapIdx = leapIdx; G.Tune._peaksOf = peaksOf; G.Tune._waveBand = waveBand; G.Tune._leapView = leapView; G.Tune._steepCut = steepCut;
 })(typeof window !== "undefined" ? window : globalThis);
