@@ -3,4 +3,5 @@ const fs = require("fs"), assert = require("assert"), R = (f) => fs.readFileSync
 const rule = 'html[data-theme="light"] .sgC .sgVl,html[data-theme="light"] .dk .dkBig{color:#2f6fe0}';
 for (const f of ["songdeck.js", "student/index.html"]) assert.ok(R(f).includes(rule), f + ": 라이트 모드 파란 글씨");
 assert.ok(R("songdeck.js").includes(".sgC .sgVl{display:flex;font-size:.9rem;color:#ffb86b;font-weight:700}"), "어두운 화면은 주황 그대로");
+for (const f of ["songdeck.js", "student/index.html"]) assert.ok(R(f).includes('html[data-theme="light"] .sgC input[type=range]{accent-color:#2f6fe0}') && R(f).includes('html[data-theme="light"] .sgC .sgVo,html[data-theme="light"] .dk .dkCd{background:#eef3fc;border-color:#d6e0f2}'), f + ": (12/26) 라이트 모드 슬라이더 파랑·볼륨/키/속도 칸 옅은 파랑");
 console.log("light-songdeck-labels ok");
