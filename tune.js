@@ -635,8 +635,12 @@
   // (11/14 18:37 사용자 시안 B) 덩어리 색: 반투명 막대 색 → 어두운 바탕 위에서 같은 색이 나는 불투명 색 + 밝은 테두리
   function solidOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ""); if (!m) return c; const a = Math.min(1, (m[4] == null ? 1 : +m[4]) * (LT ? 0.9 : 1.55)), bg = LT ? [201, 205, 211] : [17, 21, 28]; return `rgb(${[1, 2, 3].map((i, j) => Math.round(bg[j] + (+m[i] - bg[j]) * a * 0.82)).join(",")})`; }
   function edgeOf(c) { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c || ""); return m ? `rgba(${m[1]},${m[2]},${m[3]},.85)` : c; }
-  // (12/26 사용자 '보컬 그래프 화면 하단에 로직프로12처럼 웨이브 파형이 계속 지나가면 좋겠네') 그래프 아래쪽 띠에 보컬 파형 — 그래프와 같은 시간 축이라 재생하면 함께 흘러감.
-  //  폰에 받은 보컬이 있으면 실제 소리 봉우리(0.01초마다 최대 크기), 없으면 서버 보컬 크기(cv.env). 음정선·막대 뒤 배경으로만(가리지 않게). 임시 모양 — 코덱스 디자인 오면 그대로 바꿈
+  // (12/26 사용자 '보컬 그래프 화면 하단에 로직프로12처럼 웨이브 파형이 계속 지나가면 좋겠네') 그래프 맨 아래 전용 띠에 보컬 파형 — 그래프와 같은 시간 축이라 재생하면 함께 흘러감.
+  //  디자인 = 코덱스 [87](docs/reviews/2026-12-26_87): 음정 칸과 따로 자리(불투명 배경, 격자 안 비침) · 높이 = 가용 높이 7%(32~56px) · 가운데 대칭 세로 막대(1.5px, 2px 간격, 최대 80%)
+  //  · 재생한 왼쪽 진하게/오른쪽 흐리게 · 보정 전/후 전환에도 같은 원본 파형(다시 계산·배율 변경 없음) · 자료 없으면 띠 숨김 · 시간 대응을 모르는 타이밍 고침 미리보기 중엔 숨김
+  const WAVE_TH = {
+    dark: { bg: "#10151D", border: "rgba(148,163,184,0.24)", center: "rgba(148,163,184,0.22)", played: "rgba(168,200,236,0.82)", upcoming: "rgba(145,166,192,0.52)" },
+    light: { bg: "#E9EEF4", border: "rgba(100,116,139,0.28)", center: "rgba(100,116,139,0.24)", played: "rgba(53,95,140,0.85)", upcoming: "rgba(88,118,148,0.58)" } };
   function peaksOf(buf) {
     if (!buf || !buf.getChannelData) return null; if (buf._jpk) return buf._jpk;
     const sr = buf.sampleRate, hop = Math.max(1, Math.round(sr * 0.01)), n = Math.floor(buf.length / hop), d = buf.getChannelData(0), e = new Float32Array(n);
@@ -645,20 +649,23 @@
     for (let i = 0; i < n; i++) e[i] = Math.pow(Math.min(1, e[i] / ref), 0.75);
     return (buf._jpk = { e, hop: 0.01 });
   }
-  function waveSrc(cv, st) { return (st && typeof st.vbuf === "function" ? peaksOf(st.vbuf()) : null) || envCv(cv); }
-  function waveBand(HP, full, st) { return full && st && !st.waveOff && HP > 220 ? Math.round(Math.max(34, Math.min(56, HP * 0.11))) : 0; }
-  function drawWave(g, cv, st, xs0, t0, W8, L, w, yb, hh) {
+  function waveSrc(cv, st) { return (st && typeof st.vbuf === "function" ? peaksOf(st.vbuf()) : null) || envCv(cv); }   // 원본 보컬 봉우리 → 없으면 서버 원본 보컬 크기
+  function waveBand(avail, full, st, cv) {
+    if (!full || !st || st.waveOff || avail < 260 || (cv && cv._tedits && cv._tedits.length)) return 0;
+    if (cv !== undefined && !waveSrc(cv, st)) return 0;
+    return Math.round(Math.max(32, Math.min(56, avail * 0.07)));
+  }
+  function drawWave(g, cv, st, xs0, t0, W8, L, w, top, hh, tNow) {
     const S = waveSrc(cv, st); if (!S || !hh) return false;
-    const E = S.e, hop = S.hop, mid = yb - hh / 2, half = hh / 2 - 2, px = (w - L) / W8 * hop;   // 화면 1점당 칸 수 = 1/px
-    g.save(); g.fillStyle = TC("rgba(10,14,20,.38)", "rgba(255,255,255,.45)"); g.fillRect(L, yb - hh, w - L, hh);
-    g.fillStyle = TC("rgba(156,195,255,.16)", "rgba(40,70,120,.14)"); g.fillRect(L, Math.round(mid), w - L, 1);
-    g.fillStyle = TC("rgba(178,204,236,.62)", "rgba(52,84,128,.5)");
+    const C = LT ? WAVE_TH.light : WAVE_TH.dark, E = S.e, hop = S.hop, mid = Math.round(top + hh / 2), half = hh * 0.4, PX = xs0(tNow);
+    g.save(); g.fillStyle = C.bg; g.fillRect(L, top, w - L, hh);
+    g.fillStyle = C.border; g.fillRect(L, top, w - L, 1); g.fillStyle = C.center; g.fillRect(L, mid, w - L, 1);
     for (let x = L; x < w; x += 2) {
       const a = Math.floor((t0 + (x - L) / (w - L) * W8) / hop), b = Math.max(a + 1, Math.floor((t0 + (x + 2 - L) / (w - L) * W8) / hop));
       if (b <= 0 || a >= E.length) continue; let m = 0; for (let i = Math.max(0, a); i < Math.min(E.length, b); i++) if (E[i] > m) m = E[i];
-      const hgt = m * half; if (hgt < 0.4) continue; g.fillRect(x, mid - hgt, 1.6, hgt * 2);
+      const hgt = m * half; if (hgt < 0.4) continue; g.fillStyle = x + 1 < PX ? C.played : C.upcoming; g.fillRect(x, mid - hgt, 1.5, hgt * 2);
     }
-    g.restore(); return px > 0;
+    g.restore(); return true;
   }
   function envCv(cv) { const e = cv && cv.env; if (!e || !e.fps || !e.v || !e.v.length) return null; if (e._ev) return e._ev; const f = new Float32Array(e.v.length); for (let i = 0; i < f.length; i++) f[i] = (e.v[i] || 0) / 99; return (e._ev = { e: f, hop: 1 / e.fps }); }
   function envAt(ev, t) { if (!ev) return 1; const i = Math.round(t / ev.hop); return i >= 0 && i < ev.e.length ? ev.e[i] : 0; }
@@ -975,7 +982,7 @@
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     const r = Math.min(2, G.devicePixelRatio || 1); if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
     const g = el.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
-    const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && (st.advOn || st.noLane)) ? (full ? 40 : LANE) : 0, H = h - lane, T = lane, kt = tgCol(cv);   // (10/30 15:39 사용자) 고친 양 = 그래프 위
+    const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && (st.advOn || st.noLane)) ? (full ? 40 : LANE) : 0, WB = waveBand(h - lane, full, st, cv), H = h - lane - WB, T = lane, kt = tgCol(cv);   // WB = 맨 아래 파형 띠(음정 칸과 따로)   // (10/30 15:39 사용자) 고친 양 = 그래프 위
     if (cv._orig || cv._kShift) { try { syncCorr(cv); } catch {} }
     let [lo, hi] = range(cv);
     if (full && st && st.yAn) { const k_ = Math.min(1, (performance.now() - st.yAn.t) / 280), e_ = 1 - (1 - k_) ** 3; st[st.yAn.k] = st.yAn.a + (st.yAn.b - st.yAn.a) * e_; if (k_ >= 1) st.yAn = null; }   // (11/18 17:47) 고른 음으로 옮길 때 애니
@@ -1093,7 +1100,6 @@
       for (let i = 0; i < B.length; i++) { if (B[i] < t0 - 0.1) continue; if (B[i] > t0 + W8 + 0.1) break; const X = Math.round(xs0(B[i])) + 0.5, bar = PS ? PS[i] === 0 : (i - dn) % 4 === 0;   // (11/09 19:52 사용자 '음 길이를 늘리면 왜 눈금도 같이 이동') 박자 눈금은 곡의 박이라 고정(원래 좌표)
         g.fillStyle = bar ? TC("rgba(255,207,153,.32)", "rgba(130,78,18,.55)") : TC("rgba(255,207,153,.12)", "rgba(130,78,18,.22)"); g.fillRect(X, T, 1, HP);   // (12/06 사용자 '라이트 모드에선 마디 세로선이 잘 안 보여') 밝은 배경엔 진한 갈색
         if (bar && (PS || i >= dn)) { g.fillStyle = TC("rgba(255,207,153,.6)", "rgba(110,62,10,.85)"); g.fillText(String(PS ? cv._barNo[i] : Math.floor((i - dn) / 4) + 1), X + 3, T + 3); } } }
-    { const wb = waveBand(HP, full, st); if (wb) { const yb_ = lyrTop != null ? lyrTop - 2 : T + HP - 2; if (drawWave(g, cv, st, xs0, t0, W8, L, w, yb_, wb)) st._waveAt = { yb: yb_, h: wb }; } }
     if (full && kt) {   // 정음(목표음) = 초록 막대: 보정이 맞추려는 바로 그 음
       const bh = Math.max(6, (HP - 12) / ((hi - lo) / 100) * 0.55), bars = []; let run = null;
       const fxOf = (tt) => (cv._fixes || []).findIndex(x => tt >= x.t0 - 1e-6 && tt < x.t1 - 1e-6);   // 나눈·고친 구간 경계에서 막대도 끊음
@@ -1399,6 +1405,7 @@
         const hh = Math.max(-half, Math.min(half, -d / 50 * half)); g.fillStyle = Math.abs(d) <= 15 ? TC("#5b6573", "#9aa1ab") : hh > 0 ? TC("#ffd27a", "#e09a00") : TC("#9cc3ff", "#4f86d6"); g.fillRect(X, hh > 0 ? mid - hh : mid, bw, Math.abs(hh)); }   // 높게 부른 곳 = 위·노랑, 낮게 = 아래·파랑
     }
     // (10/31 15:38 사용자) 세로줄 오른쪽(아직 안 부른 쪽)도 어둡게 하지 않음 — 음정 선이 끝까지 같은 밝기
+    if (WB && st) { if (drawWave(g, cv, st, xs0, t0, W8, L, w, T + H, WB, t)) st._waveAt = { top: T + H, h: WB }; }   // 파형 띠(재생 세로줄은 아래에서 띠 끝까지 이어 그림)
     if (!(st && st.noHead)) { g.fillStyle = TC("#e9ecf2", "#2a2f38"); g.fillRect(Math.round(xs0(t)) - 1, 2, 2.5, h - 4); }   /* noHead = 공유 로딩 화면 예시(세로 줄 없음) */   // 재생 시각은 이미 옮겨진 소리의 시각 → 고정 좌표   // (10/31 15:34 사용자) 지금 세로줄 = 주황
     // (12/10 사용자 '반음 높게/낮게 불렀어요는 아예 모든 곳에서 빼자 — 거추장스러움', 코덱스도 숨김 추천) 재생 중 말풍선 없음 — 아래 높게·낮게 막대로
     let tagB = T + 8 + (full ? 22 : 16) + (st && st.teacher ? (full ? 16 : 12) : 0);   // 말풍선 자리 고정: '높게/낮게' 표시가 떴다 사라져도 말풍선은 안 움직임(10/30 16:18 사용자)
