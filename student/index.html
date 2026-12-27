@@ -62,6 +62,9 @@
   @media (max-width:360px) { body { font-size:18px; } main { padding:12px; } .ab { grid-template-columns:1fr; } }
   .lesson { display:block; width:100%; text-align:left; background:var(--card); color:var(--fg); border:1px solid var(--line); margin:10px 0; padding:14px 16px; min-height:64px; font-weight:400; }
   .lesson b { font-size:1.05rem; } .new { color:var(--good); font-weight:700; }
+  /* (12/27 사용자 '수강생 앱 곡서랍도 라이트 모드 확인') 곡서랍 입력칸이 꾸밈 없는 기본 칸(작고 각짐)·곡 줄이 각진 네모였음 → 선생님 앱 입력칸과 같은 모양 · 준비 중인 곡은 재생 글씨색(파랑) 아님 */
+  #sgY, #sgT, #sgA, #sgQ { font:inherit; font-size:1rem; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--fg); padding:10px 12px; box-sizing:border-box; min-height:44px; }
+  #sgList .lesson { border-radius:14px; } #sgList .lesson button[disabled] { opacity:1; } #sgList .lesson button[disabled] b { color:var(--fg); }
   .newBar { display:block; width:100%; text-align:left; color:var(--fg); border:1.5px solid var(--good); font-weight:400; }
   .lesson.latestNew { border:1.5px solid var(--good); }
   .play { width:100%; min-height:64px; font-size:1.1rem; }
