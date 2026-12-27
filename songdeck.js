@@ -1056,7 +1056,7 @@ function songDeck(el, ids, o) {
     if (CHORDS) { g.font = "700 15px system-ui"; g.textBaseline = "alphabetic"; const put = [];   // (11/14 사용자 '코드 겹치지 않게') 왼쪽 끝에 붙는 글자는 다음 코드 앞까지만, 겹치면 지금 코드를 우선해서 나머지는 숨김
       for (let i = 0; i < LE.length; i++) { const E = LE[i], x = cx + (E.t - vp) * pps, xn = i + 1 < LE.length ? cx + (LE[i + 1].t - vp) * pps : W + 40; if (xn < -10 || x > W) continue;
         const on = vp >= E.t && (i + 1 >= LE.length || vp < LE[i + 1].t), nm = songChordName(E.name, keyN); g.font = "700 15px system-ui"; let w = g.measureText(nm).width, fs = 15;
-        let tx = x + 3; if (tx < 2) tx = Math.max(Math.min(2, xn - w - 4), x + 3);
+        let tx = x + 3; if (tx < 2 && on) tx = Math.max(Math.min(2, xn - w - 4), x + 3);   // (12/27 사용자 영상 '코드가 퇴장하지 않고 남아있음') 왼쪽 끝에 붙여 두는 건 지금 울리는 코드만 — 끝난 코드는 그대로 흘러 나감
         const avail = xn - tx - 4; if (w > avail) { fs = Math.max(10, Math.floor(15 * avail / w)); g.font = `700 ${fs}px system-ui`; w = g.measureText(nm).width; }   // (11/28 사용자 '스크롤하면 긴 코드 이름이 보였다 안 보였다') 숨기지 않고 다음 코드 앞까지 글자를 줄임(최소 10px)
         g.fillStyle = LT ? "#c9d2e0" : "#363c45"; g.fillRect(x, 3, 1, 20);
         put.push({ nm, tx, r: Math.min(tx + w, xn - 2), on, f: E.f, fs, xn }); }
