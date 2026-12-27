@@ -1274,7 +1274,7 @@
         const sb = cutSel ? (st.tbars || []).find(x => Math.abs(x.t0 - st.sel.t0) < 0.02) : cutFree, mp = st.map, X = mp.L + (t - mp.t0) / Math.max(1e-6, mp.W8) * (mp.w - mp.L);
         // (11/13 18:45 사용자 '쪼개기 버튼 조금만 더 아래로') 길이 손잡이(음표 끝 동그라미) 줄보다 조금 아래 — 손잡이 가까이면 더 아래
         const nearEnd = sb && (Math.abs(X - sb.x0) < 40 || Math.abs(X - sb.x1) < 40);
-        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = abvL(Math.round(T + HP * 0.68) + 4, R + CHIP_H);   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
+        if (sb && X > mp.L + 10 && X < mp.w - 10) { const R = 17, Y = abvL(Math.round(T + HP * 0.52) + 4, R + CHIP_H);   /* (12/27 사용자 스크린샷 '쪼개기 아이콘 위치 위로') 0.68 → 0.52 */   /* (12/03 사용자 '조금만 더 아래로') 0.62 → 0.68 */   /* (12/03 사용자 '쪼개기 버튼 좀만 더 올리자') 0.78 → 0.62 */   /* (11/18 18:40 사용자) ✂ 자리 고정 = 세로줄 아래쪽, '5초 두 번 톡' 표시와 같은 높이(엄지 자리) */ void nearEnd;   /* (11/13) 예전: 24·58px 아래 */
           g.beginPath(); g.arc(X, Y, R, 0, Math.PI * 2); g.fillStyle = "rgba(255,110,199,.92)"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1a0714"; g.stroke();
           g.fillStyle = "#1a0714"; g.font = "bold 18px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✂", X, Y + 1); g.textAlign = "left"; g.textBaseline = "alphabetic";
           st.cutHit = { x: X, y: Y, r: R + 8, bar: cutSel ? null : sb }; } }
@@ -2054,6 +2054,22 @@
     cv._fixes = nf.sort((x, y) => x.t0 - y.t0);
     return out;
   }
+  // (12/27) 보정 모드 여러 음 창 = 한 음 창(tfV4)과 같은 칸 두 줄(가로로 넘치지 않음): 위 = 도구, 아래 = 고른 음 · 앞 끝 ◀▶ · 뒤 끝 ◀▶ · 볼륨 · ✕
+  //   단추는 옮기기만(누르기·켜고 끄기 연결은 그대로) · 글자는 아이콘 + 작은 이름
+  function v4Multi(d, gv) {
+    const box = d.querySelector(".tfFixBox"), mb = d.querySelector(".tfMB"), ar = d.querySelector(".tfMAr"); if (!box || !mb) return;
+    d.classList.add("tfV4", "tfMV4"); box.classList.add("tfV4Box");
+    const q = (k) => d.querySelector(k), row = (k) => { const r = document.createElement("div"); r.className = "tfV4R"; r.dataset[k] = ""; return r; };
+    const tile = (b, ic, lb) => { if (!b) return null; b.classList.add("tfV4B"); b.innerHTML = `<i>${ic}</i><small>${lb}</small>`; return b; };
+    const ra = row("v4ma"), rbw = row("v4mb");
+    for (const [k, ic, lb] of [["[data-uv]", "🌬", "치찰·호흡"], ["[data-mraw]", "🎤", "원음"], ["[data-mfit]", "🧲", "맞춤"], ["[data-mr]", "↺", "되돌리기"], ["[data-mq]", "♩", "박자"], ["[data-mend]", "⇥", "끝까지"], ["[data-mlv]", "🔊", "고르게"], ["[data-mcp]", "🎯", "맞추기"]]) { const b = tile(q(k), ic, lb); if (b) ra.appendChild(b); }
+    const hd = document.createElement("div"); hd.className = "tfV4B tfMHd"; const nm = q("[data-mn]"), tm = q(".tfFixTm"); if (nm) hd.appendChild(nm); if (tm) hd.appendChild(tm); rbw.appendChild(hd);
+    for (const [k, ic, lb] of [['[data-mf="0"][data-v="-1"]', "◀", "앞 끝"], ['[data-mf="0"][data-v="1"]', "▶", "앞 끝"], ['[data-mf="1"][data-v="-1"]', "◀", "뒤 끝"], ['[data-mf="1"][data-v="1"]', "▶", "뒤 끝"]]) { const b = tile(q(k), ic, lb); if (b) rbw.appendChild(b); }
+    if (gv) { const sc = gv.querySelector(".advSc"); if (sc && !sc.querySelector(".advScL")) { const l = document.createElement("small"); l.className = "advScL"; l.textContent = "볼륨"; sc.appendChild(l); } rbw.appendChild(gv); }
+    const x = tile(q("[data-mx]"), "✕", "끝내기"); if (x) rbw.appendChild(x);
+    const fb = q("[data-mnote]"); if (fb) ra.appendChild(tile(fb, "💬", "피드백"));
+    mb.replaceWith(ra); ra.after(rbw); if (ar) ar.remove();
+  }
   function multiSheet(host, cv, st, keep, keepSel) {
     const o = st.o || {}, mm = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
     const had = keep || !!host.querySelector(".tfFix:not(.tfDock)"); host.querySelectorAll(".tfFix").forEach(x => x.remove());
@@ -2081,7 +2097,7 @@
       if (m_) { try { nb = barsIn(cv, m_[0], m_[1]).length; } catch {} try { nf = typeof o.countRange === "function" ? o.countRange(m_[0], m_[1]) : 0; } catch {} }
       if (!m_) { nEl.textContent = "☑ 음 고르기"; tmEl.textContent = "꾹 누른 채 끌어요"; }
       else { nEl.textContent = nb ? `☑ ${nb}음` : "☑ 0음"; tmEl.textContent = `${mm(m_[0])}~${mm(m_[1])}`; }
-      { const mn_ = d.querySelector("[data-mnote]"); if (mn_) mn_.disabled = !(m_ && m_[1] - m_[0] >= 0.05); } if (uvBtn) uvBtn.disabled = !m_ || Math.abs(m_[1] - m_[0]) < 0.08; rb.disabled = !nf; rb.textContent = "↺ 되돌리기"; { const f_ = d.querySelector("[data-mfit]"); if (f_) f_.disabled = !nb; } if (rwB) { const allRaw = nb > 0 && rawAll(m_); rwB.disabled = !nb; rwB.classList.toggle("on", allRaw); }
+      { const mn_ = d.querySelector("[data-mnote]"); if (mn_) mn_.disabled = !(m_ && m_[1] - m_[0] >= 0.05); } if (uvBtn) uvBtn.disabled = !m_ || Math.abs(m_[1] - m_[0]) < 0.08; rb.disabled = !nf; if (!rb.classList.contains("tfV4B")) rb.textContent = "↺ 되돌리기"; { const f_ = d.querySelector("[data-mfit]"); if (f_) f_.disabled = !nb; } if (rwB) { const allRaw = nb > 0 && rawAll(m_); rwB.disabled = !nb; rwB.classList.toggle("on", allRaw); }
       if (gv) { gv.classList.toggle("off", !nb); try { gv._paint && gv._paint(); } catch {} }
       if (!pend.size && !stEl.textContent.startsWith("↺") && !stEl.textContent.startsWith("✓") && !stEl.textContent.startsWith("🎯") && !stEl.textContent.startsWith("🔊") && !stEl.textContent.startsWith("♩")) stEl.textContent = HINT; };
     // (11/13 18:45 사용자) 여러 음을 고른 뒤에도 볼륨 조절 — 고급 모드에서 두 줄 안에: [☑ 음·원음·자동·✕] / [앞끝 ◀▶ ◀▶ 뒤끝 · 볼륨]
@@ -2089,6 +2105,7 @@
       gv = G.TuneAdv.groupVol(st, cv, () => (st.msel ? barsIn(cv, st.msel[0], st.msel[1]) : []));
       const ar = d.querySelector(".tfMAr"); if (ar) ar.appendChild(gv); else { const row = document.createElement("div"); row.className = "tfMAr"; row.appendChild(gv); d.querySelector(".tfMB").after(row); }
       d.classList.add("tfMV"); } catch (e) { gv = null; } }
+    if (st.advOn) { try { v4Multi(d, gv); } catch {} }   // (12/27 사용자 '다중 선택시 편집창도 한 음 보정창과 일관성 있게 · 버튼도 안 밀려가게')
     // (11/24 사용자 · 멜로다인 Correct Pitch) 🎯 맞추기: 고른 음마다 몸통(실제로 부른 대표 높이)을 정음 쪽으로 N% + 느린 흔들림 M% 줄이기
     //   손으로 고친 음·🎤 원음·몸통 없는 음(계속 미끄러짐)은 건너뜀 · 비브라토는 그대로(서버 drift는 느린 흐름만) · ㅅ·ㅊ은 원래 안 옮김
     const cpB = d.querySelector("[data-mcp]");
@@ -2412,7 +2429,7 @@
     document.body.appendChild(wrap);
     wrap.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { wrap.style.transition = "opacity .18s ease"; wrap.style.opacity = "1"; }, 120)));   // (11/07 09:31 사용자 영상) 처음 0.2초 그래프·버튼이 자리 잡으며 움찔하던 걸 안 보이게: 자리 잡은 뒤 나타남
     wrap.addEventListener("dblclick", (e) => e.preventDefault());   // (11/03 10:50 아이패드) 버튼을 연타해도 화면이 확대되지 않게(확대는 두 손가락으로만)
-    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); if (stu) { st.gridBg = true; st.dblHint = !o.noDbl; } /* (12/11 사용자 '수강생 페이지에도 가로세로 배경 그대로') 건반 줄무늬·마디 세로줄 */ wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true);
+    const box = wrap.querySelector(".tfBox"), cvEl = wrap.querySelector(".tfCv"), st = { full: true, xz: 1, yz: 1, yc: null, panAt: 0, notes: o.notes, teacher: !!o.teacher, lvDef: o.lvDef, wave: o.wave, vbuf: o.vbuf }; if (o.stx) Object.assign(st, o.stx); if (stu) { st.gridBg = true; st.dblHint = !o.noDbl; } /* (12/11 사용자 '수강생 페이지에도 가로세로 배경 그대로') 건반 줄무늬·마디 세로줄 */ wrap._st = st; wrap._cv = cv; if (st.teacher) { const nt_ = wrap.querySelector(".tfNote"); if (nt_) nt_.remove(); }   /* (11/14 22:22 사용자 다이어트) 수강생용 안내 문구는 선생님 화면에선 뺌 */   /* 시험·점검용(화면 상태 읽기) */ wrap._multi = () => multiSheet(wrap, cv, st, false, true); wrap._fix = (b) => fixSheet(wrap, cv, b, o.onFix, getT, st);   /* 시험용: 한 음 고치기 창 */
     st.lyrNote = true;   // (12/11 사용자 '수강생·공유·강사/원장 화면 모두 블롭 가사 동일 적용') 가사가 있으면 어느 화면이든 블록 위 음 이름 대신 가사 글자
     const rot = false;   // (10/30 17:51 사용자) 가로도 남김 — 세로로 들면 세로, 폰을 돌리면 가로
     const layout = () => { const W = G.innerWidth, H = G.innerHeight, port = H > W;
@@ -3300,7 +3317,7 @@
 #tuneFs .tfV4R>.tfV4Key .advScL{color:#ffb86b!important;font-size:10.5px!important;bottom:2px}#tuneFs .tfV4R>.tfV4Key .advV{font-size:12px!important;color:#fff;top:19px}
 #tuneFs .tfV4B{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid #3b4250;background:#11141a;color:#eceff3}
 #tuneFs .tfV4B i{font-style:normal;font-size:17px;line-height:1}#tuneFs .tfV4B small{font-size:9.5px;color:#a9b1bc;line-height:1}
-#tuneFs .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs .tfV4B.hold{border-color:#ffb86b}#tuneFs.lt .tfBot .tfV4B,#tuneFs.lt .tfV4B{background:#11141a;color:#eceff3;border-color:#3b4250}#tuneFs.lt .tfBot .tfV4B.on,#tuneFs.lt .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs.lt .tfBot .tfV4B.hold{border-color:#ffb86b}
+#tuneFs .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs .tfV4B.hold{border-color:#ffb86b}#tuneFs .tfMulti.tfMV4 .tfFixBox{display:flex!important;flex-direction:column;gap:6px;padding:8px 8px 6px!important;overflow:visible!important}#tuneFs .tfMulti.tfMV4 .tfV4B{font-weight:800}#tuneFs .tfMulti.tfMV4 .tfV4B:disabled{opacity:.4}#tuneFs .tfMulti.tfMV4 .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs .tfMulti.tfMV4 .tfMHd{flex:1.35 1 0!important;border:2px solid #b48cff;background:#1e1830;gap:3px}#tuneFs .tfMulti.tfMV4 .tfMHd b{display:block;font-size:13px;color:#e4d4ff;line-height:1;white-space:nowrap}#tuneFs .tfMulti.tfMV4 .tfMHd .tfFixTm{display:block;margin:0!important;font-size:9.5px;color:#a9b1bc;line-height:1;white-space:nowrap}#tuneFs .tfMulti.tfMV4 .tfV4R>.advGVol{position:relative;display:block;margin:0!important;padding:0!important;border:0!important;background:none!important}#tuneFs .tfMulti.tfMV4 .advGVol .advL{display:none}#tuneFs .tfMulti.tfMV4 .advGVol .advSc{width:100%!important;border:1.5px solid #3b4250;background:#11141a;position:relative}#tuneFs .tfMulti.tfMV4 .advGVol.off .advSc{opacity:.35;pointer-events:none}#tuneFs .tfMulti.tfMV4 .tfV4R>[data-mx] i{color:#e07a7a}#tuneFs.lt .tfBot .tfV4B,#tuneFs.lt .tfV4B{background:#11141a;color:#eceff3;border-color:#3b4250}#tuneFs.lt .tfBot .tfV4B.on,#tuneFs.lt .tfV4B.on{border-color:#7fd99a;background:#16261c}#tuneFs.lt .tfBot .tfV4B.hold{border-color:#ffb86b}
 #tuneFs .tfV4P{display:flex;gap:6px;align-items:stretch;margin:0}#tuneFs .tfV4P>button{min-height:40px;margin:0}
 #tuneFs .tfV4P .tfFixN{flex:1 1 auto!important}#tuneFs .tfV4P>[data-d]{flex:none!important;width:56px!important;min-width:0!important}#tuneFs .tfV4P .tfV4O{flex:none!important;width:44px!important;min-width:0!important;padding:0!important;font-size:12px}#tuneFs .tfV4P .tfV4Sw{flex:none!important}
 #tuneFs .tfV4Sw{flex:none;width:34px;min-width:0;padding:0;font-size:10px;border-radius:10px;border:1px dashed #3b4250;background:transparent;color:#7f8794}
