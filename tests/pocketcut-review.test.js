@@ -76,4 +76,12 @@ assert.deepStrictEqual(pk, { do: "cap_text", i: 2, x: "후보 셋", pick: 2 });
 assert.ok(!("pick" in R.build({ key: "p5:short_01", rev: 1, caps: [cc] }, [{ do: "cap_text", i: 2, x: "내가 쓴 말", pick: 1 }]).acts[0]), "후보와 다른 글이면 pick 없음");
 assert.ok(P.includes("chipRow(") && P.includes('data-chip'));
 console.log("pocketcut-chips OK");
+// 폰 연결 상태 줄(12/30): 진행 중 15분·끝난 것 3시간만
+const now0 = Date.parse("2026-12-30T10:00:00");
+const pl = R.phoneLines({ items: { "Galaxy S23 Ultra": { t: "복사 중 · a.mp4 (2.0GB)", at: "2026-12-30T09:50:00", done: false },
+  "Galaxy S21": { t: "복사 끝 · 새 영상 3개", at: "2026-12-30T08:00:00", done: true }, "옛 폰": { t: "연결됨", at: "2026-12-30T09:00:00", done: false } } }, now0);
+assert.deepStrictEqual(pl, ["Galaxy S23 Ultra · 복사 중 · a.mp4 (2.0GB) (09:50)", "Galaxy S21 · 복사 끝 · 새 영상 3개 (08:00)"]);
+assert.deepStrictEqual(R.phoneLines(null, now0), []);
+assert.ok(P.includes("폰상태.json") && P.includes("phoneLine"));
+console.log("pocketcut-phoneline OK");
 
