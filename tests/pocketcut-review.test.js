@@ -49,3 +49,21 @@ const hosts = [...P.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map(m => m[1]);
 assert.ok(hosts.every(h => ["www.googleapis.com", "accounts.google.com"].includes(h)), "다른 사이트로 보내지 않음: " + hosts);
 assert.ok(P.includes('find(PCR.FOLDER, null, true)') && P.includes('LS.get("vn_tok")'));
 console.log("pocketcut-review OK");
+// 바로 고치기(12/30): 만진 상태 → 고치기. 원래와 같으면 안 보냄, 뺀 장면은 빼기만, 카메라·화각은 angle, 길이는 trim, 자막은 고치기/지우기
+const qit = { key: "p5:short_01", rev: 3, caps: [{ i: 0, x: "하나", m: 16 }, { i: 1, x: "둘", m: 16 }] };
+const qq = { cuts: [{ id: "a1", use: 0, x: .5, cams: [{ c: "pocket3", n: "포켓3" }, { c: "S21.mp4", n: "S21" }] },
+                    { id: "b2", use: 1, x: .4, cams: [{ c: "pocket3", n: "포켓3" }, { c: "S21.mp4", n: "S21" }] },
+                    { id: "c3", use: 0, x: .5, cams: [{ c: "pocket3", n: "포켓3" }] }] };
+const qa = R.quickActs(qit, qq, { cuts: { a1: { use: 1, x: .5, a: -.3, b: 0, off: false }, b2: { use: 1, x: .4, a: 0, b: 0, off: false }, c3: { use: 0, x: .5, a: .3, b: .3, off: true } },
+                                  caps: { 0: "고친 하나", 1: null } });
+assert.deepStrictEqual(qa.map(a => a.do), ["angle", "trim", "drop_scene", "cap_text", "cap_del"]);
+assert.strictEqual(qa[0].cam, "S21.mp4"); assert.strictEqual(qa[2].id, "c3");
+assert.deepStrictEqual(R.quickActs(qit, qq, { cuts: { b2: { use: 1, x: .4, a: 0, b: 0 } }, caps: { 0: "하나" } }), []);
+const qb = R.build(qit, qa).acts;
+assert.deepStrictEqual(qb.find(a => a.do === "angle"), { do: "angle", id: "a1", cam: "S21.mp4", c: .5 });
+assert.deepStrictEqual(qb.find(a => a.do === "trim"), { do: "trim", id: "a1", a: -.3, b: 0 });
+assert.strictEqual(R.build(qit, [{ do: "angle", id: "a1", cam: "../x" }, { do: "trim", id: "a1", a: 0, b: 0 }]).acts.length, 0);
+assert.ok(R.label({ do: "trim", a: -.3, b: .6 }, qit).includes("-0.3초") && R.label({ do: "angle", n: "S21" }, qit).includes("S21"));
+assert.ok(P.includes('id="vQuick"') && P.includes("openQuick") && P.includes('"조각": "piece"'));
+console.log("pocketcut-quick OK");
+
