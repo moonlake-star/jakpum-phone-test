@@ -372,7 +372,7 @@ const down = (f) => { const a = document.createElement("a"), u = URL.createObjec
 let wl = null, lastOut = ""; const awake = async () => { try { if (saving && !saving.done && document.visibilityState === "visible") wl = await navigator.wakeLock?.request("screen"); } catch { /* 없는 폰 */ } };
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (saving && !saving.done) saving.away = true; else if (playing) play(false); putPJ(); } else { awake(); newVer(); } });
 /* (12/15) 앱으로 돌아왔을 때 새 버전이 올라와 있으면 저절로 새로고침 — 저장·파일 담기·가사 올리기·입력 중이면 다음에. 보던 영상과 자리는 그대로 다시 엶 */
-const VF = ["index.html", "app.mjs", "core.mjs", "draw.mjs", "drive.mjs", "media.mjs", "sw.js", "beauty.mjs"]; let ver0 = null, verGo = false;
+const VF = ["index.html", "app.mjs", "core.mjs", "draw.mjs", "drive.mjs", "media.mjs", "sw.js", "beauty.mjs", "facew.mjs"]; let ver0 = null, verGo = false;
 const verNow = async () => (await Promise.all(VF.map(async (f) => { const r = await fetch(f, { method: "HEAD", cache: "no-store" }); return r.ok ? r.headers.get("etag") || r.headers.get("last-modified") || "?" : "?"; }))).join("|");
 async function newVer() {
   if (verGo || navigator.onLine === false) return; let v; try { v = await verNow(); } catch { return; } if (v.includes("?")) return; if (ver0 === null) { ver0 = v; return; } if (v === ver0 || document.hidden) return;
@@ -518,6 +518,7 @@ const up = (e) => { tp.delete(e.pointerId); if (pz) { if (pz.r) { cancelAnimatio
   if (d.pan) { if (d.mv) { let v = e.type === "pointerup" && performance.now() - d.lt < 60 ? d.v : 0, lt = performance.now(); const go = (n) => { const dt = n - lt; lt = n; if (Math.abs(v) < .03 || drag || pz || playing || scr !== "edit") return; TL.scrollLeft += v * dt; v *= Math.pow(.996, dt); fl = requestAnimationFrame(go); }; fl = requestAnimationFrame(go); const f = (e) => e.stopPropagation(); TL.addEventListener("click", f, { capture: true, once: true }); setTimeout(() => TL.removeEventListener("click", f, true), 0); } return; } $("#trk").style.transform = ""; const c = S.clips[sel]; if (c?.img && c[d.k] !== d.v) { c.b = Math.round((c.b - c.a) * 10) / 10; c.a = 0; } all(); keepPJ(); };
 TL.addEventListener("pointerup", up); TL.addEventListener("pointercancel", up);
 
+FX.setOnFresh(() => { if (!playing && !saving && scr === "edit") frame(); });   // (12/29) 일꾼이 얼굴을 새로 찾아 오면, 멈춘 화면은 바로 다시 그림(재생 중엔 다음 장면에서 저절로)
 function loop() {
   if (playing && scr === "edit") { T = Math.min(P.end, clock()); if ((stopAt && T >= stopAt) || T >= P.end) { stopAt = 0; play(false); if ((shName === "sync" && document.activeElement?.id !== "lx") || shName === "tap") sheet(shName); } TL.scrollLeft = T * pps; frame(); waveAt(); } if (shName === "sync") lyFollow(); if (depth() !== hk) hsync(); requestAnimationFrame(loop);
 }
