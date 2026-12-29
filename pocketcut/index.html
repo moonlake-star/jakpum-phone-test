@@ -41,6 +41,15 @@
   #msg { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; background: #000c; padding: 10px 16px; border-radius: 10px; z-index: 9; }
   #resumeBar { position: fixed; left: 12px; right: 12px; top: 64px; background: #ffd84a; color: #111; font-weight: 700; padding: 14px; border-radius: 12px; text-align: center; z-index: 10; }
   #resumeBar.quiet { display: none; }
+  #vQuick .stage { position: relative; width: min(100%, calc(58vh * 9 / 16)); aspect-ratio: 9 / 16; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; }
+  #qv { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0; }
+  #qCap { position: absolute; left: 6%; right: 6%; bottom: 20%; text-align: center; font-weight: 900; font-size: clamp(18px, 6.4vw, 30px); color: #fff; -webkit-text-stroke: 1.4px #000; text-shadow: 0 2px 6px #000; pointer-events: none; white-space: pre-wrap; }
+  #qDraft { position: absolute; right: 8px; top: 8px; background: #000a; padding: 2px 8px; border-radius: 8px; font-size: 12px; color: #ccc; }
+  #qTag { position: absolute; left: 8px; top: 8px; background: #000a; padding: 2px 8px; border-radius: 8px; font-size: 14px; }
+  .qstrip { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; } .qstrip button { flex: none; min-width: 58px; line-height: 1.2; }
+  .qstrip button.on, .cams button.on { outline: 3px solid var(--link); } .cams button.on { background: var(--link); color: #111; font-weight: 700; }
+  .chips button.on { outline: 3px solid var(--link); background: var(--link); color: #111; font-weight: 700; }
+  .qstrip button.off { text-decoration: line-through; opacity: .5; }
 </style>
 </head>
 <body>
@@ -53,6 +62,7 @@
   <section id="vList"></section>
   <section id="vOne" class="hidden">
     <video id="vid" controls playsinline preload="metadata"></video>
+    <button id="quick" class="y hidden" style="width:100%;margin:8px 0 4px">🎬 바로 고치기 — 카메라·화각·자막·길이를 누르면 바로 보여요</button>
     <div id="oneInfo" class="dim"></div>
     <div class="row" style="margin:10px 0"><button class="g" id="keep">👍 채택</button><button class="r" id="drop">버림</button><button id="loveAt" style="color:#ff6b8a">♥ 지금 장면 좋아요</button></div>
     <div class="dim" style="margin:-4px 0 8px">마음에 드는 자막·효과에 ♥ — 다음 연출부터 그런 것을 더 자주 씁니다(영상은 다시 만들지 않아요).</div>
@@ -72,18 +82,33 @@
     <div id="scenes"></div>
     <div style="height:90px"></div>
   </section>
+  <section id="vQuick" class="hidden">
+    <div class="stage"><video id="qv" playsinline preload="auto"></video><div id="qCap"></div><div id="qTag"></div><div id="qDraft">검수용 초안 · 보정·효과는 확정본에</div></div>
+    <div class="row" style="margin:8px 0"><button id="qAll" class="y">▶ 처음부터</button><button id="qRep">↻ 이 장면 반복</button><button id="qUndo">↶ 방금 것 취소</button><span id="qPos" class="dim"></span></div>
+    <div id="qCuts" class="qstrip"></div>
+    <div class="card">
+      <div class="row cams" id="qCams"></div>
+      <div class="row" style="margin-top:8px"><span class="dim" style="min-width:44px">화각</span><input id="qX" type="range" min="0" max="1" step="0.01" style="flex:1"></div>
+      <div class="row" style="margin-top:8px"><span class="dim" style="min-width:36px">시작</span><button class="s" data-tr="a,-0.3">−0.3초</button><button class="s" data-tr="a,0.3">+0.3초</button><span class="dim" style="min-width:28px;margin-left:6px">끝</span><button class="s" data-tr="b,-0.3">−0.3초</button><button class="s" data-tr="b,0.3">+0.3초</button></div>
+      <div class="row" style="margin-top:8px"><span id="qLen" class="dim" style="flex:1"></span><button class="s r" id="qOff">이 장면 빼기</button></div>
+    </div>
+    <div class="card"><b>이 장면 자막</b> <span class="dim">— 고치면 영상 위에 바로 보여요</span><div id="qCaps"></div></div>
+    <div class="dim">여기서 고친 것은 확정할 때 한 번에 보내고, 노트북은 고화질 영상을 한 번만 만듭니다. 미리보기는 보정·효과 없이 원본 화면이에요.</div>
+    <div id="qSum" class="card hidden"></div>
+    <div class="row" style="margin:10px 0 90px"><button id="qReset">처음 상태로</button><button class="y" id="qOk" style="flex:1">확정</button></div>
+  </section>
 </main>
 <div id="basket" class="hidden"><div id="bList" class="dim"></div><div class="row" style="margin-top:6px"><button class="y" id="send">고친 것 보내기</button><button id="clear" class="s">비우기</button></div></div>
 <div id="msg" class="hidden"></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="review.js?v=6"></script>
+<script src="review.js?v=7"></script>
 <script>
 const CLIENT_ID = "968783074130-uq9k813h49pv81fr4adjt6vq12k0usfp.apps.googleusercontent.com";   // 선생님 앱과 같은 공개 로그인 ID(비밀 아님)
 const SCOPE = "https://www.googleapis.com/auth/drive", DRIVE = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
 const $ = (id) => document.getElementById(id);
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PAGE_V = "15";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
+const PAGE_V = "16";   // 화면을 바꿀 때마다 ver.txt와 같이 올린다 — 폰 탭이 옛 화면을 붙들고 있으면 스스로 새로 불러옴(12/23 썸네일이 안 보이던 일)
 async function fresh() {
   try { const v = (await (await fetch("ver.txt?n=" + Date.now(), { cache: "no-store" })).text()).trim();
     if (/^\d+$/.test(v) && v !== PAGE_V) { location.replace(location.pathname + "?v=" + v + location.hash); return false; } } catch {}
@@ -160,8 +185,8 @@ async function loadList() {
   return list;
 }
 function show(v) {
-  for (const x of ["vLogin", "vList", "vOne"]) $(x).classList.toggle("hidden", x !== "v" + v[0].toUpperCase() + v.slice(1));
-  $("back").classList.toggle("hidden", v !== "one");
+  for (const x of ["vLogin", "vList", "vOne", "vQuick"]) $(x).classList.toggle("hidden", x !== "v" + v[0].toUpperCase() + v.slice(1));
+  $("back").classList.toggle("hidden", v !== "one" && v !== "quick");
   $("basket").classList.toggle("hidden", v !== "one" || !basket.length);
 }
 function renderList() {
@@ -197,6 +222,7 @@ async function openItem(k, keepBasket) {
   $("head").textContent = cur.title;
   $("oneInfo").textContent = `${cur.form === "short" ? "쇼츠" : cur.form === "song" ? "테이크" : "롱폼"} · ${PCR.clock(cur.dur)} · ${stateOf(cur)}${cur.note ? " · " + cur.note : ""}`;
   renderCaps(); renderScenes(); renderFrame(); renderBasket(); show("one");
+  $("quick").classList.toggle("hidden", !cur.quick?.cuts?.length);
   if (!same) window.scrollTo(0, 0);   // (12/24 사용자 '영상 목록 터치하면 맨 아래로 스크롤돼 있음') 목록에서 내려온 자리를 이어받지 않고 맨 위부터
   const v = $("vid"); v.removeAttribute("src"); if (vidUrl) URL.revokeObjectURL(vidUrl); vidUrl = null;
   const it = cur; opening++;
@@ -227,7 +253,7 @@ function media(fold, name, ver, prog, quiet) {   // 같은 파일을 두 번 받
   const g = { watch: prog ? [prog] : [] }, tell = (p) => g.watch.forEach(f => { try { f(p); } catch {} });
   g.p = (async () => {
     const got = await boxGet(k); if (got) return got;
-    const d = await folders(), key = { "영상": "vid", "썸네일": "thumb", "미리보기": "prev" }[fold];
+    const d = await folders(), key = { "영상": "vid", "썸네일": "thumb", "미리보기": "prev", "조각": "piece" }[fold];
     if (!d[key]) d[key] = await find(fold, d.root, true);
     if (!d[key]) throw new Error("폴더를 아직 못 찾았어요");
     const id = await find(name, d[key]);
@@ -251,7 +277,8 @@ function prefetch() { if (pf) { again = true; return; } pf = (async () => { do {
 async function prefetchOnce() {   // 와이파이로 확인될 때만 전부, 모바일 데이터·데이터 절약·알 수 없음은 위쪽 3편만
   if (!list) return;
   const items = [...list.items.filter(x => x.form === "short"), ...list.items.filter(x => x.form !== "short" && x.form !== "song")].filter(x => x.video);
-  const keep = new Set(list.items.flatMap(x => [["영상", x.video], ["썸네일", x.thumb], ["미리보기", x.prev]].filter(y => y[1]).map(y => keyOf(y[0], y[1], x.at))));
+  const keep = new Set(list.items.flatMap(x => [["영상", x.video], ["썸네일", x.thumb], ["미리보기", x.prev], ...((x.quick && x.quick.cuts) || []).flatMap(c => c.cams.map(m => ["조각", m.f]))]
+    .filter(y => y[1]).map(y => keyOf(y[0], y[1], x.at))));   // 바로 고치기 조각도 지우지 않는다
   const b = await store();
   if (b) { try { for (const r of await b.keys()) if (!keep.has(r.url)) await b.delete(r); } catch {} }
   for (const k of [...mem.keys()]) if (!keep.has(k)) mem.delete(k);
@@ -338,6 +365,7 @@ function renderCaps() {
     const shown = m?.do === "cap_text" ? `<span class="gone">${esc(c.x)}</span> → ${esc(m.x)}` : m?.do === "cap_del" ? `<span class="gone">${esc(c.x)}</span>` : m?.do === "cap_alt" ? `${esc(c.x)} <span class="dim">(다른 문구로)</span>` : esc(c.x);
     return `<div class="cap${on ? " on" : ""}" data-i="${+c.i | 0}"><div class="row">${pick ? `<span style="min-width:28px;font-size:20px">${on ? "☑" : "☐"}</span>` : ""}<span class="t">${PCR.clock(c.t)}</span><span class="x" data-seek="${+c.t || 0}">${shown}</span></div>
       ${pick ? "" : `<div class="row" style="margin-top:4px"><button class="s" data-do="like" style="color:#ff6b8a;min-width:44px">${basket.some(a => a.do === "like_cap" && a.i === (+c.i | 0)) ? "♥" : "♡"}</button><button class="s" data-do="cap_text">고치기</button><button class="s" data-do="cap_del">지우기</button>${cur.frame ? "" : '<button class="s" data-do="cap_alt">다른 문구</button>'}${m ? '<button class="s" data-do="undo">되돌리기</button>' : ""}</div>
+      ${chipRow(c, m)}
       <div class="edit hidden row" style="margin-top:6px"><input maxlength="${+c.m || 16}" value="${esc(m?.x || c.x)}"><button class="s y" data-do="ok">담기</button><div class="row sym" data-symbar></div></div>`}</div>`; }).join("");
   fillSym(el);
   el.querySelectorAll(".cap").forEach(row => {
@@ -349,6 +377,12 @@ function renderCaps() {
       pick.has(i) ? pick.delete(i) : pick.add(i); steady(renderCaps);
     }, true);
     row.querySelector("[data-seek]").onclick = (ev) => { if (!pick) seek(+ev.target.closest("[data-seek]").dataset.seek); };
+    row.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => {   // 후보 칩: 바구니에 바로 담는다
+      const c = cur.caps.find(c => (+c.i | 0) === i), act = PCR.chipAct(c, +b.dataset.chip);
+      basket = basket.filter(a => !(a.i === i && a.do.startsWith("cap_")));
+      if (act) basket.push(act);
+      renderCaps(); renderBasket();
+    });
     row.querySelectorAll("button[data-do]").forEach(b => b.onclick = () => {
       const d = b.dataset.do;
       if (d === "like") {   // ♡ ↔ ♥: 좋아한 자막(다른 고치기와 따로 담긴다)
@@ -363,6 +397,13 @@ function renderCaps() {
       renderCaps(); renderBasket();
     });
   });
+}
+// 감독이 낸 자막 후보(12/30): 고르기만 하면 된다 — 타이핑보다 빠르고, 무엇을 골랐는지가 취향 학습 자료가 된다
+function chipRow(c, m, cls = "") {
+  if (!c.a?.length) return "";
+  const now = m?.do === "cap_del" ? -1 : m?.do === "cap_text" ? PCR.chips(c).indexOf(m.x) : 0;
+  return `<div class="row chips ${cls}" style="margin-top:4px;flex-wrap:wrap;gap:4px">` + PCR.chips(c).map((x, j) => `<button class="s ${now === j ? "on" : ""}" data-chip="${j}">${"ABC"[j]} ${esc(x)}</button>`).join("")
+    + `<button class="s ${now === -1 ? "on" : ""}" data-chip="-1">자막 없음</button></div>`;
 }
 function renderScenes() {
   const el = $("scenes");
@@ -439,6 +480,7 @@ function watch() {   // 고치는 중인 편이 있으면 1분마다 목록을 �
   poll = setInterval(async () => {
     if (!list?.items.some(x => PCR.waiting(stateOf(x))) && !cur) return clearInterval(poll);
     try { const before = cur && JSON.stringify([cur.rev, cur.state]), was = cur && stateOf(cur); await loadList(); await doneReqs().catch(() => {}); tidySent();
+      if (QS) return;                                 // 바로 고치기 중에는 화면을 바꾸지 않는다
       if (!$("vOne").classList.contains("hidden") && cur) { const n = list.items.find(x => x.key === cur.key);
         if (n && PCR.waiting(stateOf(n))) $("oneInfo").textContent = `${stateOf(n)} · ${sent[n.key]?.v ? "노트북이 기록하는 중이에요." : "노트북이 다시 만드는 중이에요."}`;
         else if (n && was !== stateOf(n) && JSON.stringify([n.rev, n.state]) === before) { cur = n; $("oneInfo").textContent = `${PCR.clock(n.dur)} · ${stateOf(n)}${n.note ? " · " + n.note : ""}`; }   // 같은 판으로 끝남(보류 등)
@@ -461,10 +503,131 @@ const letGo = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAR
 for (const ev of ["touchstart", "pointerdown"]) $("vid").addEventListener(ev, letGo, { passive: true, capture: true });
 $("addNote").onclick = () => { const x = $("note").value.trim(); if (!x) return; basket.push({ do: "note", x, t: $("vid").currentTime || 0 }); $("note").value = ""; renderBasket(); say("담았어요"); };
 $("back").onclick = () => history.back();
+// 바로 고치기(12/30 사용자 '피드백이 늦게 반영될수록 이 과정이 너무 피곤'): 노트북이 컷·카메라별로 만들어 둔 조각을 받아 두고
+// 카메라·화각은 조각을 바꿔 끼우고, 자막은 글자로 덮어서, 길이는 재생 구간만 바꿔서 — 누르는 즉시 보여 준다. 확정 때 한 번만 보낸다.
+let QS = null;
+const qcut = () => QS.q.cuts[QS.k];
+const qst = (c) => QS.st.cuts[c.id] || (QS.st.cuts[c.id] = { use: c.use, x: c.x, a: 0, b: 0, off: false });
+async function openQuick() {
+  if (!cur?.quick?.cuts?.length) return;
+  const it = cur;
+  $("vid").pause();
+  QS = { it, q: it.quick, st: { cuts: {}, caps: {} }, k: 0, urls: new Map(), all: false, rep: false, undo: [], sure: false, busy: false, timer: setInterval(qTime, 40) };
+  for (const c of QS.q.cuts) qst(c);
+  history.pushState({ k: it.key, quick: 1 }, "");
+  show("quick"); $("head").textContent = "바로 고치기"; window.scrollTo(0, 0);
+  qDraw();
+  const order = [...QS.q.cuts[0].cams.map(m => m.f), ...QS.q.cuts.map(c => (c.cams[c.use] || c.cams[0]).f), ...QS.q.cuts.flatMap(c => c.cams.map(m => m.f))].filter((f, i, a) => a.indexOf(f) === i);
+  QS.left = order; QS.bad = new Set();
+  await Promise.all([qLoad(it), qLoad(it)]);          // 두 개씩 받는다
+}
+async function qLoad(it) {
+  while (QS?.it === it) {
+    const f = (QS.want && QS.left.includes(QS.want)) ? QS.want : QS.left[0];
+    if (!f) return;
+    QS.left = QS.left.filter(x => x !== f);
+    try { const b = await media("조각", f, it.at, null, true); if (QS?.it !== it) return; QS.urls.set(f, URL.createObjectURL(b)); }
+    catch (e) { if (QS?.it !== it) return; QS.bad.add(f); if (/로그인/.test(e.message)) { say(e.message, 4000); return; } }
+    const n = QS.urls.size + QS.bad.size, all = n + QS.left.length;
+    $("qPos").textContent = QS.left.length ? `조각 받는 중 ${n}/${all}` : "";
+    const c = qcut(), m = c.cams[qst(c).use] || c.cams[0];
+    if (m.f === f && $("qv").dataset.u !== QS.urls.get(f)) qPlay(QS.k);
+  }
+}
+function qClose() { if (!QS) return; clearInterval(QS.timer); const v = $("qv"); v.pause(); v.onloadedmetadata = null; v.removeAttribute("src"); try { v.load(); } catch {} delete v.dataset.u; for (const u of QS.urls.values()) URL.revokeObjectURL(u); QS = null; }
+function qPlay(k, from) {   // from: 조각 안 시각(없으면 이 장면 시작)
+  QS.k = k; const c = qcut(), s = qst(c), v = $("qv"), m = c.cams[s.use] || c.cams[0], u = QS.urls.get(m.f);
+  qDraw();
+  if (!u) {                                           // 아직 안 받은 카메라: 옛 화면을 새 장면처럼 보이지 않게 멈추고 가린 뒤 그 조각부터 받는다
+    v.pause(); v.onloadedmetadata = null; v.style.visibility = "hidden"; QS.want = m.f;
+    $("qPos").textContent = QS.bad?.has(m.f) ? "이 카메라 조각을 못 받았어요" : "이 장면 조각을 받는 중…"; return;
+  }
+  v.style.visibility = "visible";
+  const t = from ?? Math.max(0, c.m + s.a);
+  const go = () => { try { v.currentTime = t; } catch {} v.play().catch(() => {}); };
+  if (v.dataset.u !== u) { v.dataset.u = u; v.onloadedmetadata = go; v.src = u; } else go();
+}
+function qTime() {
+  if (!QS) return;
+  const v = $("qv"), c = qcut(), s = qst(c), t = v.currentTime || 0;
+  $("qCap").textContent = c.caps.filter(p => t >= p.a && t < p.b).map(p => { const x = QS.st.caps[p.i]; return x === null ? "" : x ?? (QS.it.caps.find(z => z.i === p.i)?.x || ""); }).filter(Boolean).join("\n");
+  if (v.paused || !v.dataset.u) return;
+  $("qPos").textContent = `장면 ${QS.k + 1}/${QS.q.cuts.length} · ${Math.max(0, t - c.m - s.a).toFixed(1)}초`;
+  if (t >= c.m + c.d + s.b - .02) qEnd();
+}
+function qEnd() {                                     // 장면 끝(또는 조각 파일 끝): 반복·이어 보기
+  if (!QS) return;
+  if (QS.rep) return qPlay(QS.k);
+  if (QS.all) { let n = QS.k + 1; while (n < QS.q.cuts.length && qst(QS.q.cuts[n]).off) n++; if (n < QS.q.cuts.length) return qPlay(n); QS.all = false; }
+  $("qv").pause();
+}
+// 화각: 서버의 center x(원본 가로에서 잘라 낼 창의 가운데) → object-fit:cover의 object-position(남는 폭에서 왼쪽이 차지하는 비율)
+function qPosOf(x) {
+  const v = $("qv"), vw = v.videoWidth || 16, vh = v.videoHeight || 9, w = Math.min(1, (vh * 9 / 16) / vw);
+  return w >= 1 ? 50 : Math.max(0, Math.min(100, (x - w / 2) / (1 - w) * 100));
+}
+function qSave() { QS.undo.push(JSON.stringify(QS.st)); if (QS.undo.length > 50) QS.undo.shift(); QS.sure = false; $("qSum").classList.add("hidden"); }
+function qCount() { $("qOk").textContent = `확정 — 고화질로 한 번 만들기 (${PCR.quickActs(QS.it, QS.q, QS.st).length}곳 바꿈)`; }
+function qDraw() {
+  const c = qcut(), s = qst(c);
+  $("qCuts").innerHTML = QS.q.cuts.map((x, k) => { const y = qst(x); return `<button class="s ${k === QS.k ? "on" : ""} ${y.off ? "off" : ""}" data-k="${k}">${k + 1}<br><span class="dim">${(x.d + y.b - y.a).toFixed(1)}초</span></button>`; }).join("");
+  $("qCuts").querySelectorAll("[data-k]").forEach(b => b.onclick = () => { QS.all = false; qPlay(+b.dataset.k); });
+  $("qCams").innerHTML = '<span class="dim" style="min-width:44px">카메라</span>' + c.cams.map((m, j) => `<button class="s ${j === s.use ? "on" : ""}" data-j="${j}">${esc(m.n)}</button>`).join("");
+  $("qCams").querySelectorAll("[data-j]").forEach(b => b.onclick = () => { qSave(); const t = $("qv").currentTime; s.use = +b.dataset.j; qPlay(QS.k, t); });
+  $("qX").value = s.x; $("qv").style.objectPosition = `${qPosOf(s.x).toFixed(1)}% 50%`;
+  $("qTag").textContent = (c.cams[s.use] || c.cams[0]).n + (s.off ? " · 빼기로 함" : "");
+  $("qLen").textContent = `길이 ${(c.d + s.b - s.a).toFixed(1)}초 (시작 ${PCR.sec(s.a)}, 끝 ${PCR.sec(s.b)})`;
+  $("qOff").textContent = s.off ? "빼기 취소" : "이 장면 빼기";
+  $("qCaps").innerHTML = c.caps.length ? c.caps.map(p => { const o = QS.it.caps.find(z => z.i === p.i) || {}, x = QS.st.caps[p.i];
+    const sel = x === null ? { do: "cap_del" } : x != null ? { do: "cap_text", x } : null;
+    return chipRow(o, sel, "qchips").replace('class="row chips', `data-qi="${+p.i | 0}" class="row chips`) + `<div class="row cap"><input data-ci="${p.i}" maxlength="${+o.m || 16}" value="${esc(x === null ? "" : x ?? o.x ?? "")}" placeholder="(지운 자막)" style="flex:1" ${x === null ? "disabled" : ""}><button class="s" data-cd="${p.i}">${x === null ? "되살리기" : "지우기"}</button><div class="row sym" data-symbar></div></div>`; }).join("")
+    : '<p class="dim">이 장면에는 예능 자막이 없어요.</p>';
+  fillSym($("qCaps"));
+  $("qCaps").querySelectorAll("[data-ci]").forEach(f => { f.onfocus = () => qSave(); f.oninput = () => { QS.st.caps[+f.dataset.ci] = f.value; qCount(); }; });
+  $("qCaps").querySelectorAll("[data-qi] [data-chip]").forEach(b => b.onclick = () => {
+    qSave(); const i = +b.closest("[data-qi]").dataset.qi, j = +b.dataset.chip, o = QS.it.caps.find(z => z.i === i);
+    if (j < 0) QS.st.caps[i] = null; else if (j === 0) delete QS.st.caps[i]; else QS.st.caps[i] = PCR.chips(o)[j];
+    qDraw();
+  });
+  $("qCaps").querySelectorAll("[data-cd]").forEach(b => b.onclick = () => { qSave(); const i = +b.dataset.cd; if (QS.st.caps[i] === null) delete QS.st.caps[i]; else QS.st.caps[i] = null; qDraw(); });
+  qCount();
+}
+$("quick").onclick = () => openQuick().catch(e => say(e.message, 5000));
+$("qX").onpointerdown = () => qSave();
+$("qX").oninput = () => { const s = qst(qcut()); s.x = +$("qX").value; $("qv").style.objectPosition = `${qPosOf(s.x).toFixed(1)}% 50%`; qCount(); };
+$("qv").addEventListener("ended", () => qEnd());
+$("qv").addEventListener("loadedmetadata", () => { if (QS) $("qv").style.objectPosition = `${qPosOf(qst(qcut()).x).toFixed(1)}% 50%`; });
+$("qUndo").onclick = () => { const b = QS.undo.pop(); if (!b) return say("되돌릴 것이 없어요"); QS.st = JSON.parse(b); QS.sure = false; $("qSum").classList.add("hidden"); qPlay(QS.k); };
+document.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => {
+  const [z, dv] = b.dataset.tr.split(","), c = qcut(), s = qst(c);
+  const lo = z === "a" ? Math.max(-1, -c.m) : -1, hi = z === "a" ? 1 : Math.min(1, c.L - c.m - c.d);
+  const nv = Math.round(Math.max(lo, Math.min(hi, s[z] + +dv)) * 100) / 100;
+  if (c.d + (z === "b" ? nv : s.b) - (z === "a" ? nv : s.a) < .3) return say("장면이 너무 짧아져요");
+  qSave(); s[z] = nv; QS.all = false; qDraw();
+  qPlay(QS.k, z === "a" ? undefined : Math.max(c.m + s.a, c.m + c.d + s.b - 1.5));   // 바꾼 자리를 바로 본다(끝을 바꾸면 끝 1.5초 전부터)
+});
+$("qOff").onclick = () => { qSave(); const s = qst(qcut()); s.off = !s.off; qDraw(); };
+$("qAll").onclick = () => { QS.all = true; QS.rep = false; $("qRep").classList.remove("y"); let n = 0; while (n < QS.q.cuts.length && qst(QS.q.cuts[n]).off) n++; if (n < QS.q.cuts.length) qPlay(n); };
+$("qRep").onclick = () => { QS.rep = !QS.rep; $("qRep").classList.toggle("y", QS.rep); if (QS.rep) { QS.all = false; qPlay(QS.k); } };
+$("qReset").onclick = () => { qSave(); QS.st = { cuts: {}, caps: {} }; for (const c of QS.q.cuts) qst(c); qPlay(QS.k); };
+$("qOk").onclick = async () => {                      // 한 번 누르면 바꿀 것 요약, 한 번 더 누르면 보냄(두 번 보내지 않게 잠금)
+  if (QS.busy) return;
+  const acts = PCR.quickActs(QS.it, QS.q, QS.st);
+  if (!acts.length) return say("바꾼 것이 없어요");
+  if (QS.q.cuts.every(c => qst(c).off)) return say("장면을 모두 뺄 수는 없어요");
+  if (!QS.sure) {
+    const no = (id) => (QS.q.cuts.findIndex(c => c.id === id) + 1) + "번 장면";
+    $("qSum").innerHTML = "<b>이렇게 바꿔요</b><br>" + acts.map(a => esc((a.id ? no(a.id) + " " : "") + PCR.label(a, QS.it))).join("<br>");
+    $("qSum").classList.remove("hidden"); QS.sure = true; $("qOk").textContent = "정말 확정 — 고화질로 한 번 만들기"; return;
+  }
+  QS.busy = true; $("qOk").disabled = true;
+  try { await send(acts); history.back(); } catch (e) { say(e.message, 5000); } finally { if (QS) { QS.busy = false; $("qOk").disabled = false; } }
+};
 $("reload").onclick = async () => { if (await fresh()) start(); };
 $("login").onclick = () => login(true).then(start).catch(e => say(e.message, 5000));
 window.onpopstate = () => {
   if (pick) { pick = null; steady(renderCaps); return; }   // 고르기 중 뒤로 가기는 고르기만 끝냄
+  if (QS) { qClose(); show("one"); $("head").textContent = cur?.title || "포켓컷 검수"; return; }   // 바로 고치기에서 뒤로 = 그 영상 화면
   cur = null; $("vid").pause(); renderList(); };
 async function start() {
   if (!(await fresh())) return;
