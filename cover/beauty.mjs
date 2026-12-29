@@ -238,6 +238,26 @@ export function track(raw, t, k, w = "live", opt = {}) {
   return TR.f.map((o) => ({ L: o.L, a: o.a * o.e * (o.oa ?? 1), v: o.a * o.e, c: o.c, w: o.w, off: o.off, keep: o.keep, auto: !o.off && !o.keep && !!o.poster && !o.syn && !o.add, syn: o.syn, add: o.add })).filter((o) => o.v > .01);
 }
 
+/* (12/29 사용자 '화이트닝은 머리카락을 잘 피해서') 미백은 이 사람 실제 피부색과 비교해 확 어둡거나 색이 다른 곳(머리카락)엔 안 넣음.
+   예전엔 모든 사람에 같은 피부색 범위를 써서 갈색 머리가 다 '피부'로 들어갔음(실측: 앞머리·옆머리·어두운 머리결 모두 피부 판정).
+   기준점: 미간·콧등·코끝·턱·양 볼 위·이마 — 볼 터치가 덜 닿는 곳. 머리카락에 가린 점은 어두워 평균에서 빠짐.
+   코덱스 [12/29]: 픽셀마다 읽지 말고 얼굴마다 0.25초에 한 번만(폰 GPU) · 잠깐 추적이 끊긴 얼굴은 마지막 기준색 유지 */
+const RP = [168, 195, 4, 199, 50, 280, 151]; let RFC = { at: -1e9, v: [] };
+const ycc = (r, g, b) => [.299 * r + .587 * g + .114 * b, .5 - .1687 * r - .3313 * g + .5 * b, .5 + .5 * r - .4187 * g - .0813 * b];
+function skinRef(g, W, H, F, SY) {
+  const now = performance.now(), keep = now - RFC.at < 250, out = [];
+  for (let i = 0; i < Math.min(3, F.length); i++) {
+    if (SY[i] || (keep && RFC.v[i])) { out[i] = RFC.v[i]; continue; }
+    const L = F[i], xs = RP.map((j) => L[j].x * W), ys = RP.map((j) => L[j].y * H), x0 = Math.max(0, Math.floor(Math.min(...xs)) - 2), y0 = Math.max(0, Math.floor(Math.min(...ys)) - 2), x1 = Math.min(W, Math.ceil(Math.max(...xs)) + 3), y1 = Math.min(H, Math.ceil(Math.max(...ys)) + 3);
+    if (x1 - x0 < 2 || y1 - y0 < 2) { out[i] = RFC.v[i]; continue; }
+    let d; try { d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; } catch { out[i] = RFC.v[i]; continue; }
+    const s = RP.map((_, k) => { let r = 0, gg = 0, b = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = Math.min(x1 - x0 - 1, Math.max(0, Math.round(xs[k]) - x0 + dx)), y = Math.min(y1 - y0 - 1, Math.max(0, Math.round(ys[k]) - y0 + dy)), p = (y * (x1 - x0) + x) * 4; r += d[p]; gg += d[p + 1]; b += d[p + 2]; n++; } return ycc(r / n / 255, gg / n / 255, b / n / 255); });
+    const m = s.reduce((a, v) => a + v[0], 0) / s.length, ok = s.filter((v) => v[0] >= m * .85);
+    out[i] = [0, 1, 2].map((c) => ok.reduce((a, v) => a + v[c], 0) / ok.length);
+  }
+  if (!keep && out.some(Boolean)) RFC = { at: now, v: out.map((v, i) => v || RFC.v[i]) };
+  return out;
+}
 /* 피부 자리(얼굴 윤곽 - 눈·눈썹·입) 흐린 가장자리 그림 */
 function skinMask(F, W, H, wr, A = []) {
   const s = .25, w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s));
@@ -256,16 +276,20 @@ function skinMask(F, W, H, wr, A = []) {
 }
 
 const VS = "attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}";
-const FS = `precision highp float;varying vec2 uv;uniform sampler2D img,msk;uniform vec2 res;uniform int nf;uniform vec4 eye[3],chk[6];uniform float er[3],cr[3],es,sm,rr,wh,fs;uniform vec3 fc[3];uniform float fa[3];
+const FS = `precision highp float;varying vec2 uv;uniform sampler2D img,msk;uniform vec2 res;uniform int nf;uniform vec4 eye[3],chk[6];uniform float er[3],cr[3],es,sm,rr,wh,fs;uniform vec3 fc[3];uniform float fa[3];uniform vec3 rf[3];uniform float rv[3];
 float skin(vec3 c){float cb=.5-.1687*c.r-.3313*c.g+.5*c.b,cr=.5+.5*c.r-.4187*c.g-.0813*c.b;return (1.-smoothstep(0.,.06,max(.29-cb,cb-.51)))*(1.-smoothstep(0.,.05,max(.51-cr,cr-.69)));}
+vec3 ycc(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),.5-.1687*c.r-.3313*c.g+.5*c.b,.5+.5*c.r-.4187*c.g-.0813*c.b);}
+float hair(vec2 sp,vec3 c){float best=1e9,g=1.;vec3 q=ycc(c);for(int i=0;i<3;i++){if(i>=nf)break;float d=distance(sp,fc[i].xy);if(d<best){best=d;
+ g=mix(1.,smoothstep(.5,.72,q.x/max(rf[i].x,.02))*(1.-smoothstep(.03,.065,distance(q.yz,rf[i].yz))),rv[i]);}}return g;}
 vec2 warp(vec2 p){for(int i=0;i<3;i++){if(i>=nf)break;
  {vec2 c=fc[i].xy;float R=fc[i].z;float d=distance(p,c);if(d<R){float x=d/R;p=c+(p-c)*(1.+fs*fa[i]*(1.-x*x));}}
  for(int k=0;k<2;k++){vec2 c=k==0?eye[i].xy:eye[i].zw;float R=er[i];float d=distance(p,c);if(d<R){float x=d/R;p=c+(p-c)*(1.-es*fa[i]*(1.-x*x));}}
  for(int k=0;k<2;k++){vec4 q=chk[i*2+k];float R=cr[i];float d=distance(p,q.xy);if(d<R){float w=1.-d*d/(R*R);p-=q.zw*w*w;}}}return p;}
-void main(){vec2 sp=warp(uv*res);vec2 t=sp/res;vec3 c0=texture2D(img,t).rgb;float mk=texture2D(msk,uv).a*skin(c0);float m=mk*sm;
+void main(){vec2 sp=warp(uv*res);vec2 t=sp/res;vec3 c0=texture2D(img,t).rgb;vec3 co=c0;float mk=texture2D(msk,uv).a*skin(c0);float m=mk*sm;
  if(m>.01){vec3 acc=c0;float ws=1.;for(int r=1;r<=2;r++){for(int k=0;k<8;k++){float a=float(k)*.7854+float(r)*.39;vec2 o=vec2(cos(a),sin(a))*rr*float(r);vec3 c=texture2D(img,(sp+o)/res).rgb;vec3 dc=c-c0;float w=exp(-dot(dc,dc)*28.)*(r==1?1.:.6);acc+=c*w;ws+=w;}}
   vec3 b=acc/ws;c0=mix(c0,b,m);c0=mix(c0,c0*1.03+.015,m*.6);}
- if(mk*wh>.01){float l=dot(c0,vec3(.299,.587,.114));vec3 w=mix(c0,vec3(l),.2);w=w+(1.-w)*.16;c0=mix(c0,w,mk*wh);}
+ float hw=mk*wh;if(hw>.01)hw*=hair(sp,co);
+ if(hw>.01){float l=dot(c0,vec3(.299,.587,.114));vec3 w=mix(c0,vec3(l),.2);w=w+(1.-w)*.16;c0=mix(c0,w,hw);}
  gl_FragColor=vec4(c0,1.);}`;
 let glNo = 0, glN = 0; const glMiss = () => { gl = null; glNo = performance.now() + Math.min(1e4, 500 * ++glN); };   // 바로는 안 만들어질 수 있어 잠깐 뒤 다시
 function glInit(W, H) {
@@ -276,7 +300,7 @@ function glInit(W, H) {
     try { const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, VS)); g.attachShader(pr, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr)); g.useProgram(pr); c.addEventListener("webglcontextlost", () => { if (gl && gl.c === c) gl = null; });   /* 끊기면 다음에 새로 만듦(예전엔 영영 꺼짐) */
       const bf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, bf); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); const lp = g.getAttribLocation(pr, "p"); g.enableVertexAttribArray(lp); g.vertexAttribPointer(lp, 2, g.FLOAT, false, 0, 0);
       const tx = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
-      const U = (n) => g.getUniformLocation(pr, n); gl = { c, g, t0: tx(), t1: tx(), U: Object.fromEntries(["img", "msk", "res", "nf", "eye", "chk", "er", "cr", "es", "sm", "rr", "wh", "fs", "fc", "fa"].map((n) => [n, U(n)])) };
+      const U = (n) => g.getUniformLocation(pr, n); gl = { c, g, t0: tx(), t1: tx(), U: Object.fromEntries(["img", "msk", "res", "nf", "eye", "chk", "er", "cr", "es", "sm", "rr", "wh", "fs", "fc", "fa", "rf", "rv"].map((n) => [n, U(n)])) };
       g.uniform1i(gl.U.img, 0); g.uniform1i(gl.U.msk, 1);
     } catch (e) { console.error(e); glMiss(); return null; }
   }
@@ -328,11 +352,12 @@ export function apply(g, W, H, fx, live = false, o = {}) {
   if (live && v && fresh && o.t !== undefined && !o.top?.kb) hist(o.k, o.t, raw);   /* 사진 장면(움직임 없음)은 뺌 */
   if (live && main) { const BX = T.map((x) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const p of x.L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return [x0, y0, x1, y1]; });
     LB = { at: performance.now(), on: face(fx) && !!FL, k: o.k, g: v && o.t !== undefined ? guessBoxes(o.k, o.t, BX) : [], b: T.map((x, i) => { return { r: BX[i], a: x.v, off: x.off, keep: x.keep, auto: x.auto, syn: x.syn, add: x.add, c: x.c, w: x.w }; }) }; }
+  const RF = fx.white && F.length ? skinRef(g, W, H, F, SY) : [];
   if (F.length && MAKEUP[fx.mk]) makeup(g, W, H, F.filter((_, i) => !SY[i]).slice(0, 3), MAKEUP[fx.mk], A.filter((_, i) => !SY[i]));   // 기본 얼굴 모양(누른 자리)엔 화장 안 함
   if (F.length) for (let go = 0; go < 2; go++) {   /* 그리다 그래픽이 끊기면 새로 만들어 한 번 더 */
     const G = glInit(W, H); if (!G) break;
     {
-      const q = G.g, n = Math.min(3, F.length), eye = new Float32Array(12), chk = new Float32Array(24), er = new Float32Array(3), cr = new Float32Array(3), fc = new Float32Array(9); let fwm = 0;
+      const q = G.g, n = Math.min(3, F.length), rf = new Float32Array(9), rv = new Float32Array(3), eye = new Float32Array(12), chk = new Float32Array(24), er = new Float32Array(3), cr = new Float32Array(3), fc = new Float32Array(9); let fwm = 0;
       const P = (L, i) => [L[i].x * W, L[i].y * H];
       for (let i = 0; i < n; i++) {
         const L = F[i], fw = Math.hypot(...[0, 1].map((k) => P(L, 454)[k] - P(L, 234)[k])), mid = P(L, 1); fwm = Math.max(fwm, fw);
@@ -340,12 +365,13 @@ export function apply(g, W, H, fx, live = false, o = {}) {
         eye.set([...l, ...r], i * 4); er[i] = SY[i] ? 0 : Math.hypot(P(L, 33)[0] - P(L, 133)[0], P(L, 33)[1] - P(L, 133)[1]) * 1.25;   // 기본 얼굴 모양엔 눈·갸름·작은 얼굴 안 함(진짜 눈 자리를 모름)
         // 갸름하게: 왼·오른쪽 볼 아래(광대 아래와 턱 사이 가운데)를 코 쪽으로 살짝 당김
         const push = SY[i] ? 0 : fw * .00875 * (fx.slim ? mul(fx, "slim") : 0) * A[i];   /* (12/16) 갸름이 세다 해서 두 번 줄임: 예전 70이 새 100(기본 .0175, 막대 끝 .035) · (12/20) 또 세다 해서 절반: 예전 50이 새 100(기본 .00875, 막대 끝 .0175) */ [[132, 172], [361, 397]].forEach(([u, v], s) => { const a = P(L, u), b = P(L, v), p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dx = mid[0] - p[0], dy = (mid[1] - p[1]) * .15, d = Math.hypot(dx, dy) || 1; chk.set([p[0], p[1], dx / d * push, dy / d * push], (i * 2 + s) * 4); });
+        if (RF[i]) { rf.set(RF[i], i * 3); rv[i] = 1; }
         cr[i] = fw * .42; const top = P(L, 10), chin = P(L, 152); fc.set([(top[0] + chin[0]) / 2, (top[1] + chin[1]) / 2, SY[i] ? 0 : Math.hypot(chin[0] - top[0], chin[1] - top[1]) * .9], i * 3);
       }
       q.activeTexture(q.TEXTURE0); q.bindTexture(q.TEXTURE_2D, G.t0); q.texImage2D(q.TEXTURE_2D, 0, q.RGBA, q.RGBA, q.UNSIGNED_BYTE, g.canvas);
       q.activeTexture(q.TEXTURE1); q.bindTexture(q.TEXTURE_2D, G.t1); q.texImage2D(q.TEXTURE_2D, 0, q.RGBA, q.RGBA, q.UNSIGNED_BYTE, fx.skin || fx.wrinkle || fx.white ? skinMask(F.slice(0, n), W, H, !!fx.wrinkle, A) : cvs(1, 1));
       const U = G.U; q.uniform2f(U.res, W, H); q.uniform1i(U.nf, n); q.uniform4fv(U.eye, eye); q.uniform4fv(U.chk, chk); q.uniform1fv(U.er, er); q.uniform1fv(U.cr, cr);
-      q.uniform1f(U.es, fx.eye ? .16 * mul(fx, "eye") : 0); q.uniform1f(U.sm, Math.min(1, Math.max(fx.wrinkle ? .95 * mul(fx, "wrinkle") : 0, fx.skin ? .8 * mul(fx, "skin") : 0))); q.uniform1f(U.rr, Math.max(1.5, fwm * Math.max(fx.wrinkle ? .016 * Math.sqrt(mul(fx, "wrinkle")) : 0, fx.skin ? .011 * Math.sqrt(mul(fx, "skin")) : 0))); q.uniform1f(U.wh, fx.white ? Math.min(1, .55 * mul(fx, "white")) : 0); q.uniform1f(U.fs, fx.small ? .06 * mul(fx, "small") : 0); q.uniform3fv(U.fc, fc); q.uniform1fv(U.fa, new Float32Array([A[0] || 0, A[1] || 0, A[2] || 0]));
+      q.uniform1f(U.es, fx.eye ? .16 * mul(fx, "eye") : 0); q.uniform1f(U.sm, Math.min(1, Math.max(fx.wrinkle ? .95 * mul(fx, "wrinkle") : 0, fx.skin ? .8 * mul(fx, "skin") : 0))); q.uniform1f(U.rr, Math.max(1.5, fwm * Math.max(fx.wrinkle ? .016 * Math.sqrt(mul(fx, "wrinkle")) : 0, fx.skin ? .011 * Math.sqrt(mul(fx, "skin")) : 0))); q.uniform1f(U.wh, fx.white ? Math.min(1, .55 * mul(fx, "white")) : 0); q.uniform1f(U.fs, fx.small ? .06 * mul(fx, "small") : 0); q.uniform3fv(U.fc, fc); q.uniform3fv(U.rf, rf); q.uniform1fv(U.rv, rv); q.uniform1fv(U.fa, new Float32Array([A[0] || 0, A[1] || 0, A[2] || 0]));
       q.drawArrays(q.TRIANGLE_STRIP, 0, 4); if (q.isContextLost() || q.getError() === q.CONTEXT_LOST_WEBGL) { gl = null; continue; } glN = 0; g.save(); g.globalAlpha = 1; g.globalCompositeOperation = "copy"; g.drawImage(G.c, 0, 0, W, H); g.restore(); break;
     }
   }

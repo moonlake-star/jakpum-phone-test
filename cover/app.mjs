@@ -554,7 +554,9 @@ document.addEventListener("pointerdown", (e) => { fxEat = false; const b = e.tar
   fxLp = { x, y, t: setTimeout(() => { fxLp = null; fxEat = true; fxK = k; navigator.vibrate?.(20); if (!(S.fx || {})[k]) fxSet({ ...(S.fx || {}), [k]: 1 }); else sheet("fx"); }, 700) }; });
 for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, () => { if (fxLp) { clearTimeout(fxLp.t); fxLp = null; } });
 document.addEventListener("pointermove", (e) => { if (fxLp && Math.hypot(e.clientX - fxLp.x, e.clientY - fxLp.y) > 10) { clearTimeout(fxLp.t); fxLp = null; } });
-document.addEventListener("click", (e) => { if (fxEat && e.target.closest("[data-lv]")) { fxEat = false; e.stopPropagation(); e.preventDefault(); } else fxEat = false; }, true);   // 길게 누른 뒤 손을 뗄 때 켜고 끄기로 바뀌지 않게
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-lv]"), k = b?.dataset.lv;
+  if (b && !fxEat && fxK && shName === "fx" && $("#fxpop") && k !== fxK) { e.stopPropagation(); e.preventDefault(); fxK = k; if (!(S.fx || {})[k]) fxSet({ ...(S.fx || {}), [k]: 1 }); else sheet("fx"); return; }   /* (12/29 사용자) 정도 막대가 떠 있을 때 다른 단추를 누르면 그 단추의 막대로 바꿔 띄움(켜고 끄기 대신) */
+  if (fxEat && b) { fxEat = false; e.stopPropagation(); e.preventDefault(); } else fxEat = false; }, true);   // 길게 누른 뒤 손을 뗄 때 켜고 끄기로 바뀌지 않게
 document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-lv]")) e.preventDefault(); });
 document.addEventListener("input", (e) => { if (e.target.id !== "fxr" || shName !== "fx" || !S.fx || !fxK) return; const v = +e.target.value; if (!fxSnap) { snap(); fxSnap = true; } S.fx.lv = { ...(S.fx.lv || {}), [fxK]: v };
   $("#fxv").textContent = v; const m = document.querySelector(`[data-lv="${fxK}"] .mb i`); if (m) m.style.width = v + "%"; calc(); frame(); keepPJ(); });
