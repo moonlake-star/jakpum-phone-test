@@ -22,7 +22,8 @@
       if ("id" in a) b.id = String(a.id);
       if ("t" in a) b.t = Math.round((+a.t || 0) * 10) / 10;
       if (a.do === "verdict") b.v = a.v === "drop" ? "drop" : "keep";
-      if (a.do === "cap_text") { const c = (it.caps || []).find(c => c.i === a.i); b.x = String(a.x || "").trim().slice(0, (c && +c.m) || 16); }
+      if (a.do === "cap_text") { const c = (it.caps || []).find(c => c.i === a.i); b.x = String(a.x || "").trim().slice(0, (c && +c.m) || 16);
+        if ((a.pick === 1 || a.pick === 2) && c && (c.a || [])[a.pick - 1] === b.x) b.pick = a.pick; }   // 후보 칩으로 고른 것(취향 기록)
       if (a.do === "cam") b.v = Math.max(0, Math.min(200, Math.round(+a.v || 0)));
       if (a.do === "fx") { if (!R.FX[a.k]) continue; b.k = a.k; }
       if (a.do === "note") b.x = String(a.x || "").trim().slice(0, 300);
@@ -51,6 +52,9 @@
   };
   R.waiting = (st) => ["수정 중", "수정 대기", "반영 중", "다시 시도 대기"].includes(st);
   R.badge = (st) => ({ "검수 대기": "#ffd84d", "수정본 도착": "#7cff66", "고치는 중": "#4ae3ff", "수정 중": "#4ae3ff", "수정 대기": "#ffb347", "반영 중": "#4ae3ff", "채택": "#9ad", "버림": "#888", "고치기 실패": "#ff7b7b", "보류": "#ffb347" })[st] || "#ccc";
+  // 자막 후보 칩(12/30 감독 2판): A=지금 자막, B·C=감독이 낸 다른 종류 후보, 자막 없음. 고른 칩 번호(0~2, 없음=-1).
+  R.chips = (c) => [c.x, ...(c.a || [])].slice(0, 3);
+  R.chipAct = (c, j) => j < 0 ? { do: "cap_del", i: c.i } : j === 0 ? null : { do: "cap_text", i: c.i, x: R.chips(c)[j], pick: j };
   R.sec = (v) => (v > 0 ? "+" : "") + (+v || 0).toFixed(1) + "초";
   // 바로 고치기(12/30): 폰에서 만진 상태 → 노트북이 받을 고치기. 원래와 같은 것은 보내지 않는다.
   // st = { cuts: { id: { use, x, a, b, off } }, caps: { i: 글자 } }, q = it.quick
@@ -60,14 +64,14 @@
       const s = (st.cuts || {})[c.id]; if (!s) continue;
       if (s.off) { out.push({ do: "drop_scene", id: c.id }); continue; }
       const cam = c.cams[s.use] || c.cams[c.use];
-      if (cam && (s.use !== c.use || Math.abs((+s.x || 0) - (+c.x || 0)) > .01)) out.push({ do: "angle", id: c.id, cam: cam.c, n: cam.n, c: +s.x });
+      if (cam && (s.use !== c.use || Math.round((+s.x || 0) * 100) !== Math.round((+c.x || 0) * 100))) out.push({ do: "angle", id: c.id, cam: cam.c, n: cam.n, c: +s.x });
       if (s.a || s.b) out.push({ do: "trim", id: c.id, a: +s.a || 0, b: +s.b || 0 });
     }
     for (const [i, x] of Object.entries(st.caps || {})) {
       const c = (it.caps || []).find(c => c.i === +i);
       if (!c) continue;
-      if (x === null) out.push({ do: "cap_del", i: +i });
-      else if (String(x).trim() && String(x).trim() !== c.x) out.push({ do: "cap_text", i: +i, x: String(x).trim() });
+      if (x === null || !String(x).trim()) out.push({ do: "cap_del", i: +i });   // 비운 칸 = 지우기(미리보기에서도 사라짐)
+      else if (String(x).trim() && String(x).trim() !== c.x) { const j = (c.a || []).indexOf(String(x).trim()); out.push({ do: "cap_text", i: +i, x: String(x).trim(), ...(j >= 0 ? { pick: j + 1 } : {}) }); }
     }
     return out;
   };

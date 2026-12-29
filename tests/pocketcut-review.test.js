@@ -66,4 +66,14 @@ assert.strictEqual(R.build(qit, [{ do: "angle", id: "a1", cam: "../x" }, { do: "
 assert.ok(R.label({ do: "trim", a: -.3, b: .6 }, qit).includes("-0.3초") && R.label({ do: "angle", n: "S21" }, qit).includes("S21"));
 assert.ok(P.includes('id="vQuick"') && P.includes("openQuick") && P.includes('"조각": "piece"'));
 console.log("pocketcut-quick OK");
+// 자막 후보 칩(12/30): A=지금, B·C=후보, 없음 → 고치기. 칩으로 고른 것만 pick이 붙는다
+const cc = { i: 2, x: "지금 자막", a: ["후보 둘", "후보 셋"] };
+assert.deepStrictEqual(R.chips(cc), ["지금 자막", "후보 둘", "후보 셋"]);
+assert.strictEqual(R.chipAct(cc, 0), null);
+assert.deepStrictEqual(R.chipAct(cc, -1), { do: "cap_del", i: 2 });
+const pk = R.build({ key: "p5:short_01", rev: 1, caps: [cc] }, [R.chipAct(cc, 2)]).acts[0];
+assert.deepStrictEqual(pk, { do: "cap_text", i: 2, x: "후보 셋", pick: 2 });
+assert.ok(!("pick" in R.build({ key: "p5:short_01", rev: 1, caps: [cc] }, [{ do: "cap_text", i: 2, x: "내가 쓴 말", pick: 1 }]).acts[0]), "후보와 다른 글이면 pick 없음");
+assert.ok(P.includes("chipRow(") && P.includes('data-chip'));
+console.log("pocketcut-chips OK");
 
