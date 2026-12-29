@@ -2,7 +2,7 @@
 // 얼굴 찾기는 구글 MediaPipe(폰 안에서만 계산, 영상은 어디에도 보내지 않음). 처음 켤 때 한 번 내려받음.
 import { TPL } from "./facetpl.mjs";
 const VER = "1.4.0", CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
-const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+export const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 const HOLES = [
   [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466],
@@ -35,7 +35,7 @@ export function ready() {
       const V = await import(`${CDN}/vision_bundle.mjs`), fs = await V.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
       MKL = async (d) => { const canvas = document.createElement("canvas"), x = await V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: "VIDEO", numFaces: 3, minFaceDetectionConfidence: .4, minTrackingConfidence: .4, canvas }); x.cpu = d === "CPU"; x.cv = canvas; return x; };
       try { FL = await MKL("GPU"); gpu = true; } catch (e) { err = "GPU: " + (e?.message || e); FL = await MKL("CPU"); }
-      return true;
+      wStart(); return true;
     } catch (e) { console.error(e); broken = true; return false; } finally { loading = null; }
   })();
 }
@@ -59,7 +59,7 @@ export function sane(L) { if (!L || L.length < 468) return false; for (const p o
 /* 거꾸로 따라가기 도구는 저장할 때만 만들고 끝나면 닫음(평소 그래픽 메모리를 절반으로) */
 export const backOn = () => !!RV;
 export async function readyBack() { if (!RV && MKL) try { RV = await MKL(gpu && gpuBad < 3 ? "GPU" : "CPU"); } catch { RV = null; } }
-const cvs = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const cvs = (w, h) => { if (typeof document === "undefined") return new OffscreenCanvas(w, h); const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };   // 일꾼(facew.mjs)에선 화면 밖 그림판
 let dc = null, mk = null, gl = null;
 /* ── 얼굴 점 찾기(12/15 고침: 작은 얼굴) ──
    화면 전체를 작게 줄여 찾으면 얼굴이 화면 폭의 1/6보다 작을 때 못 찾음(실측: 폭 10% 얼굴 0/10).
@@ -70,7 +70,7 @@ const TSI = new WeakMap();
 /* 찾기 기억은 미리보기(L)·저장(S)마다, 또 장면마다 따로 — 장면이 겹칠 때 두 장면을 번갈아 봐도 꼬이지 않게(12/19) */
 const MEM = new Map(), mem = (live, k) => { const id = (live ? "L" : "S") + k; let m = MEM.get(id); if (!m) m = { st: ST(), last: { at: 0, f: [] }, ac: { at: 0, n: -1, f: [] } }; MEM.delete(id); MEM.set(id, m); if (MEM.size > 8) MEM.delete(MEM.keys().next().value); return m; };
 const memClear = () => { for (const k of [...MEM.keys()]) if (k[0] === "S") MEM.delete(k); for (const k of [...TRS.keys()]) if (k.startsWith("save")) TRS.delete(k); };
-const sick = (x, why) => { if (x === RV) { x.bad = true; RV = null; shutFL(x); } else if (x === FL) heal(why); return []; };
+const sick = (x, why) => { if (x === RV) { x.bad = true; RV = null; shutFL(x); } else if (x === FL) heal(why); else if (x) x.bad = why || true; return []; };   // 그 밖(일꾼의 도구)은 고장 표시 → 일꾼이 알려 예전 방식으로
 function crop(inst, st, src, r, side = 320) { if (!inst || inst.bad) return [];   // r = 정규화 자리 {x,y,w,h}, 그 안에서 찾은 점을 화면 전체 기준으로 바꿔 돌려줌
   const SW = src.width, SH = src.height, pw = r.w * SW, ph = r.h * SH, s = Math.min(1, side / Math.max(pw, ph)), w = Math.max(16, Math.round(pw * s)), h = Math.max(16, Math.round(ph * s));
   dc ||= cvs(16, 16); if (dc.width !== w || dc.height !== h) { dc.width = w; dc.height = h; } const dg = dc.getContext("2d"); if (r.x < 0 || r.y < 0 || r.x + r.w > 1 || r.y + r.h > 1) { dg.fillStyle = "#000"; dg.fillRect(0, 0, w, h); const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(1, r.x + r.w), y1 = Math.min(1, r.y + r.h); dg.drawImage(src, x0 * SW, y0 * SH, (x1 - x0) * SW, (y1 - y0) * SH, (x0 - r.x) / r.w * w, (y0 - r.y) / r.h * h, (x1 - x0) / r.w * w, (y1 - y0) / r.h * h); } else dg.drawImage(src, r.x * SW, r.y * SH, pw, ph, 0, 0, w, h);   // 범위 밖은 검은 여백
@@ -123,7 +123,14 @@ function addFaces(raw, adds, v, live, W, H, n = 0, M) {
 /* 미리보기(live)면 0.08초 안에는 지난 결과를 다시 씀(느린 폰이면 더 드물게) */
 let fresh = false;
 function find(v, live, M, main, cut = false) {
-  const last = M.last, st = M.st, now = performance.now(); fresh = false; if (HEAL) return last.key === v.key ? last.f : []; if (cut) st.roi = null; if (live && !cut && last.key === v.key && now - last.at < Math.max(80, Math.min(400, (last.ms || 0) * 4))) return last.f;   // 장면·원본이 바뀌면 지난 결과를 쓰지 않음, 오래 걸린 한 번 때문에 너무 오래 쉬지 않게(최대 0.4초)
+  const last = M.last, st = M.st, now = performance.now(); fresh = false; if (HEAL) return last.key === v.key ? last.f : []; if (cut) st.roi = null;
+  if (live && W8.ok) {   /* 일꾼이 찾음: 화면은 기다리지 않음 */
+    if (last.nf && last.key === v.key) { last.nf = false; fresh = true; if (main && (last.f.length !== seen || err !== shown)) { seen = last.f.length; shown = err; const e = document.getElementById("fxs"); if (e) e.textContent = fxText(); } }
+    if (cut && W8.busy && W8.p) W8.p.stale = true;   // 찾는 중에 컷: 늦게 오는 그 결과는 버리고 다시
+    if (cut) M.cw = true; const want = M.cw || last.key !== v.key || now - last.at >= 66;
+    if (W8.ok && !W8.busy && want) wAsk(v, M, !!M.cw, now);
+    return last.key === v.key && !M.cw ? last.f : [];   // 컷 뒤 새 결과 전엔 지난 장면 얼굴 안 씀
+  } if (live && !cut && last.key === v.key && now - last.at < Math.max(80, Math.min(400, (last.ms || 0) * 4))) return last.f;   // 장면·원본이 바뀌면 지난 결과를 쓰지 않음, 오래 걸린 한 번 때문에 너무 오래 쉬지 않게(최대 0.4초)
   if (live && last.key !== v.key) st.roi = null;
   const f = locate(FL, st, v.c, true); if (HEAL) return last.key === v.key ? last.f : []; M.last = { at: now, f, ms: performance.now() - now, key: v.key }; fresh = true;   // 멈춘 화면은 한 번만 그리므로 6칸을 한 번에 다 찾아 봄
   if (live && main && (f.length !== seen || err !== shown)) { seen = f.length; shown = err; const e = document.getElementById("fxs"); if (e) e.textContent = fxText(); }
@@ -133,15 +140,41 @@ function find(v, live, M, main, cut = false) {
 /* ── (12/15) 저장 전 얼굴 미리 훑기 ──
    앞으로 한 장면씩 얼굴을 찾아 적어 둠. 얼굴이 새로 나타난 장면이면, 바로 앞 1초를 거꾸로 따라가며
    (얼굴이 다 보이는 장면 → 화면 밖으로 나가는 쪽) 반쯤 보이는 얼굴도 찾아 채움 = 캡컷 '리버스' 방법을 자동으로 */
+/* ── 미리보기 얼굴 찾기 일꾼(facew.mjs) — 안 되는 폰이면 예전처럼 화면에서 바로 찾음 ── */
+const W8 = { w: null, ok: false, busy: false, id: 0, fail: 0, at: 0, p: null, tm: 0 };
+let onFresh = null; export const setOnFresh = (fn) => { onFresh = fn; };
+export const wState = () => ST(); export const wFind = (inst, st, src) => locate(inst, st, src, true); export { CDN };
+function wStart() {
+  if (W8.w || W8.fail > 1 || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return;
+  try {
+    const w = W8.w = new Worker(new URL("facew.mjs", import.meta.url));
+    w.onmessage = ({ data: m }) => {
+      if (m.t === "ready") { W8.ok = true; return; } if (m.t === "fail") return wDown(m.e);
+      if (m.t !== "res" || !W8.p || m.id !== W8.id) return; const p = W8.p; W8.busy = false; W8.p = null; clearTimeout(W8.tm); if (m.bad) return wDown(m.bad);
+      if (p.stale) { onFresh?.(); return; }   // 컷 전에 부탁한 결과 → 버리고 새로(멈춘 화면이면 다시 그려 다시 부탁)
+      if (p.cut) p.M.cw = false;
+      const f = m.f.map((a) => { const L = new Array(a.length / 2); for (let i = 0; i < L.length; i++) L[i] = { x: a[i * 2], y: a[i * 2 + 1] }; return L; });   // 화면 자리로 옮기기는 쓰는 쪽(mapF)에서
+      p.M.last = { at: performance.now(), f, ms: m.ms, key: p.key, nf: true }; onFresh?.();   // 받은 시각 기준(멈춘 화면에서 같은 그림을 끝없이 다시 찾지 않게)
+    };
+    w.onerror = () => wDown("일꾼 오류"); w.postMessage({ t: "init", gpu: gpuBad < 3 });
+  } catch { W8.fail++; W8.w = null; }
+}
+function wStop() { try { W8.w?.terminate(); } catch { /* 이미 끝남 */ } clearTimeout(W8.tm); W8.w = null; W8.ok = false; W8.busy = false; W8.p = null; for (const m of MEM.values()) m.cw = false; }
+function wDown(why) { wStop(); W8.fail++; if (why) console.warn("얼굴 찾기 일꾼 멈춤 → 화면에서 찾음", why); if (W8.fail < 2) setTimeout(wStart, 2000); }
+function wAsk(v, M, cut, now) {
+  W8.busy = true; W8.at = now; const id = ++W8.id; W8.p = { M, key: v.key, at: now, cut }; clearTimeout(W8.tm); W8.tm = setTimeout(() => { if (W8.busy && W8.id === id) wDown("응답 없음"); }, 3000);   // 멈춘 화면에서도 따로 잼
+  let b; try { b = createImageBitmap(v.c); } catch { return wDown("그림 사본 실패"); }
+  b.then((bmp) => { if (!W8.ok || W8.id !== id) { bmp.close(); return; } try { W8.w.postMessage({ t: "find", b: bmp, id, key: v.key, cut }, [bmp]); } catch { try { bmp.close(); } catch { /* 이미 닫힘 */ } wDown("넘기기 실패"); } }).catch(() => { if (W8.id === id) wDown("그림 사본 실패"); });
+}
 const RING = 90, GUESS = 15, HOLD = 9; let SC = null, SX = null, SON = false, RS = ST();   /* SX = 장면마다 훑은 기록(겹치는 두 장면을 따로), SC = 지금 보는 장면의 것 */   /* (12/16) 거꾸로 3초까지, 놓친 옆얼굴은 바로 옆 장면 얼굴 모양으로 0.5초까지 추측(앞으로 사라질 땐 0.3초) */
 /* 얼굴점을 작게 담아 둠(한 얼굴 478점 → 2KB; 4분 영상 ≈ 15MB) */
 const pack = (f) => f.map((L) => { const a = new Int16Array(L.length * 2); L.forEach((q, i) => { a[i * 2] = Math.round(q.x * 8192); a[i * 2 + 1] = Math.round(q.y * 8192); }); return a; });
 const unpack = (f) => f.map((a) => { const L = new Array(a.length / 2); for (let i = 0; i < L.length; i++) L[i] = { x: a[i * 2] / 8192, y: a[i * 2 + 1] / 8192 }; return L; });
 const scn = (k, mk) => { let s = SX?.get(k) || null; if (!s && mk && SX) SX.set(k, s = { raw: [], k: [], t: [], cw: [], gs: [], ring: [], fill: 0, guess: 0, nl: -1 }); return s; };
 const unring = (s) => { for (const r of s.ring) r.c.width = 1; s.ring = []; };
-export function scanStart() { SX = new Map(); SC = null; SON = true; memClear(); for (const k of [...CUTS.keys()]) if (k[0] !== "L") CUTS.delete(k); }
+export function scanStart() { wStop(); SX = new Map(); SC = null; SON = true; memClear(); for (const k of [...CUTS.keys()]) if (k[0] !== "L") CUTS.delete(k); }
 export function scanEnd() { if (SX) { SON = false; let a = 0, b = 0; for (const s of SX.values()) { s.raw.forEach((f) => { b++; if (f && f.length) a++; }); unring(s); } console.info("얼굴 미리 훑기", a + "/" + b, "거꾸로 채움", scanFilled(), "추측", [...SX.values()].reduce((x, s) => x + s.guess, 0)); } memClear(); }
-export function scanClear() { SX = SC = null; SON = false; memClear(); if (RV) { shutFL(RV); RV = null; } }
+export function scanClear() { SX = SC = null; SON = false; memClear(); if (FL) setTimeout(wStart, 500); if (RV) { shutFL(RV); RV = null; } }
 /* (12/16) 저장 때: 미리 훑은 얼굴을 장면 안에서 앞뒤로 이어(같은 사람) 사용자가 끈·켠 얼굴을 그 사람이 나오는 처음부터 끝까지 적용 — 미리보기와 같은 결과 */
 function tagScan(fx) {
   SC.tagged = true; const ent = [...(fx.off || []).map((e) => ["off", e]), ...(fx.keep || []).map((e) => ["keep", e])].filter(([, e]) => e.t !== undefined); if (!ent.length) return;
@@ -162,7 +195,7 @@ const wide = (r) => { const w = Math.min(1, r.w * 1.6), h = Math.min(1, r.h * 1.
    32×18로 줄인 그림의 밝기 차이(dy)와 색 분포 차이(dh)로 봄. 실측(뮤직비디오·쇼츠 4개 4,400장): 진짜 컷 dy .20~.36·dh .15~.67,
    빠른 카메라 움직임·손 흔들림은 dy .15 이하 → dy>.18·dh>.12면 컷. 비슷한 두 화면 사이 컷(dy .068·dh .20)은 '평소 변화의 4배'로 잡음. 16곳 다 잡고 잘못 잡은 곳 0.
    컷이면: 지난 장면 얼굴을 바로 버리고(옮겨 가며 사라지기·0.3초 추측 금지), 새 장면은 기다리지 않고 바로 다시 찾아 처음부터 제 세기로 */
-const CUTS = new Map(); let cutC = null;
+const CUTS = new Map(); let cutC = null; const CUTN = {};   // 미리보기는 두 장에 한 번만 봄(그림 읽기가 폰 그래픽을 멈춰 세움, 12/29 측정) — 한 장 건너뛰어도 판정은 같았음
 function cutChk(src, id) {
   cutC ||= cvs(32, 18); const c = cutC.getContext("2d", { willReadFrequently: true }); let d; try { c.drawImage(src, 0, 0, 32, 18); d = c.getImageData(0, 0, 32, 18).data; } catch { return false; }
   const y = new Float32Array(576), h = new Float32Array(64); for (let i = 0; i < 576; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; y[i] = (.299 * r + .587 * g + .114 * b) / 255; h[(r >> 6) * 16 + (g >> 6) * 4 + (b >> 6)]++; }
@@ -360,11 +393,11 @@ export function apply(g, W, H, fx, live = false, o = {}) {
   if (face(fx) && !FL && !broken) ready();
   if (o.scan) { if (SX && SON && FL && face(fx)) { const v = view(g, W, H, o), cut = !o.top?.kb && cutChk(g.canvas, "S" + o.k); scanFrame(v.c, o.n, o.k, v.map, o.t, cut); } return; }   // 컷은 미리보기와 같은 화면 그림으로(코덱스 [12/29]), 첫 장부터 매번 기록
   if (live && !o.part) snap(g); SC = live ? null : scn(o.k); const M = mem(live, o.k);
-  const pre = !!(SC && !SON && o.n !== undefined && SC.raw[o.n]), cut = face(fx) && FL && !o.top?.kb ? (pre ? !!SC.cut?.[o.n] : cutChk(g.canvas, (live ? "L" : "R") + o.k)) : false; if (cut) M.ac = { at: 0, n: -1, f: [] };   // 사진 장면은 컷 없음 · 컷이면 누른 얼굴 기억도 비움   // 컷(미리 훑었으면 그 판정)
+  const pre = !!(SC && !SON && o.n !== undefined && SC.raw[o.n]), cut = face(fx) && FL && !o.top?.kb ? (pre ? !!SC.cut?.[o.n] : (live && (CUTN[o.k] = (CUTN[o.k] || 0) + 1) % 2 ? false : cutChk(g.canvas, (live ? "L" : "R") + o.k))) : false; if (cut) M.ac = { at: 0, n: -1, f: [] };   // 사진 장면은 컷 없음 · 컷이면 누른 얼굴 기억도 비움   // 컷(미리 훑었으면 그 판정)
   const v = face(fx) && FL ? view(g, W, H, o) : null, raw = v ? (pre ? (SC.tagged || tagScan(fx), unpack(SC.raw[o.n]).map((L, i) => { L.tg = SC.tg?.[o.n]?.[i]; if (SC.gs[o.n]?.includes(i)) L.syn = true; return L; })) : mapF(find(v, live, M, main, cut), v)) : [];
   const pick = (q) => (q || []).filter((e) => e.k === o.k), raw2 = v ? addFaces(raw, pick(fx.add), v, live, W, H, o.n || 0, M) : raw;
   const T = face(fx) && FL ? track(raw2, o.t ?? performance.now() / 1000, o.k, live ? "live" : "save", { off: pick(fx.off), keep: pick(fx.keep), add: pick(fx.add), tagged: !live && !!SC?.tg, img: !!o.top?.kb, ar: W / H, fresh: live ? fresh : true, cut }) : [], U = T.filter((x) => x.a > .01), F = U.map((x) => x.L), A = U.map((x) => x.a), SY = U.map((x) => x.syn);
-  if (live && v && fresh && o.t !== undefined) { const id = o.k + (o.top?.kb ? "" : "@" + Math.round(o.t * 10)); if (raw.length) { if (HAD.size > 4000) HAD.clear(); HAD.add(id); } else if (HAD.has(id) && !FL.cpu && performance.now() - healAt > 2e4 && HAD.delete(id)) heal("같은 장면에서 아까 찾은 얼굴이 없어짐"); }
+  if (live && v && fresh && o.t !== undefined) { const id = o.k + (o.top?.kb ? "" : "@" + Math.round(o.t * 10)); if (raw.length) { if (HAD.size > 4000) HAD.clear(); HAD.add(id); } else if (HAD.has(id) && !FL.cpu && performance.now() - healAt > 2e4 && HAD.delete(id)) { if (W8.ok) { healAt = performance.now(); wDown("같은 장면에서 아까 찾은 얼굴이 없어짐"); } else heal("같은 장면에서 아까 찾은 얼굴이 없어짐"); } }   // 일꾼이 찾는 중이면 일꾼을 새로
   if (live && v && fresh && o.t !== undefined && !o.top?.kb) hist(o.k, o.t, raw);   /* 사진 장면(움직임 없음)은 뺌 */
   if (live && main) { const BX = T.map((x) => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const p of x.L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return [x0, y0, x1, y1]; });
     LB = { at: performance.now(), on: face(fx) && !!FL, k: o.k, g: v && o.t !== undefined ? guessBoxes(o.k, o.t, BX) : [], b: T.map((x, i) => { return { r: BX[i], a: x.v, off: x.off, keep: x.keep, auto: x.auto, syn: x.syn, add: x.add, c: x.c, w: x.w }; }) }; }
