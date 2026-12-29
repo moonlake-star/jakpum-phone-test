@@ -3,7 +3,7 @@ const fs = require("fs"), assert = require("assert"), path = require("path");
 const root = path.join(__dirname, "..");
 let JSDOM; try { ({ JSDOM } = require("jsdom")); } catch { console.log("pocketcut-quick-run: jsdom 없음 — 건너뜀"); process.exit(0); }
 const P = fs.readFileSync(root + "/pocketcut/index.html", "utf8").replace('<script src="https://accounts.google.com/gsi/client" async></script>', "")
-  .replace('<script src="review.js?v=7"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
+  .replace('<script src="review.js?v=8"></script>', "<script>" + fs.readFileSync(root + "/pocketcut/review.js", "utf8") + "</script>");
 const cams = (k) => [{ c: "pocket3", n: "포켓3", f: `p5_s_k0${k}_0.mp4` }, { c: "S21.mp4", n: "S21", f: `p5_s_k0${k}_1.mp4` }];
 const LIST = { items: [{ key: "p5:short_01", edit: "short_01", title: "쇼츠 하나", form: "short", rev: 4, dur: 8, state: "검수 대기", video: "p5_short_01_r4.mp4",
   caps: [{ i: 0, t: 1, e: 2, x: "하나", m: 16, a: ["후보 둘", "후보 셋"] }], scenes: [{ i: 0, id: "a1", t0: 0, t1: 3 }, { i: 1, id: "b2", t0: 3, t1: 8 }],

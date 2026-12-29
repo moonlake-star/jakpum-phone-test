@@ -75,6 +75,9 @@
     }
     return out;
   };
+  // (12/30 사용자 '폰을 연결하면 알 수 있는 방법') 노트북이 쓰는 폰상태.json → 화면 맨 위 줄. 진행 중은 15분, 끝난 것은 3시간 보인다.
+  R.phoneLines = (d, now) => Object.entries((d && d.items) || {}).filter(([, x]) => x && x.at && now - Date.parse(x.at) < (x.done ? 3 * 3600e3 : 15 * 60e3))
+    .map(([n, x]) => `${n} · ${String(x.t || "")} (${String(x.at).slice(11, 16)})`);
   R.reqName = () => Date.now() + "_" + Math.random().toString(36).slice(2, 8) + ".json";
   if (typeof module !== "undefined") module.exports = R; else g.PCR = R;
 })(this);
