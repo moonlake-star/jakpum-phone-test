@@ -1398,7 +1398,7 @@
     if (lane) {   // 고친 양 줄
       const top = 2, mid = top + (lane - 4) / 2, half = (lane - 6) / 2;
       g.fillStyle = TC("#151920", "#bbbfc6"); g.fillRect(L, top, w - L, lane - 4); g.fillStyle = TC("#2c3440", "#979da7"); g.fillRect(L, Math.round(mid), w - L, 1);
-      g.fillStyle = "#6b7480"; g.font = (full ? "11px" : "9px") + " system-ui, sans-serif"; g.fillText("고친 양", 0, mid);
+      g.fillStyle = TC("#d6dde6", "#1f252d"); g.font = (full ? "800 12px" : "700 9px") + " system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText("고친 양", 2, mid); g.textBaseline = "alphabetic";   // (12/31 사용자 '고친 양 글씨 좀 더 잘 보이게 다크/라이트') 흐린 회색 → 밝은/진한 글자·굵게
       if (full && lane >= 56) { g.fillText("높게", 4, top + 8); g.fillText("낮게", 4, top + lane - 12); }
       const bw = Math.max(1.5, (w - L) / (W8 * (cv.fps || 25)) * 0.8);
       for (const p of vis) { const X = xs(p[0]); if (X < L || X > w) continue; const d = p[k] - p[1]; if (Math.abs(d) < 2) continue;
