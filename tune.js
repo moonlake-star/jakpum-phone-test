@@ -982,7 +982,7 @@
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     const r = Math.min(2, G.devicePixelRatio || 1); if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }   // 높이만 바뀌어도 다시 맞춤(옛 그림이 늘어나 터치 위치가 위로 어긋나던 버그)
     const g = el.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
-    const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && (st.advOn || st.noLane)) ? (full ? 40 : LANE) : 0, WB = waveBand(h - lane, full, st, cv), H = h - lane - WB, T = lane, kt = tgCol(cv);   // WB = 맨 아래 파형 띠(음정 칸과 따로)   // (10/30 15:39 사용자) 고친 양 = 그래프 위
+    /* (12/31 사용자 '고친 양 다시 상단에 보여주자') 보정(고급) 모드에서도 맨 위 고친 양 줄 */ const full = !!(st && st.full), W8 = full ? (st.win || 6) / (st.xz || 1) : WIN, k = col(cv, lv), lane = k && h > 110 && !(st && st.noLane) ? (full ? 40 : LANE) : 0, WB = waveBand(h - lane, full, st, cv), H = h - lane - WB, T = lane, _ln = st ? (st._lane = lane) : 0, kt = tgCol(cv);   // WB = 맨 아래 파형 띠(음정 칸과 따로)   // (10/30 15:39 사용자) 고친 양 = 그래프 위
     if (cv._orig || cv._kShift) { try { syncCorr(cv); } catch {} }
     let [lo, hi] = range(cv);
     if (full && st && st.yAn) { const k_ = Math.min(1, (performance.now() - st.yAn.t) / 280), e_ = 1 - (1 - k_) ** 3; st[st.yAn.k] = st.yAn.a + (st.yAn.b - st.yAn.a) * e_; if (k_ >= 1) st.yAn = null; }   // (11/18 17:47) 고른 음으로 옮길 때 애니
@@ -3222,7 +3222,8 @@
           nChip.classList.toggle("blink", st.notesHidden && ns.some(n => tNow >= +n.t0 - 0.3 && tNow <= Math.max(+n.t1 || 0, +n.t0 + 1.5))); }
         else nChip.classList.remove("blink"); }
       try { popSync(); } catch (e) { console.warn("주석 말풍선", e); }
-      { const kx = st.map && st.map.L ? Math.round(st.map.L) + 8 : 0; if (kx && st._kx !== kx) { st._kx = kx; const kb = wrap.querySelector(".tfKey"); if (kb) kb.style.left = kx + "px"; } }   // (12/14 사용자 '키와조는 왼쪽 상단 피아노 옆')
+      { const kx = st.map && st.map.L ? Math.round(st.map.L) + 8 : 0; if (kx && st._kx !== kx) { st._kx = kx; const kb = wrap.querySelector(".tfKey"); if (kb) kb.style.left = kx + "px"; } }
+      { const ln_ = st._lane || 0; if (st._lnK !== ln_) { st._lnK = ln_; const kb = wrap.querySelector(".tfKey"); if (kb) kb.style.marginTop = ln_ + "px"; } }   // (12/31) 고친 양 줄이 위에 있으면 키 단추는 그 아래   // (12/14 사용자 '키와조는 왼쪽 상단 피아노 옆')
       if (ppB) { const s = ppB.classList.contains("ld") ? "⏳" : isPaused() ? "▶" : "❚❚"; if (ppB.textContent !== s) { ppB.textContent = s; ppB.setAttribute("aria-label", isPaused() ? "재생" : "일시정지"); } } const t = preview ?? smT(+getT() || 0); if (st.backV) { draw(cvEl, st.backV, t, (st.backV.levels || []).length ? +getLv() || 0 : 0, st); st.tbars = []; st.tebars = []; st.uvbars = []; st.qHit = null; st.cutHit = null; } else draw(cvEl, cv, t, +getLv() || 0, st); mid.style.visibility = st.hits && st.hits.length ? "hidden" : "";
       tm.textContent = fmt(t);   // (11/11 사용자) 현재 위치 시간은 기본·고급 모두 보임 · 배율(×1.4) 표시는 뺌
       { const show = st.gapNext != null && st.gapNext - t > 2; if (skipB.classList.contains("off") === show) skipB.classList.toggle("off", !show); }   // (11/03 16:19 사용자) 사라질 땐 1.8초 페이드
