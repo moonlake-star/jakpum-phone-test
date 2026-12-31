@@ -6582,8 +6582,8 @@ function vaProg() {   // 기다리는 영상들 → {n, pct, txt}
   const left = end - now; return { n: L.length, title: L.length > 1 ? `영상 ${L.length}개` : L[0].title, pct: Math.round(sum / L.length), txt: left > 20e3 ? `${vaClock(end)}쯤 완료 예정 · 약 ${Math.max(1, Math.round(left / 60e3))}분 남음` : "마무리하는 중 · 예상보다 조금 더 걸리고 있어요" };
 }
 function vaChime() {   // 부드럽게 커졌다 사라지는 낮은 종소리 3음(약 3.5초)
-  try { const c = vaHumC?.c || new AudioContext(); if (c.state !== "running") c.resume().catch(() => {}); const t0 = c.currentTime + 0.05, out = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800; out.gain.value = 0.22; lp.connect(out); out.connect(c.destination);
-    [[392, 0], [493.88, 0.45], [587.33, 0.9]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + d; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4); o.connect(g); g.connect(lp); o.start(t); o.stop(t + 2.5); });
+  try { const c = vaHumC?.c || new AudioContext(); if (c.state !== "running") c.resume().catch(() => {}); const t0 = c.currentTime + 0.05, out = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800; out.gain.value = 0.75; lp.connect(out); out.connect(c.destination);
+    [[392, 0], [493.88, 0.3], [587.33, 0.6]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + d; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4); o.connect(g); g.connect(lp); o.start(t); o.stop(t + 2.5); });
     if (c !== vaHumC?.c) setTimeout(() => c.close().catch(() => {}), 6000); return true; } catch { return false; }
 }
 async function vaNotify(x) {   // 폰·맥·윈도 알림 — 누르면 그 곡 화면. 서버 완성 알림과 같은 이름표라 두 개로 쌓이지 않음
