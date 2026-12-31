@@ -2,7 +2,7 @@
 let chromium; try { ({ chromium } = require("playwright")); } catch { console.log("video-swap-e2e skip (playwright 없음)"); process.exit(0); }
 const http = require("http"), fs = require("fs"), os = require("os"), path = require("path"), assert = require("assert"), { execFileSync } = require("child_process");
 const T = require("./_teacher.js")();
-assert.ok(T.includes('id="mkVid"') && T.includes("VideoSwap.swap(f, o.ch, o.sr") && T.includes("VideoSwap.extractAudio(it.one)") && T.includes("source_video: srcVideo"), "화면 연결");
+assert.ok(T.includes('id="mkVid"') && T.includes("VideoSwap.swap(f, o.ch, o.sr") && T.includes("VideoSwap.extractAudio(it.one)") && T.includes("source_video: srcVideo"), "화면 연결"); assert.ok(T.includes("화질은 원본 그대로입니다."), "받는 곳에 화질 안내");
 try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { console.log("video-swap-e2e skip (ffmpeg 없음)"); process.exit(0); }
 const ROOT = path.join(__dirname, ".."), D = fs.mkdtempSync(path.join(os.tmpdir(), "vswap-")), ff = (...a) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...a], { maxBuffer: 1e9 });
 const SR = 48000, N = 14 * SR, wav = (f, x) => { const b = Buffer.from(Float32Array.from(x).buffer); ff("-f", "f32le", "-ar", SR, "-ac", "1", "-i", path.join(D, "raw"), "-c:a", "pcm_f32le", f); };
@@ -42,7 +42,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
       return [await go(await F("phone.mp4", "video/mp4")), await go(await F("ex.m4a", "audio/mp4")), await go(new File(["엉뚱한 자료"], "깨진.mp4", { type: "video/mp4" }))]; });
     assert.ok(up[0].sn === "곡_원본녹음.m4a" && up[0].v.name === "phone.mp4" && up[0].n[1] < up[0].size, JSON.stringify(up[0]));
     assert.ok(up[1].v === null && up[1].n[1] === up[1].size, "소리 파일은 그대로"); assert.ok(up[2].sn === "곡_원본녹음.mp4" && up[2].n[1] === up[2].size, "못 꺼내면 파일째");
-    if (process.env.SHOT) { const lab = T.match(/<div class="mkdPh"[\s\S]*?id="mkPhoneT"><\/div><\/div>/)[0].replace(/\$\{r\.mode[\s\S]*?`(<label[\s\S]*?<\/label>)` : ""\}/, "$1").replace(/\$\{r\.source_video[^}]*\}/, "눈이내리네.mp4"); await p.setViewportSize({ width: 400, height: 300 });
+    if (process.env.SHOT) { const lab = T.match(/<div class="mkdPh"[\s\S]*?id="mkPhoneT"><\/div><\/div>/)[0].replace(/\$\{r\.mode[\s\S]*?`(<label[\s\S]*?<\/p>)` : ""\}/, "$1").replace(/\$\{r\.source_video[^}]*\}/, "눈이내리네.mp4"); await p.setViewportSize({ width: 400, height: 300 });
       await p.evaluate((h) => { document.body.innerHTML = `<div class="card mkDone" style="margin:16px"><h3>완성본</h3>${h}</div>`; }, lab); await p.screenshot({ path: process.env.SHOT }); }
     console.log("video swap e2e ok");
   } finally { await b.close(); srv.close(); fs.rmSync(D, { recursive: true, force: true }); }
