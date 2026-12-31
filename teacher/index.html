@@ -6362,9 +6362,9 @@ function mkQPaint(sid) {
   const fl = (it) => it.mode === "link" ? "🔗 " + esc(it.link || "") : it.mode === "two" ? `보컬 ${esc(it.v?.name || "없음")} · MR ${esc(it.m?.name || "없음")}` : esc(it.one?.name || "");
   const warn = (it) => it.mode === "two" && !mkReady(it) ? `<div class="mkqW">${it.v ? "MR" : "보컬"} 파일 짝이 없어요 · 탭해서 추가</div>` : "";
   el.innerHTML = `<div class="card mkq"><h3 style="margin-top:0">🪄 새 보컬 메이크업</h3>
-    <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. 볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요(곡당 보통 1~3분).</p>
+    <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. 볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요(3분 곡 기준 보통 5~6분).</p>
     <div class="mkqSeg" role="tablist">${[["single", "한 파일"], ["two", "보컬+MR"], ["link", "유튜브 링크"]].map(([k, t]) => `<button type="button" role="tab" data-mkm="${k}" class="${md === k ? "on" : ""}" aria-selected="${md === k}">${t}</button>`).join("")}</div>
-    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? "노래가 섞인 녹음 파일(AI가 보컬·MR로 나눠요). 폰 녹음은 분리가 깨끗하지 않을 수 있어요." : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
+    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? "노래가 섞인 녹음·<b>노래 영상</b>(AI가 보컬·MR로 나눠요). 영상은 소리만 꺼내 올려서 빨라요. 폰 녹음은 분리가 깨끗하지 않을 수 있어요." : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
     ${md === "link" ? `<input id="mkYt" placeholder="유튜브 주소 — 넣으면 곡 이름이 저절로" inputmode="url" style="width:100%;margin:2px 0"><div class="muted" id="mkYtH" style="font-size:.8rem;min-height:1em"></div><input id="mkLT" placeholder="곡 이름" style="width:100%;margin:4px 0"><button type="button" class="full ghost" id="mkLinkAdd">＋ 곡 추가</button>`
       : `<label class="mkLbl mkqPick">＋ 파일 골라 추가 <span class="muted">(여러 개 가능)</span><input type="file" id="mkPick" multiple accept="audio/*,video/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.mp4,.mid,.midi" hidden></label>`}
     <div class="mkqL">${its.map(it => `<div class="mkqC${mkReady(it) ? "" : " bad"}${it.st === "err" ? " err" : ""}" data-k="${it.k}" role="button" tabindex="0">
@@ -6413,6 +6413,7 @@ function mkSheet(sid, it) {
       Object.assign(it, d, { st: it.st === "err" ? "err" : it.st }); if ($("mkShAll").checked) Q.items.forEach(x => { if (x.st !== "up") x.key = d.key; }); w.remove(); mkQPaint(sid); }; };
   w.onclick = (e) => { if (e.target === w) w.remove(); }; paint(); document.body.appendChild(w);
 }
+const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-1");
 // 곡 하나: 폴더 만들기 → 파일 올리기 → 요청 파일(서버가 대기 순서대로 처리) · 유튜브는 '받는 중' 요청만
 async function mkUploadOne(sid, it, batch, onProg) {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), title = it.title || "곡", stu = cfg.students[sid];
@@ -6422,11 +6423,15 @@ async function mkUploadOne(sid, it, batch, onProg) {
     return { sid, st: stu, req, folder: { id: jf, name: `${day}_${title}_메이크업` }, files: [], reqId: await writeJSON(jf, MKREQ, req) }; }
   const ext = (f) => (f.name.match(/\.[a-z0-9]+$/i) || [".wav"])[0];
   const files = (it.mode === "two" ? [["보컬", it.v], ["MR", it.m]] : [["녹음", it.one]]).concat(it.midi ? [["MIDI", it.midi]] : []);
-  const tot = files.reduce((s, [, f]) => s + f.size, 0) || 1; let doneB = 0; it.up ??= {};
+  it.up ??= {}; let srcVideo = it.srcVideo || null;
+  if (it.mode === "single" && !it.up["녹음"]) try {   // (12/31 사용자 '노래 영상의 보컬 음정 보정만 빠르게') 영상은 소리만 꺼내 올림(다시 압축 안 함) · 못 꺼내면 예전처럼 파일째
+    await mkVideoLib(); if (VideoSwap.isVideo(it.one)) { const x = await VideoSwap.extractAudio(it.one); if (x) { srcVideo = it.srcVideo = { name: it.one.name, size: it.one.size }; files[0][1] = new File([x.blob], it.one.name.replace(/\.[a-z0-9]+$/i, "") + x.ext, { type: x.blob.type }); } }
+  } catch (e) { console.warn("영상에서 소리 꺼내기 실패(파일째 올림)", e); if (/소리가 없어요/.test(e.message)) throw e; }
+  const tot = files.reduce((s, [, f]) => s + f.size, 0) || 1; let doneB = 0;
   for (const [n, f] of files) { if (!it.up[n]) { const nm = n === "녹음" ? `${title}_원본녹음${ext(f)}` : n === "MIDI" ? `${title}_멜로디${ext(f)}` : `${title}_${n}${ext(f)}`;
       it.up[n] = { id: await uploadFile(orig, nm, f, (q) => onProg((doneB + q * f.size) / tot)), nm }; } doneB += f.size; onProg(doneB / tot); }
   const g = it.up, mel = g.MIDI ? { melody_id: g.MIDI.id, melody_name: g.MIDI.nm } : {};
-  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null }) };
+  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null, ...(srcVideo ? { source_video: srcVideo } : {}) }) };
   return { sid, st: stu, req, folder: { id: jf, name: `${day}_${title}_메이크업` }, files: [], reqId: await writeJSON(jf, MKREQ, req) };
 }
 async function mkQStart(sid) {
@@ -8544,7 +8549,7 @@ async function openMkJob(j, backTo) {
         ${mkDuetOffer(r) ? `<button type="button" class="full ghost" id="mkLead" style="margin-top:8px">🎶 화음 곡이면 · 메인보컬만 보정하기</button><p class="muted" style="margin:4px 0 0;font-size:.8rem">코러스는 부른 그대로 두고 메인만 다시 보정해요 · 고치신 음은 그대로 남아요</p>` : ""}
         <p class="muted" id="mkdNote" style="font-size:.82rem;margin:6px 0 12px;line-height:1.5">서버의 원본 WAV로 다시 처리해 음질이 가장 좋아요 · 누른 뒤 이 화면을 나가도 돼요(다 되면 알려 드려요) · 만드는 동안엔 고칠 수 없어요</p>
         <div class="row mkdAct" style="flex-wrap:nowrap"><button class="ghost" id="mkMix" style="flex:1;margin:0">▶ 듣기</button><button id="mkShare" style="flex:1;margin:0">📤 수강생에게 보내기</button></div>
-        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span style="opacity:.5"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button><div class="muted" id="mkPhoneT"></div></div>
+        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span style="opacity:.5"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button>${r.mode === "single" && !r.lesson_folder && !r.youtube_url ? `<label class="mkLbl" id="mkVidL" style="display:block;margin:8px 0 0;cursor:pointer">🎬 내 영상에 넣어 받기 <span class="muted">(${r.source_video?.name ? esc(r.source_video.name) : "찍은 영상 고르기"})</span><input type="file" id="mkVid" accept="video/*,.mp4,.mov" hidden></label>` : ""}<div class="muted" id="mkPhoneT"></div></div>
         <button class="hidden" id="mkPhoneMix"></button>
         <audio id="mkMixAu" controls class="hidden" style="width:100%;margin-top:6px"></audio>
         <div class="muted mkdWho" id="mkdWho"></div>
@@ -8903,6 +8908,17 @@ async function openMkJob(j, backTo) {
       songSave(w, `${j.st.name}_${r.title}_메이크업.wav`.replace(/[\\/:*?"<>|]/g, "_"));
       t.textContent = `✓ WAV 받음(다운로드 폴더) · 이제 다른 화면으로 가도 돼요 · ${(w.size / 1048576).toFixed(1)}MB · 16비트 ${Math.round(o.sr / 100) / 10}kHz`; }
     catch (e) { t.textContent = "WAV를 못 만들었어요: " + e.message; console.warn("WAV", e); } finally { b.disabled = false; }
+  };
+  // (12/31 사용자 '노래 영상의 보컬 음정 보정만 빠르게') 지금 소리(고친 것 반영)를 찍은 영상에 — 화면은 다시 압축 안 함 · 폰에서만
+  if ($("mkVid")) $("mkVid").onchange = async () => {
+    const inp = $("mkVid"), f = inp.files[0], t = $("mkPhoneT"); inp.value = ""; if (!f) return; inp.disabled = true;
+    let wl = null; try { wl = await navigator.wakeLock?.request("screen"); } catch {}
+    try { await mkVideoLib(); let o = phoneFresh() && mkPhone?.ch ? mkPhone : null;
+      if (!o) { mkStop(); paintTransport(); t.textContent = "트랙 받는 중…" + KEEP; await ensure(base()); o = await mkExportPhone(j, r, (s) => { t.textContent = s + KEEP; }, true); }
+      const v = await VideoSwap.swap(f, o.ch, o.sr, (s) => { t.textContent = s + KEEP; });
+      songSave(v.blob, `${r.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_"));
+      t.textContent = `✓ 영상을 받았어요(다운로드 폴더) · ${(v.blob.size / 1048576).toFixed(0)}MB · 화질은 원본 그대로`; }
+    catch (e) { t.textContent = "영상에 못 넣었어요: " + e.message; console.warn("영상에 넣기", e); } finally { inp.disabled = false; try { wl?.release(); } catch {} }
   };
   // (11/12 18:33 사용자 화면 'Permission denied') 폰 공유 창은 '누른 직후'에만 열려요 — 예전엔 누른 뒤 완성본을 내려받느라 기다리는 사이 허락이 끝나 버렸음
   //   → 이 화면이 열리면 완성본을 미리 받아 두고, 아직 못 받았으면 받은 뒤 '한 번 더 눌러 주세요'
