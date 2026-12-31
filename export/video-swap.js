@@ -53,7 +53,8 @@ const VideoSwap = (() => {
 
   async function sink(L) {   // 큰 영상도 되게 폰 저장 공간에 바로 씀(안 되면 메모리)
     try {
-      const dir = await navigator.storage.getDirectory(), nm = "vn-video-swap.mp4"; try { await dir.removeEntry(nm); } catch {}
+      const dir = await navigator.storage.getDirectory(), nm = `vn-video-swap-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.mp4`;
+      try { const old = []; for await (const [k, h] of dir.entries()) if (k.startsWith("vn-video-swap") && Date.now() - (await h.getFile()).lastModified > 30 * 60e3) old.push(k); for (const k of old) await dir.removeEntry(k); } catch {}   // 영상마다 다른 이름 — 연달아 만들 때 앞 영상이 저장되는 중에 지워지지 않게 · 30분 지난 것만 정리
       const h = await dir.getFileHandle(nm, { create: true }), w = await h.createWritable();
       return { target: new L.StreamTarget(w, { chunked: true }), blob: async () => new Blob([await h.getFile()], { type: "video/mp4" }) };
     } catch { const target = new L.BufferTarget(); return { target, blob: async () => new Blob([target.buffer], { type: "video/mp4" }) }; }

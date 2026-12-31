@@ -6413,7 +6413,7 @@ function mkSheet(sid, it) {
       Object.assign(it, d, { st: it.st === "err" ? "err" : it.st }); if ($("mkShAll").checked) Q.items.forEach(x => { if (x.st !== "up") x.key = d.key; }); w.remove(); mkQPaint(sid); }; };
   w.onclick = (e) => { if (e.target === w) w.remove(); }; paint(); document.body.appendChild(w);
 }
-const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-3");
+const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-4");
 // 곡 하나: 폴더 만들기 → 파일 올리기 → 요청 파일(서버가 대기 순서대로 처리) · 유튜브는 '받는 중' 요청만
 async function mkUploadOne(sid, it, batch, onProg) {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), title = it.title || "곡", stu = cfg.students[sid];
@@ -6549,7 +6549,7 @@ async function vaRun() {
         try { vaSay(x.title, "완성된 소리 받는 중"); await mkVideoLib(); const f = await vaFile(x.reqId), fs = await list(x.folderId), m = fs.find(q => q.name === "mix.wav") || fs.find(q => q.name === "mix.mp3"); if (!m) throw new Error("완성된 소리 파일이 없어요");
           const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await readBlob(m.id)).arrayBuffer()), ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c));
           const v = await VideoSwap.swap(f, ch, b.sampleRate, (t) => vaSay(x.title, t.replace("…", "")));
-          songSave(v.blob, `${x.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); vaDone(x); }
+          songSave(v.blob, `${x.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); vaDone({ ...x, blob: v.blob }); }
         catch (e) { console.warn("영상 자동 저장", e); const gone = e?.name === "NotFoundError", n = (x.n || 0) + 1; if (gone || n >= 3) await vaDrop(x.reqId); else vaSave(vaList().map(q => q.reqId === x.reqId ? { ...q, n } : q));
           vaSay(x.title, gone || n >= 3 ? "자동 저장을 못 했어요 · 곡 화면의 ‘내 영상에 넣어 받기’로 받아 주세요" : "저장을 못 했어요 · 곧 다시 해요", false); }
       } };
@@ -6595,13 +6595,19 @@ function vaDone(x) {
   if (pop) { pop._shut(); setTimeout(() => vaFin(x), 350); } else vaFin(x);
 }
 function vaFin(x) {
-  const old = document.getElementById("vaFin"); if (old) { old._n.push(x.title); old.querySelector("[data-t]").textContent = old._n.join(" · "); return; }
-  const d = document.createElement("div"); d.id = "vaFin"; d._n = [x.title]; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "보정 영상 저장 완료");
-  d.style.cssText = "position:fixed;inset:0;z-index:10006;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
+  const old = document.getElementById("vaFin"); if (old) { old._n.push(x); old._paint(); return; }
+  const d = document.createElement("div"), pc = vaPC(); d.id = "vaFin"; d._n = [x]; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "보정 영상 저장 완료");
+  d.style.cssText = "position:fixed;inset:0;z-index:10006;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto";
+  const B2 = "width:100%;margin:0 0 10px;background:#244a33;color:#e9fff0;border:1.5px solid #6fd98e;font-size:16.5px;font-weight:800;min-height:48px;border-radius:14px";
   d.innerHTML = `<div style="width:min(420px,100%);box-sizing:border-box;background:#14301f;color:#f2f4f8;border:3px solid #6fd98e;border-radius:22px;padding:24px 20px 18px;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.6)"><div style="font-size:50px;line-height:1" aria-hidden="true">✅</div>
-    <div style="font-size:24px;font-weight:800;margin:12px 0 8px">영상이 저장됐어요</div><p data-t style="font-size:17px;font-weight:700;margin:0 0 6px;color:#d6f5df;overflow-wrap:anywhere">${esc(x.title)}</p><p style="font-size:15px;margin:0 0 16px;color:#b9cfc0">다운로드 폴더에서 볼 수 있어요</p>
-    <button type="button" style="width:100%;margin:0;background:#6fd98e;color:#06210f;border:0;font-size:18px;font-weight:800;min-height:52px;border-radius:14px">확인</button></div>`;
-  const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }; document.body.appendChild(d); d.querySelector("button").onclick = () => ly.close();
+    <div style="font-size:24px;font-weight:800;margin:12px 0 8px">영상이 저장됐어요</div><div data-l></div><p style="font-size:15px;margin:0 0 16px;color:#b9cfc0">다운로드 폴더에서 볼 수 있어요</p>
+    ${pc && window.showOpenFilePicker ? `<button type="button" data-dir style="${B2}">📁 다운로드 폴더 보기</button>` : ""}
+    <button type="button" data-ok style="width:100%;margin:0;background:#6fd98e;color:#06210f;border:0;font-size:18px;font-weight:800;min-height:52px;border-radius:14px">확인</button></div>`;
+  // 컴퓨터만: 영상 열기 = 새 탭에서 재생 · 폴더 보기 = 다운로드 폴더가 열린 파일 창(브라우저는 Finder·탐색기 창을 직접 못 띄움) → 고른 영상 재생
+  const play = (b) => { const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); if (!window.open(u, "_blank")) toast("새 창이 막혀 있어요 · 주소창에서 팝업을 허용해 주세요"); setTimeout(() => URL.revokeObjectURL(u), 30 * 60e3); };
+  d._paint = () => { d.querySelector("[data-l]").innerHTML = d._n.map((q, k) => `<p style="font-size:17px;font-weight:700;margin:0 0 ${pc && q.blob ? 8 : 6}px;color:#d6f5df;overflow-wrap:anywhere">${esc(q.title)}</p>${pc && q.blob ? `<button type="button" data-play="${k}" style="${B2}">▶ 영상 열기</button>` : ""}`).join(""); d.querySelectorAll("[data-play]").forEach(b => b.onclick = () => play(d._n[+b.dataset.play].blob)); };
+  d._paint(); const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }; document.body.appendChild(d); d.querySelector("[data-ok]").onclick = () => ly.close();
+  const dir = d.querySelector("[data-dir]"); if (dir) dir.onclick = async () => { try { const [h] = await window.showOpenFilePicker({ id: "vnvideo", startIn: "downloads", types: [{ description: "영상", accept: { "video/mp4": [".mp4"] } }] }); play(await h.getFile()); } catch (e) { if (e?.name !== "AbortError") toast("폴더를 못 열었어요 · 브라우저의 다운로드 목록에서 봐 주세요"); } };
 }
 const vaPC = () => !(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1));   // (12/31 사용자 '맥북이나 노트북에서 업로드하면?') 컴퓨터는 문구만 다름 — 저장은 업로드한 기기의 다운로드 폴더
 const vaBar = (p, bg) => `<span style="display:block;height:10px;border-radius:6px;background:${bg};overflow:hidden"><u style="display:block;height:100%;width:${p}%;background:linear-gradient(90deg,#2f7bff,#22c1a4);transition:width .6s"></u></span>`;
