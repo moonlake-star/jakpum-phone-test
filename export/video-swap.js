@@ -13,13 +13,14 @@ const VideoSwap = (() => {
     try {
       const v = await inp.getPrimaryVideoTrack(), a = await inp.getPrimaryAudioTrack();
       if (!a) throw new Error("이 영상에는 소리가 없어요");
-      if (!v || !["aac", "mp3", "opus"].includes(a.codec)) return null;
-      const target = new L.BufferTarget(), out = new L.Output({ format: new L.Mp4OutputFormat({ fastStart: "in-memory" }), target }), src = new L.EncodedAudioPacketSource(a.codec);
+      const pcm = /^pcm-(s16|s24|s32|f32)$/.test(a.codec || "");   // 편집 프로그램이 무압축 소리로 뽑은 mov → wav로 그대로
+      if (!v || !(pcm || ["aac", "mp3", "opus"].includes(a.codec))) return null;
+      const target = new L.BufferTarget(), out = new L.Output({ format: pcm ? new L.WavOutputFormat() : new L.Mp4OutputFormat({ fastStart: "in-memory" }), target }), src = new L.EncodedAudioPacketSource(a.codec);
       out.addAudioTrack(src); await out.start();
       const meta = { decoderConfig: await a.getDecoderConfig() }; let t0 = null;
       for await (const p of new L.EncodedPacketSink(a).packets()) { t0 ??= p.timestamp; await src.add(p.clone({ timestamp: Math.max(0, p.timestamp - t0) }), meta); }
       if (t0 == null) return null;
-      await out.finalize(); return { blob: new Blob([target.buffer], { type: "audio/mp4" }), ext: ".m4a", dur: Math.round(await a.computeDuration()) };
+      await out.finalize(); return { blob: new Blob([target.buffer], { type: pcm ? "audio/wav" : "audio/mp4" }), ext: pcm ? ".wav" : ".m4a", dur: Math.round(await a.computeDuration()) };
     } finally { inp.dispose?.(); }
   }
 
