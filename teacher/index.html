@@ -6351,7 +6351,7 @@ function mkPairFiles(files, mode, titleOf) {
 }
 const mkReady = (it) => it.mode === "link" ? !!it.link : it.mode === "two" ? !!(it.v && it.m) : !!it.one;
 const MKQ = {}; let mkQBusy = false, mkQSeq = 0;
-const mkQOf = (sid) => (MKQ[sid] ??= { mode: "single", items: [] });
+const mkQOf = (sid) => (MKQ[sid] ??= { mode: LS.get("mk_mode") === "final" ? "final" : "single", items: [] });   // 완성 영상을 쓰던 기기는 다음에도 그 칸으로
 const MKB_KEY = (sid) => "jk_mkBatch_" + sid;
 function mkBatchGet(sid) { try { const b = JSON.parse(localStorage.getItem(MKB_KEY(sid)) || "null"); return b && Date.now() - (b.at || 0) < 2 * 86400e3 ? b : null; } catch { return null; } }
 function mkBatchSet(sid, b) { try { b ? localStorage.setItem(MKB_KEY(sid), JSON.stringify(b)) : localStorage.removeItem(MKB_KEY(sid)); } catch {} }
@@ -6362,17 +6362,18 @@ function mkQPaint(sid) {
   const fl = (it) => it.mode === "link" ? "🔗 " + esc(it.link || "") : it.mode === "two" ? `보컬 ${esc(it.v?.name || "없음")} · MR ${esc(it.m?.name || "없음")}` : esc(it.one?.name || "");
   const warn = (it) => it.mode === "two" && !mkReady(it) ? `<div class="mkqW">${it.v ? "MR" : "보컬"} 파일 짝이 없어요 · 탭해서 추가</div>` : "";
   el.innerHTML = `<div class="card mkq"><h3 style="margin-top:0">🪄 새 보컬 메이크업</h3>
-    <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. 볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요(3분 곡 기준 보통 5~6분).</p>
-    <div class="mkqSeg" role="tablist">${[["single", "한 파일"], ["two", "보컬+MR"], ["link", "유튜브 링크"]].map(([k, t]) => `<button type="button" role="tab" data-mkm="${k}" class="${md === k ? "on" : ""}" aria-selected="${md === k}">${t}</button>`).join("")}</div>
-    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? `노래가 섞인 녹음·<b>노래 영상</b>(AI가 보컬·MR로 나눠요). 영상은 소리만 꺼내 올리고, 다 되면 보정한 소리를 넣은 <b>영상이 이 ${vaPC() ? "컴퓨터" : "폰"}에 저절로 저장</b>돼요. 폰 녹음은 분리가 깨끗하지 않을 수 있어요.` : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
+    <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. ${md === "final" ? "" : "볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요"}(3분 곡 기준 보통 5~6분).</p>
+    <div class="mkqSeg" role="tablist">${[["final", "🎬 완성 영상"], ["single", "한 파일"], ["two", "보컬+MR"], ["link", "유튜브"]].map(([k, t]) => `<button type="button" role="tab" data-mkm="${k}" class="${md === k ? "on" : ""}" aria-selected="${md === k}">${t}</button>`).join("")}</div>
+    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "final" ? `<b>편집이 끝난 영상</b>을 한 개든 여러 개든 올리기만 하세요. <b>노래 음정만</b> 보정해서 영상에 넣고, 이 ${vaPC() ? "컴퓨터" : "폰"}에 저절로 저장해요. 화질·반주·말소리·효과음은 원래 그대로예요.` : md === "single" ? `노래가 섞인 녹음·<b>노래 영상</b>(AI가 보컬·MR로 나눠요). 영상은 소리만 꺼내 올리고, 다 되면 보정한 소리를 넣은 <b>영상이 이 ${vaPC() ? "컴퓨터" : "폰"}에 저절로 저장</b>돼요. 폰 녹음은 분리가 깨끗하지 않을 수 있어요.` : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
     ${md === "link" ? `<input id="mkYt" placeholder="유튜브 주소 — 넣으면 곡 이름이 저절로" inputmode="url" style="width:100%;margin:2px 0"><div class="muted" id="mkYtH" style="font-size:.8rem;min-height:1em"></div><input id="mkLT" placeholder="곡 이름" style="width:100%;margin:4px 0"><button type="button" class="full ghost" id="mkLinkAdd">＋ 곡 추가</button>`
-      : `<label class="mkLbl mkqPick">＋ 파일 골라 추가 <span class="muted">(여러 개 가능)</span><input type="file" id="mkPick" multiple accept="audio/*,video/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.mp4,.mid,.midi" hidden></label>`}
+      : `<label class="mkLbl mkqPick">${md === "final" ? "＋ 완성 영상 고르기" : "＋ 파일 골라 추가"} <span class="muted">(여러 개 가능${vaPC() ? " · 여기로 끌어다 놓아도 돼요" : ""})</span><input type="file" id="mkPick" multiple accept="${md === "final" ? "video/*,.mp4,.mov,.m4v,.webm,.mkv" : "audio/*,video/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.mp4,.mid,.midi"}" hidden></label>`}
     <div class="mkqL">${its.map(it => `<div class="mkqC${mkReady(it) ? "" : " bad"}${it.st === "err" ? " err" : ""}" data-k="${it.k}" role="button" tabindex="0">
       <div class="mkqT"><b>${esc(it.title)}</b><div class="muted mkqF">${fl(it)}</div>${warn(it)}${it.st === "up" ? `<div class="mkqUp">올리는 중 ${it.pct || 0}%<i style="width:${it.pct || 0}%"></i></div>` : ""}${it.st === "err" ? `<div class="mkqW">올리지 못했어요 · ${esc(it.err || "")} · 다시 시작하면 이어서 올려요</div>` : ""}</div>
       <span class="chip">${esc(mkKeyName(it.key))}</span>${it.midi ? `<span class="chip">🎹 MIDI</span>` : ""}${it.st === "up" ? "" : `<button type="button" class="mkqX" data-x="${it.k}" aria-label="${esc(it.title)} 빼기">✕</button>`}</div>`).join("")}</div>
     ${its.length ? `<button type="button" class="full" id="mkGoAll" ${ready.length && !mkQBusy ? "" : "disabled"}>${mkQBusy ? "올리는 중… 이 화면을 켜 두세요" : `${ready.length}곡 한꺼번에 메이크업 시작`}</button>
       <p class="muted" style="font-size:.85rem;margin:4px 0 0;text-align:center">${mkQBusy ? "파일이 다 올라가면 닫아도 서버가 차례로 만들어요" : `예상 약 ${Math.max(1, Math.round(etaS / 60))}분 · 끝나면 알림(앱을 열어 둔 동안)`}${bad.length ? ` · 짝 없는 ${bad.length}곡은 건너뛰어요` : ""}</p>` : ""}</div>`;
-  el.querySelectorAll("[data-mkm]").forEach(b => b.onclick = () => { Q.mode = b.dataset.mkm; mkQPaint(sid); });
+  el.querySelectorAll("[data-mkm]").forEach(b => b.onclick = () => { Q.mode = b.dataset.mkm; LS.set("mk_mode", Q.mode); mkQPaint(sid); });
+  if (md !== "link") { el.ondragover = (e) => { e.preventDefault(); el.style.outline = "3px dashed #6fa8ff"; }; el.ondragleave = () => { el.style.outline = ""; }; el.ondrop = (e) => { e.preventDefault(); el.style.outline = ""; const f = [...(e.dataTransfer?.files || [])]; if (f.length) mkQAdd(sid, f); }; } else el.ondragover = el.ondrop = null;
   const pk = $("mkPick"); if (pk) pk.onchange = () => { mkQAdd(sid, [...pk.files]); pk.value = ""; };
   // (12/03 사용자 '곡서랍처럼 주소를 붙여넣는 순간 제목이 뜨게') 주소가 바뀌면 유튜브 제목을 곡명 칸에(직접 쓴 곡명은 그대로)
   // (12/03 사용자 '곡서랍에서 유튜브 주소 넣는 것처럼, 하나씩') 주소 하나 → 곡 이름 칸에 유튜브 제목
@@ -6387,7 +6388,9 @@ function mkQPaint(sid) {
   const g = $("mkGoAll"); if (g) g.onclick = () => mkQStart(sid);
 }
 function mkQAdd(sid, files) {
-  const Q = mkQOf(sid), md = Q.mode === "link" ? "single" : Q.mode, { items, midiLeft } = mkPairFiles(files, md, (n) => guessTitle(n, sid));
+  const Q = mkQOf(sid), md = Q.mode === "link" ? "single" : Q.mode;
+  if (md === "final") { const n = files.length; files = files.filter(f => /^video\//.test(f.type || "") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)); if (files.length < n) toast(files.length ? "영상이 아닌 파일은 뺐어요" : "영상 파일을 골라 주세요"); if (!files.length) return; }
+  const { items, midiLeft } = mkPairFiles(files, md, (n) => guessTitle(n, sid));
   for (const it of items) Q.items.push({ ...it, k: ++mkQSeq, mode: md, key: "", title: cleanPart(it.title) });
   if (midiLeft.length) toast(`MIDI ${midiLeft.length}개는 맞는 곡을 못 찾았어요 · 곡 카드를 눌러 붙여 주세요`);
   if (!items.length && !midiLeft.length) toast("소리 파일을 골라 주세요");
@@ -6413,7 +6416,7 @@ function mkSheet(sid, it) {
       Object.assign(it, d, { st: it.st === "err" ? "err" : it.st }); if ($("mkShAll").checked) Q.items.forEach(x => { if (x.st !== "up") x.key = d.key; }); w.remove(); mkQPaint(sid); }; };
   w.onclick = (e) => { if (e.target === w) w.remove(); }; paint(); document.body.appendChild(w);
 }
-const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-4");
+const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-5");
 // 곡 하나: 폴더 만들기 → 파일 올리기 → 요청 파일(서버가 대기 순서대로 처리) · 유튜브는 '받는 중' 요청만
 async function mkUploadOne(sid, it, batch, onProg) {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), title = it.title || "곡", stu = cfg.students[sid];
@@ -6424,14 +6427,14 @@ async function mkUploadOne(sid, it, batch, onProg) {
   const ext = (f) => (f.name.match(/\.[a-z0-9]+$/i) || [".wav"])[0];
   const files = (it.mode === "two" ? [["보컬", it.v], ["MR", it.m]] : [["녹음", it.one]]).concat(it.midi ? [["MIDI", it.midi]] : []);
   it.up ??= {}; let srcVideo = it.srcVideo || null;
-  if (it.mode === "single" && !it.up["녹음"]) try {   // (12/31 사용자 '노래 영상의 보컬 음정 보정만 빠르게') 영상은 소리만 꺼내 올림(다시 압축 안 함) · 못 꺼내면 예전처럼 파일째
+  if ((it.mode === "single" || it.mode === "final") && !it.up["녹음"]) try {   // (12/31 사용자 '노래 영상의 보컬 음정 보정만 빠르게') 영상은 소리만 꺼내 올림(다시 압축 안 함) · 못 꺼내면 예전처럼 파일째
     await mkVideoLib(); if (VideoSwap.isVideo(it.one)) { const x = await VideoSwap.extractAudio(it.one); if (x) { srcVideo = it.srcVideo = { name: it.one.name, size: it.one.size, dur: x.dur || null }; files[0][1] = new File([x.blob], it.one.name.replace(/\.[a-z0-9]+$/i, "") + x.ext, { type: x.blob.type }); } }
   } catch (e) { console.warn("영상에서 소리 꺼내기 실패(파일째 올림)", e); if (/소리가 없어요/.test(e.message)) throw e; }
   const tot = files.reduce((s, [, f]) => s + f.size, 0) || 1; let doneB = 0;
   for (const [n, f] of files) { if (!it.up[n]) { const nm = n === "녹음" ? `${title}_원본녹음${ext(f)}` : n === "MIDI" ? `${title}_멜로디${ext(f)}` : `${title}_${n}${ext(f)}`;
       it.up[n] = { id: await uploadFile(orig, nm, f, (q) => onProg((doneB + q * f.size) / tot)), nm }; } doneB += f.size; onProg(doneB / tot); }
   const g = it.up, mel = g.MIDI ? { melody_id: g.MIDI.id, melody_name: g.MIDI.nm } : {};
-  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null, ...(srcVideo ? { source_video: srcVideo, ...(srcVideo.dur ? { dur: srcVideo.dur } : {}) } : {}) }) };
+  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null, ...(it.mode === "final" ? { video_final: true } : {}), ...(srcVideo ? { source_video: srcVideo, ...(srcVideo.dur ? { dur: srcVideo.dur } : {}) } : {}) }) };
   return { sid, st: stu, req, folder: { id: jf, name: `${day}_${title}_메이크업` }, files: [], reqId: await writeJSON(jf, MKREQ, req) };
 }
 async function mkQStart(sid) {
@@ -6443,7 +6446,7 @@ async function mkQStart(sid) {
     it.st = "up"; it.pct = 0; mkQPaint(sid);
     try { const job = await mkUploadOne(sid, it, batch, (p) => { it.pct = Math.round(p * 100); const c = document.querySelector(`.mkqC[data-k="${it.k}"] .mkqUp`); if (c) { c.firstChild.textContent = `올리는 중 ${it.pct}%`; c.querySelector("i").style.width = it.pct + "%"; } });
       Q.items = Q.items.filter(x => x !== it); ok++; batch.n = (batch.n || 0) + 1; batch.done = false; mkBatchSet(sid, batch);
-      const st = cfg.students[sid]; st._jobs = [job, ...(st._jobs || [])]; try { mkWatch(job); } catch {} if (it.mode === "single" && typeof VideoSwap !== "undefined" && VideoSwap.isVideo(it.one)) { vaKeep(job, it.one); vids++; } mkRunPaint(sid);
+      const st = cfg.students[sid]; st._jobs = [job, ...(st._jobs || [])]; try { mkWatch(job); } catch {} if ((it.mode === "single" || it.mode === "final") && typeof VideoSwap !== "undefined" && VideoSwap.isVideo(it.one)) { vaKeep(job, it.one); vids++; } mkRunPaint(sid);
     } catch (e) { it.st = "err"; it.err = errMsg ? errMsg(e) : e.message; }
     mkQPaint(sid);
   }
@@ -6533,7 +6536,7 @@ function vaList() { try { const L = JSON.parse(localStorage.getItem(VA_KEY) || "
 function vaSave(L) { try { localStorage.setItem(VA_KEY, JSON.stringify(L)); } catch {} }
 async function vaDrop(id) { vaSave(vaList().filter(x => x.reqId !== id)); delete vaMem[id]; try { await (await vaDir()).removeEntry(vaNm(id)); } catch {} }
 async function vaKeep(job, file) {
-  vaSave([...vaList().filter(x => x.reqId !== job.reqId), { reqId: job.reqId, folderId: job.folder.id, sid: job.sid || null, title: job.req.title || "노래", at: Date.now(), n: 0 }]); vaMem[job.reqId] = file; vaArm();
+  vaSave([...vaList().filter(x => x.reqId !== job.reqId), { reqId: job.reqId, folderId: job.folder.id, sid: job.sid || null, title: job.req.title || "노래", ...(job.req.video_final ? { fin: 1, name: String(file.name || "").replace(/\.[a-z0-9]+$/i, "") } : {}), at: Date.now(), n: 0 }]); vaMem[job.reqId] = file; vaArm();
   try { const w = await (await (await vaDir()).getFileHandle(vaNm(job.reqId), { create: true })).createWritable(); try { await file.stream().pipeTo(w); } catch (e) { try { await w.abort(); } catch {} throw e; } }
   catch (e) { console.warn("영상 사본을 폰에 못 둠(앱을 켜 두면 자동 저장은 됨)", e); try { await (await vaDir()).removeEntry(vaNm(job.reqId)); } catch {} }
 }
@@ -6546,10 +6549,10 @@ async function vaRun() {
         if (["error", "canceled"].includes(r?.status) || Date.now() - x.at > VA_TTL) { if (r?.status !== "error" || Date.now() - x.at > VA_TTL) await vaDrop(x.reqId); else if (!x.bad) vaSave(vaList().map(q => q.reqId === x.reqId ? { ...q, bad: 1 } : q)); continue; }   // 실패는 '다시'로 살아날 수 있어 사본을 남김
         if (x.bad) vaSave(vaList().map(q => { if (q.reqId !== x.reqId) return q; const { bad, ...o } = q; return o; }));   // '다시'로 살아난 곡
         if (r?.status !== "done") continue;
-        try { vaSay(x.title, "완성된 소리 받는 중"); await mkVideoLib(); const f = await vaFile(x.reqId), fs = await list(x.folderId), m = fs.find(q => q.name === "mix.wav") || fs.find(q => q.name === "mix.mp3"); if (!m) throw new Error("완성된 소리 파일이 없어요");
+        try { vaSay(x.title, "완성된 소리 받는 중"); await mkVideoLib(); const f = await vaFile(x.reqId), fs = await list(x.folderId), m = r.video_final ? fs.find(q => q.name === "mix_final.wav") : fs.find(q => q.name === "mix.wav") || fs.find(q => q.name === "mix.mp3"); if (!m) throw new Error("완성된 소리 파일이 없어요");
           const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await readBlob(m.id)).arrayBuffer()), ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c));
           const v = await VideoSwap.swap(f, ch, b.sampleRate, (t) => vaSay(x.title, t.replace("…", "")));
-          songSave(v.blob, `${x.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); vaDone({ ...x, blob: v.blob }); }
+          songSave(v.blob, `${x.fin && x.name ? x.name + "_음정보정" : x.title + "_보정영상"}.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); vaDone({ ...x, blob: v.blob }); }
         catch (e) { console.warn("영상 자동 저장", e); const gone = e?.name === "NotFoundError", n = (x.n || 0) + 1; if (gone || n >= 3) await vaDrop(x.reqId); else vaSave(vaList().map(q => q.reqId === x.reqId ? { ...q, n } : q));
           vaSay(x.title, gone || n >= 3 ? "자동 저장을 못 했어요 · 곡 화면의 ‘내 영상에 넣어 받기’로 받아 주세요" : "저장을 못 했어요 · 곧 다시 해요", false); }
       } };
@@ -8670,7 +8673,7 @@ async function openMkJob(j, backTo) {
         ${mkDuetOffer(r) ? `<button type="button" class="full ghost" id="mkLead" style="margin-top:8px">🎶 화음 곡이면 · 메인보컬만 보정하기</button><p class="muted" style="margin:4px 0 0;font-size:.8rem">코러스는 부른 그대로 두고 메인만 다시 보정해요 · 고치신 음은 그대로 남아요</p>` : ""}
         <p class="muted" id="mkdNote" style="font-size:.82rem;margin:6px 0 12px;line-height:1.5">서버의 원본 WAV로 다시 처리해 음질이 가장 좋아요 · 누른 뒤 이 화면을 나가도 돼요(다 되면 알려 드려요) · 만드는 동안엔 고칠 수 없어요</p>
         <div class="row mkdAct" style="flex-wrap:nowrap"><button class="ghost" id="mkMix" style="flex:1;margin:0">▶ 듣기</button><button id="mkShare" style="flex:1;margin:0">📤 수강생에게 보내기</button></div>
-        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span style="opacity:.5"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button>${r.mode === "single" && !r.lesson_folder && !r.youtube_url ? `<label class="mkLbl" id="mkVidL" style="display:block;margin:8px 0 0;cursor:pointer">🎬 내 영상에 넣어 받기 <span class="muted">(${r.source_video?.name ? esc(r.source_video.name) : "찍은 영상 고르기"})</span><input type="file" id="mkVid" accept="video/*,.mp4,.mov" hidden></label><p class="muted" id="mkVidN" style="margin:4px 0 0;font-size:.82rem">화질은 원본 그대로입니다. 소리만 보정한 것으로 바뀌어요.</p>` : ""}<div class="muted" id="mkPhoneT"></div></div>
+        <div class="mkdPh" style="text-align:center;margin-top:10px"><button type="button" class="linkish" id="mkGetMp3" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem">⬇ 내 폰에 받기 (mp3)</button><span style="opacity:.5"> · </span><button type="button" class="linkish" id="mkPhoneWav" style="background:none;border:0;color:#9cc4ff;padding:4px 6px;font-size:.92rem" aria-label="내 폰에 WAV 파일로 받기">WAV</button>${r.mode === "single" && !r.lesson_folder && !r.youtube_url ? `<label class="mkLbl" id="mkVidL" style="display:block;margin:8px 0 0;cursor:pointer">🎬 내 영상에 넣어 받기 <span class="muted">(${r.source_video?.name ? esc(r.source_video.name) : "찍은 영상 고르기"})</span><input type="file" id="mkVid" accept="video/*,.mp4,.mov" hidden></label><p class="muted" id="mkVidN" style="margin:4px 0 0;font-size:.82rem">화질은 원본 그대로입니다. ${r.video_final ? "영상에는 <b>원래 소리에서 노래 음정만</b> 바꾼 소리가 들어가요(이 화면의 EQ·리버브는 안 들어감)." : "소리만 보정한 것으로 바뀌어요."}</p>` : ""}<div class="muted" id="mkPhoneT"></div></div>
         <button class="hidden" id="mkPhoneMix"></button>
         <audio id="mkMixAu" controls class="hidden" style="width:100%;margin-top:6px"></audio>
         <div class="muted mkdWho" id="mkdWho"></div>
@@ -9035,9 +9038,11 @@ async function openMkJob(j, backTo) {
     const inp = $("mkVid"), f = inp.files[0], t = $("mkPhoneT"); inp.value = ""; if (!f) return; inp.disabled = true;
     let wl = null; try { wl = await navigator.wakeLock?.request("screen"); } catch {}
     try { await mkVideoLib(); let o = phoneFresh() && mkPhone?.ch ? mkPhone : null;
+      if (r.video_final) { const m = by("mix_final.wav"); if (!m || mkBusyRender()) throw new Error("완성본을 만드는 중이에요 · 다 되면 눌러 주세요"); if (mkEditDirty()) throw new Error("고친 내용이 아직 완성본에 없어요 · 위 ‘고음질 완성본 만들기’를 먼저 눌러 주세요");   // 완성 영상: 원래 소리에서 음정만 바꾼 것
+        t.textContent = "완성된 소리 받는 중…" + KEEP; const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await readBlob(m.id)).arrayBuffer()); o = { ch: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c)), sr: b.sampleRate }; }
       if (!o) { mkStop(); paintTransport(); t.textContent = "트랙 받는 중…" + KEEP; await ensure(base()); o = await mkExportPhone(j, r, (s) => { t.textContent = s + KEEP; }, true); }
       const v = await VideoSwap.swap(f, o.ch, o.sr, (s) => { t.textContent = s + KEEP; });
-      songSave(v.blob, `${r.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_"));
+      songSave(v.blob, `${r.video_final ? r.title + "_음정보정" : r.title + "_보정영상"}.mp4`.replace(/[\\/:*?"<>|]/g, "_"));
       t.textContent = `✓ 영상을 받았어요(다운로드 폴더) · ${(v.blob.size / 1048576).toFixed(0)}MB · 화질은 원본 그대로`; }
     catch (e) { t.textContent = "영상에 못 넣었어요: " + e.message; console.warn("영상에 넣기", e); } finally { inp.disabled = false; try { wl?.release(); } catch {} }
   };
