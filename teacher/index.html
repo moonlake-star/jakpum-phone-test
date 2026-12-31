@@ -6364,7 +6364,7 @@ function mkQPaint(sid) {
   el.innerHTML = `<div class="card mkq"><h3 style="margin-top:0">🪄 새 보컬 메이크업</h3>
     <p class="muted" style="margin:0 0 8px">곡을 여러 개 추가해 한 번에 맡길 수 있어요. 볼륨·EQ·디에서·컴프·리버브·간이 믹스를 자동으로 해 드려요(3분 곡 기준 보통 5~6분).</p>
     <div class="mkqSeg" role="tablist">${[["single", "한 파일"], ["two", "보컬+MR"], ["link", "유튜브 링크"]].map(([k, t]) => `<button type="button" role="tab" data-mkm="${k}" class="${md === k ? "on" : ""}" aria-selected="${md === k}">${t}</button>`).join("")}</div>
-    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? "노래가 섞인 녹음·<b>노래 영상</b>(AI가 보컬·MR로 나눠요). 영상은 소리만 꺼내 올리고, 다 되면 보정한 소리를 넣은 <b>영상이 이 폰에 저절로 저장</b>돼요(앱을 닫았다면 완성 알림을 누를 때). 폰 녹음은 분리가 깨끗하지 않을 수 있어요." : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
+    <p class="muted" style="font-size:.85rem;margin:6px 0">${md === "single" ? `노래가 섞인 녹음·<b>노래 영상</b>(AI가 보컬·MR로 나눠요). 영상은 소리만 꺼내 올리고, 다 되면 보정한 소리를 넣은 <b>영상이 이 ${vaPC() ? "컴퓨터" : "폰"}에 저절로 저장</b>돼요. 폰 녹음은 분리가 깨끗하지 않을 수 있어요.` : md === "two" ? "DAW에서 내보낸 보컬·MR 파일을 한꺼번에 고르세요. 이름으로 짝을 맞춰요(곡명_vocal ↔ 곡명_MR). 멜로디 MIDI도 같이 고르면 같은 이름 곡에 붙어요." : "서버가 켜져 있으면 소리를 받아 AI가 나눠요. 개인 연습용으로만 쓰세요."}</p>
     ${md === "link" ? `<input id="mkYt" placeholder="유튜브 주소 — 넣으면 곡 이름이 저절로" inputmode="url" style="width:100%;margin:2px 0"><div class="muted" id="mkYtH" style="font-size:.8rem;min-height:1em"></div><input id="mkLT" placeholder="곡 이름" style="width:100%;margin:4px 0"><button type="button" class="full ghost" id="mkLinkAdd">＋ 곡 추가</button>`
       : `<label class="mkLbl mkqPick">＋ 파일 골라 추가 <span class="muted">(여러 개 가능)</span><input type="file" id="mkPick" multiple accept="audio/*,video/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.mp4,.mid,.midi" hidden></label>`}
     <div class="mkqL">${its.map(it => `<div class="mkqC${mkReady(it) ? "" : " bad"}${it.st === "err" ? " err" : ""}" data-k="${it.k}" role="button" tabindex="0">
@@ -6413,7 +6413,7 @@ function mkSheet(sid, it) {
       Object.assign(it, d, { st: it.st === "err" ? "err" : it.st }); if ($("mkShAll").checked) Q.items.forEach(x => { if (x.st !== "up") x.key = d.key; }); w.remove(); mkQPaint(sid); }; };
   w.onclick = (e) => { if (e.target === w) w.remove(); }; paint(); document.body.appendChild(w);
 }
-const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-1");
+const mkVideoLib = () => typeof VideoSwap !== "undefined" ? Promise.resolve() : pvLoadScript("../export/video-swap.js?v=20261231-4");
 // 곡 하나: 폴더 만들기 → 파일 올리기 → 요청 파일(서버가 대기 순서대로 처리) · 유튜브는 '받는 중' 요청만
 async function mkUploadOne(sid, it, batch, onProg) {
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), title = it.title || "곡", stu = cfg.students[sid];
@@ -6425,18 +6425,18 @@ async function mkUploadOne(sid, it, batch, onProg) {
   const files = (it.mode === "two" ? [["보컬", it.v], ["MR", it.m]] : [["녹음", it.one]]).concat(it.midi ? [["MIDI", it.midi]] : []);
   it.up ??= {}; let srcVideo = it.srcVideo || null;
   if (it.mode === "single" && !it.up["녹음"]) try {   // (12/31 사용자 '노래 영상의 보컬 음정 보정만 빠르게') 영상은 소리만 꺼내 올림(다시 압축 안 함) · 못 꺼내면 예전처럼 파일째
-    await mkVideoLib(); if (VideoSwap.isVideo(it.one)) { const x = await VideoSwap.extractAudio(it.one); if (x) { srcVideo = it.srcVideo = { name: it.one.name, size: it.one.size }; files[0][1] = new File([x.blob], it.one.name.replace(/\.[a-z0-9]+$/i, "") + x.ext, { type: x.blob.type }); } }
+    await mkVideoLib(); if (VideoSwap.isVideo(it.one)) { const x = await VideoSwap.extractAudio(it.one); if (x) { srcVideo = it.srcVideo = { name: it.one.name, size: it.one.size, dur: x.dur || null }; files[0][1] = new File([x.blob], it.one.name.replace(/\.[a-z0-9]+$/i, "") + x.ext, { type: x.blob.type }); } }
   } catch (e) { console.warn("영상에서 소리 꺼내기 실패(파일째 올림)", e); if (/소리가 없어요/.test(e.message)) throw e; }
   const tot = files.reduce((s, [, f]) => s + f.size, 0) || 1; let doneB = 0;
   for (const [n, f] of files) { if (!it.up[n]) { const nm = n === "녹음" ? `${title}_원본녹음${ext(f)}` : n === "MIDI" ? `${title}_멜로디${ext(f)}` : `${title}_${n}${ext(f)}`;
       it.up[n] = { id: await uploadFile(orig, nm, f, (q) => onProg((doneB + q * f.size) / tot)), nm }; } doneB += f.size; onProg(doneB / tot); }
   const g = it.up, mel = g.MIDI ? { melody_id: g.MIDI.id, melody_name: g.MIDI.nm } : {};
-  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null, ...(srcVideo ? { source_video: srcVideo } : {}) }) };
+  const req = { status: "queued", ...MK_NEWQ, ...base, ...mel, ...(it.mode === "two" ? { vocal_id: g["보컬"].id, vocal_name: g["보컬"].nm, mr_id: g.MR.id, mr_name: g.MR.nm } : { mode: "single", source_id: g["녹음"].id, source_name: g["녹음"].nm, start: null, end: null, ...(srcVideo ? { source_video: srcVideo, ...(srcVideo.dur ? { dur: srcVideo.dur } : {}) } : {}) }) };
   return { sid, st: stu, req, folder: { id: jf, name: `${day}_${title}_메이크업` }, files: [], reqId: await writeJSON(jf, MKREQ, req) };
 }
 async function mkQStart(sid) {
   if (mkQBusy) return; const Q = mkQOf(sid), todo = Q.items.filter(mkReady); if (!todo.length) return;
-  try { if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission().catch(() => {}); } catch {}
+  try { if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission().then(() => { vaPaintP(); vaPushOn(); }).catch(() => {}); else vaPushOn(); } catch {}
   const old = mkBatchGet(sid), keep = old && !old.done ? old : null, batch = keep || { id: "b" + Date.now().toString(36), at: Date.now(), n: 0 };
   mkQBusy = true; mkQPaint(sid); let ok = 0, vids = 0;
   for (const it of todo) {
@@ -6533,7 +6533,7 @@ function vaList() { try { const L = JSON.parse(localStorage.getItem(VA_KEY) || "
 function vaSave(L) { try { localStorage.setItem(VA_KEY, JSON.stringify(L)); } catch {} }
 async function vaDrop(id) { vaSave(vaList().filter(x => x.reqId !== id)); delete vaMem[id]; try { await (await vaDir()).removeEntry(vaNm(id)); } catch {} }
 async function vaKeep(job, file) {
-  vaSave([...vaList().filter(x => x.reqId !== job.reqId), { reqId: job.reqId, folderId: job.folder.id, title: job.req.title || "노래", at: Date.now(), n: 0 }]); vaMem[job.reqId] = file; vaArm();
+  vaSave([...vaList().filter(x => x.reqId !== job.reqId), { reqId: job.reqId, folderId: job.folder.id, sid: job.sid || null, title: job.req.title || "노래", at: Date.now(), n: 0 }]); vaMem[job.reqId] = file; vaArm();
   try { const w = await (await (await vaDir()).getFileHandle(vaNm(job.reqId), { create: true })).createWritable(); try { await file.stream().pipeTo(w); } catch (e) { try { await w.abort(); } catch {} throw e; } }
   catch (e) { console.warn("영상 사본을 폰에 못 둠(앱을 켜 두면 자동 저장은 됨)", e); try { await (await vaDir()).removeEntry(vaNm(job.reqId)); } catch {} }
 }
@@ -6549,7 +6549,7 @@ async function vaRun() {
         try { vaSay(x.title, "완성된 소리 받는 중"); await mkVideoLib(); const f = await vaFile(x.reqId), fs = await list(x.folderId), m = fs.find(q => q.name === "mix.wav") || fs.find(q => q.name === "mix.mp3"); if (!m) throw new Error("완성된 소리 파일이 없어요");
           const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await readBlob(m.id)).arrayBuffer()), ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c));
           const v = await VideoSwap.swap(f, ch, b.sampleRate, (t) => vaSay(x.title, t.replace("…", "")));
-          songSave(v.blob, `${x.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); }
+          songSave(v.blob, `${x.title}_보정영상.mp4`.replace(/[\\/:*?"<>|]/g, "_")); await vaDrop(x.reqId); vaSay(x.title, "영상 저장됨 · 다운로드 폴더", true); vaDone({ ...x, blob: v.blob }); }
         catch (e) { console.warn("영상 자동 저장", e); const gone = e?.name === "NotFoundError", n = (x.n || 0) + 1; if (gone || n >= 3) await vaDrop(x.reqId); else vaSave(vaList().map(q => q.reqId === x.reqId ? { ...q, n } : q));
           vaSay(x.title, gone || n >= 3 ? "자동 저장을 못 했어요 · 곡 화면의 ‘내 영상에 넣어 받기’로 받아 주세요" : "저장을 못 했어요 · 곧 다시 해요", false); }
       } };
@@ -6568,21 +6568,68 @@ async function vaWake() {
 //   → 영상을 기다리는 동안 앱이 뒤에 있을 때만 들리지 않는 소리(30Hz · -64dB)를 냄. 앞에 있으면 0. 기다릴 게 없으면 끔. 아이폰은 뒤에서 멈추므로 돌아올 때 이어서 저장
 let vaHumC = null;
 function vaHum() {   // 처음 켜는 건 버튼을 누른 순간이어야 함(브라우저 규칙)
-  try { if (!vaWait().length) { const h = vaHumC; vaHumC = null; h?.c.close().catch(() => {}); return; }
+  try { if (!vaWait().length) { const h = vaHumC; vaHumC = null; if (h) { h.g.gain.value = 0; setTimeout(() => h.c.close().catch(() => {}), 6000); } return; }   // 완료 소리가 끝난 뒤 닫음
     if (!vaHumC) { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 30; g.gain.value = 0; o.connect(g); g.connect(c.destination); o.start(); vaHumC = { c, g }; }
     vaHumC.g.gain.value = document.visibilityState === "hidden" ? 0.0006 : 0; if (vaHumC.c.state !== "running") vaHumC.c.resume().catch(() => {}); } catch {}
 }
 if (typeof document !== "undefined" && document.addEventListener) { document.addEventListener("visibilitychange", vaHum); document.addEventListener("pointerup", () => { if (vaWait().length && vaHumC?.c.state !== "running") vaHum(); }, true); }
+// (12/31 사용자 '프로그래스 바와 예상 완료 시간 · 알림창과 자극적이지 않은 페이드인 알림 소리 · 폰·맥북·윈도우에서도 알림')
+function vaPushOn() { try { if (Notification.permission === "granted" && pushOk() && !LS.get("vn_push_sub") && cfg?._configId) pushToggle(true).catch((e) => console.warn("알림 연결(다음에 다시)", e)); } catch {} }   // 창을 닫아도 서버 완성 알림이 이 기기로
+const vaClock = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+function vaProg() {   // 기다리는 영상들 → {n, pct, txt}
+  const L = vaWait(), now = Date.now(); if (!L.length) return null; let sum = 0, end = 0;
+  for (const x of L) { const r = mkwData[x.reqId]?.req || { mode: "single", requested_at: new Date(x.at).toISOString() }, st = Date.parse(r.requested_at || "") || x.at; sum += Math.min(97, mkwPct(r)); end = Math.max(end, r.status === "done" ? now + 30e3 : st + (mkEstimate(r) + 30) * 1000); }   // +30초 = 영상에 넣어 저장
+  const left = end - now; return { n: L.length, title: L.length > 1 ? `영상 ${L.length}개` : L[0].title, pct: Math.round(sum / L.length), txt: left > 20e3 ? `${vaClock(end)}쯤 완료 예정 · 약 ${Math.max(1, Math.round(left / 60e3))}분 남음` : "마무리하는 중 · 예상보다 조금 더 걸리고 있어요" };
+}
+function vaChime() {   // 부드럽게 커졌다 사라지는 낮은 종소리 3음(약 3.5초)
+  try { const c = vaHumC?.c || new AudioContext(); if (c.state !== "running") c.resume().catch(() => {}); const t0 = c.currentTime + 0.05, out = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800; out.gain.value = 0.22; lp.connect(out); out.connect(c.destination);
+    [[392, 0], [493.88, 0.45], [587.33, 0.9]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + d; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4); o.connect(g); g.connect(lp); o.start(t); o.stop(t + 2.5); });
+    if (c !== vaHumC?.c) setTimeout(() => c.close().catch(() => {}), 6000); return true; } catch { return false; }
+}
+async function vaNotify(x) {   // 폰·맥·윈도 알림 — 누르면 그 곡 화면. 서버 완성 알림과 같은 이름표라 두 개로 쌓이지 않음
+  try { if (typeof Notification === "undefined" || Notification.permission !== "granted") return; const q = encodeURIComponent, url = x.sid ? `./?go=stu&sid=${q(x.sid)}&tab=mk&mk=${q(x.reqId)}` : "./?go=home", o = { body: `‘${x.title}’ 보정 영상이 저장됐어요 · 다운로드 폴더`, tag: "makeup", renotify: true, icon: "../brand/app-192.png?v=20261209V", badge: "../brand/badge-96.png?v=20261210B", data: { url } };
+    const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.showNotification("보컬노트", o); else new Notification("보컬노트", { body: o.body }); } catch (e) { console.warn("완료 알림", e); }
+}
+function vaDone(x) {
+  vaChime(); vaNotify(x); const pop = document.getElementById("vaPop");   // 기다림 안내창은 닫고 완료 창으로 — 닫힘이 만든 '뒤로' 한 칸이 정리된 다음에 열어야 뒤로 가기가 그 창만 닫음
+  if (pop) { pop._shut(); setTimeout(() => vaFin(x), 350); } else vaFin(x);
+}
+function vaFin(x) {
+  const old = document.getElementById("vaFin"); if (old) { old._n.push(x); old._paint(); return; }
+  const d = document.createElement("div"), pc = vaPC(); d.id = "vaFin"; d._n = [x]; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "보정 영상 저장 완료");
+  d.style.cssText = "position:fixed;inset:0;z-index:10006;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto";
+  const B2 = "width:100%;margin:0 0 10px;background:#244a33;color:#e9fff0;border:1.5px solid #6fd98e;font-size:16.5px;font-weight:800;min-height:48px;border-radius:14px";
+  d.innerHTML = `<div style="width:min(420px,100%);box-sizing:border-box;background:#14301f;color:#f2f4f8;border:3px solid #6fd98e;border-radius:22px;padding:24px 20px 18px;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.6)"><div style="font-size:50px;line-height:1" aria-hidden="true">✅</div>
+    <div style="font-size:24px;font-weight:800;margin:12px 0 8px">영상이 저장됐어요</div><div data-l></div><p style="font-size:15px;margin:0 0 16px;color:#b9cfc0">다운로드 폴더에서 볼 수 있어요</p>
+    ${pc && window.showOpenFilePicker ? `<button type="button" data-dir style="${B2}">📁 다운로드 폴더 보기</button>` : ""}
+    <button type="button" data-ok style="width:100%;margin:0;background:#6fd98e;color:#06210f;border:0;font-size:18px;font-weight:800;min-height:52px;border-radius:14px">확인</button></div>`;
+  // 컴퓨터만: 영상 열기 = 새 탭에서 재생 · 폴더 보기 = 다운로드 폴더가 열린 파일 창(브라우저는 Finder·탐색기 창을 직접 못 띄움) → 고른 영상 재생
+  const play = (b) => { const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); if (!window.open(u, "_blank")) toast("새 창이 막혀 있어요 · 주소창에서 팝업을 허용해 주세요"); setTimeout(() => URL.revokeObjectURL(u), 30 * 60e3); };
+  d._paint = () => { d.querySelector("[data-l]").innerHTML = d._n.map((q, k) => `<p style="font-size:17px;font-weight:700;margin:0 0 ${pc && q.blob ? 8 : 6}px;color:#d6f5df;overflow-wrap:anywhere">${esc(q.title)}</p>${pc && q.blob ? `<button type="button" data-play="${k}" style="${B2}">▶ 영상 열기</button>` : ""}`).join(""); d.querySelectorAll("[data-play]").forEach(b => b.onclick = () => play(d._n[+b.dataset.play].blob)); };
+  d._paint(); const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => d.remove()) : { close: () => d.remove() }; document.body.appendChild(d); d.querySelector("[data-ok]").onclick = () => ly.close();
+  const dir = d.querySelector("[data-dir]"); if (dir) dir.onclick = async () => { try { const [h] = await window.showOpenFilePicker({ id: "vnvideo", startIn: "downloads", types: [{ description: "영상", accept: { "video/mp4": [".mp4"] } }] }); play(await h.getFile()); } catch (e) { if (e?.name !== "AbortError") toast("폴더를 못 열었어요 · 브라우저의 다운로드 목록에서 봐 주세요"); } };
+}
+const vaPC = () => !(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1));   // (12/31 사용자 '맥북이나 노트북에서 업로드하면?') 컴퓨터는 문구만 다름 — 저장은 업로드한 기기의 다운로드 폴더
+const vaBar = (p, bg) => `<span style="display:block;height:10px;border-radius:6px;background:${bg};overflow:hidden"><u style="display:block;height:100%;width:${p}%;background:linear-gradient(90deg,#2f7bff,#22c1a4);transition:width .6s"></u></span>`;
+function vaAlertTxt() {   // (12/31 사용자 '플랫폼 별로 알림 기능이 가능하다면, 팝업문구에 해당 내용도') 이 기기에서 실제로 되는 것만 말함
+  const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua) || (!vaPC() && /Mac/.test(navigator.platform || "")), dev = !vaPC() ? "폰" : /Windows/.test(ua) ? "윈도우" : /Mac/.test(ua) ? "맥" : "컴퓨터", P = typeof Notification === "undefined" ? "" : Notification.permission;
+  if (P === "granted") return `🔔 다 되면 <b>${dev} 알림과 소리</b>로 알려 드려요`;
+  if (P === "default") return `🔔 알림을 <b>허용</b>하시면 ${dev} 알림으로도 알려 드려요`;
+  if (P === "denied") return `🔔 다 되면 소리로 알려 드려요<br><span style="font-size:13px;color:#b6bdc7">${dev} 알림은 꺼져 있어요 · ${vaPC() ? "주소창 왼쪽 버튼에서 알림을 허용" : "폰 설정 → 앱 → 크롬 → 알림에서 허용"}하면 알림도 와요</span>`;
+  return `🔔 다 되면 소리로 알려 드려요${ios ? `<br><span style="font-size:13px;color:#b6bdc7">홈 화면에 추가한 앱에서는 알림도 받을 수 있어요</span>` : ""}`;
+}
+function vaPaintP() { const nt = document.getElementById("vaPopN"); if (nt) { const h = vaAlertTxt(); if (nt._h !== h) { nt._h = h; nt.innerHTML = h; } } const el = document.getElementById("vaPopP"), P = vaProg(); if (el && P) el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:800;margin-bottom:6px"><span>처리 중</span><span>${P.pct}%</span></div>${vaBar(P.pct, "#3a404c")}<div style="font-size:15px;margin-top:7px;color:#ffd166;font-weight:700">${esc(P.txt)}</div>`; }
 function vaPop(n, after) {
   document.getElementById("vaPop")?.remove(); const d = document.createElement("div"); d.id = "vaPop"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "vaPopT");
   d.style.cssText = "position:fixed;inset:0;z-index:10006;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
   d.innerHTML = `<div style="width:min(420px,100%);box-sizing:border-box;background:#1a1e25;color:#f2f4f8;border:3px solid #ffc845;border-radius:22px;padding:24px 20px 18px;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.6)">
-    <div style="font-size:54px;line-height:1" aria-hidden="true">📱</div><div id="vaPopT" style="font-size:25px;font-weight:800;color:#ffd166;margin:12px 0 8px;line-height:1.3">앱을 닫지 말고 켜 두세요</div>
-    <p style="font-size:16.5px;line-height:1.6;margin:0 0 12px;color:#f2f4f8">다 되면 보정한 영상${n > 1 ? ` ${n}개` : ""}이<br><b>이 폰에 저절로 저장</b>돼요.<br><span style="color:#b6bdc7;font-size:14.5px">3분 곡이면 보통 5~7분</span></p>
-    <p style="font-size:14.5px;line-height:1.55;margin:0 0 16px;padding:11px 12px;background:#2a2f39;border-radius:12px;color:#dfe4ec;text-align:left">✅ <b>다른 앱을 쓰셔도 괜찮아요.</b> 뒤에 두어도 저장까지 이어져요. 혹시 폰이 앱을 멈춰 세웠다면 <b>이 앱으로 돌아올 때 바로 저장</b>돼요.<br>✅ 실수로 앱을 닫았다면 <b>완성 알림을 누르거나 앱을 다시 열면</b> 돼요.</p>
+    <div style="font-size:54px;line-height:1" aria-hidden="true">${vaPC() ? "💻" : "📱"}</div><div id="vaPopT" style="font-size:25px;font-weight:800;color:#ffd166;margin:12px 0 8px;line-height:1.3">처리가 끝날 때까지<br>${vaPC() ? "이 창을 닫지 마세요" : "앱을 종료하지 마세요"}</div>
+    <p style="font-size:17px;line-height:1.5;margin:0 0 14px;padding:13px 12px;background:#2a2f39;border-radius:12px;color:#f2f4f8;font-weight:700">✅ 기다리는 동안<br>${vaPC() ? "다른 창·프로그램은 사용하셔도 됩니다" : "다른 앱은 사용하셔도 됩니다"}</p>
+    <p style="font-size:16.5px;line-height:1.6;margin:0 0 16px;color:#f2f4f8">다 되면 보정한 영상${n > 1 ? ` ${n}개` : ""}이<br><b>이 ${vaPC() ? "컴퓨터" : "폰"}에 저절로 저장</b>돼요.<br>${vaPC() ? `<span style="color:#b6bdc7;font-size:14.5px">노트북은 덮개를 덮지 마세요</span>` : ""}</p>
+    <div id="vaPopP" role="status" style="margin:0 0 14px"></div><div id="vaPopN" style="margin:0 0 16px;font-size:15px;line-height:1.5"></div>
     <button type="button" style="width:100%;margin:0;background:#ffc845;color:#1a1400;border:0;font-size:18px;font-weight:800;min-height:52px;border-radius:14px">알겠어요</button></div>`;
   const ly = typeof Brand !== "undefined" && Brand.layer ? Brand.layer(() => { d.remove(); after?.(); }) : { close: () => { d.remove(); after?.(); } };
-  document.body.appendChild(d); const b = d.querySelector("button"); b.onclick = () => { vaHum(); ly.close(); }; try { b.focus({ preventScroll: true }); navigator.vibrate?.(120); } catch {}
+  document.body.appendChild(d); d._shut = () => ly.close(); vaPaintP(); const b = d.querySelector("button"); b.onclick = () => { vaHum(); ly.close(); }; try { b.focus({ preventScroll: true }); navigator.vibrate?.(120); } catch {}
 }
 function vaArm() { vaWake(); if (!vaTimer && vaList().length) { vaTimer = setInterval(vaRun, 15000); setTimeout(vaRun, 800); } }
 if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && vaList().length) { vaArm(); vaRun(); } });
@@ -6591,10 +6638,10 @@ function mkBarPaint() {
   const L = mkwList(), now = Date.now(), onProg = progJobId && !$("vMkJob")?.classList.contains("hidden");
   for (const x of L) { const d = mkwData[x.reqId]; if (d && d.doneAt && now - d.doneAt > 10000) { mkwDrop(x.reqId); return; } }
   const vis = L.filter(x => !(onProg && x.reqId === progJobId));
-  const vaN = vaSt ? 0 : vaWait().length;   // 보정 영상을 기다리는 중
+  const vaP = vaSt ? null : vaProg(), vaN = vaP ? vaP.n : 0, vaId = new Set(vaWait().map(x => x.reqId)); vaPaintP();   // 보정 영상을 기다리는 중
   if (!vis.length && !vaSt && !vaN) { if (mkwEl) { mkwEl.remove(); mkwEl = null; } return; }
   if (!mkwEl) { mkwEl = document.createElement("div"); mkwEl.id = "mkBar"; document.body.appendChild(mkwEl); }
-  const D = (x) => mkwData[x.reqId] || {}, run = vis.filter(x => !D(x).err && !D(x).doneAt), done = vis.filter(x => D(x).doneAt), bad = vis.filter(x => D(x).err);
+  const D = (x) => mkwData[x.reqId] || {}, run = vis.filter(x => !D(x).err && !D(x).doneAt && !vaId.has(x.reqId)), done = vis.filter(x => D(x).doneAt && !vaId.has(x.reqId)), bad = vis.filter(x => D(x).err);
   const nm = (x) => esc(String(x.title || "메이크업")), row = [];
   if (run.length === 1) { const x = run[0], r = D(x).req, p = mkwPct(r), est = r ? mkEstimate(r) : 0, el = r ? (now - Date.parse(r.requested_at || new Date().toISOString())) / 1000 : 0, left = est - el;
     row.push(`<button type="button" class="mkbI" data-w="${x.reqId}"><span class="mkbR">🪄 <b>${nm(x)}</b><s>${!r ? "확인 중…" : left > 5 ? `${left >= 60 ? Math.floor(left / 60) + "분 " : ""}${Math.round(left % 60)}초` : "곧 완료"}</s><em>${p}%</em><i>›</i></span><span class="mkbB"><u style="width:${p}%"></u></span></button>`); }
@@ -6602,7 +6649,7 @@ function mkBarPaint() {
     row.push(`<button type="button" class="mkbI" data-w="${run[0].reqId}"><span class="mkbR">🪄 <b>${run.length}곡 만드는 중</b><em>평균 ${av}%</em><i>›</i></span><span class="mkbB"><u style="width:${av}%"></u></span></button>`); }
   for (const x of done) row.push(`<button type="button" class="mkbI ok" data-w="${x.reqId}"><span class="mkbR">✅ <b>${nm(x)}</b><s>눌러서 듣기</s><em>완성!</em><i>›</i></span><span class="mkbB"><u style="width:100%"></u></span></button>`);
   for (const x of bad) row.push(`<button type="button" class="mkbI bad" data-w="${x.reqId}"><span class="mkbR">⚠ <b>${nm(x)}</b><s>눌러서 이유 보기</s><em>실패</em><i>›</i></span></button>`);
-  if (vaN) row.push(`<div class="mkbI" id="vaKeepOn" role="status" style="cursor:default;background:#ffc845;border-color:#ffe39a;color:#1a1400"><span class="mkbR">📱 <b style="white-space:normal">앱을 닫지 마세요 · 다 되면 영상이 저절로 저장돼요 (다른 앱은 써도 돼요)</b></span></div>`);
+  if (vaN) row.push(`<div class="mkbI" id="vaKeepOn" role="status" style="cursor:default;background:#ffc845;border-color:#ffe39a;color:#1a1400;padding:10px 12px"><span class="mkbR" style="margin-bottom:6px"><b>${vaPC() ? "💻" : "📱"} ${esc(vaP.title)}</b><s style="color:#1a1400;font-weight:800">${vaP.pct}%</s></span>${vaBar(vaP.pct, "rgba(0,0,0,.2)")}<span style="display:block;font-size:13px;font-weight:700;margin-top:6px">${esc(vaP.txt)}</span><span style="display:block;font-size:12.5px;margin-top:2px">${vaPC() ? "이 창을 닫지 마세요 · 다른 창은 사용하셔도 됩니다" : "앱을 종료하지 마세요 · 다른 앱은 사용하셔도 됩니다"}</span></div>`);
   if (vaSt) row.push(`<div class="mkbI vaS${vaSt.ok ? " ok" : vaSt.ok === false ? " bad" : ""}" role="status" style="cursor:default"><span class="mkbR">${vaSt.ok ? "✅" : vaSt.ok === false ? "⚠" : "🎬"} <b>${esc(vaSt.title)}</b><s style="white-space:normal;flex:0 1 auto">${esc(vaSt.txt)}</s></span></div>`);
   mkwEl.innerHTML = row.join(""); mkwEl.classList.toggle("tip", document.body.classList.contains("brTipOn"));
   mkwEl.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = L.find(y => y.reqId === b.dataset.w); if (x) mkwOpen(x); });
