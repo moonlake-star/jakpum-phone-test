@@ -19,7 +19,7 @@ const VideoSwap = (() => {
       const meta = { decoderConfig: await a.getDecoderConfig() }; let t0 = null;
       for await (const p of new L.EncodedPacketSink(a).packets()) { t0 ??= p.timestamp; await src.add(p.clone({ timestamp: Math.max(0, p.timestamp - t0) }), meta); }
       if (t0 == null) return null;
-      await out.finalize(); return { blob: new Blob([target.buffer], { type: "audio/mp4" }), ext: ".m4a" };
+      await out.finalize(); return { blob: new Blob([target.buffer], { type: "audio/mp4" }), ext: ".m4a", dur: Math.round(await a.computeDuration()) };
     } finally { inp.dispose?.(); }
   }
 
@@ -66,7 +66,7 @@ const VideoSwap = (() => {
       const fmt = new L.Mp4OutputFormat({ fastStart: false });
       if (!fmt.getSupportedVideoCodecs().includes(v.codec)) throw new Error("이 영상 형식은 아직 안 돼요 · WAV로 받아 편집 앱에서 넣어 주세요");
       let codec = null; for (const c of ["aac", "opus"]) if (await L.canEncodeAudio(c, { numberOfChannels: ch.length, sampleRate: sr, bitrate: 256000 })) { codec = c; break; }
-      if (!codec) throw new Error("이 폰은 영상에 소리 넣기를 지원하지 않아요 · WAV로 받아 편집 앱에서 넣어 주세요");
+      if (!codec) throw new Error("이 기기(브라우저)는 영상에 소리 넣기를 지원하지 않아요 · 크롬에서 열거나 WAV로 받아 편집 앱에서 넣어 주세요");
       say("영상 소리와 맞추는 중…"); await new Promise((f) => setTimeout(f, 20));
       const al = align(await original(L, a), lowMono(ch, sr)); if (!al.ok) throw new Error("이 곡을 찍은 영상이 아닌 것 같아요 · 올렸던 영상을 골라 주세요");
       const dur = await v.computeDuration(), k = await sink(L); out = new L.Output({ format: fmt, target: k.target });
