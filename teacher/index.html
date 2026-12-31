@@ -6633,6 +6633,15 @@ function vaPop(n, after) {
 }
 function vaArm() { vaWake(); if (!vaTimer && vaList().length) { vaTimer = setInterval(vaRun, 15000); setTimeout(vaRun, 800); } }
 if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && vaList().length) { vaArm(); vaRun(); } });
+// (12/31 사용자 화면: 진행 줄 아래쪽 '예상 완료 시각'이 팁 줄·아래 탭에 가림) 고정 높이 대신 지금 화면 아래에 실제로 떠 있는 것들(팁·탭·재생 막대·고르기 막대) 바로 위에 놓음 · 화면 끝에도 그만큼 빈 칸
+const MKB_UNDER = "#brTipBar,#botNav,.mini,#mkSelBar,#v2Dock";
+function mkBarPlace() {
+  if (!mkwEl || !mkwEl.isConnected) { clearInterval(mkBarPlace.t); if (document.body.style.marginBottom) document.body.style.marginBottom = ""; return; }
+  const H = document.documentElement.clientHeight || innerHeight; let top = H;
+  for (const e of document.querySelectorAll(MKB_UNDER)) { const q = e.getBoundingClientRect(); if (q.height < 8 || q.width < 8 || q.bottom < H - 160 || q.top < H * 0.45) continue; const c = getComputedStyle(e); if (c.position !== "fixed" || c.visibility === "hidden" || +c.opacity < 0.1) continue; top = Math.min(top, q.top); }
+  const b = Math.round(H - top) + 6 + "px"; if (mkwEl.style.bottom !== b) mkwEl.style.bottom = top < H ? b : "";
+  const m = mkwEl.offsetHeight + 12 + "px"; if (document.body.style.marginBottom !== m) document.body.style.marginBottom = m;
+}
 function mkBarPaint() {
   if (typeof document === "undefined" || !document.body) return;
   const L = mkwList(), now = Date.now(), onProg = progJobId && !$("vMkJob")?.classList.contains("hidden");
@@ -6640,7 +6649,7 @@ function mkBarPaint() {
   const vis = L.filter(x => !(onProg && x.reqId === progJobId));
   const vaP = vaSt ? null : vaProg(), vaN = vaP ? vaP.n : 0, vaId = new Set(vaWait().map(x => x.reqId)); vaPaintP();   // 보정 영상을 기다리는 중
   if (!vis.length && !vaSt && !vaN) { if (mkwEl) { mkwEl.remove(); mkwEl = null; } return; }
-  if (!mkwEl) { mkwEl = document.createElement("div"); mkwEl.id = "mkBar"; document.body.appendChild(mkwEl); }
+  if (!mkwEl) { mkwEl = document.createElement("div"); mkwEl.id = "mkBar"; document.body.appendChild(mkwEl); clearInterval(mkBarPlace.t); mkBarPlace.t = setInterval(mkBarPlace, 400); }
   const D = (x) => mkwData[x.reqId] || {}, run = vis.filter(x => !D(x).err && !D(x).doneAt && !vaId.has(x.reqId)), done = vis.filter(x => D(x).doneAt && !vaId.has(x.reqId)), bad = vis.filter(x => D(x).err);
   const nm = (x) => esc(String(x.title || "메이크업")), row = [];
   if (run.length === 1) { const x = run[0], r = D(x).req, p = mkwPct(r), est = r ? mkEstimate(r) : 0, el = r ? (now - Date.parse(r.requested_at || new Date().toISOString())) / 1000 : 0, left = est - el;
@@ -6651,7 +6660,7 @@ function mkBarPaint() {
   for (const x of bad) row.push(`<button type="button" class="mkbI bad" data-w="${x.reqId}"><span class="mkbR">⚠ <b>${nm(x)}</b><s>눌러서 이유 보기</s><em>실패</em><i>›</i></span></button>`);
   if (vaN) row.push(`<div class="mkbI" id="vaKeepOn" role="status" style="cursor:default;background:#ffc845;border-color:#ffe39a;color:#1a1400;padding:10px 12px"><span class="mkbR" style="margin-bottom:6px"><b>${vaPC() ? "💻" : "📱"} ${esc(vaP.title)}</b><s style="color:#1a1400;font-weight:800">${vaP.pct}%</s></span>${vaBar(vaP.pct, "rgba(0,0,0,.2)")}<span style="display:block;font-size:13px;font-weight:700;margin-top:6px">${esc(vaP.txt)}</span><span style="display:block;font-size:12.5px;margin-top:2px">${vaPC() ? "이 창을 닫지 마세요 · 다른 창은 사용하셔도 됩니다" : "앱을 종료하지 마세요 · 다른 앱은 사용하셔도 됩니다"}</span></div>`);
   if (vaSt) row.push(`<div class="mkbI vaS${vaSt.ok ? " ok" : vaSt.ok === false ? " bad" : ""}" role="status" style="cursor:default"><span class="mkbR">${vaSt.ok ? "✅" : vaSt.ok === false ? "⚠" : "🎬"} <b>${esc(vaSt.title)}</b><s style="white-space:normal;flex:0 1 auto">${esc(vaSt.txt)}</s></span></div>`);
-  mkwEl.innerHTML = row.join(""); mkwEl.classList.toggle("tip", document.body.classList.contains("brTipOn"));
+  mkwEl.innerHTML = row.join(""); mkwEl.classList.toggle("tip", document.body.classList.contains("brTipOn")); mkBarPlace();
   mkwEl.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const x = L.find(y => y.reqId === b.dataset.w); if (x) mkwOpen(x); });
 }
 if (typeof document !== "undefined" && document.createElement) { try { const st = document.createElement("style"); st.textContent = `#mkBar{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));z-index:37;max-width:760px;margin:0 auto;padding:0 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;pointer-events:none}#mkBar.tip{bottom:calc(48px + env(safe-area-inset-bottom))}
