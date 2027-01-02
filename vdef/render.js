@@ -267,7 +267,9 @@
       return s.t < s.wind ? 0 : 1 - sm(s.t, end, end + .22);
     }
     function shot(s) {   // 빛의 용: 여의주에서 나와 방어선을 지나는 때가 엔진의 명중 시각과 같음
-      const L = LOOK[id], b = bolt(); if (!b || s.t < s.wind) return; const t1 = s.start + s.travel * s.end, pre = cl((s.t - s.wind) / Math.max(.01, s.start - s.wind), 0, 1), u = cl((s.t - s.start) / s.travel, 0, s.end + .12), fade = shotFade(s); if (fade <= 0) return;
+      // 금룡의 넓은 섬광과 청룡의 중첩 연사만 감광한다. 적룡·명중 시각은 유지.
+      const strength = id === "gold" ? .8 : id === "blue" ? .68 : 1;
+      const L = LOOK[id], b = bolt(); if (!b || s.t < s.wind) return; const t1 = s.start + s.travel * s.end, pre = cl((s.t - s.wind) / Math.max(.01, s.start - s.wind), 0, 1), u = cl((s.t - s.start) / s.travel, 0, s.end + .12), fade = shotFade(s) * strength; if (fade <= 0) return;
       const hx = s.t < s.start ? mix(g.ox, g.defX, pre) : g.defX + u * (g.endX - g.defX), k = sm((hx - g.ox) / (W * .34), 0, 1), hel = s.helix != null ? Math.sin(s.t * 19 + s.helix) * H * .13 * k : 0, hy = mix(g.oy, H * .52, k) + s.y * k + hel, h = s.h * (.35 + .65 * sm(s.t, s.wind, s.start + .06)), w = h * b.width / b.height, len = Math.min(hx - g.ox, w * 1.5 + H * .2);
       X.globalCompositeOperation = "lighter"; X.lineCap = "round";
       if (s.main || (s.tier > 1 && s.helix == null)) for (const [c, m, a] of [[L.c2, 1.9, .16], [L.c1, 1, .24], [L.c3, .26, .5]]) { const z = X.createLinearGradient(g.ox, 0, hx + 1, 0), r = hex(c); z.addColorStop(0, rgba(r, .1)); z.addColorStop(.7, rgba(r, .7)); z.addColorStop(1, rgba(r, 1)); X.globalAlpha = a * fade; X.strokeStyle = z; X.lineWidth = h * (.2 + s.tier * .05) * m; X.beginPath(); X.moveTo(g.ox, g.oy); X.quadraticCurveTo(mix(g.ox, hx, .4), mix(g.oy, hy, .85), hx - h * .3, hy); X.stroke(); }
@@ -282,7 +284,7 @@
         X.save(); X.translate(x, hy); X.rotate(angle); X.globalCompositeOperation = i ? "lighter" : "source-over";
         X.globalAlpha = fade * (i ? .2 - i * .045 : 1); X.drawImage(b, -w * .93, -height * .52, w, height); X.restore();
       }
-      if (s.t < t1) { sparks(hx - h * .3, hy, s.main ? 4 : 1, L.c1, H * .5); if (s.main && rnd() < .4) add({ k: "boom", x: hx - h * rnd(.5, 1.5), y: hy + rnd(-.34, .34) * h, s: h * rnd(.3, .55), pal: L.pal, life: .4, r: rnd(TAU), a: .42 }); }
+      if (s.t < t1) { sparks(hx - h * .3, hy, s.main ? 4 : 1, L.c1, H * .5); if (s.main && rnd() < .4) add({ k: "boom", x: hx - h * rnd(.5, 1.5), y: hy + rnd(-.34, .34) * h, s: h * rnd(.3, .55), pal: L.pal, life: .4, r: rnd(TAU), a: .42 * strength }); }
     }
     function swirl(dt) {   // 창해회오리
       const L = LOOK[id]; vortex.t += dt; const v = vortex.t / vortex.life, vx = mix(g.defX, W, .55), vy = H * .42, a = sm(v, .12, .3) * (1 - sm(v, .72, 1)), R = H * (.2 + .62 * sm(v, .1, .7)); X.globalCompositeOperation = "lighter"; spr(soft("#2a8cff"), vx, vy, R * 3.2, R * 2.2, .75 * a);
@@ -327,6 +329,8 @@
       fps.push(dt); fpsT += dt; if (fps.length > 5 && fpsT > .8) { const m = fpsT / fps.length; fps = []; fpsT = 0; if (m > .0235 && (q > .5 || dprNow > 1)) { const f = m > .045 ? .6 : .85; q = Math.max(.4, q * f); cap = Math.max(1, dprNow * f); resize(W, H); } }   // 느린 폰: 해상도·알갱이를 줄임
       const vd = dt * (slow > 0 ? .35 : 1), L = LOOK[id], eng = st.eng; if (slow > 0) slow -= dt; T += vd; vdt = st.paused ? 0 : vd;   // 느린 화면은 그림에만 — 엔진·소리 분석 시계와 무관
       if (!st.paused) later.forEach((x) => { x.t -= dt; if (x.t <= 0) x.f(); }); prune(later, (x) => x.t <= 0);
+      // 세 번째 성공 프레임에 여의주·불씨 셋을 발사 안내와 동시에 밝힌다.
+      if (id === "red" && st.ready) orbE = st.E;
       orbE += (st.E - orbE) * (st.E < orbE - 40 ? 1 : 1 - Math.exp(-dt * 14)); shake *= Math.exp(-dt * 7.5); zoom *= Math.exp(-dt * 3); hurt = Math.max(0, hurt - dt * 2.6); wind = Math.max(0, wind - dt * 5); dim = Math.max(0, dim - dt * .7); wob = Math.max(0, wob - dt * 3); eyeUp = Math.max(0, eyeUp - dt); roar = st.beam ? .2 : Math.max(0, roar - dt); beamOn = st.beam ? Math.min(1, beamOn + dt * 7) : Math.max(0, beamOn - dt * 5); beamQ += ((st.quality == null ? .7 : st.quality / 100) - beamQ) * .1;
       X.setTransform(dprNow, 0, 0, dprNow, 0, 0); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; X.save(); g.sx = rnd(-1, 1) * shake; g.sy = rnd(-1, 1) * shake * .7; X.translate(g.sx, g.sy); if (zoom > .0005) { X.translate(g.ox, g.oy); X.scale(1 + zoom, 1 + zoom); X.translate(-g.ox, -g.oy); }
       const bg = A(hero ? "bg" : field) || A(hero ? "bg" : "night"); if (bg) { const r = bg.width / bg.height, h = Math.max(hero ? H * 1.03 : (g.wall + 30 * g.s) * 1.02, W * 1.02 / r), w = h * r; X.drawImage(bg, W * 1.01 - w + Math.sin(T * .05) * H * .012, hero ? -H * .012 : g.wall + 30 * g.s - h, w, h); } else { X.fillStyle = "#15183a"; X.fillRect(-20, -20, W + 40, H + 40); }

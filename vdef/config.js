@@ -138,6 +138,7 @@
     blue: { width: { easy: 1, normal: 1, hard: 2, master: 4, legend: 2, myth: 3, beyond: 4 }, widthEase: .06, tough: { normal: 1.15, hard: 1.45, master: 1.45, legend: 1.95, myth: 2, beyond: 2.1 }, tolMul: { hard: .95, legend: .88, myth: .82, beyond: .76 }, rateHz: [1.2, 10], rateRef: 5, rateMul: [.75, 1.1], ratePow: .3, evenMul: [.2, 1.2], fitMul: [.4, 1.15], minCycles: 2, minQuality: { easy: 50, normal: 54, hard: 57, master: 60, legend: 59, myth: 61, beyond: 62 }, ampRatio: [.4, 1.6], centerTol: [30, 35], reach: [35, 15],
       slowdownFloor: .75, maxGapRatio: .12, straightMaxCents: 12, centerSeconds: .6, detectHz: [1.2, 12] },
     /* ↑ (12/18 사용자 '주기가 느려도 차오르게 · 속도보다 위 음과 아래 음을 균일하게 오가는 것이 더 중요') 예전엔 빠르기가 0.3~2배로 가장 컸음 → 고르기(evenMul: 한 번 한 번의 길이와 폭이 얼마나 같은가) 0.2~1.2배, 두 음에 정확히 닿기(fitMul) 0.4~1.15배, 빠르기는 0.75~1.1배로 거의 덤 */
+    // 적룡 여섯 난이도의 일반 요괴·보스 체력만 이전의 1.5배로 조정. 발성 간격과 이동 속도는 유지.
     red: { segmentCloseSeconds: .1, pulseSlackSeconds: [.07, .1], connectConfirmSeconds: .3, beamPitchOffMultiplier: .8, waitHintSeconds: 4,
       spreadFloor: { hi: 2.5, band: 2.5, tilt: 4, h1h2: 4 }, zeroAtSpreads: 4, minFeatureSeconds: .09, minPulseSeconds: .1, minReliable: 2, clipRatio: .004, minSnr: 2.2, refSemitones: 2, warnBelow: 65,
       
@@ -149,7 +150,7 @@
          (12/18 사용자 '적룡 숨 섞인 소리도 더 잘 걸러줘') 방금 두 소리의 평균이 내 소리의 firmPair 아래로 내려가거나(한 번 흔들린 건 봐줌) 혼자 firmOwn 아래면 공기가 샌 소리. 가수 '아' 556개: 숨 섞인 소리 통과 48·65·40% → 16·47·6%, 또렷한 소리 97·93·99% → 92·88·94%(판정만 계산). 세 번째는 받아 주는 규칙까지 넣은 실제 흐름: 숨 84·74·61 → 42·60·31%, 또렷 100·95·98 → 95·91·96%
          (12/18 사용자 녹음) 바르게 낸 “아!” 15번도 자기 위쪽 값의 0.3배까지 흔들려서 firmOwn .6 → .25(숨 섞인 소리는 0.1배 안팎이라 그대로 걸러짐)
          난이도 = 길게 이을수록 세지는 불꽃(beamRamp초에 걸쳐 rampFrom→1) · 요괴 */
-      firmOwn: .1, firmPair: .4, firmNear: 2, firmAir: .2, firmAirNow: .4, firmLate: [2, 5], firmBeam: [.1, .4], firmWeak: .35, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1, normal: 1.2, hard: 1.4, legend: 1.8, myth: 2.2, beyond: 2.7 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
+      firmOwn: .1, firmPair: .4, firmNear: 2, firmAir: .2, firmAirNow: .4, firmLate: [2, 5], firmBeam: [.1, .4], firmWeak: .35, firmWarn: .3, firmLearn: 3, firmKeep: 24, firmTop: .75, firmTip: .25, rampFrom: .5, walk: .9, tough: { easy: 1.5, normal: 1.8, hard: 2.1, legend: 2.7, myth: 3.3, beyond: 4.05 }, easeAfter: 2, easeCents: 250, loudOver: 1.7,   // walk 요괴 걸음(모든 난이도) · tough 요괴 맷집(높을수록 같은 톤으로 더 길게 이어야 이김) · easeAfter번 이어서 못 세면 다음은 넉넉히 세어 줌(크게 내려고 애쓰지 않게) · loudOver 자기 처음 크기의 이 배를 넘으면 '편한 크기로' 안내(세기에는 이득 없음)
       hissRatio: .35,
       ear: { hz: [50, 1000], conf: .6, near: .12, sub: 2.5, subKeep: 3, subUp: .75, sure: .6, hold: .25, fade: .5, back: .12, minVoiced: 2, holdMax: .3 } },   // 짧은 “아!”를 알아듣는 귀(voice.js shortEar). hold 방금 크기의 이 비율까지는 이어진 소리 · holdMax 음을 놓친 채 크기만으로 이어 줄 최대 시간(초)
     /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양. count 전체 수 배율 · by 여럿을 한 번에 맞히는 용(청룡·적룡)은 더 많이 · pack 한 떼의 수[첫 웨이브, 최대] · stagger 같은 떼 안의 간격(초) · most 청룡·적룡이 한 번에 맞히는 수(앞에 온 것부터. 화면 전체를 맞히면 몰려와도 어려워지지 않음)
