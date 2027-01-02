@@ -1603,7 +1603,13 @@ function openRhythmLesson(x) {
   let lesson, ly;
   const close = () => { if (!lesson || lesson.canLeave()) ly.close(); };
   function dispose(back) {
-    if (back && lesson && !lesson.canLeave()) { ly = Brand.layer(dispose); return; }
+    if (back && lesson && !lesson.canLeave()) {
+      // Brand.popVisible은 부모 본문이 그대로이면 빈 기록으로 보고 다시 뒤로 간다.
+      // 취소 시 창이 남아 있음을 부모에도 표시해 확인창이 다시 뜨지 않게 한다.
+      frame.setAttribute("title", "리듬 훈련 · 녹음 유지 중");
+      ly = Brand.layer(dispose);
+      return;
+    }
     try { lesson?.shutdown(); } finally { frame.remove(); from?.focus?.({ preventScroll: true }); }
   }
   frame.onload = () => {

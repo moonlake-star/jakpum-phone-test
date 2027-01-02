@@ -45,3 +45,31 @@ assert.strictEqual(messages[0].data.length,90);
 assert.ok(Math.abs(messages[0].data[0]-.464)<.001);
 assert.ok(messages[1].done);
 console.log("rhythm-lesson OK");
+
+// A cancelled Back must not trigger Brand's automatic skip of unchanged parent DOM.
+let JSDOM;
+try { ({JSDOM}=require("jsdom")); } catch { console.log("rhythm back: jsdom 없음"); }
+if (JSDOM) (async()=>{
+  const dom=new JSDOM("<!doctype html><body></body>",{url:"https://example.test/teacher/",runScripts:"outside-only",pretendToBeVisual:true});
+  const w=dom.window;
+  try {
+    w.eval(fs.readFileSync(__dirname+"/../brand.js","utf8"));
+    w.pauseOthers=()=>{};
+    w.eval(page.slice(page.indexOf("function openRhythmLesson("),page.indexOf("// (11/05 사용자) 선생님도 발성")));
+    w.openRhythmLesson();
+    const frame=w.document.getElementById("rhythmLesson");
+    let prompts=0, close, exited=0;
+    frame.contentWindow.rhythmLesson={attach:f=>{close=f;},canLeave:()=>++prompts>2,shutdown:()=>exited++};
+    frame.onload();
+    for(const n of [1,2]){
+      w.history.back();
+      await new Promise(resolve=>setTimeout(resolve,410));
+      assert.strictEqual(prompts,n);
+      assert.ok(frame.isConnected);
+    }
+    close();
+    assert.strictEqual(exited,1);
+    assert.ok(!frame.isConnected);
+    console.log("rhythm back OK");
+  }finally{w.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
