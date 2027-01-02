@@ -232,10 +232,33 @@
       X.strokeStyle = "#fff0c8"; X.lineCap = X.lineJoin = "round"; X.lineWidth = H * .012; for (let k = 0; k < 6; k++) { const u = (k / 6 + T * .32) % 1, x = x0 + len * u, y = yy(u), r = ht(u) * .5; X.globalAlpha = a * Math.sin(Math.PI * u) * .9; X.beginPath(); X.moveTo(x - r * .5, y - r); X.lineTo(x + r * .5, y); X.lineTo(x - r * .5, y + r); X.stroke(); }   // 앞으로 흐르는 화살
       X.globalAlpha = 1;
     }
+    // 같은 장면의 불꽃 결만 몸 위에 얇게 겹친다. 공격 또는 피격 동작은 다시 실행하지 않는다.
+    const frontFlames = [];
+    function drawFrontFlames() {
+      if (!frontFlames.length) return;
+      const b = bolt();
+      for (const { x, y, angle, w, h, a, beam } of frontFlames) {
+        X.save(); X.translate(x, y); X.rotate(angle); X.globalCompositeOperation = "source-over"; X.globalAlpha = a;
+        if (beam) X.drawImage(b, 0, 0, b.width * .74, b.height, -w * .5, -h * .5, w, h);
+        else X.drawImage(b, -w * .93, -h * .52, w, h);
+        X.restore();
+      }
+    }
     function drawBeam() {   // 적룡 브레스: 기준음색 유지도에 따라 폭이 달라짐
       const L = LOOK[id], sh = sheet(L.pal); if (!sh) return; const x0 = g.mx - H * .03, y0 = g.my, y1 = H * .52, len = (W * 1.06 - x0) * reach, wd = H * (.075 + .1 * beamQ) * beamOn, at = (u) => [x0 + len * u, mix(y0, y1, sm(u, 0, .5)) + Math.sin(u * 9 - T * 11) * wd * .12];
       X.globalCompositeOperation = "source-over"; for (let i = 0; i < 26; i++) { const u = (i / 26 + T * .95) % 1, p = at(u), s = wd * (1.5 + u * 2.6) * (1 + .2 * Math.sin(i * 5 + T * 20)); cell(sh, 10 + (i * 7 + T * 24) % 8, p[0], p[1] + Math.sin(i * 2.4) * wd * .34, s * 1.35, i * 1.3, .85 * beamOn); }
-      const b = bolt(); if (b) { const bw = b.width * .74, h = wd * 3.1, w = h * bw / b.height; for (let k = 0; k < 6; k++) { const u = (k / 6 + T * 1.5) % 1, p = at(u), q2 = at(Math.min(1, u + .04)); X.save(); X.translate(p[0], p[1]); X.rotate(Math.atan2(q2[1] - p[1], q2[0] - p[0] + .01)); X.globalAlpha = Math.sin(Math.PI * Math.min(1, u * 1.15 + .08)) * .95 * beamOn; X.drawImage(b, 0, 0, bw, b.height, -w * .5, -h * .5, w, h); X.restore(); } }   // 흐르는 불꽃 결
+      const b = bolt();
+      if (b) {
+        const bw = b.width * .74, h = wd * 3.1, w = h * bw / b.height;
+        for (let k = 0; k < 6; k++) {
+          const u = (k / 6 + T * 1.5) % 1, p = at(u), q2 = at(Math.min(1, u + .04));
+          const angle = Math.atan2(q2[1] - p[1], q2[0] - p[0] + .01);
+          const a = Math.sin(Math.PI * Math.min(1, u * 1.15 + .08)) * beamOn;
+          X.save(); X.translate(p[0], p[1]); X.rotate(angle); X.globalAlpha = a * .95;
+          X.drawImage(b, 0, 0, bw, b.height, -w * .5, -h * .5, w, h); X.restore();
+          if (k % 2 === 0) frontFlames.push({ x: p[0], y: p[1], angle, w, h, a: a * .16, beam: true });
+        }
+      }
       X.globalCompositeOperation = "lighter"; X.lineCap = X.lineJoin = "round"; for (let k = 0; k < 4; k++) for (const [c, w, a] of [[L.c1, .2, .22], ["#fff0bc", .055, .8]]) { X.strokeStyle = c; X.globalAlpha = a * beamOn; X.lineWidth = wd * w; X.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30, p = at(u), y = p[1] + Math.sin(u * (13 + k * 3) - T * (17 + k * 2) + k * 1.7) * wd * .34 * sm(u, 0, .25); i ? X.lineTo(p[0], y) : X.moveTo(p[0], y); } X.stroke(); }
       spr(soft(L.c1), x0, y0, H * .5, H * .5, .6 * beamOn); if (rnd() < .6) { const p = at(rnd()); sparks(p[0], p[1], 2, L.c3, H * .5); }
     }
@@ -250,7 +273,15 @@
       if (s.main || (s.tier > 1 && s.helix == null)) for (const [c, m, a] of [[L.c2, 1.9, .16], [L.c1, 1, .24], [L.c3, .26, .5]]) { const z = X.createLinearGradient(g.ox, 0, hx + 1, 0), r = hex(c); z.addColorStop(0, rgba(r, .1)); z.addColorStop(.7, rgba(r, .7)); z.addColorStop(1, rgba(r, 1)); X.globalAlpha = a * fade; X.strokeStyle = z; X.lineWidth = h * (.2 + s.tier * .05) * m; X.beginPath(); X.moveTo(g.ox, g.oy); X.quadraticCurveTo(mix(g.ox, hx, .4), mix(g.oy, hy, .85), hx - h * .3, hy); X.stroke(); }
       for (let i = 0; i < s.rib; i++) ribbon(hx - h * .3, hy, len * 1.25, h * (.28 + i * .07), h * .085, i * 2.1 + (s.helix || 0), i % 2 ? L.c2 : L.c1, .85 * fade, 6 + i * 2);
       spr(soft(L.c1), hx - h * .2, hy, h * 2.4, h * 1.6, (s.main ? .42 : .2) * fade);
-      for (let i = 3; i >= 0; i--) { const x = hx - i * h * .16; if (x < g.ox - h * .4) continue; const sq = 1 + Math.sin(s.t * 40 + i) * .03; X.save(); X.translate(x, hy); X.rotate(Math.atan2(hel * .3, H)); X.globalCompositeOperation = i ? "lighter" : "source-over"; X.globalAlpha = fade * (i ? .2 - i * .045 : 1); X.drawImage(b, -w * .93, -h * .52 * sq, w, h * sq); X.restore(); }
+      const angle = Math.atan2(hel * .3, H);
+      for (let i = 3; i >= 0; i--) {
+        const x = hx - i * h * .16; if (x < g.ox - h * .4) continue;
+        const height = h * (1 + Math.sin(s.t * 40 + i) * .03);
+        // 잔상 하나만 앞으로 보낸다. 청룡은 최대 9발이 겹쳐 더 약하게 비춘다.
+        if (i === 1) { frontFlames.push({ x, y: hy, angle, w, h: height, a: fade * (s.helix == null ? .15 : .075) }); continue; }
+        X.save(); X.translate(x, hy); X.rotate(angle); X.globalCompositeOperation = i ? "lighter" : "source-over";
+        X.globalAlpha = fade * (i ? .2 - i * .045 : 1); X.drawImage(b, -w * .93, -height * .52, w, height); X.restore();
+      }
       if (s.t < t1) { sparks(hx - h * .3, hy, s.main ? 4 : 1, L.c1, H * .5); if (s.main && rnd() < .4) add({ k: "boom", x: hx - h * rnd(.5, 1.5), y: hy + rnd(-.34, .34) * h, s: h * rnd(.3, .55), pal: L.pal, life: .4, r: rnd(TAU), a: .42 }); }
     }
     function swirl(dt) {   // 창해회오리
@@ -292,6 +323,7 @@
 
     /* st = { eng|null, E, beam, quality, unstable 0~1, charging } */
     function frame(dt, st) {
+      frontFlames.length = 0;
       fps.push(dt); fpsT += dt; if (fps.length > 5 && fpsT > .8) { const m = fpsT / fps.length; fps = []; fpsT = 0; if (m > .0235 && (q > .5 || dprNow > 1)) { const f = m > .045 ? .6 : .85; q = Math.max(.4, q * f); cap = Math.max(1, dprNow * f); resize(W, H); } }   // 느린 폰: 해상도·알갱이를 줄임
       const vd = dt * (slow > 0 ? .35 : 1), L = LOOK[id], eng = st.eng; if (slow > 0) slow -= dt; T += vd; vdt = st.paused ? 0 : vd;   // 느린 화면은 그림에만 — 엔진·소리 분석 시계와 무관
       if (!st.paused) later.forEach((x) => { x.t -= dt; if (x.t <= 0) x.f(); }); prune(later, (x) => x.t <= 0);
@@ -322,8 +354,9 @@
       particles(vd, false); shots.forEach((s) => { s.t += dt; shot(s); }); prune(shots, (s) => s.t > 1.5);   // 빛의 용은 폭발보다 앞에
       X.globalCompositeOperation = "lighter"; X.lineJoin = "round"; arcs.forEach((a) => { a.t += vd; if (a.t < a.life) zap(a); }); prune(arcs, (a) => a.t >= a.life); X.globalCompositeOperation = "source-over";
       pows.forEach((p) => { p.t += dt; drawPow(p); }); prune(pows, (p) => p.t > .62);
-      // 브레스·연사·폭발 앞에 살아 있는 요괴를 한 번만 그리고, 이름표는 모든 효과 뒤에 얹는다.
+      // 주 공격 → 살아 있는 요괴 → 옅은 불꽃 결 → 화면 효과 → 이름과 체력 막대.
       const labels = eng && eng.S.enemies.filter((e) => e.hp > 0).sort((a, b) => SIZE[b.kind] - SIZE[a.kind] || b.x - a.x).map(enemy);
+      drawFrontFlames();
       X.fillStyle = "#ff9fd2"; petals.forEach((p) => { p.x = wrap(p.x - p.v * 1.5 * vd, W + 40); p.y = wrap(p.y + p.v * vd, H + 20); p.a += p.w * vd; X.save(); X.translate(p.x - 20, p.y - 10); X.rotate(p.a); X.scale(1, .45 + .4 * Math.sin(p.a * 1.7)); X.globalAlpha = .75; X.beginPath(); X.ellipse(0, 0, p.s, p.s * .6, 0, 0, TAU); X.fill(); X.restore(); });
       X.textAlign = "center"; X.lineWidth = H * .012; X.strokeStyle = "#2a0f33"; X.fillStyle = "#ffe9a0"; nums.forEach((n) => { n.t += vd; X.globalAlpha = 1 - sm(n.t, .35, .8); X.font = `800 ${H * .052 * (1 + .5 * (1 - sm(n.t, 0, .12)))}px Jua,sans-serif`; const y = n.y - n.t * H * .1; X.strokeText(n.v, n.x, y); X.fillText(n.v, n.x, y); }); prune(nums, (n) => n.t > .8);
       if (flash || st.low) {
