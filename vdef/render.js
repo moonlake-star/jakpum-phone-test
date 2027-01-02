@@ -206,14 +206,24 @@
       X.globalCompositeOperation = "lighter"; spr(soft(tc2), x, y, p.s * 1.9, p.s * 1.7, .36 * a); X.globalCompositeOperation = "source-over"; const wh = e.hurt > 0 ? white(src) : null;
       const face = () => {
       if (boss) { const tg = e.snap > T ? e.bend : 0; e.tilt = (e.tilt || 0) + (tg - (e.tilt || 0)) * (1 - Math.exp(-vdt * (tg ? 17 : 5.5))); X.save(); if (e.tilt > .002) { X.translate(x + w * .3, y + h * .22); X.rotate(e.tilt); X.translate(-x - w * .3, -y - h * .22); }   /* (12/18 사용자) 맞으면 고개가 뒤로 40도(25도에서 더) 꺾이며 밀리고, 표정과 함께 돌아온 뒤 다시 전진 */
-        for (let i = 0; i < 4; i++) trail(x + w * .12, y - h * .3 + i * h * .2, p.s * (.5 - i * .03), "boss", e.seed + i * 1.7, a * .85); const fk = ow > 0 ? sm(ow, .1, .5) : 1, i0 = A(src); for (const [m, k] of ow > 0 ? [[i0, 1 - fk], [im, fk]] : [[i0, 1]]) if (k > .01) { X.globalCompositeOperation = "source-over"; spr(m, x, y, w, h, a * .42 * k); X.globalCompositeOperation = "lighter"; spr(m, x, y, w, h, a * .8 * k); } if (wh) spr(wh, x, y, w, h, Math.max(0, e.hurt - .13) * 4 * a); X.globalCompositeOperation = "lighter"; spr(soft(tc), x - .09 * w, y - .01 * h, p.s * .5, p.s * .3, (.55 + .25 * Math.sin(T * 3 + e.seed)) * a); X.restore(); }
+        for (let i = 0; i < 4; i++) trail(x + w * .12, y - h * .3 + i * h * .2, p.s * (.5 - i * .03), "boss", e.seed + i * 1.7, a * .85);
+        // 불꽃이 겹치면 반투명 보스의 얼굴을 더 진하게, 더하는 빛은 약하게.
+        const cover = shots.reduce((v, s) => Math.max(v, shotFade(s)), beamOn);
+        const fk = ow > 0 ? sm(ow, .1, .5) : 1, i0 = A(src); for (const [m, k] of ow > 0 ? [[i0, 1 - fk], [im, fk]] : [[i0, 1]]) if (k > .01) { X.globalCompositeOperation = "source-over"; spr(m, x, y, w, h, a * mix(.42, .96, cover) * k); X.globalCompositeOperation = "lighter"; spr(m, x, y, w, h, a * mix(.8, .26, cover) * k); } if (wh) spr(wh, x, y, w, h, Math.max(0, e.hurt - .13) * 4 * a); X.globalCompositeOperation = "lighter"; spr(soft(tc), x - .09 * w, y - .01 * h, p.s * .5, p.s * .3, (.55 + .25 * Math.sin(T * 3 + e.seed)) * a); X.restore(); }
       else if (e.kind === "giant") {   // 이어진 음표 둘: 높이가 어긋나고 이음줄도 휘청임
         const s2 = p.s * .82, up = Math.sin(T * 2.7 + e.seed) * p.s * .07; trail(x + p.s * .5, y + p.s * .1, p.s * .55, "giant", e.seed, a); const n2 = note(im, x + p.s * .36, y + p.s * .1 - up, s2 * .8, "giant", e.seed + 2, a, 0, .12), n1 = note(im, x - p.s * .2, y + p.s * .24 + up, s2, "giant", e.seed, a, 0, -.06); for (const o of [0, .13]) { const bm = []; for (let i = 0; i <= 12; i++) { const u = i / 12; bm.push([mix(n1.top[0], n2.top[0], u), mix(n1.top[1], n2.top[1], u) + o * p.s + shaky(u, e.seed, .6) * p.s * .05]); } line(bm, [[tc, p.s * .12, .25 * a, "lighter"], [tc, p.s * .085, .9 * a], ["#2a0c58", p.s * .062, a], ["#7a2cff", p.s * .026, .8 * a, "lighter"]]); } if (wh) spr(wh, x - p.s * .2, y + p.s * .24 + up, s2 * .65, s2 * .62, Math.max(0, e.hurt - .13) * 4 * a);
       } else { trail(x + p.s * .22, hy, p.s, e.kind, e.seed, a); if (e.kind === "armored") sharp(x + p.s * .04, hy - p.s * .02, p.s * 1.05, a, e.seed); note(im, x, hy, p.s, e.kind, e.seed, a, e.kind === "swift" ? 2 : 1); if (wh) spr(wh, x, hy, p.s * .65, p.s * .62, Math.max(0, e.hurt - .13) * 4 * a); }
       }; ow > 0 ? squash(x, boss ? y : hy, ow * ow * (boss ? .55 : 1), face) : face();
-      const [tx, ty] = boss ? [x - w * .12, y + h * .42] : e.kind === "giant" ? [x + p.s * .05, y + p.s * .5] : [x, hy + p.s * .33]; tagOf(e, tx, ty, a);   // 이름, 그 바로 위가 체력 막대(12/18 사용자 '에너지 바가 글씨 바로 위에')
-      X.globalCompositeOperation = "source-over"; if (e.hp < e.max || e.kind === "boss") { const bw = Math.max(H * .09, p.s * .62), bh = Math.max(3.5, H * .012), bx = tx - bw / 2, by = ty - bh - H * .004, v = bw * e.hp / e.max; X.globalAlpha = a; X.fillStyle = "#14091f"; X.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3); X.fillStyle = "#4a1a3c"; X.fillRect(bx, by, bw, bh); X.fillStyle = "#ff6a8c"; X.fillRect(bx, by, v, bh); X.fillStyle = "rgba(255,255,255,.4)"; X.fillRect(bx, by, v, bh * .4); }
-      X.globalAlpha = 1; if (e.knock > 0) e.knock -= .016;
+      const [tx, ty] = boss ? [x - w * .12, y + h * .42] : e.kind === "giant" ? [x + p.s * .05, y + p.s * .5] : [x, hy + p.s * .33];
+      // 반동을 적용한 이번 프레임의 위치를 그대로 사용한다. 몸과 이름을 그릴 때 반동이 두 번 줄지 않게 한다.
+      X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; if (e.knock > 0) e.knock -= .016;
+      return { e, tx, ty, a, s: p.s };
+    }
+    function enemyLabel(label) {
+      if (!label) return;   // 아직 그림을 받지 못한 요괴
+      const { e, tx, ty, a, s } = label;
+      tagOf(e, tx, ty, a);   // 이름 바로 위에 체력 막대
+      X.globalCompositeOperation = "source-over"; if (e.hp < e.max || e.kind === "boss") { const bw = Math.max(H * .09, s * .62), bh = Math.max(3.5, H * .012), bx = tx - bw / 2, by = ty - bh - H * .004, v = bw * e.hp / e.max; X.globalAlpha = a; X.fillStyle = "#14091f"; X.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3); X.fillStyle = "#4a1a3c"; X.fillRect(bx, by, bw, bh); X.fillStyle = "#ff6a8c"; X.fillRect(bx, by, v, bh); X.fillStyle = "rgba(255,255,255,.4)"; X.fillRect(bx, by, v, bh * .4); }
     }
     /* (12/18 사용자 '셋이 차면 긴 음으로 공격할 수 있음을 알기 어렵다') 불꽃 길: 셋이 차면 입안에 불이 타오르고 입에서 요괴까지 길이 열림. 소리를 이으면 그 길이 불꽃으로 채워짐 */
     function lane(a) {
@@ -229,8 +239,12 @@
       X.globalCompositeOperation = "lighter"; X.lineCap = X.lineJoin = "round"; for (let k = 0; k < 4; k++) for (const [c, w, a] of [[L.c1, .2, .22], ["#fff0bc", .055, .8]]) { X.strokeStyle = c; X.globalAlpha = a * beamOn; X.lineWidth = wd * w; X.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30, p = at(u), y = p[1] + Math.sin(u * (13 + k * 3) - T * (17 + k * 2) + k * 1.7) * wd * .34 * sm(u, 0, .25); i ? X.lineTo(p[0], y) : X.moveTo(p[0], y); } X.stroke(); }
       spr(soft(L.c1), x0, y0, H * .5, H * .5, .6 * beamOn); if (rnd() < .6) { const p = at(rnd()); sparks(p[0], p[1], 2, L.c3, H * .5); }
     }
+    function shotFade(s) {
+      const end = s.start + s.travel * s.end;
+      return s.t < s.wind ? 0 : 1 - sm(s.t, end, end + .22);
+    }
     function shot(s) {   // 빛의 용: 여의주에서 나와 방어선을 지나는 때가 엔진의 명중 시각과 같음
-      const L = LOOK[id], b = bolt(); if (!b || s.t < s.wind) return; const t1 = s.start + s.travel * s.end, pre = cl((s.t - s.wind) / Math.max(.01, s.start - s.wind), 0, 1), u = cl((s.t - s.start) / s.travel, 0, s.end + .12), fade = 1 - sm(s.t, t1, t1 + .22); if (fade <= 0) return;
+      const L = LOOK[id], b = bolt(); if (!b || s.t < s.wind) return; const t1 = s.start + s.travel * s.end, pre = cl((s.t - s.wind) / Math.max(.01, s.start - s.wind), 0, 1), u = cl((s.t - s.start) / s.travel, 0, s.end + .12), fade = shotFade(s); if (fade <= 0) return;
       const hx = s.t < s.start ? mix(g.ox, g.defX, pre) : g.defX + u * (g.endX - g.defX), k = sm((hx - g.ox) / (W * .34), 0, 1), hel = s.helix != null ? Math.sin(s.t * 19 + s.helix) * H * .13 * k : 0, hy = mix(g.oy, H * .52, k) + s.y * k + hel, h = s.h * (.35 + .65 * sm(s.t, s.wind, s.start + .06)), w = h * b.width / b.height, len = Math.min(hx - g.ox, w * 1.5 + H * .2);
       X.globalCompositeOperation = "lighter"; X.lineCap = "round";
       if (s.main || (s.tier > 1 && s.helix == null)) for (const [c, m, a] of [[L.c2, 1.9, .16], [L.c1, 1, .24], [L.c3, .26, .5]]) { const z = X.createLinearGradient(g.ox, 0, hx + 1, 0), r = hex(c); z.addColorStop(0, rgba(r, .1)); z.addColorStop(.7, rgba(r, .7)); z.addColorStop(1, rgba(r, 1)); X.globalAlpha = a * fade; X.strokeStyle = z; X.lineWidth = h * (.2 + s.tier * .05) * m; X.beginPath(); X.moveTo(g.ox, g.oy); X.quadraticCurveTo(mix(g.ox, hx, .4), mix(g.oy, hy, .85), hx - h * .3, hy); X.stroke(); }
@@ -287,7 +301,7 @@
       const sk = A("smoke"); if (sk) { const z = sk.height; X.globalCompositeOperation = "lighter"; fog.forEach((f) => { f.x = wrap(f.x + f.v * vd + f.s, W + f.s * 2) - f.s; X.globalAlpha = f.a * .45; X.drawImage(sk, f.f * z, 0, z, z, f.x - f.s, f.y - f.s * .3, f.s * 2, f.s * .6); }); X.globalCompositeOperation = "source-over"; }
       const wl = A("wall"); if (wl && !hero) { const s = g.s, w = wl.width * s, h = wl.height * s; X.globalAlpha = 1; if (g.wall + h < H + 30) X.drawImage(wl, 4, wl.height - 3, wl.width - 8, 2, -30, g.wall + h - 2, W + 60, H); for (let x = -w * .3; x < W + 30; x += w) X.drawImage(wl, x, g.wall, w + .7, h); }
       if (dim > 0) { X.globalAlpha = Math.min(.62, dim); X.fillStyle = L.dim; X.fillRect(-30, -30, W + 60, H + 60); X.globalAlpha = 1; } if (vortex) swirl(vd);
-      particles(vd, true); if (eng) eng.S.enemies.filter((e) => e.hp > 0).sort((a, b) => SIZE[b.kind] - SIZE[a.kind] || b.x - a.x).forEach(enemy);
+      particles(vd, true);
       if (hero) { const ia = A(id + "_a"), ic = A(id + "_ac"), R = g.or * (.34 + .72 * Math.pow(orbE / 100, .8)); X.globalCompositeOperation = "lighter"; spr(soft(L.c1), g.ox + g.or, g.oy - g.or, H * 1.25, H * 1.1, .12 + orbE / 100 * .25); X.globalCompositeOperation = "source-over"; if (ia) dragon0(ia, 1); X.globalCompositeOperation = "lighter"; spr(soft(L.eye), g.ex, g.ey, H * .2, H * .13, .35 + .15 * Math.sin(T * 2) + eyeUp * .9); X.globalCompositeOperation = "source-over"; orb0(g.ox, g.oy, R, orbE); if (ic) { X.globalAlpha = 1; X.drawImage(ic, g.x0, g.y0, ic.width * g.s, ic.height * g.s); } X.globalCompositeOperation = "lighter"; spr(soft(L.c1), g.ox, g.oy, R * 3.2, R * 3.2, orbE / 100 * .32); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; } else {
       /* 용 */
       const ia = A(id + "_n"), rk = sm(roar, 0, .16); X.globalCompositeOperation = "lighter"; spr(soft(L.ring), g.ox, g.oy - g.or * 1.4, H * 1.2, H, .12 + orbE / 100 * .22); X.globalCompositeOperation = "source-over"; if (ia) dragon(pain > T && wince(id + "_n") || ia, 1);
@@ -308,10 +322,19 @@
       particles(vd, false); shots.forEach((s) => { s.t += dt; shot(s); }); prune(shots, (s) => s.t > 1.5);   // 빛의 용은 폭발보다 앞에
       X.globalCompositeOperation = "lighter"; X.lineJoin = "round"; arcs.forEach((a) => { a.t += vd; if (a.t < a.life) zap(a); }); prune(arcs, (a) => a.t >= a.life); X.globalCompositeOperation = "source-over";
       pows.forEach((p) => { p.t += dt; drawPow(p); }); prune(pows, (p) => p.t > .62);
+      // 브레스·연사·폭발 앞에 살아 있는 요괴를 한 번만 그리고, 이름표는 모든 효과 뒤에 얹는다.
+      const labels = eng && eng.S.enemies.filter((e) => e.hp > 0).sort((a, b) => SIZE[b.kind] - SIZE[a.kind] || b.x - a.x).map(enemy);
       X.fillStyle = "#ff9fd2"; petals.forEach((p) => { p.x = wrap(p.x - p.v * 1.5 * vd, W + 40); p.y = wrap(p.y + p.v * vd, H + 20); p.a += p.w * vd; X.save(); X.translate(p.x - 20, p.y - 10); X.rotate(p.a); X.scale(1, .45 + .4 * Math.sin(p.a * 1.7)); X.globalAlpha = .75; X.beginPath(); X.ellipse(0, 0, p.s, p.s * .6, 0, 0, TAU); X.fill(); X.restore(); });
       X.textAlign = "center"; X.lineWidth = H * .012; X.strokeStyle = "#2a0f33"; X.fillStyle = "#ffe9a0"; nums.forEach((n) => { n.t += vd; X.globalAlpha = 1 - sm(n.t, .35, .8); X.font = `800 ${H * .052 * (1 + .5 * (1 - sm(n.t, 0, .12)))}px Jua,sans-serif`; const y = n.y - n.t * H * .1; X.strokeText(n.v, n.x, y); X.fillText(n.v, n.x, y); }); prune(nums, (n) => n.t > .8);
-      X.restore(); X.globalAlpha = 1; if (flash) { flash.t += dt; const a = flash.a * (1 - flash.t / flash.life); if (a <= 0) flash = null; else { X.globalCompositeOperation = "lighter"; X.globalAlpha = a; X.fillStyle = flash.c; X.fillRect(0, 0, W, H); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; } }
-      if (st.low) { const r = X.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, W * .62); r.addColorStop(0, "rgba(255,30,70,0)"); r.addColorStop(1, `rgba(255,30,70,${.3 + .14 * Math.sin(T * 5)})`); X.fillStyle = r; X.fillRect(0, 0, W, H); }   // 체력 막대 대신: 30% 아래면 화면 가장자리가 붉게
+      if (flash || st.low) {
+        // 화면 전체 효과에만 흔들림·확대를 풀고, 이름표는 몸과 같은 변환으로 그린다.
+        X.save(); X.setTransform(dprNow, 0, 0, dprNow, 0, 0); X.globalAlpha = 1;
+        if (flash) { flash.t += dt; const a = flash.a * (1 - flash.t / flash.life); if (a <= 0) flash = null; else { X.globalCompositeOperation = "lighter"; X.globalAlpha = a; X.fillStyle = flash.c; X.fillRect(0, 0, W, H); X.globalCompositeOperation = "source-over"; X.globalAlpha = 1; } }
+        if (st.low) { const r = X.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, W * .62); r.addColorStop(0, "rgba(255,30,70,0)"); r.addColorStop(1, `rgba(255,30,70,${.3 + .14 * Math.sin(T * 5)})`); X.fillStyle = r; X.fillRect(0, 0, W, H); }   // 체력 막대 대신: 30% 아래면 화면 가장자리가 붉게
+        X.restore();
+      }
+      if (labels) labels.forEach(enemyLabel);
+      X.restore();
     }
     const playArt = (d) => ["night", "wall", d + "_n", d + "_nc", "orb_" + LOOK[d].ball];
     layout();
