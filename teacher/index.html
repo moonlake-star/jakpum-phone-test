@@ -1591,6 +1591,49 @@ const isTeacher = (st) => st.status === "teacher";
 // (11/21 사용자 '레슨 후 이틀 넘게 피드백 안 보내면 알림') 홈 할 일 줄에 '⏰ N일째'(서버는 매일 10:30 메일로도 모아 알림)
 const fbLate = (r) => { const n = Math.floor(daysAgo(r?.l?.name)); return n >= 2 && n < 99 ? ` · ⏰ ${n}일째` : ""; };
 const daysAgo = (name) => { const d = Date.parse((name || "").slice(0, 10)); return isNaN(d) ? 99 : (Date.now() - d) / 864e5; };
+// 리듬 훈련은 열 때만 별도 문서로 로드한다. 부모는 선택한 반주와 박 위치만 읽어 준다.
+function openRhythmLesson(x) {
+  if (document.getElementById("rhythmLesson")) return;
+  const frame = document.createElement("iframe"), from = document.activeElement;
+  frame.id = "rhythmLesson";
+  frame.title = "리듬 훈련";
+  frame.allow = "microphone 'self'";
+  frame.src = "./rhythm.html";
+  frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;background:#141618;z-index:2147483600";
+  let lesson, ly;
+  const close = () => { if (!lesson || lesson.canLeave()) ly.close(); };
+  function dispose(back) {
+    if (back && lesson && !lesson.canLeave()) { ly = Brand.layer(dispose); return; }
+    try { lesson?.shutdown(); } finally { frame.remove(); from?.focus?.({ preventScroll: true }); }
+  }
+  frame.onload = () => {
+    if (!frame.isConnected) return;
+    try {
+      lesson = frame.contentWindow.rhythmLesson;
+      if (!lesson) throw new Error();
+      lesson.attach(close, x ? async () => {
+        const d = x.d, blob = await readBlob(d.stems.mr, true, true);
+        let bars = null;
+        try {
+          const an = { ...d.analysis, _sndEnd: songSoundEnd(d.wave, d.dur) };
+          if (d.bars?.length) an._bars = d.bars;
+          else if (!Object.values(d.edits || {}).some(v => v && typeof v === "object")) an._bars = songChordBars(an);
+          const starts = songBarStarts(an), measures = songMeasures(an, 0, null);
+          bars = measures.map((m, i) => {
+            const n = songMeter(an) === 2 && m.beats === 2 ? 6 : m.beats;
+            return Array.from({length:n}, (_, j) => m.rit || m.hold || n !== m.beats || starts[i] == null
+              ? m.t0 + (m.t1 - m.t0) * j / n : an.beats[starts[i] + j]);
+          });
+        } catch { bars = null; }
+        return { blob, title: d.title || "곡서랍 MR", bars, meter: songSig(d.analysis) };
+      } : null);
+    } catch { ly.close(); toast("리듬 훈련을 열지 못했어요. 새로고침 후 다시 시도해 주세요."); }
+  };
+  pauseOthers("rhythm");
+  ly = Brand.layer(dispose);
+  document.body.appendChild(frame);
+  frame.focus();
+}
 // (11/05 사용자) 선생님도 발성 연습 화면으로 들어갈 수 있게 목록 맨 위에 입구 — 선생님 계정으로 열면 기록은 저장하지 않고 연습 도구로만 써요
 // (12/16 사용자 '이어폰 기본, 윈드서버 분리는 예비로 레슨 모드') 레슨 모드 — 화면·처리는 ../lesson-mode.js, 여기선 드라이브 연결만 넘김
 async function lmFolder() { const db = cfg?.system?.db_backup; if (!db) throw new Error("설정에서 _시스템 DB 폴더를 찾지 못했어요");
@@ -1702,10 +1745,11 @@ function paintList(data, stale) {
   $("vList").innerHTML =
     `<div class="pane" data-p="today"><div class="row" style="gap:6px;margin:0 0 4px;flex-wrap:nowrap"><button type="button" class="eyeLesson" id="vgBtn" aria-label="눈으로 듣는 레슨 — 실시간 음정 그래프(레슨 모드) 열기"><span class="elTop"><span class="elIc" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="elTx"><b>눈으로 듣는 레슨</b><small>실시간 음정 확인 · 보정 · 음표 고치기</small></span><span class="elGo" aria-hidden="true">›</span></span><svg class="elCv" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true"><g class="elBars"><rect x="8" y="26" width="46" height="6" rx="3"/><rect x="62" y="18" width="40" height="6" rx="3"/><rect x="110" y="22" width="52" height="6" rx="3"/><rect x="170" y="10" width="44" height="6" rx="3"/><rect x="222" y="16" width="40" height="6" rx="3"/><rect x="270" y="8" width="42" height="6" rx="3"/></g><path class="elLine" d="M6 30 C22 27 40 31 56 28 S80 19 100 21 S128 27 150 24 S178 11 200 13 S232 20 252 18 S284 9 300 11"/><circle class="elNow" cx="300" cy="11" r="4.5"/></svg></button></div>` + oneLine + segHtml + todoHtml + `<div id="careBox"></div></div>` +
     `<div class="pane" data-p="stu">` + segHtml + blocks.join("") + (isStaffApp() ? "" : `<button class="ghost" id="nsBtn" style="width:100%;margin:4px 0 8px">＋ 신규 수강생 등록</button>`) + `<div id="joinReq">${lastJoinHtml}</div><div id="retBox"></div></div>` +
-    `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
+    `<div class="pane" data-p="prac"><h3 class="tabH">연습 도구 <span class="muted" style="font-weight:400;font-size:.85rem">수강생 연습용</span></h3><button type="button" class="full" id="rhythmOpen" style="margin:0 0 12px;padding:14px;font-size:1.1rem">리듬 훈련 · MR로 레슨 전후 비교</button><details class="card" id="practiceBox" open><summary><b>🎤 연습·발성 도구</b> <span class="muted">연습 천재 · 연습 기록</span></summary>${pitchLinkHtml()}<div id="pitchAll"></div><div id="pitchRec"></div></details></div>` +
     `<div class="pane" data-p="more"><div class="card tabRow" id="vidFixBtn" role="button" tabindex="0"><div><b>🎬 완성 영상 음정 보정</b><small class="muted" style="display:block">편집 끝난 영상을 올리면 노래 음정만 고쳐 영상에 넣어 저장</small></div><span>›</span></div>${jamRow}${payCanEdit() ? `<div class="card tabRow" id="trashBtn" role="button"><div><b>🗑 휴지통</b><small class="muted" style="display:block">지운 커버·메이크업 곡과 연습용 수강생 되살리기(30일 안)</small></div><span>›</span></div>` : ""}<div id="advPermBox"></div><div id="prefsBox"></div><div id="pushBox"></div>` +
     `<p class="muted">${stale ? "최신 내용 확인 중…" : "최신 상태"} · <a href="#" id="reload">새로고침</a> · 앱 버전 ${typeof BUILD === "string" ? BUILD : ""}</p></div>`;
   ensureBotNav(tabNow, bells);
+  if ($("rhythmOpen")) $("rhythmOpen").onclick = () => openRhythmLesson();
   $("reload").onclick = (e) => { e.preventDefault(); renderList(true); };
   if ($("trashBtn")) $("trashBtn").onclick = () => trashSheet();
   if ($("vidFixBtn")) $("vidFixBtn").onclick = () => openVideoFix();
@@ -8386,6 +8430,7 @@ function songPaintList0() {
       if (row.querySelector("[data-slst]")) o.push(["🎓 수강생에게 보내기", () => row.querySelector("[data-slst]").click()]);
       if (row.querySelector("[data-sls]")) o.push(["👥 강사에게 보내기", () => row.querySelector("[data-sls]").click()]);
       if (row.querySelector("[data-slg]")) o.push(["📈 보컬 그래프로 보기", () => row.querySelector("[data-slg]").click()]);
+      if (x.d.status === "done" && x.d.stems?.mr) o.push(["리듬 훈련 · 이 곡의 MR로 시작", () => openRhythmLesson(x)]);
       o.push(["✎ 제목·가수 고치기", () => row.querySelector("[data-sle]").click()]);
       songRowSheet(`‘${x.d.title || "이 곡"}’`, o); };
     songSelWire(row, x);
