@@ -44,9 +44,13 @@ for (const file of ["config", "voice", "render"]) vm.runInContext(fs.readFileSyn
     const body = calls.indexOf("e_boss"), note = calls.lastIndexOf("e_note");
     const bolt = calls.lastIndexOf("bolt"), overlay = calls.lastIndexOf("overlay");
     assert.ok(body >= 0 && note > body && bolts.some(b => b.index < body && b.alpha > .5), id + " 주 공격은 요괴 뒤");
+    if (!beam) {
+      const strength = id === "gold" ? .8 : .68;
+      assert.ok(Math.abs(Math.max(...bolts.map(b => b.alpha)) - strength) < 1e-6, id + " 발사 광량");
+    }
     const front = bolts.filter(b => b.index > note);
     assert.ok(front.some(b => b.alpha > 0), id + " 요괴 위로 불꽃 결이 지나감");
-    assert.ok(front.every(b => b.mode === "source-over" && b.alpha <= (id === "blue" ? .08 : .16)), id + " 앞쪽 결은 옅게");
+    assert.ok(front.every(b => b.mode === "source-over" && b.alpha <= (id === "blue" ? .052 : id === "gold" ? .12 : .16)), id + " 앞쪽 결은 옅게");
     assert.ok(overlay > bolt && calls.indexOf("무대공포") > overlay && calls.indexOf("음정불안") > overlay, id + " 화면 효과 앞에 이름");
     assert.equal(calls.filter(k => k === "음정불안").length, 1, "처치한 요괴 이름은 숨김");
     assert.ok(Math.abs(mob.knock - .144) < 1e-9, "반동은 한 프레임에 한 번만 적용");

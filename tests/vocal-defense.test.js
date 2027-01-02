@@ -122,6 +122,32 @@ A.ok(R("vdef/sound.js").includes("howl(t + .06") && R("vdef/render.js").includes
 { const game = R("vdef/game.js"); A.ok(!/제시음 듣기|웨이브마다 조금씩|set\.vary/.test(game)); A.ok(C.analysis.goldGraphRangeCents === 250); A.ok(game.includes('${SVG.spk}<small>다시듣기</small>') && game.includes('class="vPct" data-orb') && !/class="fr hp"|class="fr tag"|멈추면 발사!<|class="hd1"/.test(game)); A.ok(game.includes("Math.exp(-dt / .11)") && R("pitch/index.html").includes("Math.exp(-dt / 110)")); }
 /* (12/14 사용자 '소리 구현해') 시작 단추 = 용의 포효. 포효가 끝난 뒤에만 마이크를 켜고, 자료를 받는 사이 화면을 벗어났으면 켜지 않음 */
 { const g = R("vdef/game.js"); A.ok(/a\.v === "start"\) \{ snd\.sing\(false\); roarT = G\.performance\.now\(\) \+ snd\.go\(\) \+ 200; only = false; stage = 1; begin\(\); \}/.test(g)); ["calwait", "playwait"].forEach((m) => A.ok(g.includes(`if (!(await hushRoar("${m}"))) return; if (!(await micOn())`), m)); A.ok(g.includes('if (d.visibilityState === "hidden") { fault(')); A.ok(/go\(\) \{[^\n]*howl\([^\n]*return 1500; \}/.test(R("vdef/sound.js"))); }
+/* 적룡 세 번 성공 후 긴 불꽃을 쏠 수 있는 상태에만 안내. 실제 전투 엔진에 합성 프레임을 넣어 시험한다. */
+{
+  vm.runInContext(R("vdef/game.js"), w);
+  const ready = e => V.redReady(e.S, e.module.view(), e.S.paused, 0);
+  const previous = { easy: 1, normal: 1.2, hard: 1.4, legend: 1.8, myth: 2.2, beyond: 2.7 };
+  for (const [diff] of V.diffsOf(V.getDragon("red"))) {
+    const e = mk("red", diff);
+    pulse(e); pulse(e); A.ok(!ready(e), diff + " 두 번은 준비 전");
+    pulse(e); A.ok(ready(e) && e.S.E === 100, diff + " 세 번째 성공 즉시 긴 불꽃 가능");
+    e.pause(true); A.ok(!ready(e)); e.pause(false); A.ok(ready(e));
+    A.ok(!V.redReady(e.S, e.module.view(), false, .1), "제시음 중 숨김");
+    say(e, .4, 0); A.strictEqual(e.module.view().state, "beam"); A.ok(!ready(e), "발사 후 숨김");
+    for (const stage of [1, 4, 20]) {
+      const g = V.createEngine({ cfg: C, diff, dragon: V.getDragon("red"), stage, rnd: () => .4 });
+      g.startWave(3);
+      for (const kind of Object.keys(C.enemies)) {
+        g.S.enemies.length = 0; g.S.queue = [kind]; g.S.next = 0; g.step(.02);
+        const mob = g.S.enemies[0], bossMul = kind === "boss" ? Math.min(3, 1 + .2 * (stage - 1)) : 1;
+        near(mob.max, C.enemies[kind].hp * previous[diff] * 1.5 * bossMul, 1e-8, diff + " " + kind + " 체력 1.5배");
+      }
+    }
+  }
+  const e = RX(); pulse(e); pulse(e); pulse(e, .24, .2, 180);
+  A.ok(!ready(e), "셋째 음 실패 시 준비 표시 없음");
+  pulse(e); A.ok(ready(e)); say(e, 2.6, null); A.ok(!ready(e), "연결 기한 경과 시 해제");
+}
 console.log("vocal-defense ok");
 /* (12/15 사용자 '난이도 추천대로 몬스터 몰려오는 양으로') 난이도 = 한꺼번에 몰려오는 양 */
 { const tot = (d, id) => [1, 2, 3].reduce((a, n) => a + V.waveOf(C, d, n, id).total, 0); for (const id of ["gold", "blue", "red"]) { A.ok(tot("easy", id) < 101 && tot("normal", id) >= tot("easy", id) * 1.4 && tot("hard", id) >= tot("normal", id) * 1.35, id + " 어려울수록 많음"); A.ok(tot("hard", id) < 1000, "기록 칸 한도 안"); } A.ok(tot("hard", "red") > tot("hard", "gold"));
