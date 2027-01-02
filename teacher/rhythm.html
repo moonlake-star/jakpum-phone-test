@@ -222,6 +222,33 @@ function estimate(buf) {
   if(!period) return null;
   const first=env.findIndex(y=>y>.25);
   // Refine tempo over several bars instead of rounding to a whole sample window.
+  // Check the half-time ambiguity using the accent pattern over the whole bar.
+  // Only subdivide when the subdivisions occur and the four-step accent is clearer.
+  if(period>=120){
+    const strength=p=>{
+      const bins=new Float32Array(Math.round(p*4));
+      for(let i=0;i<env.length;i++)bins[Math.round(i%(4*p))%bins.length]+=env[i];
+      let best=0;
+      for(let j=0;j<p;j++){
+        const sums=[];
+        for(let k=0;k<4;k++){
+          let sum=0;
+          for(let q=-4;q<=4;q++)sum+=bins[(Math.round(j+k*p)+q+bins.length)%bins.length];
+          sums.push(sum);
+        }
+        sums.sort((a,b)=>a-b);
+        if(sums[0]>.38*sums[3]&&sums[2]<.9*sums[3])best=Math.max(best,(sums[3]-sums[2]) + .2*sums.reduce((a,b)=>a+b,0));
+      }
+      return best;
+    };
+    const base=period;
+    let score=strength(base);
+    for(const k of [2,3,4]){
+      if(base/k<60)break;
+      const sub=strength(base/k);
+      if(sub>score*1.3+.8){period=base/k;score=sub;}
+    }
+  }
   let max=-1,phase=0,step=period;
   for(let i=-24;i<=24;i++) {
     const p=period+i*.025, bins=new Float32Array(Math.ceil(p*4));

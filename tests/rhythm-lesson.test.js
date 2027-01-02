@@ -25,6 +25,12 @@ const data = new Float32Array(16000*16), buf={sampleRate:16000,duration:16,getCh
 assert.strictEqual(estimate(buf),null);
 for(let k=0;k<32;k++)data[k*8000]=k%4?.5:1;
 assert.strictEqual(estimate(buf).bpm,120);
+for(const bpm of [60,72,84,96,105,128,135,144]){
+  const x = new Float32Array(16000*35);
+  for(let k=0;k<100;k++)x[Math.round((.38+k*60/bpm)*16000)]=k%4?.55:1;
+  const result=estimate({sampleRate:16000,duration:35,getChannelData:()=>x});
+  assert.ok(Math.abs(result.bpm-bpm)<.1 && Math.abs(result.offset-.38)<.01, bpm + " BPM");
+}
 assert.ok(page.includes('id="rhythmOpen"') && page.includes('openRhythmLesson(x)') && page.includes('frame.src = "./rhythm.html"'));
 assert.ok(!/localStorage|indexedDB|XMLHttpRequest|fetch\(|sendBeacon/.test(html));
 const messages=[];
